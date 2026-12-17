@@ -53,6 +53,7 @@ interface ShownCard { card: CardId; from: Power; to: Power | null; turn: number 
 - 接受不会立刻动牌（11.1：阶段结束时执行）；接受时按当前手牌重新校验，手牌缩水的提议被拒绝并留在桌上。
 - 还价方向反转：表单的 `give`/`take` 始终是操作者自己交出/收到的张数；界面用「给出 / 获取」开关一次只表达一个方向。
 - 9.1 的谈判段由每个席位的 `flags.negotiationDone` 收尾；所有未淘汰席位都结束后，`chooseHomeCard` 才接受选择。旧存档缺少该标记时视为已完成。
+- 单人对局（唯一存活真人对全部机器人）：`diplomacyBegin` 打开外交阶段时由 `closeLoneHumanNegotiation` 自动把该真人席位的 `negotiationDone` 置为 `true`，并写一条 `negotiationFinished`（`args.auto`，日志显示“自动结束谈判”）。机器人本来就秒拒提议、立即结束自己的谈判段，玩家无需再点一次「结束谈判」；结束后出示手牌与提出交易仍然合法。纯机器人桌与有 2 名及以上真人的桌不受影响。
 - `settleDeals` 通过 `settledTurn` 幂等，重复进入行动阶段不会重复抽牌。
 
 ## 结算
@@ -78,7 +79,7 @@ interface ShownCard { card: CardId; from: Power; to: Power | null; turn: number 
 
 ## 机器人（规则 34）
 
-机器人收到发给自己的提议时直接 `respondDeal(id, false)`，随后 `finishNegotiation`；全桌谈判结束后照常选本土牌并 `endDiplomacy`。机器人不还价：双方都不确认的提议在阶段结束时自动失效。驱动会挑选仍在谈判的 bot 席位，人类未结束时 bot 停等。
+机器人收到发给自己的提议时直接 `respondDeal(id, false)`，随后 `finishNegotiation`；全桌谈判结束后照常选本土牌并 `endDiplomacy`。机器人不还价：双方都不确认的提议在阶段结束时自动失效。驱动会挑选仍在谈判的 bot 席位，人类未结束时 bot 停等。单人对局中唯一的真人席位在外交阶段开始时已自动结束谈判，因此不会再见到「结束谈判」按钮。
 
 ## 验证
 

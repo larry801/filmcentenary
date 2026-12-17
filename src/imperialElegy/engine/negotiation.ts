@@ -7,6 +7,7 @@
 
 import type {Ctx} from "boardgame.io";
 import {CardId, DealOffer, DealPromise, DealSettlement, DiplomacyDeals, ImperialElegyState, Power, POWERS} from "../types";
+import {botPowersOf} from "../configuration";
 import {cardById} from "./deck";
 import {log, randomIndex} from "./rules";
 
@@ -49,6 +50,29 @@ export const negotiatingPowers = (G: ImperialElegyState): Power[] =>
 /** 9.1: the segment ends only once every surviving power is done; `chooseHomeCard` refuses until then. */
 export const negotiationConcluded = (G: ImperialElegyState): boolean =>
   negotiatingPowers(G).length === 0;
+
+/**
+ * 9.1 in a solo match: when the only living human is seated with bots, there is
+ * nobody to negotiate with — a bot refuses every offer and closes its own segment
+ * at once (`engine/bot.ts`), so the printed segment has no counterpart.  Leaving
+ * the segment owed would ask the player to press "Finish negotiating" to talk to
+ * nobody, so it closes as the phase opens.  Shows and offers stay legal after
+ * `finishNegotiation`, so the table is unchanged for the rest of the phase.
+ *
+ * Returns the seat closed (the caller logs it), or `null` when the table has no
+ * lone human: all-bot tables keep their own bots' segments, and a table with two
+ * or more humans may still make real deals.
+ */
+export const closeLoneHumanNegotiation = (G: ImperialElegyState): Power | null => {
+  const bots = botPowersOf(G);
+  const living = POWERS.filter((power) => G.powers[power]?.eliminated !== true);
+  const humans = living.filter((power) => !bots.includes(power));
+  if (humans.length !== 1 || living.length < 2) return null;
+  const human = humans[0];
+  if (negotiationDoneFor(G, human)) return null;
+  G.powers[human].flags.negotiationDone = true;
+  return human;
+};
 
 // ---------------------------------------------------------------------------
 // Validation — shared by the moves and the panel, so a row is never offered for

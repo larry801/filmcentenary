@@ -31,6 +31,7 @@ import {nationalityLabel} from "../engine/nationality";
 import {auFormedForState, seatPowerName} from "./seatNames";
 import {powerProjectionHint} from "./flashpointHints";
 import {NationalFeatureBanner} from "./NationalFeatures";
+import {goalProgressDetail} from "./goalProgress";
 
 export interface PlayerMatProps {
   G: ImperialElegyState;
@@ -530,12 +531,19 @@ export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, on
         )}
         <div className="ie-mat-slot" data-testid="ie-mat-goals">
           <span className="ie-mat-slot-label">{t.goals} · {goals.length}</span>
-          <span className="ie-mat-slot-value">
+          <span className="ie-mat-slot-value ie-mat-goal-value">
             {goals.length === 0
               ? <span className="empty">{bi(locale, "empty", "空")}</span>
               : goals.map((id) => {
                 const goal = GOALS_BY_ID[id];
-                return <span key={id} className="ie-mat-goal">{goal ? (locale === "zh_CN" ? goal.titleZh : goal.title) : id}</span>;
+                const title = goal ? (locale === "zh_CN" ? goal.titleZh : goal.title) : id;
+                const progress = goalProgressDetail(G, viewer, id, locale);
+                return (
+                  <span key={id} className="ie-mat-goal" data-testid={`ie-mat-goal-${id}`} title={progress ? `${title} — ${progress}` : title}>
+                    <span className="ie-mat-goal-title">{title}</span>
+                    {progress && <span className="ie-mat-goal-progress">{progress}</span>}
+                  </span>
+                );
               })}
           </span>
         </div>

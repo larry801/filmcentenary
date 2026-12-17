@@ -93,9 +93,43 @@ describe("map tokens", () => {
     expect(byKey.get("turn")).toMatchObject({x: 5915 + 180 * 2, y: 3551});
     expect(byKey.get("wtt")).toMatchObject({x: 5921 + 180 * 2, y: 3973});
     expect(byKey.has("gw-turn")).toBe(false);
+    // GE is the only power in the committed Triple Alliance box.
     expect(byKey.get("alliance-GE")).toMatchObject({x: 2227 + 366 * 0, y: 4656});
-    expect(byKey.get("alliance-UK")).toMatchObject({x: 2227 + 366 * 3});
-    expect(byKey.get("alliance-FR")).toMatchObject({x: 2227 + 366 * 2});
+    expect(byKey.get("alliance-UK")).toMatchObject({x: 2227 + 366 * 3, y: 4656});
+    // FR and OT share the neutral box, side by side around its centre.
+    expect(byKey.get("alliance-FR")).toMatchObject({y: 4656});
+    expect(byKey.get("alliance-OT")).toMatchObject({y: 4656});
+    expect(byKey.get("alliance-FR")!.x).toBeCloseTo(2227 + 366 * 2 - 75);
+    expect(byKey.get("alliance-OT")!.x).toBeCloseTo(2227 + 366 * 2 + 75);
+  });
+
+  it("never draws two alliance chits of one box on top of each other", () => {
+    // 1870 and 1880 start with every power neutral: the worst-filled box there is six chits.
+    const everyNeutral = mapTokens(game({
+      powers: {
+        GE: power("neutral"), UK: power("neutral"), FR: power("neutral"),
+        AU: power("neutral"), RU: power("neutral"), OT: power("neutral"),
+      },
+    })).filter((token) => token.key.startsWith("alliance-"));
+    expect(everyNeutral).toHaveLength(6);
+    for (let i = 0; i < everyNeutral.length; i++) {
+      for (let j = i + 1; j < everyNeutral.length; j++) {
+        const a = everyNeutral[i];
+        const b = everyNeutral[j];
+        expect(Math.abs(a.x - b.x) >= a.size || Math.abs(a.y - b.y) >= a.size).toBe(true);
+      }
+    }
+    // The spread stays inside the neutral box's printed frame (inner frame 330 wide, 360 tall).
+    const left = 2020 + 366 * 2 + 42;
+    const top = 4360 + 116;
+    for (const token of everyNeutral) {
+      expect(token.x - token.size / 2).toBeGreaterThanOrEqual(left);
+      expect(token.x + token.size / 2).toBeLessThanOrEqual(left + 330);
+      expect(token.y - token.size / 2).toBeGreaterThanOrEqual(top);
+      expect(token.y + token.size / 2).toBeLessThanOrEqual(top + 360);
+    }
+    const shared = mapTokens(game()).filter((token) => ["alliance-FR", "alliance-OT"].includes(token.key));
+    expect(shared[0].x).not.toBeCloseTo(shared[1].x);
   });
 
   it("adds the Great War turn marker only once the war exists", () => {

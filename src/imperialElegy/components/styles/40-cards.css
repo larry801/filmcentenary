@@ -559,6 +559,16 @@ img.ie-card-face { background: var(--ie-paper-2); }
   text-align: center;
 }
 
+.ie-card-inspector-goal-progress {
+  margin: 4px 0;
+  padding: 4px 8px;
+  border: 1px solid var(--ie-rule);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel-2);
+  color: var(--ie-brass-soft);
+  font-size: var(--ie-font-xs);
+}
+
 .ie-card-inspector-actions, .ie-inspector-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 
 .ie-card-inspector-actions button, .ie-inspector-actions button {

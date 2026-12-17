@@ -10,6 +10,7 @@ import {ScorePanel} from "./ScorePanel";
 import {pendingOptionSafety} from "./pendingSafety";
 import {BattleDrmList} from "./BattleDrmList";
 import {pendingSituation} from "./cardSituation";
+import {goalProgressLabel} from "./goalProgress";
 import {SituationBlock} from "./SituationBlock";
 import {battleDrmBreakdown, battleDrmTotals} from "../engine/combat";
 
@@ -127,6 +128,18 @@ export const DecisionBody = ({
   // this reader's question.
   const situation = pendingSituation(G, pending, viewer, locale);
 
+  // National Goal picks show the deciding seat's live standing under each face,
+  // the same sentence the end-phase Goal pick uses.  The 1870/1880 deck edit
+  // (`scenarioGoalChoice`) removes a Goal from the deck, not keeps one, so it
+  // carries no standing hint.
+  const goalPick = pending !== null && (
+    pending.kind === "startingGoal" || pending.kind === "goalChoice" || pending.kind === "outbreakGoal"
+  );
+  const goalProgress = (goalId: string): string =>
+    goalPick && canDecide && pending !== null
+      ? goalProgressLabel(G, pending.power, goalId, locale)
+      : "";
+
   return (
     <>
       {!pending ? <div className="ie-muted">{t.noPending}</div> : (
@@ -156,27 +169,32 @@ export const DecisionBody = ({
                 <div className="ie-choice-grid" data-testid="ie-pending-cards">
                   {groups.map(({face, options}) => {
                     const id = face.goal ? face.goal.id : face.card.id;
+                    const progress = face.goal ? goalProgress(face.goal.id) : "";
                     return (
-                      <CardChoice
-                        key={id}
-                        locale={locale}
-                        face={face}
-                        testId={`ie-pending-card-${id}`}
-                        actions={options.map((o) => {
-                          const safety = pendingOptionSafety(pending, o, locale);
-                          // Several printed modes need the mode named on each button; a
-                          // single use keeps a short verb under the face.
-                          const label = options.length > 1 || optionAction === undefined || safety.confirm ? optionLabel(o) : optionAction(o);
-                          return {
-                            label,
-                            testId: `ie-pending-option-${o.id}`,
-                            title: safety.reason ?? optionLabel(o),
-                            confirm: confirmActions && safety.confirm,
-                            confirmLabel: bi(locale, `Confirm: ${label}`, `确认：${label}`),
-                            onChoose: () => doAction(() => moves.resolvePending(o.id), {label: optionLabel(o)}),
-                          };
-                        })}
-                      />
+                      <div key={id} className="ie-ng-choice-wrap">
+                        <CardChoice
+                          locale={locale}
+                          face={face}
+                          testId={`ie-pending-card-${id}`}
+                          actions={options.map((o) => {
+                            const safety = pendingOptionSafety(pending, o, locale);
+                            // Several printed modes need the mode named on each button; a
+                            // single use keeps a short verb under the face.
+                            const label = options.length > 1 || optionAction === undefined || safety.confirm ? optionLabel(o) : optionAction(o);
+                            return {
+                              label,
+                              testId: `ie-pending-option-${o.id}`,
+                              title: safety.reason ?? optionLabel(o),
+                              confirm: confirmActions && safety.confirm,
+                              confirmLabel: bi(locale, `Confirm: ${label}`, `确认：${label}`),
+                              onChoose: () => doAction(() => moves.resolvePending(o.id), {label: optionLabel(o)}),
+                            };
+                          })}
+                        />
+                        {progress && (
+                          <div className="ie-ng-progress ie-muted" data-testid={`ie-pending-goal-progress-${id}`}>{progress}</div>
+                        )}
+                      </div>
                     );
                   })}
                 </div>

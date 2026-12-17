@@ -124,6 +124,20 @@ test("the overview never prints another seat's private cards", () => {
   expect(ownCard).toContain("工业牌");
 });
 
+test("the overview carries the owner's held Goal standing but not another seat's", () => {
+  const G = game();
+  for (const [power, stability] of [["GE", 3], ["UK", 5], ["FR", 2], ["AU", 1], ["RU", 4], ["OT", 0]] as const) {
+    G.powers[power].stability = stability;
+  }
+  G.powers.UK.goals = ["NG-12"];
+  const asBritain = renderPanel({G, tab: "powers", viewer: "UK"});
+  const ownCard = asBritain.slice(asBritain.indexOf('data-testid="ie-power-UK"'), asBritain.indexOf('data-testid="ie-power-FR"'));
+  expect(ownCard).toContain("当前 5 · 第 1 名（现得 3 VP）");
+  const asGermany = renderPanel({G, tab: "powers", viewer: "GE"});
+  const ukCard = asGermany.slice(asGermany.indexOf('data-testid="ie-power-UK"'), asGermany.indexOf('data-testid="ie-power-FR"'));
+  expect(ukCard).not.toContain("当前 5 · 第 1 名");
+});
+
 test("a spectator's panel has no mat body at all", () => {
   const html = renderPanel({viewer: null});
   expect(html).toContain('data-testid="ie-player-panel"');

@@ -7,7 +7,7 @@ import {refreshOutbreakAlliances} from "./engine/greatWar";
 import {eventsOf} from "../pluginApi";
 import {GamePhase, ImperialElegyState, POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
-import {cardsToDraw as cardsToDrawCount} from "./engine/rules";
+import {cardsToDraw as cardsToDrawCount, log} from "./engine/rules";
 import {prepareDeck, drawCards, discardHandAtEndOfTurn} from "./engine/deck";
 import {beginTurnDecade} from "./engine/economy";
 import {IE_SEATS, validateIESetupData} from "./configuration";
@@ -119,7 +119,7 @@ import {
   startGwManeuver,
 } from "./engine/greatWarFlow";
 import {redactForView} from "./engine/privacy";
-import {expireOffers} from "./engine/negotiation";
+import {closeLoneHumanNegotiation, expireOffers} from "./engine/negotiation";
 import {ensureStateDefaults} from "./engine/migrations";
 import {checkGermanUnification, gameOutcome, resolveAutoVictory} from "./engine/victory";
 import {beginEndPhase} from "./moves";
@@ -335,6 +335,10 @@ const diplomacyBegin = (G: ImperialElegyState, ctx: Ctx): void => {
   // 11.0/11.1: a shown card lasts only that diplomacy phase and an unconfirmed offer
   // never survives a turn; repeated on open so a resumed save is clean too.
   expireOffers(G);
+  // 9.1 in a solo match: the lone human has no negotiating counterpart, so its
+  // segment closes now instead of waiting on a click that talks to nobody.
+  const loneHuman = closeLoneHumanNegotiation(G);
+  if (loneHuman !== null) log(G, loneHuman, "negotiationFinished", {auto: true});
   // 1870 step 5: "on the first turn, GE does not select a home card" — settled as the
   // phase opens, since a refused move must never mutate state.
   settleSkippedHomeCards(G);

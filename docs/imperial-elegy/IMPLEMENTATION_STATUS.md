@@ -106,6 +106,8 @@
   `gwNeutralDestination`），只对决策者本人显示；两部分共用 `components/SituationBlock.tsx`，
   行文与检查器一致。意大利小国按本土空间展开，民族主义浪潮的键对与奥斯曼战争的“突尼斯或
   利比亚”按印刷空间展开。
+- **空候选记账**：`openSpecialSpace` 的空列表分支与 A013/A014 的手写空分支统一记录
+  `noLegalTarget`（行动方），所以“事件无效果”的牌在日志与检查器里都有交代，不再无声空转。
 - 详见 [`CARD_EVENTS.md`](CARD_EVENTS.md) 同节与 [`UI_CHECKLIST.md`](UI_CHECKLIST.md) 的检查项。
 
 ## 2026-12 审计收尾
