@@ -7526,11 +7526,15 @@ const resolveQingInterventionDeadline = (
     .map((key) => key.slice("qingIntervention_".length) as SpaceId);
   for (const space of spaces) {
     delete G.flags[`qingIntervention_${space}`];
-    const rebellion = G.spaces[space]?.rebellion;
-    const liveRebels = (rebellion?.rebels ?? []).filter((id) => G.units[id]?.space === space);
-    if (liveRebels.length === 0) continue;
-    for (const id of liveRebels) removeUnit(G, id);
-    G.spaces[space].rebellion = null;
+    // Only this card's army is due: the space may also hold a Boxer or a WoI
+    // rebel, and removing a whole `rebellion` record would take them with it.
+    // `removeUnit` drops the army from the record and nulls it only when no
+    // rebel is left in the space, so the Boxer's marker bookkeeping survives.
+    const qingArmy = Object.values(G.units).filter(
+      (unit) => unit.owner === "REBEL:Qing" && unit.space === space,
+    );
+    if (qingArmy.length === 0) continue;
+    for (const unit of qingArmy) removeUnit(G, unit.id);
     const owner = isPower(G.spaces[space].control) ? G.spaces[space].control as Power : null;
     if (owner === null) continue;
     G.spaces[space].control = null;
