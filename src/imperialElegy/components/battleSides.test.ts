@@ -127,13 +127,34 @@ describe("onMySide — the US and Italy (26.3)", () => {
     expect(onMySide(G, "GE", "IT")).toBe(false);
   });
 
-  test("a limited war's Italian target does not make Italy 'mine' (current behaviour)", () => {
-    // `onMySide` answers through `gwAllyImpulseFor`/`gwMajorSide` only, so Italy
-    // in a limited war reads foreign even where `hostileOwner` models it.  Pinned
-    // as-is: the battle rows use this question for "my side", not attack legality.
+  test("14.0/15.4.1: a unified Italy in a limited war is on its player ally's side", () => {
+    // Italy is the attacker's minor ally here, so the attacker's seats read it as
+    // theirs and the defender's as foreign — the same answer `hostileOwner` gives.
     const G = fresh();
-    G.war = warState({defender: "IT", minorTarget: {minor: "Italy", side: "attacker"} as never});
+    G.war = warState({attackerAllies: ["AU"], attackerMinors: ["Italy"]});
+    expect(onMySide(G, "GE", "IT")).toBe(true);
+    expect(onMySide(G, "AU", "IT")).toBe(true);
+    expect(onMySide(G, "FR", "IT")).toBe(false);
+
+    // 13.4: attacking Italy herself makes it the defender, and that side's seats
+    // read it as theirs.
+    const target = fresh();
+    target.war = warState({minorTarget: {minor: "Italy", ally: null}});
+    expect(onMySide(target, "FR", "IT")).toBe(true);
+    expect(onMySide(target, "GE", "IT")).toBe(false);
+  });
+
+  test("once the Great War supersedes the limited war, the alliance ledger decides", () => {
+    // `hostileOwner` stops reading the limited war under `G.gw.active`; so does
+    // this, or the two questions would disagree about the same counter.
+    const G = fresh();
+    G.war = warState({attackerMinors: ["Italy"]});
+    G.gw = greatWar();
+    G.powers.FR.alliance = "teCommitted";
+    G.powers.GE.alliance = "taCommitted";
     expect(onMySide(G, "GE", "IT")).toBe(false);
+    // A neutral seat has no GW side, and the limited war no longer counts.
+    expect(onMySide(G, "UK", "IT")).toBe(false);
   });
 
   test("during the ally's own impulse the controller commands it", () => {
