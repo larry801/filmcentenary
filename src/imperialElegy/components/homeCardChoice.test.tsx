@@ -132,9 +132,19 @@ const byTestId = (tree: React.ReactElement, testId: string): React.ReactElement<
   return found;
 };
 
-const click = (tree: React.ReactElement, testId: string): void => {
+/**
+ * The node that must exist.  A bare `expect(byTestId(...)).toBeTruthy()` fails as
+ * "Received: undefined" and never says which test id was missing; this names it,
+ * so a regression reads as the node the panel dropped.
+ */
+const requireNode = (tree: React.ReactElement, testId: string): React.ReactElement<any> => {
   const element = byTestId(tree, testId);
-  if (element === undefined) throw new Error(`missing control ${testId}`);
+  if (element === undefined) throw new Error(`missing node ${testId}`);
+  return element;
+};
+
+const click = (tree: React.ReactElement, testId: string): void => {
+  const element = requireNode(tree, testId);
   element.props.onClick?.({currentTarget: element, target: element});
 };
 
@@ -165,11 +175,11 @@ describe("the diplomacy home-card choice", () => {
     expect(byTestId(tree, "ie-home-card-choice")).toBeUndefined();
     // 9.1: the seat's own step is to end its negotiation segment.
     expect(byTestId(tree, "ie-open-home-card")).toBeUndefined();
-    expect(byTestId(tree, "ie-finish-negotiation")).toBeTruthy();
+    requireNode(tree, "ie-finish-negotiation");
     expect(byTestId(tree, "ie-dock-summary")?.props.children).toContain("6 个国家正在谈判");
     expect(byTestId(tree, "ie-next-bar")?.props["data-actor"]).toBeUndefined();
-    expect(byTestId(tree, "ie-deals")).toBeTruthy();
-    expect(byTestId(tree, "ie-deals-negotiation-step")).toBeTruthy();
+    requireNode(tree, "ie-deals");
+    requireNode(tree, "ie-deals-negotiation-step");
   });
 
   test("the seat's own finish button calls finishNegotiation", () => {
@@ -186,38 +196,38 @@ describe("the diplomacy home-card choice", () => {
     expect(byTestId(tree, "ie-open-home-card")).toBeUndefined();
     expect(byTestId(tree, "ie-finish-negotiation")).toBeUndefined();
     expect(byTestId(tree, "ie-dock-summary")?.props.children).toContain("5 个国家正在谈判");
-    expect(byTestId(tree, "ie-deals-negotiation-waiting")).toBeTruthy();
-    expect(byTestId(tree, "ie-deals-still-negotiating")).toBeTruthy();
+    requireNode(tree, "ie-deals-negotiation-waiting");
+    requireNode(tree, "ie-deals-still-negotiating");
   });
 
   test("once every seat is done, the dock button opens the choice and closing leaves it owed", () => {
     const G = concludeNegotiation(diplomacy());
     click(render(G, "GE", {}), "ie-open-home-card");
     const opened = render(G, "GE", {});
-    expect(byTestId(opened, "ie-choice-modal")).toBeTruthy();
-    expect(byTestId(opened, "ie-home-card-choice")).toBeTruthy();
-    expect(byTestId(opened, "ie-choice-close")).toBeTruthy();
+    requireNode(opened, "ie-choice-modal");
+    requireNode(opened, "ie-home-card-choice");
+    requireNode(opened, "ie-choice-close");
 
     // Closing only hides the dialog: the engine still owes the choice.
     click(opened, "ie-choice-close");
     const closed = render(G, "GE", {});
     expect(byTestId(closed, "ie-choice-modal")).toBeUndefined();
-    expect(byTestId(closed, "ie-open-home-card")).toBeTruthy();
+    requireNode(closed, "ie-open-home-card");
   });
 
   test("the deals page leaves opening the dialog to the turn guide", () => {
     const G = concludeNegotiation(diplomacy());
     const tree = render(G, "GE", {});
-    expect(byTestId(tree, "ie-deals-home-step")).toBeTruthy();
+    requireNode(tree, "ie-deals-home-step");
     expect(byTestId(tree, "ie-open-home-card-from-deals")).toBeUndefined();
     click(tree, "ie-open-home-card");
-    expect(byTestId(render(G, "GE", {}), "ie-choice-modal")).toBeTruthy();
+    requireNode(render(G, "GE", {}), "ie-choice-modal");
   });
 
   test("only the seat whose diplomacy turn it is offers the choice", () => {
     const G = concludeNegotiation(diplomacy());
     // GE is first; FR is still waiting, so its dock has no home-card button.
-    expect(byTestId(render(G, "GE", {}), "ie-open-home-card")).toBeTruthy();
+    requireNode(render(G, "GE", {}), "ie-open-home-card");
     expect(byTestId(render(G, "FR", {}), "ie-open-home-card")).toBeUndefined();
   });
 
