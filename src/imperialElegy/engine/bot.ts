@@ -46,7 +46,7 @@ import {
 import {diplomacyPlacementProblem, influencePlacementProblem, minorAllianceProblem} from "./foreignAffairs";
 import {buildEf as buildEfMove, constructFleet as constructFleetMove, impulseAlreadyUsed, industrialize as industrializeMove, recruit as recruitMove, responseCardEligibility} from "../moves";
 import {isBotPower} from "../configuration";
-import {ottomanArmyTypeFor, passRestriction} from "./characteristics";
+import {ottomanArmyTypeFor, pacificationCost, passRestriction} from "./characteristics";
 import {battleDrmTotals, canBeginLandBattle} from "./combat";
 import {canRecruitIn} from "./characteristics";
 import {gwDraftProblem, gwDraftSpaces, gwLandMoveProblem, GwManeuverRequest, performGwManeuver} from "./greatWarFlow";
@@ -154,32 +154,26 @@ export const neutralBmpitTarget = (
   return {power: best, track};
 };
 
-/** 34.3 BMPIT: an allied bot puts all excess CP on one printed two-die target, kept for the turn. */
-const alliedBmpitTarget = (
-  G: ImperialElegyState,
-  power: Power,
-  ctx: Ctx,
-): {power: Power; track: MpitTrack} => {
-  // No random plugin (fixed-seed harness, pure inspection): keep the documented
-  // deterministic walk so seeded games do not change script.
-  if (typeof (ctx?.random as {Die?: unknown} | undefined)?.Die !== "function") {
-    const next = POWERS[(POWERS.indexOf(power) + 1) % POWERS.length];
-    const track: MpitTrack = G.powers[next].mpit.te >= 3 ? "neutral" : "te";
-    return {power: next, track};
+/** Stable (non-RNG) die: the same board and turn always give the same face. */
+const stableDie = (text: string, sides = 6): number => {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < text.length; i += 1) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
   }
-  const p = G.powers[power];
-  const stored = p.flags.bmpitTarget;
-  const storedTrack = p.flags.bmpitTrack;
-  if (typeof stored === "string" && POWERS.includes(stored as Power)
-    && (storedTrack === "ta" || storedTrack === "neutral" || storedTrack === "te")
-    && Number(p.flags.bmpitTurn ?? -1) === G.turn) {
-    return {power: stored as Power, track: storedTrack};
-  }
-  // Must not write `G`: a bot is asked from an immer-frozen *client* state, so an
-  // assignment throws and the seat never submits. Stickiness comes from the
-  // state-keyed die — `botRandom` is seeded from `G.log.length`, which does not
-  // move between impulses, so re-asks in one impulse roll the same target.
-  return bmpitTarget(roll2d6(ctx), roll2d6(ctx));
+  return (h % sides) + 1;
+};
+
+/**
+ * 34.3 BMPIT: "Bots will always spend all their CP to influence a single power …
+ * kept for the turn."  The BMPIT row is rolled once per turn and held, so the
+ * second and third CP of one impulse (or of later impulses in the same turn) land
+ * on the same power.  Derived from the state instead of stored in `G`: a bot is
+ * asked from an immer-frozen client view, so it cannot write the flag itself.
+ */
+export const alliedBmpitTarget = (G: ImperialElegyState, power: Power): {power: Power; track: MpitTrack} => {
+  const seed = `${G.seed ?? ""}|${G.turn}|${power}`;
+  return bmpitTarget(stableDie(`${seed}|col`), stableDie(`${seed}|row`));
 };
 
 // Space classification helpers for BDIT targeting.
@@ -368,39 +362,61 @@ const botBoxEvent = (G: ImperialElegyState, power: Power): BotMove | null => {
 const botAllianceCost = (G: ImperialElegyState, power: Power): number =>
   isBotPower(G, power) || G.powers[power]?.flags?.isBot === true ? 2 : 3;
 
+/**
+ * 34.3: "if a bot ever has to make a decision that isn't explicitly laid out on the
+ * bot PAC, roll a die to determine the result."  A region usually holds several
+ * legal targets (the printed rulebook example rolls Belgium vs. the Netherlands),
+ * and the PAC names no preference between them, so the pick is a die, not map order.
+ */
+const pickAmong = (ctx: Ctx | undefined, candidates: readonly SpaceId[]): SpaceId | null =>
+  candidates.length === 0 ? null : candidates[botChoiceIndex(ctx, candidates.length)];
+
+/** Every minor in `candidates` the bot can ally (12.8: its own diplomacy marker first). */
+const minorAllianceTargets = (
+  G: ImperialElegyState,
+  power: Power,
+  candidates: readonly SpaceId[],
+): SpaceId[] => candidates.filter((id) => {
+  const space = G.spaces[id];
+  if (!space) return false;
+  // 12.8: own diplomacy marker on the minor first, then the ally cap and 4.6.2 (`minorAllianceProblem`).
+  if (space.diplomacy !== power) return false;
+  return minorAllianceProblem(G, power, id) === null;
+});
+
 /** Find a minor the bot can ally: the engine's own gates, so no refused target. */
-const minorAllianceTarget = (G: ImperialElegyState, power: Power, region: BditRegion | null): SpaceId | null => {
-  const candidates = region === null ? (Object.keys(SPACES) as SpaceId[]) : spacesInBditRegion(region);
-  for (const id of candidates) {
-    const space = G.spaces[id];
-    if (!space) continue;
-    // 12.8: own diplomacy marker on the minor first, then the ally cap and 4.6.2 (`minorAllianceProblem`).
-    if (space.diplomacy !== power) continue;
-    if (minorAllianceProblem(G, power, id) !== null) continue;
-    return id;
-  }
-  return null;
-};
+const minorAllianceTarget = (
+  G: ImperialElegyState,
+  power: Power,
+  region: BditRegion | null,
+  ctx?: Ctx,
+): SpaceId | null => pickAmong(
+  ctx,
+  minorAllianceTargets(G, power, region === null ? (Object.keys(SPACES) as SpaceId[]) : spacesInBditRegion(region)),
+);
 
-/** Find a space in a BDIT region where 12.5.1 actually allows influence. */
-const influenceTarget = (G: ImperialElegyState, power: Power, region: BditRegion): SpaceId | null => {
-  const candidates = spacesInBditRegion(region);
-  for (const id of candidates) {
-    // The engine's gate: uncontrolled land, one marker, the African cap, a LoC.
-    if (influencePlacementProblem(G, power, id) !== null) continue;
-    return id;
-  }
-  return null;
-};
+/** Every space in a BDIT region where 12.5.1 actually allows influence. */
+const influenceTarget = (
+  G: ImperialElegyState,
+  power: Power,
+  region: BditRegion,
+  ctx?: Ctx,
+): SpaceId | null => pickAmong(
+  ctx,
+  // The engine's gate: uncontrolled land, one marker, the African cap, a LoC.
+  spacesInBditRegion(region).filter((id) => influencePlacementProblem(G, power, id) === null),
+);
 
-/** A space 12.5.3 allows a diplomacy marker in (a minor-controlled one, not 12.5.1's uncontrolled land). */
-const diplomacyTarget = (G: ImperialElegyState, power: Power, region: BditRegion): SpaceId | null => {
-  for (const id of spacesInBditRegion(region)) {
-    if (diplomacyPlacementProblem(G, id, power) !== null) continue;
-    return id;
-  }
-  return null;
-};
+/** Every space 12.5.3 allows a diplomacy marker in (a minor-controlled one, not 12.5.1's uncontrolled land). */
+const diplomacyTarget = (
+  G: ImperialElegyState,
+  power: Power,
+  region: BditRegion,
+  ctx?: Ctx,
+): SpaceId | null => pickAmong(
+  ctx,
+  spacesInBditRegion(region).filter((id) => diplomacyPlacementProblem(G, id, power) === null),
+);
 
 /** The ctx a probe move gets: it never rolls, so a probe cannot consume randomness. */
 const botBattleCtx = {random: {Die: () => 3, Number: () => 0, Shuffle: (a: unknown[]) => a}} as unknown as Ctx;
@@ -884,8 +900,11 @@ const movableEf = (G: ImperialElegyState, power: Power): string | null => {
 /** B1 Priority 2 roll 1 step 2: build (preferred) or move an EF to a pacifiable space. */
 const botEfPacifyMove = (G: ImperialElegyState, power: Power): BotMove | null => {
   const existing = movableEf(G, power);
-  const canBuild = G.cpRemaining >= 2 && hasCounterFor(G, power, "expeditionary");
-  const canMove = existing !== null && G.cpRemaining >= 1;
+  // The chart's step reads "build or move an EF … and then attempt to pacify", so the
+  // pacification has to stay affordable (AU and a pre-unification GE pay 2 CP, 33.4).
+  const pacifyCost = pacificationCost(G, power).cost;
+  const canBuild = G.cpRemaining >= 2 + pacifyCost && hasCounterFor(G, power, "expeditionary");
+  const canMove = existing !== null && G.cpRemaining >= 1 + pacifyCost;
   if (!canBuild && !canMove) return null;
   const candidates = Object.values(SPACES)
     .filter((def) => def.region === "africa" || def.region === "asia" || def.submap === "africa" || def.submap === "asia")
@@ -960,8 +979,12 @@ const priorityTwo = (
 
   // 34.3.2: "unless a 5 or 6 is rolled, a bot will automatically spend 1 CP to pacify
   // a space if able" — a land unit in a space with a pacification marker. B1 adds
-  // that a bot's attempt at a marker with value ≥ 1 always succeeds.
-  if (roll >= 1 && roll <= 4 && G.cpRemaining >= 1) {
+  // that a bot's attempt at a marker with value ≥ 1 always succeeds.  The price is
+  // the engine's, not a constant: 33.4 Continental Power (AU) and 33.1 Continental
+  // Focus (GE before unification) make it 2 CP, and naming a 1 CP play there is a
+  // refused move the driver can only escape by passing.
+  const pacifyCost = pacificationCost(G, power).cost;
+  if (roll >= 1 && roll <= 4 && G.cpRemaining >= pacifyCost) {
     for (const [id, state] of Object.entries(G.spaces)) {
       if (!state.pacificationMarker && (state.pacification ?? 0) <= 0) continue;
       if (pacificationProblem(G, power, id) !== null) continue;
@@ -975,7 +998,7 @@ const priorityTwo = (
     // Step 1: place influence in Asia/Africa per the BDIT Submaps block
     // (12.5.1/12.5.3 print "once per impulse", enforced by `alreadyInfluenced`).
     if (!p.flags.alreadyInfluenced && subRegion !== null) {
-      const target = influenceTarget(G, power, subRegion);
+      const target = influenceTarget(G, power, subRegion, ctx);
       if (target !== null && G.cpRemaining >= 1) {
         return {move: "placeInfluence", args: [target]};
       }
@@ -986,16 +1009,27 @@ const priorityTwo = (
   }
 
   if (roll === 2) {
+    // B2's Balkans footnote: "OT will always diplomacy/ally Egypt if able."  It sits
+    // outside the die's region, so it comes before the generic alliance/diplomacy steps.
+    if (power === "OT" && G.spaces.egypt !== undefined) {
+      if (G.cpRemaining >= botAllianceCost(G, power) && minorAllianceTargets(G, "OT", ["egypt"]).length > 0) {
+        return {move: "minorAlliance", args: ["egypt"]};
+      }
+      if (G.cpRemaining >= 1 && !p.flags.alreadyInfluenced
+        && diplomacyPlacementProblem(G, "egypt", "OT") === null) {
+        return {move: "placeDiplomacy", args: ["egypt"]};
+      }
+    }
     // Gain an alliance with a minor power if able; B1's bot cost is 2 CP.
     if (G.cpRemaining >= botAllianceCost(G, power)) {
-      const minor = minorAllianceTarget(G, power, null);
+      const minor = minorAllianceTarget(G, power, null, ctx);
       if (minor !== null) {
         return {move: "minorAlliance", args: [minor]};
       }
     }
     // Diplomacy placement on the main map per the BDIT Main Map block (1 CP).
     if (G.cpRemaining >= 1 && !p.flags.alreadyInfluenced && mainRegion !== null) {
-      const dipTarget = diplomacyTarget(G, power, mainRegion);
+      const dipTarget = diplomacyTarget(G, power, mainRegion, ctx);
       if (dipTarget !== null) {
         return {move: "placeDiplomacy", args: [dipTarget]};
       }
@@ -1058,7 +1092,7 @@ const priorityTwo = (
 // Excess CP spending
 
 /** B1 excess CP: build armies first, then spend on BMPIT influence. */
-const excessCp = (G: ImperialElegyState, power: Power, ctx: Ctx): BotMove | null => {
+const excessCp = (G: ImperialElegyState, power: Power): BotMove | null => {
   if (G.cpRemaining <= 0) return null;
 
   // Build armies first.
@@ -1072,7 +1106,7 @@ const excessCp = (G: ImperialElegyState, power: Power, ctx: Ctx): BotMove | null
   // power. Exception: Neutral bots may split their CP".
   const target = G.powers[power]?.alliance === "neutral"
     ? neutralBmpitTarget(G, power)
-    : alliedBmpitTarget(G, power, ctx);
+    : alliedBmpitTarget(G, power);
   return {move: "placeMpit", args: [target.power, target.track]};
 };
 
@@ -1510,7 +1544,7 @@ const botDecisionInPhase = (G: ImperialElegyState, ctx: Ctx, power: Power, shoul
       if (p2 !== null) return p2;
 
       // Excess CP: build armies, then BMPIT.
-      const excess = excessCp(G, power, ctx);
+      const excess = excessCp(G, power);
       if (excess !== null) return excess;
     }
 
