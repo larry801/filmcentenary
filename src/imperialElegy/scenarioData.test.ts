@@ -39,7 +39,7 @@ import {openSetupDecisions, playCard, resolvePending} from "./moves";
 import {eventPlayability} from "./engine/playability";
 import {diplomacyPlacementProblem, japanInPlay} from "./engine/foreignAffairs";
 import {placeUnit} from "./engine/effects";
-import {cardsToDraw} from "./engine/rules";
+import {cardsToDraw, recomputeTracks} from "./engine/rules";
 import {ImperialElegyGameDef} from "./game";
 
 /** A deterministic boardgame.io context: every die rolls its maximum. */
@@ -497,6 +497,82 @@ test.each(["s1870", "s1880"])("%s records its printed IMP markers", (id) => {
   expect(isIndependentMinor(G, "Egypt") && id === "s1870").toBe(id === "s1870");
   for (const marker of SCENARIOS[id].independentMinorMarkers ?? []) {
     expect(impMarkerOf(G, marker.space)).toBe(marker.minor);
+  }
+});
+
+// The 1880 opening state: printed markers, one-time bonuses and absorbed minors
+
+/** The live prep `onBegin`, as boardgame.io runs it between turns. */
+const prepBeginHook = (ImperialElegyGameDef.phases as unknown as Record<string, {onBegin: (G: ImperialElegyState, ctx: Ctx) => void}>).prep.onBegin;
+
+test("the 1880 printed card markers are spent on the opening deal only", () => {
+  // 10.3: "All plus and minus card markers are discarded after … all the cards
+  // for the turn have been dealt out."  The display prints RU "+1 card marker",
+  // so the opening hand includes it and the marker must not survive into the
+  // turn-5 deal.
+  const G = setupScenario("s1880");
+  for (const power of POWERS) expect(G.powers[power].cardMarkers).toBe(0);
+  // RU's opening hand already holds the printed marker's extra card.
+  expect(G.powers.RU.hand.length).toBe(cardsToDraw(G, "RU") + (SCENARIOS.s1880.powers.RU.cardMarkers ?? 0));
+  G.turn = 5;
+  const before = G.powers.RU.hand.length;
+  prepBeginHook(G, ctxOf());
+  expect(G.powers.RU.hand.length - before).toBe(cardsToDraw(G, "RU"));
+});
+
+test("the 1880 setup records Germany's already-absorbed minors and its Imperial Germany bonus", () => {
+  // The printed design note has Germany unified already: Bavaria, Saxony and
+  // Hanover ceased to exist, and 33.1's one-time +1 manpower is in force.
+  const G = setupScenario("s1880");
+  expect(G.powers.GE.unified).toBe(true);
+  expect(G.eliminatedMinors).toEqual(expect.arrayContaining(["Bavaria", "Saxony", "Hanover"]));
+  expect(G.persistent.imperialGermany).toBe("granted");
+  // Printed Manpower 5 against the 10-key track's 4 keeps the display alive through a recompute.
+  expect(G.powers.GE.manpower).toBe(5);
+  recomputeTracks(G);
+  expect(G.powers.GE.manpower).toBe(5);
+});
+
+test("the 1880 alliance chits start on their printed boxes with 8.5's matching influence", () => {
+  // "place GE in the committed box Triple Alliance and FR in the committed box of
+  // the Triple Entente.  All other players (and Italy) are placed in the neutral
+  // box."  8.5 sets the matching marker to 1.
+  const G = setupScenario("s1880");
+  expect(G.powers.GE.alliance).toBe("taCommitted");
+  expect(G.powers.FR.alliance).toBe("teCommitted");
+  expect(G.powers.GE.mpit).toEqual({te: 0, ta: 1, neutral: 0});
+  expect(G.powers.FR.mpit).toEqual({te: 1, ta: 0, neutral: 0});
+  for (const power of ["UK", "AU", "RU", "OT"] as const) {
+    expect(G.powers[power].alliance).toBe("neutral");
+    expect(G.powers[power].mpit).toEqual({te: 0, ta: 0, neutral: 1});
+  }
+});
+
+test("the 1880 setup records Germany's already-absorbed minors and its Imperial Germany bonus", () => {
+  // The printed design note has Germany unified already: Bavaria, Saxony and
+  // Hanover ceased to exist, and 33.1's one-time +1 manpower is in force.
+  const G = setupScenario("s1880");
+  expect(G.powers.GE.unified).toBe(true);
+  expect(G.eliminatedMinors).toEqual(expect.arrayContaining(["Bavaria", "Saxony", "Hanover"]));
+  expect(G.persistent.imperialGermany).toBe("granted");
+  // Printed Manpower 5 against the 10-key track's 4 keeps the display alive through a recompute.
+  expect(G.powers.GE.manpower).toBe(5);
+  recomputeTracks(G);
+  expect(G.powers.GE.manpower).toBe(5);
+});
+
+test("the 1880 alliance chits start on their printed boxes with 8.5's matching influence", () => {
+  // "place GE in the committed box Triple Alliance and FR in the committed box of
+  // the Triple Entente.  All other players (and Italy) are placed in the neutral
+  // box."  8.5 sets the matching marker to 1.
+  const G = setupScenario("s1880");
+  expect(G.powers.GE.alliance).toBe("taCommitted");
+  expect(G.powers.FR.alliance).toBe("teCommitted");
+  expect(G.powers.GE.mpit).toEqual({te: 0, ta: 1, neutral: 0});
+  expect(G.powers.FR.mpit).toEqual({te: 1, ta: 0, neutral: 0});
+  for (const power of ["UK", "AU", "RU", "OT"] as const) {
+    expect(G.powers[power].alliance).toBe("neutral");
+    expect(G.powers[power].mpit).toEqual({te: 0, ta: 0, neutral: 1});
   }
 });
 
