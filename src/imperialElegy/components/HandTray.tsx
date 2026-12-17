@@ -478,8 +478,10 @@ export const HandTray = (props: HandTrayProps) => {
             {decisionPeekLabel ?? bi(locale, "A decision is waiting — answer it in the panel", "有决策待处理——请在面板中作答")}
           </span>
         )}
+        {/* A phone ellipsizes this to one line; the title keeps the whole
+            sentence reachable without opening anything. */}
         {handChoicesHint !== null && (
-          <span className="ie-hand-hint" data-testid="ie-hand-choices-hint">{handChoicesHint}</span>
+          <span className="ie-hand-hint" data-testid="ie-hand-choices-hint" title={handChoicesHint}>{handChoicesHint}</span>
         )}
       </header>
 

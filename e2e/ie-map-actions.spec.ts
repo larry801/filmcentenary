@@ -526,15 +526,16 @@ test.describe("the framing menu and full screen on a phone", () => {
         await expect(cardTitle(page)).toHaveText(/柏林|Berlin/);
     });
 
-    test("three controls fit the row and the menu opens as a sheet", async ({page}) => {
+    test("two controls fit the row and the menu opens as a sheet", async ({page}) => {
         await page.goto("/localIE");
         // The board mounts its map after its first measurement; wait for the bar.
         await expect(page.getByTestId("ie-map-views")).toBeVisible();
         const bar = await barControls(page);
         expect(bar).not.toBeNull();
         // Presentation in the View menu owns the 3D/Sheet swap, so the phone no
-        // longer repeats it beside the framing chips.
-        expect(bar!.controls).toEqual(["ie-map-menu", "ie-map-find", "ie-map-fullscreen"]);
+        // longer repeats it beside the framing chips; full screen also moved into
+        // the menu, leaving the bar two chips wide.
+        expect(bar!.controls).toEqual(["ie-map-menu", "ie-map-find"]);
         await expect(page.getByTestId("ie-switch-view")).toHaveCount(0);
         // The row must not run past the map at 390 px, which the old chip row got
         // from `display: none`; the 1-2 px scroll overshoot is hit-area insets.
@@ -557,11 +558,21 @@ test.describe("the framing menu and full screen on a phone", () => {
         // A fingertip row, not a 28 px desktop chip.
         const chip = await page.getByTestId("ie-map-section-africa").boundingBox();
         expect(chip!.height).toBeGreaterThanOrEqual(44);
+        // Full screen is a 44 px row here too, and the menu closes on it.
+        const full = page.getByTestId("ie-map-fullscreen-menu");
+        await expect(full).toBeVisible();
+        const fullBox = (await full.boundingBox())!;
+        expect(fullBox.height).toBeGreaterThanOrEqual(44);
+        await full.click();
+        await expect(panel).toBeHidden();
+        await page.getByTestId("ie-map-fullscreen-exit").click();
+        await expect(page.locator("body")).not.toHaveClass(/ie-map-fullscreen/);
     });
 
     test("full screen keeps the dock and the HUD above it", async ({page}) => {
         await page.goto("/localIE");
-        await page.getByTestId("ie-map-fullscreen").click();
+        await page.getByTestId("ie-map-menu").click();
+        await page.getByTestId("ie-map-fullscreen-menu").click();
         await expect(page.locator(".MuiAppBar-root")).toBeHidden();
         await expect(page.getByTestId("ie-track-strip")).toBeHidden();
         // The dock is the phone's only route to Orders / Hand / Mat / Log.

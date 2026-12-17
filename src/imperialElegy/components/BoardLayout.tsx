@@ -584,7 +584,17 @@ const TurnGuide = ({core, step, targetOpen, navigate}: {
     automatic: ["chart", say("Resolving", "自动结算")],
     finished: ["check", say("Complete", "已结束")],
   } as const)[status];
-  const shortcut = targetOpen ? undefined : step.shortcut;
+  /**
+   * A phone already has the destination on its dock tab bar (Orders / Hand /
+   * War), so the guide's shortcut would be a second, narrower button for the
+   * same page — and the width it takes is the width the sentence needs at
+   * 320 px. `deals`, `report`, `decision`, `goal` and a seat switch have no
+   * tab and keep their shortcut.
+   */
+  const dockHasTab = (to: Destination): boolean => to === "orders" || to === "hand" || to === "war";
+  const shortcut = targetOpen || (isPhone && step.shortcut !== undefined && dockHasTab(step.shortcut.to))
+    ? undefined
+    : step.shortcut;
   const actions = phaseActions.filter(action => !(targetOpen && action.key === "chooseHomeCard"));
   const primary = step.primary ?? (targetOpen ? actions.find(action =>
     action.key === "finishNegotiation" || action.key === "endGwPlanning") : undefined);

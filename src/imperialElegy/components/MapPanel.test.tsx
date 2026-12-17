@@ -294,6 +294,19 @@ test("the full-screen chip exists only when the board offers the mode", () => {
   expect(html).toContain("全屏");
 });
 
+test("a phone moves full screen into the view menu instead of the framing bar", () => {
+  const phone = renderToStaticMarkup(
+    <MapPanel {...props({phone: true})} fullscreen onToggleFullscreen={() => undefined} />,
+  );
+  // Two chips stay in the bar (view, find); full screen is a menu row.
+  expect(phone).not.toContain('data-testid="ie-map-fullscreen"');
+  expect(phone).toContain('data-testid="ie-map-fullscreen-menu"');
+  expect(phone).toMatch(/data-testid="ie-map-fullscreen-menu"[^>]*aria-pressed="true"/);
+  // No full-screen offer on the board means no row either.
+  const offered = renderToStaticMarkup(<MapPanel {...props({phone: true})} />);
+  expect(offered).not.toContain('data-testid="ie-map-fullscreen-menu"');
+});
+
 test("the theatre list does not repeat the whole-map chip as an option", () => {
   const html = renderToStaticMarkup(<MapPanel {...props()} viewer="GE" />);
   const select = html.slice(html.indexOf('data-testid="ie-map-theatre"'));
