@@ -148,7 +148,7 @@ describe("Imperial Elegy tokens", () => {
         const selector = `${stack.join(" ")} ${line}`;
         expect({file, selector}).toEqual({
           file,
-          // Round shapes: printed pips, counters, key glyphs, the camera stick (VISUAL_SYSTEM §6).
+          // Round shapes: printed pips, counters, key glyphs, the camera stick (UI.md §2).
           selector: expect.stringMatching(/pip|counter|unit-token|key::before|glyph|roundel|stick/),
         });
       }

@@ -1,0 +1,177 @@
+# Imperial Elegy — 界面：视觉、版面与验收
+
+规则见 [`RULES.md`](RULES.md)，卡牌见 [`CARDS.md`](CARDS.md)。本文规定视觉令牌、桌面与手机版面、地图与 3D 牌桌、谈判桌，并给出手工验收清单；移动控件或测试 id 的视觉改动视为该改动的失败。
+
+## 1. 范围
+
+覆盖 `/localIE` 本地热座（含机器人）、`/localIE/solo` 单人、在线 2–6 人、观战、`/board/imperialElegy` 印刷版图与手机 390×844 / 320×568 布局，中英双语。规则引擎行为不在本清单内（见 [`RULES.md`](RULES.md)）。`data-testid` 指对应元素，可在控制台用 `document.querySelector('[data-testid="…"]')` 定位。
+
+## 2. 色彩、字体与令牌
+
+- 棋面配色：深绿毡面 `--ie-felt`（`#142F29`）、象牙纸 `#F3EBD8`、墨色 `#29271F`、黄铜装饰 `--ie-gilt`（`#B99A5C`）、朱红决策印 `--ie-overprint`（`#99392E`）。`--ie-brass` 是旧命名，现为纸面上的深绿色主操作色。
+- 标题用衬线/宋体（`--ie-font-display`）；控件用系统无衬线字体与等宽数字。CJK 行高由 `[data-locale="zh_CN"]` 覆盖，不复制选择器。
+- 所有色值只存在于 `src/imperialElegy/design/tokens.json`；其他文件不得手写十六进制色值。圆角只用于印刷点数、计数片、按键字形与相机摇杆。Three.js（3D 牌桌）读取同一组自定义属性，`table3d/palette.ts` 不含字面量。
+
+```sh
+yarn ie:tokens        # 由 tokens.json 生成样式（00-tokens.generated.css）
+yarn ie:tokens:check  # 检查生成文件未漂移
+yarn ie:contrast      # 校验全部文本/边框/布面环对比度
+yarn ie:table:check   # 3D 派生纹理校验和
+```
+
+## 3. 对比度契约
+
+- 正文文本在其实际底色上达到 4.5:1，大字号与图形边界达到 3:1；布面环形选中/目标色在毛毡上达到 3:1。`scripts/check-ie-contrast.mjs` 从 `tokens.json` 计算，不手写数值。
+- 印刷图上的国名等装饰文字同样按令牌取色，不得用字面量十六进制加透明度（旧实现因此降到 1.65:1，门禁看不到，见 `mapContinentLabels.test.ts`）。
+- 门禁读取 `tokens.json`，因此新增颜色必须先入令牌再使用。
+
+## 4. 版面
+
+- `70-archive.css` 定义共享棋盘与桌面档案栏；`90-phone.css` 在 768 px 以下接管手机布局。样式按有序层拆分，`imperial-elegy.css` 是唯一导入点。
+- 桌面：72 px 左侧导航（`DesktopNav.tsx`）打开右侧栏（`TurnPanel.tsx`），地图占中间；侧栏宽度 `clamp(320px, 27vw, 420px)`，可折叠收起。顶部时间线 56 px、席位行 48 px；状态行（`TrackStrip.tsx`）44 px 是唯一常驻框架。
+- 手机：单列布局，44 px 状态行 + 地图 + 唯一底部 dock `ie-mobile-dock`（`data-open`/`data-expanded`/`data-tab`/`data-decision`；关闭 44 px、有待决 56 px、半屏 40 dvh、全屏 `calc(100dvh - 140px)`，短屏 ≤699 px 高为 44 dvh / `100dvh - 120px`）。dock 页签 `orders|hand|panel|log`（战时加 `war`），各页保持挂载。
+- 手机弹窗（`Modal` 的 `ie-choice-modal`、`ie-decision-modal`、`ie-battle-result-modal`、意大利表与结果弹窗）是贴底全宽抽屉：顶栏、底栏按钮至少 44 px，必选提示文案视觉隐藏但保留无障碍文本，正文是唯一滚动区。参考抽屉关闭按钮与 6 个页签（3 列 × 2 行）同为 44 px；图表灯箱顶栏折成两行，印刷原图可 1× / 2× / 3× 缩放并在灯箱内原生滚动平移。
+- 页面切换由共享 `mobileTab` 状态驱动；地图保持挂载，各页保留自己的滚动容器。隐藏的热座客户端继续驱动机器人，但不渲染私有页面。最小字号、圆角、阴影、动效与焦点样式以 `tokens.json` 及其检查脚本为准；`prefers-reduced-motion` 下禁用过渡、悬停上浮与欠决脉冲。
+- 打开棋盘时 `body` 带 `ie-chrome-merged`，`.MuiAppBar-root` 不可见，`.ie-local` 为 `100dvh`；站内导航在 ☰ 菜单（`ie-site-menu`、`ie-site-home`、`ie-site-locale`）。
+
+## 5. 图标、控件与提示
+
+- 图标为单一家族内联 SVG（16 × 16、1.5 px 描边、`currentColor`），无其他可访问名称时需 `aria-label`（`components/Icon.tsx`）。
+- 主操作至少 44×44 px，长标签换行。二次确认由 `ConfirmButton.tsx` 两次点击（出 CP、事件、停牌/结束、结束外交、继续、宣战）；投降独立确认；其他操作读取 `confirmActions`（默认开启，失焦、Esc 或 5 秒解除）。
+- 所有拒绝经 `doAction` 包装提示 `ie-toast`（`role="status"`、`aria-live`）；本地等 400 ms、远程等 4 s 看 `_stateID` 是否推进，避免静默失败。
+- `?` 打开规则参考（`referenceShortcut.ts`）：桌面就地展开、手机打开对话框；参考抽屉（`ReferenceDrawer.tsx`）只含 CRT/费用/流程表、分数、图表与日志，不再含玩家面板；`ie-chart-<id>` 打开全屏灯箱（`ie-chart-image`、`ie-chart-close`），焦点初始在关闭按钮并困在框内。
+- 桌面导航是纵向 `tablist`，支持方向键与 Home/End；席位条整体只占一个 tab 停靠点（roving tablist）。地图画布只在存在合法目标时是 tab 停靠点，合法目标以屏外按钮（`ie-space-*`）暴露给读屏器，避免上百个 Tab 停留点。
+
+## 6. 棋盘界面
+
+### 6.1 面板与页签
+
+- **Orders**：`actions`（`ie-orders-tab-actions`，合法行动按费用排序、每项渲染一次；不可用行动折叠在 `ie-unavailable` 并保留印刷原因，折叠状态记忆在 `ie_show_unavailable`）、`space`（只读控制/标记/要塞/平定/连接/补给与单位片 `ie-space-unit-<id>`）、`influence`（`ie-mpit` 6×3 矩阵与 33.x 国家行动，开战后消失）、`deals`（谈判桌，仅外交阶段）、`naval`（`ie-amphibious`、`ie-naval-transport`、`ie-naval-intercept`）。待决、战斗或结果替换 Orders 正文。
+- **Hand**：仅当前席位可见的手牌与操作；本土牌固定在手中最前（`pinHomeCards`）。**War** 常驻（`ie-turn-tab-war`）：战前显示宣战表单，战时显示 `ie-war`，大战时显示战壕板。**Log**：公开历史，最新在前。
+- 空间行动统一由 `spaceActions`（`actionAvailability.ts`）计算；不可逆与确认行为见上节。行动阶段唯一出口是 `pass`（12.0）：未用行动轮时显示「停牌」，已出牌或存入 CP 后显示「结束行动轮」。
+- 必选卡牌选择是对话框（`CardChoiceModal.tsx`）：本土牌从 `ie-open-home-card` 打开，每个在场席位按 `ie-finish-negotiation` 后才开放；国家目标选择自动弹出。本席位欠下的决定以 `DecisionModal.tsx` 覆盖棋盘；其他席位的决定、战斗与终局比分留在 Orders 正文，并在席位条、面板标题、dock 摘要与 `ie-seat-alert` 中具名。
+
+### 6.2 地图
+
+- 地图由矢量绘制：地形（海岸线、区域底色、海域）描摹到 `src/imperialElegy/data/map-background.json`（与 `constant/spaces.ts` 共用 7706×5462 坐标系），空间标记、连线、名称、单位数与控制色随棋面实时更新。大战棋盘（`maps/greatWar.jpg`）仍是静态参考图，仅其页签打开时加载。
+- 两张图集：**亚洲**（亚洲棋盘与太平洋框）与**非洲**（非洲插图），切换在地图的 `视图 / View` 菜单（`ie-map-menu`）；**整幅地图** 恢复完整印刷图，欧洲与美洲只在此查看。空间查找自动切到目标所在图集。
+- 地形由脚本描摹，替换扫描图后运行 `python3 scripts/generate-ie-map.py --preview /tmp/board.png`（需要 numpy 与 pillow）；`map-background.test.ts` 校验提交的 JSON 与扫描图 SHA-256 一致、每条子路径闭合、每个空间落在印刷纸面内。
+- 连接线全部来自 `CONNECTIONS`，样式在 `components/connectionStyle.ts`：深色实线为陆地边界、深色虚线为困难边界、粗虚线为严酷边界、点划线为西伯利亚大铁路、红色水上实线为海路。海路静止时由港口锚标表达，选中空间时显示航线。
+- 交互规则在 `components/map-geometry.ts`：点击半径按屏幕像素（鼠标 14 px、触摸 22 px）并钳制；最近标记获胜，合法目标有优先权重；滚轮与双指围绕指针缩放，双指缩放抬起一指后不弹回；地名按重要性贪心布置且不重叠。
+- 悬停空间打开同一张卡（`components/StackPopover.tsx`）：名称/类型/关键区、控制与外交/同盟、要塞/绥靖/叛乱、壕沟、燃点、港口、相邻空间、本席位补给线（观战者省略）、兵力分组（`spaceFacts` 与 `stackSummary` 共用减员规则）。触屏用 `ie-map-space-info` 为选中空间打开同一张卡。
+- 空间操作弹出层（`components/SpaceActionPopover.tsx`）：右键（未拖动）、长按 500 ms（移动超过 6 px 或第二指取消）或空间卡的 `ie-open-actions`；与 Orders 共用 `spaceActionRowsForSpace` 的标签、费用与拒绝原因。Esc（捕获阶段）或外部点击关闭；观战者、机器人席位与待决棋面只给只读卡。
+- 空间选择器（`components/SpacePicker.tsx`）支持中英两种搜索、按地区过滤、只显示当前决策可用空间；过滤逻辑在 `spaceFilter.ts`。
+- 印刷版图 `/board/imperialElegy`（`PrintedBoardPage.tsx` / `PrintedBoard.tsx`）是单一静态矢量版图：保留扫描图 6693×4382 纸面框，运行时零请求，页面 **Download SVG** 按原生尺寸导出为 `public/imperial-elegy/maps/imperial-elegy-board.svg`；支持 100–400% 查看缩放。`printedBoard.test.tsx` 检查全部陆地空间、海军框底板、十一张印刷图表、四种边界线型与无位图/网络引用。
+- 实时地图沿用印刷视觉语言：受控计数片带米色纸边与印刷国旗（少数民族国旗优先），首都八角星、海军基地三角形、领土圆形，地名印在米色名牌上；共享件在 `components/printedStyle.tsx`，`printedMap.test.tsx` 固定这些层。
+
+### 6.3 3D 牌桌
+
+- 桌面端默认打开 3D 牌桌；手机与不支持 WebGL 的浏览器默认平面图；已保存的偏好优先（`ie_map_view`、`ie_table_art`）。它与平面图共享同一 `G`、选择、合法目标与 `onSelect`，不是第二套实现。材质 `felt`（深绿布面、木框、暖光、柔影）与 `paper`（纸面、中性光、无边框）；计数片可立牌或平放（`ie_table_tokens`），只改呈现不改数据。
+- 控制：左键拖动平移；右键拖动或单指拖动环绕（俯仰下限 29°）；滚轮/双指缩放；右键点击或长按开局部动作菜单；点击计数片选中整组，拖动超过 6 px 后在合法目的地释放；双击/Space 聚焦空间或恢复俯视；Alt 放大堆叠预览；`WASD` 与角落摇杆按屏幕方向移动注视点；方向键/Home/End 循环合法目标，Enter 选择；`+ / − / ⟲ / ◎ / ⌃` 缩放与复位。行走按住即持续移动（`table3d/walk.ts`），拖动不设限。
+- 几何：棋盘单位与 SVG 一致（7706×5462），世界单位为棋盘单位 / 1000 且 `y` 向上；`camera.ts` 以纯算术持有相机与投影，指针反投影后与桌面求交，再经 `nearestCandidate`。`camera.test.ts` 固定往返精度与地平线以上无桌面点。
+- 绘制：纸面扫描 `maps/world-table.jpg` 1:1 铺在桌面上，纸边是两个平行平面并用高度与 `polygonOffsetUnits` 分开，避免闪烁；六张面板三上三下、影响力图表在右侧，实时标记覆盖印刷框（`panelLayout.ts` 的梯子，原点由 `panelLayout.test.ts`）；地图自身轨道指示物在 `y = 0.009` 的平面印刷计数片上，同格多枚按 1/2/3 枚布局（`mapTokens.ts`）。立牌用模块计数片绘制到 canvas 纹理（`unitArt.ts`、`counterFace.ts`），解码前显示占位立牌。
+- 点击影响力图表列打开 TE/TA/中立卡并接同一 `placeMpit`、`canSpend(1)` 与确认偏好（`influenceChart.ts`，命中检测不用 `Raycaster`）。
+- 性能与降级：预算为热缓存首帧 < 1.5 s、约 16 个 draw call（e2e 上限 80）；纸面先解码 1024 px 预览再换 4096 px 全图，`maxTextureSize` 不足时只请求小图；降级顺序为关阴影 → 像素比降 1 → 小纹理，均不改变棋盘信息。无 WebGL 或上下文丢失时宿主渲染平面图并提示（`ie-table-3d-fallback`）；扫描加载失败保留占位并报 `data-sheet-texture="failed"`。three.js 仅由 `TableMap` 引入并经 `React.lazy` 加载，平面图、SSR 与单元测试不加载它。
+- 验证：`components/table3d/*.test.ts`（相机、行走、取景、拾取、计数片覆盖、面板梯子、图表与轨道标记）、`MapPanel.test.tsx`（开关、懒加载边界、回退）。浏览器与 WebGL 覆盖在 CI 的 `ie-mobile-browser` job（`playwright.table3d.config.ts`，`--grep 'the diplomatic archive'`）。
+
+### 6.4 谈判桌（11.0 / 11.1）
+
+- **11.0**：可向其他玩家出示行动牌；除 11.1 外协议不具约束力。**11.1 转交行动牌**是唯一有约束力、必须兑现的条款：须双方正式同意，外交阶段结束时执行，不能指定具体牌（随机抽取），本土牌永不参与，抽牌结果对全桌公开。**许诺**是纯文本，引擎永不执行、不进公开日志、阶段结束清空。
+- 代码：`engine/negotiation.ts`（`dealProblem`、`settleDeals`、`expireOffers`、`shownCardsFor`）、`moves.ts` 的 `showCard`/`hideCard`/`proposeDeal`/`respondDeal`/`counterDeal`/`withdrawDeal`（均 `redact: true`）、`components/DiplomacyPanel.tsx`（Orders 第五页 `deals`，收到提议时 `urgent`）、`components/logText.ts` 双语文案。
+- 数据：`G.negotiation` 是可选字段（`engine/migrations.ts#ensureStateDefaults` 补齐），`give`/`take` 只是数字，随机抽取只发生在 `settleDeals`。状态机：提议 → 确认 / 拒绝 / 还价（反向新提议，旧提议 `countered`）/ 撤回；阶段结束按 `status === "accepted"` 依印序座位与 `seq` 结算，牌池来自 `dealableCards`（排除本土牌），手牌不足记 `shortfall`，`settledTurn` 保证幂等。
+- 隐私：未确认提议只给双方，第三方读到空数组；`history` 公开，`shown` 中公开展示公开、指定对象只有双方可见；`redactLog` 把 `cardShownPublic`、`dealCardDrawn` 视为公开牌面。
+- 界面：明牌列表 → 提议表单（「给出 / 获取」开关一次一个方向，默认单向；最多 3 条许诺并标注“引擎不强制执行”；非法条件禁用并说明原因）→ 收件箱（确认/拒绝/还价/撤回）→ 本回合结算记录。手牌行在外交阶段有「向他人展示」按钮（全桌或指定强国私下），已展示的牌在托盘下方按收件人列出并可收回。
+- 先结束谈判，再选本土牌：外交阶段开始时不开放本土牌选择；每个席位经 `ie-deals-negotiation-step` / `ie-finish-negotiation` 结束谈判，全桌结束后才出现 `ie-open-home-card`。单人对局中唯一真人席位在阶段开始时由 `closeLoneHumanNegotiation` 自动结束谈判并记 `negotiationFinished`（`args.auto`），不再显示按钮。
+- 机器人收到提议直接 `respondDeal(id, false)` 后 `finishNegotiation`，不还价；未确认提议在阶段结束时失效。
+- 验证：`negotiation.test.ts`、`negotiationSettlement.test.ts`、`negotiationPrivacy.test.ts`、`negotiationStage.test.ts`、`components/diplomacyPanel.test.tsx`。
+
+## 7. 手工验收清单
+
+标注 **（待确认）** 的条目需手动核对。
+
+### 7.1 开局与档案页
+
+- [ ] `yarn install && yarn start` 打印 5173 端口；Chrome 1440×900 打开 `/localIE`，标题为 `帝国挽歌 — 本地热座` / `Imperial Elegy — local hotseat`，棋盘立即运行。
+- [ ] 只有一条顶栏（见 §4）；席位条 `ie-seat-strip` 按 GE·UK·FR·AU·RU·OT 显示 `ie-seat-status-*`，按 `2`/`]` 切到英国且不重开对局。
+- [ ] 其他席位有待决时标签显示 `决策中`/“Deciding”，`ie-seat-alert` 具名并给出 `前往`（在线房间不显示）。
+- [ ] **新游戏**（`ie-seat-setup`）先弹 `ie-new-game-dialog`；取消不改动对局，`ie-back-to-match` 可返回，只有 `ie-start-match` 开新局。
+- [ ] `/localIE/solo` 每列强一个单选项（`ie-solo-power-*`），其余五席为机器人；在线大厅可选 2–6 名真人，`ie-lobby-seats` 标明尾部 🤖。
+- [ ] 1440×900、1280×720 下中英文均无整页滚动条；当前步骤高亮且可打开规则；战时以战争预算替代普通 CP。
+- [ ] 依次走 Ready、Deals、本土牌、Hand、Orders、结束行动轮、War、Continue，CP 与地图一致；导航打开对应页后消失，返回时保留滚动位置。
+- [ ] 桌面「玩家面板」（`ie-nav-panel`）与档案栏互斥：打开后 `data-player-panel="true"`、档案栏隐藏；「我的面板」「各国总览」两页各自保留滚动位置，只有一个 `ie-mat-display` 入口，`ie-mat-details` 可折叠。全屏且侧栏关闭时，浮动条 `ie-map-hud-panel` 可开合面板；观战者只有公开总览与 `ie-player-spectator` 提示。
+- [ ] Esc 先关浮层再退出全景；`F` 进入全景。
+
+### 7.2 地图与目标选择
+
+- [ ] 点击 `ie-space-berlin` 打开 `ie-space-card`；首次选择自动打开 Orders 并关闭 Hand，之后保持上次状态。
+- [ ] 右键任意空间打开 `ie-space-actions-popover`，合法行 `ie-space-action-<id>` 就地执行并扣 1 CP；Esc 或 `ie-space-actions-close` 关闭且不清除选择。
+- [ ] 选陆军（`ie-unit-<unitId>`）后 `ie-action-selected` 回显、`aria-pressed="true"`，地图为合法目的地加 `ie-target-ring`；环数量等于 `ie-mode-pill`，点合法友方空间移动后 `ie-command-cp` 减 1。
+- [ ] 视图菜单打开 `ie-direct-move` 后可直接点计数片选择与攻击；拖地图不误选；3D 下点击立牌选中同类单位。
+- [ ] 被拒的陆战/海战在 `ie-unavailable` 中给出真实原因；点击已失效战斗行弹 `ie-toast` 而不武装；同空间战斗有独立行 `ie-action-landBattle@here`。
+- [ ] 两栖/海运/拦截面板的“地图选择”启动同一目标模式；Esc 退出并恢复原选择，第二次清除选择。
+- [ ] 手机双指缩放保持（`data-k` 不跳回），改变视口高度或打开 dock 不重置缩放。
+- [ ] 取景 Europe & America、Asia、Africa、World 与搜索 Berlin 定位一致；3D 检查阴影计数片、选中环、缩放、地名层、WASD、旋转与复位、切回平面图、重载后恢复偏好。
+
+### 7.3 行动与确认
+
+- [ ] 禁用行动仍可见、有原因与费用（按钮显示 `· n CP`，原因以文字显示）；合法行在 `ie-action-available`（`ie-action-now-<id>`），无合法行动时显示 `ie-action-none`。
+- [ ] 大战行保留 `ie-gw-march`、`ie-gw-rail`、`ie-gw-deploy-action`、`ie-gw-elite-corps`、`ie-gw-naval`、`ie-gw-refit`、`ie-refit-fleet`、`ie-deploy-reserves`；联合海军行用 `uid ?? id`。
+- [ ] 战局页 `ie-war-stage` 显示阶段、责任方与预算；`ie-war-finish-defense`、`ie-war-start-maneuver`、`ie-war-pass`、`ie-war-resolve` 各只出现一次，快速连点只提交一次。
+- [ ] 责任席位与待办在 `ie-next-bar`、席位条 `data-responsible="true"`/`ie-seat-todo-<POWER>`、`ie-war-stage[data-responsible]` 三处一致；机器人席位文案带 `（机器人）`。
+- [ ] 固定目的卡（俾斯麦、公民拿起武器、俄土战争、圣战）宣战后提示「该牌已固定战争目的」，下一阶段直接进入防守准备或机动。
+- [ ] 宣战表单自足：`ie-war-declare-defender`、`ie-war-second-power`、`ie-war-nonplayer-aid`、`ie-war-declare-summary`、`ie-declare-war` 两次点击；本土牌宣战在同一面板完成并锁定字段。
+- [ ] 出 CP、出事件两次点击；强制事件保留印刷类型标签（A105 例外）；`ie-pass` 依偏好一或两次点击；`ie-display-menu` 的 `ie-confirm-actions` 可即时关闭二次确认。
+- [ ] 本土牌与目标选择、11.0 展示（`ie-show-card-<id>`、`ie-show-target-table`/`ie-show-target-<POWER>`）、11.1 协议表单（`ie-deals-direction-give|take`、`ie-deals-count`）均按 §6.4。
+- [ ] 本席位待决弹出 `ie-decision-modal`（`role="dialog"`、`aria-modal="true"`、`ie-decision-modal-backdrop`），战斗结束弹出 `ie-battle-result-modal`，意大利表弹出 `ie-italy-table-modal`。
+- [ ] 地图图例 `ie-map-key` 为每种目标样式（`move`/`attack`/`rail`/`choice`/`pending`）给出不同颜色与 `data-*`。
+- [ ] 触发引擎拒绝（不可负担的宣战、窗口不允许的牌）显示 `ie-toast`。
+
+### 7.4 大战
+
+- [ ] 引导提供 `ie-gw-start-dock`（规划）与 `ie-gw-pass-dock`（行动轮）；27.7 允许时才提供 `ie-gw-end-dock`；精疲力竭与卡牌奖励提示齐全。
+- [ ] 被拒大战行说明原因（如已驻三支陆军的家乡关键区、计数片耗尽的 Draft 行）。
+- [ ] 轨道条显示 `ie-track-turn` 的 `GW <turn>`，有限战争显示 `ie-track-war`。
+- [ ] 战壕板 `ie-trench-board` 每场一行 `ie-trench-<spaceId>`，点击只选中空间不发动战斗。
+- [ ] 中文棋盘默认文本视图（`data-mode="text"`、`ie-chart-text`），`ie-chart-mode-print` 切印刷原图；**（待确认）** 大战侧板没有对应图表，最近的是 `ie-chart-influence-track`，确认能满足规则查阅。
+- [ ] 大战状态以 `ie-gw`、`ie-gw-italy-track`、`ie-gw-majors`/`ie-gw-major-<power>`、`ie-gw-combat-cards-in-front`/`ie-gw-in-front-<cardId>`（含 `data-faceup`）呈现。
+
+### 7.5 机器人与观战
+
+- [ ] `/localIE/solo/play` 只挂载所选棋盘：无 `ie-seat-strip`、无其他席位标签、无 `ie-seat-setup`、无规则 34 交出控件；`ie-solo-summary` 显示所选列强与五个机器人席位；`ie-solo-new-game` 先弹确认。
+- [ ] 对局中交出真人席位（`ie-hand-over-seat`）：`ie-bot-banner` 出现、席位条显示 `机器人`、机器人席位只读；有待决或战斗时不显示交出控件。
+- [ ] 留在棋盘不动，日志随机器人行动增长；控制台不应出现 `invalid move`/`INVALID_MOVE`（允许 `[IE b…]` 兜底记录）。**（待确认）** 观察一整回合并截图。
+- [ ] 观战（`/join/imperialElegy/<matchID>/spectate`）：无 Orders 控件、无 `ie-mat`、无手牌；席位条显示 `观战者`，原手牌位置显示 `ie-private-info`；CP 显示公开钱包；参考抽屉与日志可用，他席待决在 `ie-ref-pending` 具名且无法解决。
+
+### 7.6 手机 390×844 与 320×568
+
+- [ ] 清除保存的偏好后默认平面图；切 3D、旋转、双指缩放、长按空间；重载后恢复偏好，WebGL 不可用时回退。
+- [ ] 中英文下底部五个入口（指令/手牌/面板/记录/战局）无需横向滚动；44 px 触控目标、安全区、peek/半屏/全屏高度正常，各页都能滚到最后一个操作。
+- [ ] Panel 页分页按钮（`ie-player-tab-mat`/`ie-player-tab-powers`）≥44 px，正文是唯一滚动容器，两页各自记忆位置，320 px 无横向溢出。
+- [ ] 在地图上选空间后 dock 保持关闭；空间卡 `行动` 打开该空间浮层。
+- [ ] 打开手牌行后操作位于卡面之上；手牌头一行排下标题、44×44 规则链、张数与 CP 链。
+- [ ] `ie-next-bar` 在 390×844 下低于 60 px、320×568 下低于 80 px；标题与摘要两行，摘要最多两行；手机上不重复 dock 已有入口（`orders`/`hand`/`war` 不出 `ie-next-shortcut`）。
+- [ ] 顶栏始终显示 5 个紧张格与数值，达到 3 时变红；两个宽度都不横向滚动。
+- [ ] ☰ 菜单席位条完整显示六席（每席 44 px，两列三行）并显示国家名。
+- [ ] 全屏地图退出按钮 `ie-map-fullscreen-exit` 至少 44×44 px；手机框架条只有 `视图` 与查找，全屏与地名图层改在 `ie-map-fullscreen-menu`/`ie-map-layers-menu`。
+- [ ] 图表灯箱手机顶栏两行，关闭/模式/缩放 ≥44 px；文字模式无缩放控件；印刷原图可 1×/2×/3× 缩放并拖动平移。
+
+### 7.7 仅键盘
+
+- [ ] 选陆军产生合法目标后 `Tab` 聚焦地图 `<svg data-testid="ie-map">`；方向键按顺序移动高亮，Home/End 到首尾，Enter/Space 提交，Esc 取消并恢复原选择。
+- [ ] 仅一个合法目标时页面上的 Enter 也可确认；文本框/下拉框内按 Esc 不取消目标模式。
+- [ ] 卡牌检查器 `ie-card-inspector` 打开时焦点落在 `ie-card-inspector-close` 并困在内部，Esc/遮罩关闭并还焦点；只显示当前语言卡面。
+- [ ] 会询问空间或势力的事件牌，检查器在操作按钮下方打印 `ie-card-situation`（“这张牌将涉及”）；待决面板与决策对话框打印同款 `ie-pending-situation`，只对决策者显示。
+- [ ] 桌面导航 `ie-desktop-nav` 单停靠点，方向键/Home/End 切页，Enter 切换；欠决时高亮 `ie-turn-tab-action`。
+
+### 7.8 双语与减少动态效果
+
+- [ ] 从中文走遍棋盘，记录仍为英文的字符串（轨道条、回合面板、地图空间卡、面板、手牌、参考抽屉），切换英文后逐项翻转且无残留；渲染文本不得出现 `{{`、`}}`、`undefined`、`[object Object]` 或裸键名。
+- [ ] 中文界面允许保留英文的仅限 `CP`、`VP`、列强代码、规则编号与十一张印刷英文图表原图。
+- [ ] 挂载棋盘时 `document.documentElement.lang`（`zh-CN`/`en`）与 `document.title`（`帝国挽歌`/`Imperial Elegy`）随语言切换，卸载后恢复站点壳。
+- [ ] 开启“减少动态效果”：手牌悬停/聚焦不再上浮或放大，欠决席位标签不再脉冲，轨道条、回合面板、面板与手牌托盘过渡为 `none`；关闭后恢复。**（待确认）** 检查器滑入动画（`ie-inspector-in`）与地图悬停环是否也应受约束。
+
+## 8. 已知边界
+
+- 参考抽屉不含玩家面板与六国总览，MPIT 矩阵在 Influence 页；大战侧板缺少对应印刷图表，最近的是影响力图表。
+- 手机弹窗的必选提示文案视觉隐藏但保留无障碍文本；`ie-choice-required` 的读屏文本是必选性的唯一来源。
+- 3D 牌桌的浏览器覆盖按 `--grep 'the diplomatic archive'` 只跑档案场景；其余交互由 Jest 与上面的手工清单覆盖。

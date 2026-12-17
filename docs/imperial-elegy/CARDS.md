@@ -1,14 +1,14 @@
-# Imperial Elegy — 卡牌事件
+# Imperial Elegy — 卡牌事件与数据修正
 
-122 张印刷卡牌的逐卡记录（100 行动牌 + 12 本土牌 + 10 大战牌）：引擎执行什么、印刷文本是否转成玩家选择、哪些行为有已知边界。数据来源为 `constant/cards.data.ts`、`engine/effects.ts`、`engine/playability.ts`、`engine/combatCards.ts`；与 [`RULES_COVERAGE.md`](RULES_COVERAGE.md)（按规则）和 [`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md)（按模块）互补。
+122 张印刷卡牌的逐卡记录（100 行动牌 + 12 本土牌 + 10 大战牌），以及 VASSAL 模块勘误与据此修正的卡牌数据。数据来源为 `constant/cards.data.ts`、`engine/effects.ts`、`engine/playability.ts`、`engine/combatCards.ts`；按规则的覆盖见 [`RULES.md`](RULES.md)。
 
 ## 1. 概览
 
-- 122 张牌全部有实现，每张都能打出并答完所有 pending；`fuzz.test.ts` 只是“逐张打出不崩溃”的安全网。
+- 122 张牌全部有实现，每张都能打出并答完所有 pending；`fuzz.test.ts` 是“逐张打出不崩溃”的安全网。
 - 95 处 `special`，涉及 89 个处理器；声明式效果 15 种（`special` 95、`flag` 19、`wtt` 7、`stability` 7、`industry` 3、`drawReplacement` 3、`allianceResolution` 2，其余 `mpitChoice`/`targetSpace`/`fort`/`removeCard`/`removeThisCard`/`cityOfLight`/`reserve`/`jihad` 各 1）。
 - `doSpecial` 有 92 个 case，其中 3 个未引用（`deathOfFranzJoseph`、`nationalism`、`southGermanConfederationHome`）；其余 31 个 `choice` 打开 pending，58 个 `auto` 自行结算，另有 3 个 `mixed`（A015、A111 等）。
 - 3 月 2026 勘误：A023/A024 的修正为“总计 +1，不是每支陆军 +1”，只给打出该响应牌的玩家一方；A096 仅在明治维新之后且日本未被其他玩家控制时可打出（`japan-controlled`）。
-- 23 与 28 号牌的依赖项是 `warLandDrm` 字段（响应牌记录玩家，战斗开始时给该方一次 +1）；A053 的第二次 WTT 由 `powderKeg` 分支处理；A100 的后续文本挂在 `balkanWars`/`balkanWarsAward` 的危机续跑上。
+- 23 与 28 号牌的依赖项是响应牌的玩家记录字段（战斗开始时给该方一次 +1）；A053 的第二次 WTT 由事件分支处理；A100 的后续文本挂在 `balkanWarsAward` 的危机续跑上。
 
 ## 2. 处理器架构
 
@@ -24,79 +24,65 @@
 - **不重复结算稳定性**：A047、H-GE-1、H-UK-3、H-FR-5 只在声明式 `stability` 效果中 +1（A047 带 `target: "AU"`）。
 - **A083 Quagmire**：对任意有绥靖标记的空间 `applyPacification(-2)`（下限 0），控制者（否则影响者）`cardMarkers -= 1`；不扣稳定度，不限非洲或敌方空间。
 - **A013/A014 Colonial Conflict**：排除本土时使用 `isHomeSpace`（含剧本 `homeOverride`）；**A040 British Trade** 返回另一张本土牌且不重复打出；**A052 Eastern Orthodoxy** 走五小国上限并刷新轨道。
-- **A080 Machine Guns / A091 Hydraulic Recoil**：Machine Guns 只把非叛军陆战的骰点下限抬到 3（海战、叛军战斗无效）；`*` 结果开 `hydraulicRecoil` pending 由胜者选择，`**` 强制双方 +1 损失，仅 `persistent.hydraulicRecoil` 生效时触发；GW-05 重骰会重新判定。
-- **A078/A080/A091 的精锐战斗加值**（`engine/eliteBonus.ts`）：战斗牌窗口之后、掷骰之前由玩家选择是否 +1 BDRM；对非叛军陆战，使用加值后该单位战后销毁。首次承诺时记录 `eliteBonusVsRebel`。大战中不询问（精锐殖民 EF 是战前单位）。只有精锐殖民 EF 与 Zouaves 总是带该条款，普通 EC 需 A080/A091 生效。
-- **A069 Concert of Europe**：仅在第 5 回合及以后打出时移出游戏（`CardDef.removeFromTurn = 5`，统一由 `playability.ts#removesAfterPlay` 判定）。
+- **A080 Machine Guns / A091 Hydraulic Recoil**：Machine Guns 只把非叛军陆战的骰点下限抬到 3；`*` 结果开 `hydraulicRecoil` pending 由胜者选择，`**` 强制双方 +1 损失，仅 `persistent.hydraulicRecoil` 生效时触发；GW-05 重骰会重新判定。
+- **A078/A080/A091 的精锐战斗加值**（`engine/eliteBonus.ts`）：战斗牌窗口之后、掷骰之前由玩家选择是否 +1 BDRM；对非叛军陆战，使用加值后该单位战后销毁。首次承诺时记录 `eliteBonusVsRebel`。大战中不询问。只有精锐殖民 EF 与 Zouaves 总是带该条款，普通 EC 需 A080/A091 生效。
+- **A069 Concert of Europe**：仅在第 5 回合及以后打出时移出游戏（`CardDef.removeFromTurn = 5`，由 `playability.ts#removesAfterPlay` 判定）。
 - **A072 Meiji Restoration**：同时放置 `minorArmy` 与 `squadron`。
 - **A096/A099**：A099 通过 `G.flags.firstCardThisTurn` 在本回合首张牌时多建一艘无畏舰；A096 写 `japanAlliancePending`，战争结束时由 `demobilizeWar` 让日本成为行动方盟友。
-- **A032 American Civil War**：每个结束阶段掷 1d6（UK/FR 在南方的每个外交标记与中队 +1 DRM；两者各自至多一枚外交标记，`diplomacy`+`diplomacyExtra`），≥6 使 CSA 独立；南方计数片最多者（含外交标记；并列最高时按卡面掷骰决胜）成为永久盟友并 +1 殖民关键区，每个支持者 −1 `cardMarkers`；每结束阶段一次（`acwRolledTurn`）。
+- **A032 American Civil War**：每个结束阶段掷 1d6（UK/FR 在南方的外交标记与中队 +1 DRM），≥6 使 CSA 独立；南方计数片最多者（并列按卡面掷骰）成为永久盟友并 +1 殖民关键区，每个支持者 −1 `cardMarkers`。
 - **A039 Uprising in Ireland**：英国可立即弃一张 3/4 CP 牌抵消事件；无合法弃牌则立即结算。
-- **A017/A018/A056/A073/A107/A109** 的“稳定度或弃牌”类选择走 `choosePlayerStabilityOrCard` 或逐席位链式选择，由玩家决定。
-- **A052/A051/A045/H-AU-7** 各自打开空间或玩家选择；不再自动取第一个目标。
-- **A048/A095/A112**：奥匈授予权利/公民权时必须选择接受国籍；A48 的 4+ 尝试只列出有权利者；无合法目标的一半自动省略（`auGrantChoice.test.ts`）。
+- **A017/A018/A056/A073/A107/A109** 的“稳定度或弃牌”类选择走 `choosePlayerStabilityOrCard` 或逐席位链式选择。
+- **A048/A095/A112**：奥匈授予权利/公民权时必须选择接受国籍；A48 的 4+ 尝试只列出有权利者（`auGrantChoice.test.ts`）。
 
 ### 宣战本国牌
 
-- **H-GE-1 Otto von Bismarck**：+1 稳定度并获得“用本牌 CP 宣战”的权利（`grantWarDeclarationEntitlement`），行动轮保持开放；`declareWar` 不扣 `cpRemaining`，宣战记录 `war.declarationCard = IE-H-GE-1`，14.2.1 Balance of Power 不能响应。可指定两个目标并禁止玩家参战（小国盟友仍可加入）。卡面限定唯一目标为统一，宣战即确定战争目标并直接进入联盟步骤，无需在 War 页再次设定战争目标。
-- **H-FR-6 Aux Armes, Citoyens!**：可指定两个关键区/目标，征服战目标下允许两个目标；允许中立玩家加入对抗攻击方。
-- **H-RU-9 Russo-Turkish Wars**：仅可对奥斯曼宣战，不计 WTT/稳定度惩罚，宣战前先从符合条件的巴尔干小国中结盟一个（多个候选时选择）；非白和平获胜额外 +1 稳定度。
+- **H-GE-1 Otto von Bismarck**：+1 稳定度并获得“用本牌 CP 宣战”的权利（`grantWarDeclarationEntitlement`），行动轮保持开放；`declareWar` 不扣 `cpRemaining`，宣战记录 `war.declarationCard = IE-H-GE-1`，14.2.1 Balance of Power 不能响应。可指定两个目标并禁止玩家参战（小国盟友仍可加入）。卡面限定唯一目标为统一，宣战即确定战争目标并直接进入联盟步骤。
+- **H-FR-6 Aux Armes, Citoyens!**：可指定两个关键区/目标；允许中立玩家加入对抗攻击方。
+- **H-RU-9 Russo-Turkish Wars**：仅可对奥斯曼宣战，不计 WTT/稳定度惩罚，宣战前先从符合条件的巴尔干小国中结盟一个；非白和平获胜额外 +1 稳定度。
 - **H-OT-12 Jihad**：可对控制奥斯曼本土空间或俄国的强国宣战（俄小国盟友视为俄国），不计 WTT/稳定度惩罚。
-- 宣战界面集中在常驻的 War 页（`Components/WarDeclarationPanel.tsx`）；宣战成功后自动切到 War 页。双目标建模边界：最多两个目标（14.1），`coDefenders` 再多一个；防御方主防御者由现任主防御者让给副防御者（`moves.ts#chooseWarPrimary`）。16.2.1 的领土割让按印刷夺取全部目标空间（双目标声明含两名被点名防御方的空间），只算一次条约选项，不按目标拆分。
+- 宣战界面集中在常驻的 War 页（`components/WarDeclarationPanel.tsx`），成功后自动切到 War 页。双目标建模边界：最多两个目标（14.1），`coDefenders` 再多一个；防御方主防御者由现任主防御者让给副防御者（`moves.ts#chooseWarPrimary`）。16.2.1 的领土割让按印刷夺取全部目标空间，只算一次条约选项。
 
 ### 其他重要事件
 
-- **H-FR-5 The City of Light**：先获得 CP，再开 `eventChoice`（`cityOfLightHome`/`stage: "drm"`）选择是否在掷骰前放弃 X CP 换 −X DRM（上限 3 且不超过钱包）；掷骰结果写入公开 `G.cityOfLightReport`，由 `components/CityOfLightResultModal.tsx` 向所有席位显示（骰点、放弃 CP、调整总值、结果、`X / 6`），遇到决策/战斗/结算时让位。
+- **H-FR-5 The City of Light**：先获得 CP，再开 `eventChoice` 选择是否在掷骰前放弃 X CP 换 −X DRM（上限 3 且不超过钱包）；结果写入公开 `G.cityOfLightReport`，由 `CityOfLightResultModal.tsx` 向所有席位显示。
 - **A063 Rapid Mobilization**：使打出方在 `startWarManeuver` 中排第一，首个战时机动部署免费，每次部署额外 1 个后备军（上限 3）。
-- **A067 International Conference**：危机掷骰开放时可加 +2 DRM 并保留掷骰；作为普通事件在 WTT 5 时打出则 WTT −1，拒绝 A105 引发的危机。
-- **A065 Indian Ocean Arms Trade**：白色条款在绥靖掷骰前响应（标记 −1）；灰色条款作为普通事件翻转减员叛军（无标记限制）。
-- 战斗/响应牌：A058 要塞降 2 级且可无骰结束战斗；A059 仅攻方，战前敌方陆军 1 步损失（最后一步被消灭时为战斗级决定性胜利，不是战争级大胜）；A060/A061/A066 在掷骰前窗口生效，A061 的 +2 与无雷同时生效且无畏舰之后被抽到会移除替换，A062 打开支援拒绝选择；A043 需德国 EC，可从弃牌堆打出（弃一张手牌且不额外抽牌）；结束战斗的额外抽牌队列在 `battle.extraDraws`。
-- 大战牌：GW-05 为掷骰后重掷（每战一次，重算差值/CRT/机枪下限），事件模式翻开一张对面已盖放的牌（每行动轮一次）；GW-03/GW-04 战后盖放对手面前，计划阶段翻开，不弃置重发；GW-06 保留失败方单位在原空间；GW-08/GW-09 政治压力与 GW-10 精疲力竭由 `persistent.politicalPressure` / `persistent.exhaustion` 与冬季结算执行。
+- **A067 International Conference**：危机掷骰开放时可加 +2 DRM 并保留掷骰；作为普通事件在 WTT 5 时打出则 WTT −1。
+- **A065 Indian Ocean Arms Trade**：白色条款在绥靖掷骰前响应（标记 −1）；灰色条款作为普通事件翻转减员叛军。
+- 战斗/响应牌：A058 要塞降 2 级且可无骰结束战斗；A059 仅攻方，战前敌方陆军 1 步损失（最后一步被消灭时为战斗级决定性胜利）；A060/A061/A066 在掷骰前窗口生效，A061 的 +2 与无雷同时生效；A062 打开支援拒绝选择；A043 需德国 EC，可从弃牌堆打出（弃一张手牌且不额外抽牌）。
+- 大战牌：GW-05 为掷骰后重掷；GW-03/GW-04 战后盖放对手面前，计划阶段翻开，不弃置重发；GW-06 保留失败方单位在原空间；GW-08/GW-09 与 GW-10 由 `persistent.politicalPressure` / `persistent.exhaustion` 与冬季结算执行。
 - 12.13.1 奥斯曼工业化：奥斯曼不能用本国牌，按座次向其他玩家索要赠牌，有出价时必须接受；无出价才消耗本土牌换 3 CP。
 
-### 卡牌检查器的“这张牌将涉及”预览（2026-12）
+### 卡牌检查器的“这张牌将涉及”预览
 
-- `constant/cards.data.ts` 没有声明式 `targetSpace`/`targetPower`：122 张牌的目标全部由 `special`
-  处理器在打牌时计算，因此静态推导不出候选。检查器预览改为**试算**：
-  `components/cardSituation.ts#probeCardTargets` 在去掉 `log`、清空 `pending`/`pendingStack`
-  的状态副本上调用 `engine/effects.ts#resolveCard`（桩 `ctx.random`：固定骰点；无 `events`，
-  `eventsOf` 已是 no-op），读它打开的第一个 `eventTargetSpace`/`eventTargetPower`，选项经
-  `data.space`、id 或前缀 id（`pacify:<space>`）识别为空间，经 `isPower` 识别为势力。
-- 首个待决是 `eventChoice` 且选项 ≤4（A048、A056 等）时，对每个分支再克隆并调用
-  `resolveCardDecision`，把分支自己的目标一并联出；分支选项自带空间（`pacify:<id>`）时直接用该空间。
-- 打印只读**真实** `G`：控制者/占领者、`effectiveKeyType`、`spaceUnitGroups`（种类×数量、受损）、
-  要塞、绥靖（含 0 值标记）、叛乱、战壕；势力行打印同盟框、与查看者的关系（`atWar`/`allied`/
-  `hasTruce`/“就是你自己”）、公开数值（稳定、人力含次要人力、工业、领土与殖民地关键区）。
-  每类最多 10 行，其余“另有 N 处”；决策者不是查看者时标“由英国作答”。
-- 不预览：`response`/`combat`/`mandatoryResponse`、`greatWar` 牌、`eventPlayability` 当前门控不通过的
-  牌（检查器自身的“不可打出”行已说明原因）、试算抛错或首个待决不是空间/势力选择的牌。没有任何
-  目标行时也整块不显示；只有处理器记录 `noLegalTarget` 时才打印“当前没有符合条件的地点或势力”。
-- **空候选统一记账**：`openSpecialSpace` 在候选为空时，以及 A013/A014 手写的空分支，都记录
-  `noLegalTarget`（`power` 为行动方，即使 `decisionPower` 是别人）。因此“印刷说明可能没有合法
-  空间、因而事件无效果”的牌（A020、A026、A034、A036、A046、A057、A084、A087…）不再无声
-  空转：日志有一行、检查器显示无效果行。A027/A068/A070/RU-9 空转时仍有别的效果或前置，不在此列。
-- 限制：预览是打开检查器那一刻的局面与固定骰点的试算，不保证打牌时的候选完全相同（掷骰先行的
-  处理器、留一手的随机弃牌）；试算在副本上运行，处理器对 `G` 的改动不会回流。
-- **决策框同款提示**：`pendingSituation`（同文件）直接读**引擎已给出的选项**，不再试算，供
-  `PendingPanel`/`DecisionModal` 的 `DecisionBody` 在提示语下方打印 `ie-pending-situation`
-  （“当前局面”）。覆盖空间/势力选项的 `eventTargetSpace`/`eventTargetPower`、条约的
-  `treatySpace`（领土/殖民地割让与重新结盟）、`movementDestination`（复员、逐出位移）、
-  意大利小国表的 `italyNavalBase`/`italianPetition`/`italianInternalWar`/`italianNationalistWave`
-  （小国选项按其本土空间、`first|second` 键对展开为两个空间）/`italyOttomanWar`（突尼斯或利比亚
-  → 印刷空间），以及大战中立的 `gwNeutralDeploy`/`gwNeutralDestination`。
-  只在该决策属于查看者时显示（他席选项已脱敏）；两部分共用 `components/SituationBlock.tsx`，
-  行文与检查器完全一致。选项标签里的指令语（“在……增加 2 点绥靖值”）不会重复成行，
-  每行只写地点名与现状。
+- `constant/cards.data.ts` 没有声明式 `targetSpace`/`targetPower`：122 张牌的目标全部由 `special` 处理器在打牌时计算，因此静态推导不出候选。检查器预览改为**试算**：`components/cardSituation.ts#probeCardTargets` 在去掉 `log`、清空 `pending`/`pendingStack` 的状态副本上调用 `engine/effects.ts#resolveCard`（桩 `ctx.random`），读它打开的第一个 `eventTargetSpace`/`eventTargetPower`。
+- 首个待决是 `eventChoice` 且选项 ≤4（A048、A056 等）时，对每个分支再克隆并调用 `resolveCardDecision`，把分支自己的目标一并联出。
+- 打印只读**真实** `G`：控制者/占领者、`effectiveKeyType`、`spaceUnitGroups`、要塞、绥靖（含 0 值标记）、叛乱、战壕；势力行打印同盟框、与查看者的关系、公开数值。每类最多 10 行，其余“另有 N 处”；决策者不是查看者时标“由英国作答”。
+- 不预览：`response`/`combat`/`mandatoryResponse`、`greatWar` 牌、`eventPlayability` 当前门控不通过的牌、试算抛错或首个待决不是空间/势力选择的牌。只有处理器记录 `noLegalTarget` 时才打印“当前没有符合条件的地点或势力”。
+- **空候选统一记账**：`openSpecialSpace` 候选为空时，以及 A013/A014 手写的空分支，都记录 `noLegalTarget`。因此 A020、A026、A034、A036、A046、A057、A084、A087 等牌不再无声空转。
+- **决策框同款提示**：`pendingSituation` 直接读引擎已给出的选项，供 `PendingPanel`/`DecisionModal` 打印 `ie-pending-situation`（“当前局面”）。覆盖 `eventTargetSpace`/`eventTargetPower`、`treatySpace`、`movementDestination`、意大利小国表与民族主义浪潮、大战中立的 `gwNeutralDeploy`/`gwNeutralDestination`。只在该决策属于查看者时显示；两部分共用 `components/SituationBlock.tsx`。
+- 限制：预览是打开检查器那一刻的局面与固定骰点的试算，不保证打牌时候选完全相同；试算在副本上运行，处理器对 `G` 的改动不会回流。
 
 ## 4. 已确认正确的约束
 
-- **可打出门控**：`engine/playability.ts` 的 24 个卡牌门控与 10 个 `POWER_LIST_GATES`；`eventPlayability` 与 `cardAvailability` 共用同一谓词；`cpPlayability` 统一 12.0 的“任意牌可当 CP”与 A105 “手牌 ≤3”；12.0 每行动轮一张牌由 `impulseAlreadyUsed` 判定。
-- **回应触发**：A44/A89/A109 通过 `responseTriggerBlock` 检查 `stabilityDecreased(Turn)` / `frLostWarTurn`；A67 只在 WTT 5；A65 只在 `pacify` 掷骰前。
-- **战斗/响应牌资格**：`responseCardEligibility` 强制 A023/A024 仅机动、A063 同盟→机动与机动、A064 仅同盟步、A041/A098 `no-effect-gw` 等。
+- **可打出门控**：`engine/playability.ts` 的 24 个卡牌门控与 10 个 `POWER_LIST_GATES`；`eventPlayability` 与 `cardAvailability` 共用同一谓词；`cpPlayability` 统一 12.0 的“任意牌可当 CP”与 A105 “手牌 ≤3”；每行动轮一张牌由 `impulseAlreadyUsed` 判定。
+- **回应触发**：A44/A89/A109 通过 `responseTriggerBlock` 检查 `stabilityDecreased(Turn)` / `frLostWarTurn`；A67 只在 WTT 5；A65 只在 `pacify` 掷骰前。`responseCardEligibility` 强制 A023/A024 仅机动、A063 同盟→机动与机动、A064 仅同盟步、A041/A098 `no-effect-gw` 等。
 - **持续标记清理**：`TURN_DURATION_FLAG_DEFAULTS` 覆盖 12 个回合标记（含 A41 的 `landDrm`），`WAR_DURATION_FLAG_DEFAULTS` 覆盖 2 个战争标记；所有 31 个 `choice` 处理器都打开 pending；CP 链的 4 CP 上限与强制事件即时结算生效。
 
-## 5. 逐卡清单
+## 5. 模块勘误与数据修正
 
-图例：`引擎入口` 为 `special` 处理器或声明式效果；`交互` 中 `choice` 打开玩家选择，`auto` 自行结算，`mixed` 两者兼有，`—` 无。
+所用压缩包为 `Imperial Elegy 1.1.0-beta.4.vmod`（VASSAL 3.7.26）。其卡槽存在制作错误，以现行 playbook 与印刷牌面为准。以下修正均已写入代码（数据中的 `source` / `correction` 字段），避免静默回归。
+
+1. **Wilhelm II 是 82 号牌，不是 81 号**。模块没有该牌面：`CardSlot` 指向 `Action Card 81_result.jpg`（与 *Conquest of Central Asia* 重复）。补充原始扫描 `scripts/imperial-elegy-supplements/action-082.jpg`（发布为 `cards/action-082.jpg`）确认：82 号，2 CP，mandatory，1880s，文字为“At the end of this turn remove the German home card Otto von Bismarck from the game. Place this card in front of the German player as a reminder.”。实现：回合结束时把 `IE-H-GE-1` 移出游戏，Wilhelm II 放在德国玩家面前作提醒（`powers.GE.reminders`，公开），不进弃牌堆也不移出游戏。
+2. **法国国家目标 22 缺失**。模块只有 17–21 与 23–24。补充扫描 `goal-FR-22.png`（由提供的 JPEG 无损转为 PNG）确认其为 **Peace in Our Time**：3 VP，“The GW does not occur.”，已在 `constant/goals.ts` 补回并计入 49 张总表。
+3. **21 号牌的槽位图像错误**。`Action Card 21_result.jpg` 重复了 27 号牌。补充扫描 `action-021.jpg` 确认 *National Railroad*：3 CP 事件，“If played into industrialization automatically increase your Industry by 1 during the end phase.”，底部“Cannot be played by OT”，BOT BOX 的 GE/UK/FR/AU/RU 五格亮起。实现为 3 CP 事件：事件模式无立即效果，OT 事件不可打（`POWER_LIST_GATES`），作工业化牌打出时结束阶段自动工业 +1，并纳入 BOT BOX。
+4. 三张补充扫描均由提取脚本逐字节发布，并在 `manifest.json` 记录来源、尺寸与校验和；模块压缩包仍缺这些图像，源文件保存在 `scripts/imperial-elegy-supplements/`。不再有文字重建卡面。
+5. **英国面板**：压缩包同时含 `Playerboard UK.jpg` 与 `.png`，模块选用 PNG，提取脚本只发布 PNG。
+6. **年代入场**：牌按印刷牌号与牌面入场（13–70 / 71–81 / 82–91 / 92–99 / 100–112），不使用模块按图像槽位记录的存档位置（21 号槽位标错）。存档位置记录在 `data/generated/deck-entry.json` 仅作交叉核对。由此战役牌堆初始 58 张，1870s/1880s/1890s/1900s 回合开始各加入 11、10、8、13 张。
+7. **牌面文字**：牌面在模块中为 247×385。OCR 在 5 倍放大下定位并交叉核对，但每张牌正文均对照原图人工复核。95 与 112 号确实共用印刷的权利/公民权模板，不是转录错误。
+8. **国家目标牌池**：奥匈有九张国家目标；#31 *Precarious Position* 仅用于 1870 与 1880（规则 2.4 与 playbook），保留在 `GOALS` 但不进入 `CAMPAIGN_GOALS`（48 张）与战役抽牌池。
+9. **21 与 82 号的机器人框**：规则 9.2 在部分行动牌 CP 下方印有 2×3 BOT BOX（GE/UK、FR/AU、RU/OT），见 `BOT_BOX`（33 张）。补充扫描确认 **21** 的五格亮起、OT 空白，故 `BOT_BOX[21] = ["GE","UK","FR","AU","RU"]`；**82** 没有 BOT BOX，不列入。机器人按 34.3.4 处理 21 号牌时直接投入工业化。
+
+## 6. 逐卡清单
 
 ### 动作牌（100）
 

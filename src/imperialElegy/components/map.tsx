@@ -1115,7 +1115,7 @@ export const IEMap = React.memo(
                     the coastlines alone at fit zoom. They are paper text, so they
                     take `--ie-ink-muted` (5.30:1 on paper) — the old #a5926f at
                     0.64 alpha composited to 1.65:1 on the land fill and was
-                    unreadable (VISUAL_SYSTEM §4.5, rule 4). The lettering stays
+                    unreadable (UI.md §3, rule 4). The lettering stays
                     decorative: no opacity, since any alpha rides the contrast down. */}
                 <g pointerEvents="none" fill="var(--ie-ink-muted)"
                   fontFamily="Georgia, 'Times New Roman', serif" fontStyle="italic" letterSpacing="0.35em">

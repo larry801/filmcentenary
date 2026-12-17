@@ -4,7 +4,7 @@ import {defineConfig, devices} from "@playwright/test";
  * Browser suite against the Vite dev server.
  *
  * Imperial Elegy's own browser suite was removed with the minimal-UI redesign
- * (docs/imperial-elegy/VISUAL_SYSTEM.md): its four specs pinned the old shell's
+ * (docs/imperial-elegy/UI.md): its four specs pinned the old shell's
  * structure and ports.  The specs that remain cover the lobby, Virgin Queen and
  * the shared card tables.
  */

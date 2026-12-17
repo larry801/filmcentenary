@@ -2,7 +2,7 @@
    Imperial Elegy — The Imperial Field Atlas
    The stylesheet is split into ordered layers; this file is the single import
    site so components keep importing `./imperial-elegy.css` and the Jest mocks
-   keep working.  Contract: docs/imperial-elegy/VISUAL_SYSTEM.md §11.4.
+   keep working.  Contract: docs/imperial-elegy/UI.md §4.
    ========================================================================== */
 @import "./styles/00-tokens.generated.css";
 @import "./styles/10-base.css";

@@ -1,7 +1,7 @@
 /**
  * The Imperial Elegy icon set: one inline SVG family, 16 × 16, 1.5 px stroke,
  * `currentColor`; decorative unless the control has no other accessible name.
- * Contract: docs/imperial-elegy/VISUAL_SYSTEM.md §7.
+ * Contract: docs/imperial-elegy/UI.md §5.
  */
 import type {JSX} from "react";
 

@@ -1,5 +1,5 @@
 /**
- * Regression suite for the card-event defects recorded in `CARD_EVENTS.md`: one
+ * Regression suite for the card-event defects recorded in `CARDS.md`: one
  * printed clause per block that the engine used to resolve with the wrong sign,
  * target or a deterministic default.  §3.1 stability twice; §3.2 A083 Quagmire;
  * §3.3 A080 Machine Guns; §3.4 A091 Hydraulic Recoil; §3.5 A069; §3.6 A039;

@@ -22,7 +22,7 @@ import {industrializationModifier} from "./rules";
  * headers (`IE_playbook.pdf` pp. 3-4): turn 1 = 1850s … turn 7 = 1910s.
  *
  * A card's printed entry band is narrower: nothing is printed for the 1860s or
- * 1910s (`CORRECTIONS.md` §5), so turns 2 and 7 add zero cards; turn 1's 1850s
+ * 1910s (`CARDS.md` §5 item 6), so turns 2 and 7 add zero cards; turn 1's 1850s
  * band is dealt during setup.
  */
 const CAMPAIGN_TURN_DECADES: readonly Decade[] = [

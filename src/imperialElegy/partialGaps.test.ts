@@ -1,5 +1,5 @@
 /**
- * Regression coverage for IMPLEMENTATION_STATUS "partial" items now closed:
+ * Regression coverage for RULES.md "partial" items now closed:
  * 13.5 truces block declarations and ally calls; 14.3 initiative roll-off; 7.3 /
  * A110 manual reserve recruiting (shared allowance); GE Imperial Germany +1
  * manpower across recomputation; 30.0 GW key loss/recapture stability (RU

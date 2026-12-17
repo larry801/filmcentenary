@@ -27,7 +27,7 @@ yarn serve
 CI 有两个 workflow：
 
 - `.github/workflows/ci.yml`：类型检查、单元测试、生产构建和 Playwright E2E，跑在 `feature/**`、`fix/**`、`refactor/**`、`test/**`、`perf/**` 分支以及指向 `master` 的 pull request 上。`master` 上的 push 不跑这套测试。
-  - E2E 只有一个 `e2e-app` job，默认套件跑在 Vite dev server 上（大厅、Virgin Queen 与共享卡表），不依赖 `build` 产物。帝国挽歌的专用 E2E 套件已随极简界面改版删除，见 `docs/imperial-elegy/VISUAL_SYSTEM.md`。
+  - E2E 只有一个 `e2e-app` job，默认套件跑在 Vite dev server 上（大厅、Virgin Queen 与共享卡表），不依赖 `build` 产物。帝国挽歌的专用 E2E 套件已随极简界面改版删除，见 `docs/imperial-elegy/UI.md`。
   - E2E 不在 runner 上装浏览器：`playwright-image` job 构建或复用 `Dockerfile.playwright` 定义的镜像（Node 22、Chromium headless shell 及系统依赖、预热的 Yarn 缓存）。`e2e-app` 用 `container:` 在该镜像内运行，再 `yarn install --offline` 链接 `node_modules`，因此不下载浏览器也不访问 npm。镜像 tag 由 `Dockerfile.playwright`（含 `.dockerignore`）、`package.json`、`yarn.lock` 的内容哈希决定，只有这些文件变化才重新构建并推到 `ghcr.io/larry801/film-centenary-playwright`。
   - 发布镜像需要 `packages: write`，fork 来的 PR 拿不到该权限，需维护者先在主仓库分支跑一次；同仓库分支和 PR 不受影响。
   - worker 数在 CI 为 3：`ubuntu-24.04` runner 虽报 4 vCPU，实际只有 2 个物理核，第 4 个 worker 会让整套变慢。可用 `E2E_WORKERS` 覆盖。

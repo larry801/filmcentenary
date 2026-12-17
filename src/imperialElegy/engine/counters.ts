@@ -75,7 +75,7 @@ export const hasUkArmyCounterFor = (G: ImperialElegyState, flavor: UkArmyFlavor)
 
 /**
  * The printed Ottoman standing-army mix. Reserve counters are not split, because a
- * reserve build has no printed space fixing its type; see `IMPLEMENTATION_STATUS.md`.
+ * reserve build has no printed space fixing its type; see `RULES.md`.
  */
 export const OTTOMAN_STANDING_COUNTERS: Readonly<Record<OttomanArmyFlavor, number>> = {
   turkish: 4,

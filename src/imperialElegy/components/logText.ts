@@ -541,7 +541,7 @@ const BUTTON_LABELS: Record<string, {en: string; zh: string}> = {
 /**
  * The defaults an "Automatic fallback" takes, in both UI languages.  The engine
  * records one `engineDefault` line wherever the printed rule offered a choice
- * the engine had to settle itself (SETTLEMENT.md's C class), so the table can
+ * the engine had to settle itself (README.md, settlement review), so the table can
  * see what the engine decided and why.
  */
 const ENGINE_DEFAULT_NOTES: Readonly<Record<string, {en: string; zh: string}>> = {

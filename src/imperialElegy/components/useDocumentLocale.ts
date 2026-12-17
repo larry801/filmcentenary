@@ -1,5 +1,5 @@
 /**
- * The page's language and title follow the board's (UI_CHECKLIST §10: `index.html`
+ * The page's language and title follow the board's (UI.md §7.8: `index.html`
  * hardcodes `lang="en"` and the shell app's title). Only the visible board mounts
  * `BoardLayout`, so hotseat clients do not fight over `document.title`.
  *

@@ -258,7 +258,7 @@ export const HandTray = (props: HandTrayProps) => {
     // printed type, or the player reads 打出事件 for a 强制事件. A mandatory
     // *response* keeps its own printed type.
     const mandatoryResponse = cardById(id).type === "mandatoryResponse";
-    // One accent per surface (VISUAL_SYSTEM §6): a card's play is filled only when
+    // One accent per surface (UI.md §5): a card's play is filled only when
     // the rules leave no choice — a mandatory card's event, or the CP play of a
     // card an event forces (`forcedCardIds`, A047 / GW-10). Two predicates, not
     // one: A105 is a mandatory *response* with a real CP mode.

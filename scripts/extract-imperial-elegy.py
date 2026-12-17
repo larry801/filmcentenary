@@ -87,7 +87,7 @@ PROMO_CARD_IMAGES = {"Action Card P1.jpg", "Action Card P2.jpg", "Action Card P3
 # publisher's living rules and the module's own deck placement establish that
 # Wilhelm II is card 82.  Card 21's slot repeats card 27.  The module archive
 # omits all three faces; SUPPLEMENT_CARD_SCANS publishes the supplied original
-# scans instead (see docs/imperial-elegy/CORRECTIONS.md).
+# scans instead (see docs/imperial-elegy/CARDS.md §5).
 SUPPLEMENT_CARD_SCANS = [
     (
         "action",

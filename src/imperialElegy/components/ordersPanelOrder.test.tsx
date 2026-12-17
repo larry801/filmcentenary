@@ -4,7 +4,7 @@
  * repeats the legal rows above the grouped list; (2) inside each group, legal
  * rows sort before refused ones. A typical space refuses ten of its twelve rows,
  * so the two legal ones must not sit below the fold. The grouped list itself is
- * unchanged: every offered row still renders with its reason (`UI_CHECKLIST.md`
+ * unchanged: every offered row still renders with its reason (`UI.md`
  * §4), and the strip is a shortcut, not a replacement.
  */
 import React from "react";
@@ -125,7 +125,7 @@ describe("the available-now strip", () => {
   test("the grouped list still renders every row, legal or not", () => {
     const G = freshGame(6);
     const html = render(G);
-    // UI_CHECKLIST §4: a disabled row stays visible with its reason, so the strip
+    // UI.md §7.3: a disabled row stays visible with its reason, so the strip
     // must not have replaced the list.
     expect(groupedRowIds(html).length).toBeGreaterThan(stripButtonCount(html));
     expect(html).toContain("ie-action-reason");
