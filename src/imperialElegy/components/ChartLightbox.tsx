@@ -89,8 +89,12 @@ export interface ChartLightboxProps {
   chart: ChartEntry;
   locale: "en" | "zh_CN";
   onClose: () => void;
+  /** Called when the reader zooms or fits the printed chart; the lightbox owns the zoom itself. */
   onZoom?: () => void;
 }
+
+/** Printed charts step through fit (1×), 2× and 3×; the stage scrolls to pan. */
+export const CHART_ZOOM_MAX = 3;
 
 /** Transcription when the reader's language is not the art's, else the printed sheet. */
 export const initialChartMode = (chart: ChartEntry, locale: "en" | "zh_CN"): "text" | "print" =>
@@ -98,16 +102,61 @@ export const initialChartMode = (chart: ChartEntry, locale: "en" | "zh_CN"): "te
 
 export const ChartLightbox = ({chart, locale, onClose, onZoom}: ChartLightboxProps) => {
   const closeRef = React.useRef<HTMLButtonElement | null>(null);
+  const stageRef = React.useRef<HTMLDivElement | null>(null);
+  const previousZoom = React.useRef(1);
   const title = locale === "zh_CN" ? chart.titleZh : chart.title;
   const text = chartTextById(chart.id);
-  const [mode, setMode] = React.useState<"text" | "print">(() => initialChartMode(chart, locale));
-  // Another chart may be opened while mounted, so re-pick the default.
+  const [view, setView] = React.useState<{mode: "text" | "print"; zoom: number}>(() => ({
+    mode: initialChartMode(chart, locale),
+    zoom: 1,
+  }));
+  const {mode, zoom} = view;
+  const chooseMode = (next: "text" | "print") => {
+    previousZoom.current = 1;
+    setView((current) => ({...current, mode: next, zoom: 1}));
+  };
+  // Another chart may be opened while mounted, so re-pick the default view and
+  // the fitting scale.
   React.useEffect(() => {
-    setMode(initialChartMode(chart, locale));
+    previousZoom.current = 1;
+    const stage = stageRef.current;
+    if (stage !== null) {
+      stage.scrollLeft = 0;
+      stage.scrollTop = 0;
+    }
+    setView({mode: initialChartMode(chart, locale), zoom: 1});
   }, [chart, locale]);
+  // Keep the point at the centre of the stage under the reader's eye when the
+  // scale changes; a fit view opens centred on the chart.
+  React.useEffect(() => {
+    const stage = stageRef.current;
+    const previous = previousZoom.current;
+    if (stage === null || zoom === previous) return;
+    previousZoom.current = zoom;
+    if (zoom <= 1) {
+      stage.scrollTop = 0;
+      stage.scrollLeft = 0;
+      return;
+    }
+    if (previous <= 1) {
+      stage.scrollLeft = Math.max(0, (stage.scrollWidth - stage.clientWidth) / 2);
+      stage.scrollTop = Math.max(0, (stage.scrollHeight - stage.clientHeight) / 2);
+      return;
+    }
+    const ratio = zoom / previous;
+    stage.scrollLeft = Math.max(0, (stage.scrollLeft + stage.clientWidth / 2) * ratio - stage.clientWidth / 2);
+    stage.scrollTop = Math.max(0, (stage.scrollTop + stage.clientHeight / 2) * ratio - stage.clientHeight / 2);
+  }, [zoom]);
   // Focus moves into the dialog and returns to whatever opened the chart.
   const dialogRef = useFocusTrap<HTMLDivElement>({active: true, onEscape: onClose});
   const showingText = mode === "text" && text !== undefined;
+  const zoomTo = (next: number) => {
+    const clamped = Math.min(CHART_ZOOM_MAX, Math.max(1, next));
+    if (clamped === zoom) return;
+    setView((current) => ({...current, zoom: clamped}));
+    onZoom?.();
+  };
+  const toggleImageZoom = () => zoomTo(zoom === 1 ? 2 : 1);
 
   return (
     <div
@@ -116,39 +165,69 @@ export const ChartLightbox = ({chart, locale, onClose, onZoom}: ChartLightboxPro
       data-testid="ie-chart-lightbox"
       data-chart={chart.id}
       data-mode={showingText ? "text" : "print"}
+      data-zoom={zoom}
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
       <div className="ie-lightbox-bar">
         <h2 className="ie-lightbox-title">{title}</h2>
-        {text !== undefined && (
-          <div className="ie-lightbox-modes" role="group" aria-label={bi(locale, "Chart view", "图表视图")}>
-            <button
-              type="button"
-              className="ie-btn secondary"
-              data-testid="ie-chart-mode-text"
-              aria-pressed={showingText}
-              onClick={() => setMode("text")}
-            >
-              {bi(locale, "Text", "文字")}
-            </button>
-            <button
-              type="button"
-              className="ie-btn secondary"
-              data-testid="ie-chart-mode-print"
-              aria-pressed={!showingText}
-              onClick={() => setMode("print")}
-            >
-              {bi(locale, "Printed sheet", "印刷原图")}
-            </button>
-          </div>
-        )}
         <span className="ie-muted">
           {showingText
             ? bi(locale, "Transcribed from the printed chart · Esc closes", "据印刷图表转录 · Esc 关闭")
             : bi(locale, "Printed chart · Esc closes", "印刷图表 · Esc 关闭")}
         </span>
+        <div className="ie-lightbox-actions">
+          {text !== undefined && (
+            <div className="ie-lightbox-modes" role="group" aria-label={bi(locale, "Chart view", "图表视图")}>
+              <button
+                type="button"
+                className="ie-btn secondary"
+                data-testid="ie-chart-mode-text"
+                aria-pressed={showingText}
+                onClick={() => chooseMode("text")}
+              >
+                {bi(locale, "Text", "文字")}
+              </button>
+              <button
+                type="button"
+                className="ie-btn secondary"
+                data-testid="ie-chart-mode-print"
+                aria-pressed={!showingText}
+                onClick={() => chooseMode("print")}
+              >
+                {bi(locale, "Printed sheet", "印刷原图")}
+              </button>
+            </div>
+          )}
+          {showingText ? null : (
+            <div className="ie-lightbox-zoom" role="group" aria-label={bi(locale, "Chart zoom", "图表缩放")}>
+              <button
+                type="button"
+                className="ie-btn secondary"
+                data-testid="ie-chart-zoom-out"
+                aria-label={bi(locale, "Zoom out", "缩小图表")}
+                title={bi(locale, "Zoom out", "缩小图表")}
+                disabled={zoom <= 1}
+                onClick={() => zoomTo(zoom - 1)}
+              >
+                −
+              </button>
+              <span className="ie-lightbox-zoom-level" aria-hidden="true">{zoom}×</span>
+              <button
+                type="button"
+                className="ie-btn secondary"
+                data-testid="ie-chart-zoom-in"
+                aria-label={bi(locale, "Zoom in", "放大图表")}
+                title={bi(locale, "Zoom in", "放大图表")}
+                disabled={zoom >= CHART_ZOOM_MAX}
+                onClick={() => zoomTo(zoom + 1)}
+              >
+                +
+              </button>
+            </div>
+          )}
+        </div>
         <button
           ref={closeRef}
           type="button"
@@ -168,15 +247,22 @@ export const ChartLightbox = ({chart, locale, onClose, onZoom}: ChartLightboxPro
           <ChartTextView chart={text} locale={locale}/>
         </div>
       ) : (
-        <div className="ie-lightbox-stage" onClick={onClose}>
+        <div
+          ref={stageRef}
+          className="ie-lightbox-stage"
+          data-zoomed={zoom > 1 ? "true" : "false"}
+          onClick={onClose}
+        >
           <img
             className="ie-lightbox-image"
             src={chartSrc(chart)}
             alt={title}
             data-testid="ie-chart-image"
+            draggable={false}
+            style={zoom > 1 ? {width: `${zoom * 100}%`} : undefined}
             onClick={(event) => {
               event.stopPropagation();
-              onZoom?.();
+              toggleImageZoom();
             }}
           />
         </div>
