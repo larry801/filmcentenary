@@ -37,6 +37,11 @@ export interface CardInspectorProps {
    * (`cardSituation.ts`); null/absent for a card that asks nothing.
    */
   situation?: CardSituation | null;
+  /**
+   * What an autoplay event would do to the board right now (`cardSituation.ts#cardEffectPreview`):
+   * a card that asks nothing but still changes state. Absent for every other card.
+   */
+  effect?: CardSituation | null;
   /** Live standing for a National Goal (ranked place or achievement status). */
   goalProgress?: string;
   /** Focus target restored on close; defaults to the element that opened the inspector. */
@@ -52,6 +57,7 @@ export const CardInspector = ({
   actions,
   unavailable,
   situation,
+  effect,
   goalProgress,
   returnFocus,
 }: CardInspectorProps) => {
@@ -169,6 +175,20 @@ export const CardInspector = ({
             locale={locale}
             title={bi(locale, "This card will ask about", "这张牌将涉及")}
             testId="ie-card-situation"
+          />
+        )}
+
+        {/* An event that resolves itself still depends on the board: the caller
+            describes the change from live state (`cardEffectPreview`). */}
+        {effect !== undefined && effect !== null && (
+          <SituationBlock
+            situation={effect}
+            locale={locale}
+            title={bi(locale, "What this card would do now", "这张牌现在会带来的变化")}
+            testId="ie-card-effect"
+            emptyText={bi(locale,
+              "Played now, this event would have no effect.",
+              "现在打出此事件没有任何效果。")}
           />
         )}
 

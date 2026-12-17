@@ -6,10 +6,10 @@
  * branch keeps its own targets, a seat other than the reader is named, and a
  * card that asks nothing yields no block.
  */
-import {placeUnit} from "../engine/effects";
+import {addReserve, placeUnit} from "../engine/effects";
 import {setupImperialElegy} from "../engine/setup";
 import {cardById} from "../engine/deck";
-import {cardSituation, pendingSituation, probeCardTargets} from "./cardSituation";
+import {cardEffectPreview, cardSituation, pendingSituation, probeCardTargets} from "./cardSituation";
 import {POWERS} from "../types";
 
 const makeCtx = (power: string | null = "0") => ({
@@ -326,6 +326,117 @@ describe("cardSituation", () => {
     const before = JSON.stringify(G);
     cardSituation(G, cardById("IE-A038"), "GE", "en");
     cardSituation(G, cardById("IE-A017"), "GE", "en");
+    expect(JSON.stringify(G)).toBe(before);
+  });
+});
+
+describe("cardEffectPreview", () => {
+  test("A016 prints every reserve box before and after", () => {
+    const G = fresh();
+    addReserve(G, "FR", 2);
+    const situation = cardEffectPreview(G, cardById("IE-A016"), "GE", "zh_CN");
+
+    const lines = text(situation!);
+    expect(lines).toContain("法国 — 预备军 4 → 2（移除 2）");
+    // The CP restriction is part of the printed effect.
+    expect(lines).toContain("德国本轮不能建造新军团");
+  });
+
+  test("A016 with no reserve anywhere says so but keeps the build restriction", () => {
+    const G = fresh();
+    for (const power of POWERS) G.powers[power].reserves = [];
+    const situation = cardEffectPreview(G, cardById("IE-A016"), "GE", "en");
+
+    const lines = text(situation!);
+    expect(lines).toContain("No power holds a reserve army step");
+    expect(lines).toContain("Germany may not build new armies this impulse.");
+  });
+
+  test("A028 recomputes projection from the board and names every gainer", () => {
+    const G = fresh();
+    // Deliberately stale cached values: the event computes the current board.
+    for (const power of POWERS) G.powers[power].flags.powerProjection = 99;
+    const situation = cardEffectPreview(G, cardById("IE-A028"), "GE", "en");
+    const lines = text(situation!);
+
+    expect(lines).not.toContain("99");
+    expect(lines).toMatch(/\+1 card marker: /);
+  });
+
+  test("A028 says so when the UK leads without doubling the next highest", () => {
+    const G = fresh();
+    // The describer reads the board, so isolate it: UK 1, France 1 ties the lead
+    // and neither doubles the other.
+    for (const state of Object.values(G.spaces)) {
+      state.control = null;
+      state.units = [];
+    }
+    G.units = {};
+    G.spaces.london.control = "UK";
+    G.spaces.provence.control = "FR";
+    placeUnit(G, "UK", "squadron", "north-atlantic", 1);
+    placeUnit(G, "FR", "squadron", "western-mediterranean", 1);
+
+    const situation = cardEffectPreview(G, cardById("IE-A028"), "GE", "en");
+    const lines = text(situation!);
+    expect(lines).toContain("United Kingdom 1 · dominates");
+    expect(lines).toContain("France 1 · dominates");
+    expect(lines).toContain("The UK leads (1) but does not double the next highest (1)");
+  });
+
+  test("A035 prints both immunity checks", () => {
+    const G = fresh();
+    const situation = cardEffectPreview(G, cardById("IE-A035"), "GE", "en");
+    const lines = text(situation!);
+
+    expect(lines).toContain("Austria-Hungary —");
+    expect(lines).toContain("(4+ ignores this card)");
+    expect(lines).toContain("Ottomans — industry");
+  });
+
+  test("A050 lists the printed roll branches instead of a chosen face", () => {
+    const situation = cardEffectPreview(fresh(), cardById("IE-A050"), "GE", "en");
+    const lines = text(situation!);
+
+    expect(lines).toContain("Roll 1–2");
+    expect(lines).toContain("Roll 3–4");
+    expect(lines).toContain("Roll 5–6");
+  });
+
+  test("A094 lists the spaces that would take a Boxer and the marked powers", () => {
+    const G = fresh();
+    G.spaces.shanghai.control = "UK";
+    G.spaces.guangzhou.control = "FR";
+    const situation = cardEffectPreview(G, cardById("IE-A094"), "GE", "en");
+    const lines = text(situation!);
+
+    expect(lines).toContain("Shanghai —");
+    expect(lines).toContain("Guangzhou —");
+    expect(lines).not.toContain("Shandong");
+    expect(lines).toContain("United Kingdom");
+  });
+
+  test("A094 with no player marker in the three spaces has no effect", () => {
+    const G = fresh();
+    for (const id of ["shandong-peninsula", "shanghai", "guangzhou"]) G.spaces[id].control = "Qing China";
+    expect(cardEffectPreview(G, cardById("IE-A094"), "GE", "en")!.noTarget).toBe(true);
+  });
+
+  test("cards without a describer, responses and a shut gate get no block", () => {
+    const G = fresh();
+    expect(cardEffectPreview(G, cardById("IE-A029"), "GE", "en")).toBeNull();
+    expect(cardEffectPreview(G, cardById("IE-A023"), "GE", "en")).toBeNull();
+    expect(cardEffectPreview(G, cardById("IE-GW-01"), "GE", "en")).toBeNull();
+    expect(cardEffectPreview(G, cardById("IE-A016"), null, "en")).toBeNull();
+  });
+
+  test("the effect preview never mutates the state", () => {
+    const G = fresh();
+    addReserve(G, "FR", 2);
+    const before = JSON.stringify(G);
+    for (const id of ["IE-A016", "IE-A028", "IE-A035", "IE-A050", "IE-A094"]) {
+      cardEffectPreview(G, cardById(id), "GE", "en");
+    }
     expect(JSON.stringify(G)).toBe(before);
   });
 });
