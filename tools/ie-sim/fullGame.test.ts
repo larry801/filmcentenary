@@ -37,9 +37,10 @@ test("taking colonial transfers reaches the Great War turn limit", () => {
   expect(conquest.events.filter((event) => event.status !== "ok")).toEqual([]);
   expect(conquest.finished).toBe(true);
   expect(conquest.gw).toBe(true);
-  // The correction for A, C and E changes the fixed seed's deterministic game
-  // path; at the Great War turn-5 stability tally the Central Powers are ahead.
-  expect(conquest.result).toMatchObject({reason: "gwTurnLimit:stability", winners: ["GE", "FR", "AU", "OT"]});
+  // Holding one BMPIT target per impulse (34.3) shifts this fixed seed's
+  // deterministic campaign path; at the Great War turn-5 stability tally the UK
+  // stands on the top step.
+  expect(conquest.result).toMatchObject({reason: "gwTurnLimit:stability", winners: ["UK"]});
 });
 
 test("declining colonial transfers reaches the Great War turn limit without a refused move", () => {
@@ -54,9 +55,9 @@ test("declining colonial transfers reaches the Great War turn limit without a re
   // The WTT crisis breaks out inside the campaign, GW turns 0–5 are played, and the
   // winter after turn 5 ends the match (GW winters advance `gw.turn`). The
   // milestones below are the contract, not the season.
-  // This fixed seed reaches the outbreak on campaign turn 6; the GW duration is
+  // This fixed seed reaches the outbreak on campaign turn 3; the GW duration is
   // asserted below.
-  expect(game.turn).toBe(6);
+  expect(game.turn).toBe(3);
   expect(game.finalState.gw?.budgetTurn).toBe(5);
   expect(game.finalState.gw?.turn).toBe(6);
 });

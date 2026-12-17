@@ -55,10 +55,11 @@ describe("34.3.2 automatic bot pacification", () => {
     expect(botDecision(state, makeCtx([2], seat("FR")), "FR")).toEqual({move: "pacify", args: ["algeria"]});
   });
 
-  test("a priority-2 roll of 1–4 spends 1 CP to pacify first", () => {
+  test("a priority-2 roll of 1–4 spends the pacification cost to pacify first", () => {
     const G = fresh();
     actionImpulse(G, "AU");
-    G.cpRemaining = 1;
+    // 33.4 Continental Power: AU pacification costs 2 CP, and `pacify` charges that.
+    G.cpRemaining = 2;
     const space = "bosnia-herzegovina";
     G.units = {};
     for (const state of Object.values(G.spaces)) state.units = [];
