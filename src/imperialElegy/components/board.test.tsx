@@ -1004,6 +1004,41 @@ describe("Imperial Elegy board controls", () => {
     expect(face).toContain("<svg");
   });
 
+  test("the National Goal pick carries live standing for candidates and held Goals", () => {
+    const G = freshGame();
+    G.phase = "end";
+    for (const [power, stability] of [["GE", 5], ["UK", 4], ["FR", 3], ["AU", 2], ["RU", 1], ["OT", 0]] as const) {
+      G.powers[power].stability = stability;
+    }
+    G.powers.GE.goals = ["NG-04"];
+    G.powers.GE.flags.ngChoices = "NG-01,NG-06";
+    const markup = html(G, "0");
+    expect(markup).toContain('data-testid="ie-ng-progress-NG-01"');
+    expect(markup).toContain("欧洲关键区：当前");
+    expect(markup).toContain('data-testid="ie-ng-progress-NG-06"');
+    expect(markup).toContain("我们时代的和平：已达成（+3 VP）");
+    expect(markup).toContain('data-testid="ie-held-goal-NG-04"');
+    expect(markup).toContain("当前 5 · 第 1 名（现得 3 VP）");
+  });
+
+  test("a pending starting-Goal decision shows the deciding seat's ranking hint", () => {
+    const G = freshGame();
+    for (const [power, stability] of [["GE", 6], ["UK", 4], ["FR", 3], ["AU", 2], ["RU", 1], ["OT", 0]] as const) {
+      G.powers[power].stability = stability;
+    }
+    G.pending = {
+      id: "d-goal-start",
+      kind: "startingGoal",
+      power: "GE",
+      prompt: "Keep one starting National Goal",
+      options: [{id: "NG-04", label: "Stability"}],
+      createdAt: 1,
+    };
+    const markup = html(G, "0");
+    expect(markup).toContain('data-testid="ie-pending-goal-progress-NG-04"');
+    expect(markup).toContain("当前 6 · 第 1 名（现得 3 VP）");
+  });
+
   test("a face-down auction bid shows its face to the bidder but stays hidden from others", () => {
     const G = freshGame();
     const card = CARDS.actions.find((entry) => entry.kind === "action")!;

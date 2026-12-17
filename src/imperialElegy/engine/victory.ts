@@ -98,6 +98,25 @@ export const goalMetric = (G: ImperialElegyState, power: Power, goal: GoalDef): 
   }
 };
 
+/** A ranked National Goal's live standing: the metric, shared place, and the VP a rank pays now. */
+export interface RankedGoalStanding {
+  metric: number;
+  place: number;
+  /** VP the place would pay at scoring; tied players share the place and skip the next reward. */
+  vp: number;
+  tied: boolean;
+}
+
+export const rankedGoalStanding = (G: ImperialElegyState, power: Power, goal: GoalDef): RankedGoalStanding => {
+  const metrics = POWERS.map((p) => goalMetric(G, p, goal));
+  const metric = goalMetric(G, power, goal);
+  const greater = metrics.filter((value) => value > metric).length;
+  const equal = metrics.filter((value) => value === metric).length;
+  const place = greater + 1;
+  const vp = place === 1 ? 3 : place === 2 ? 2 : place === 3 ? 1 : 0;
+  return {metric, place, vp, tied: equal > 1};
+};
+
 const opposingAlliance = (G: ImperialElegyState, power: Power): "te" | "ta" | null => {
   const box = G.powers[power].alliance;
   if (box === "teAligned" || box === "teCommitted") return "te";
@@ -267,18 +286,15 @@ export const scoreGoals = (G: ImperialElegyState): Record<Power, GoalScore[]> =>
         result[power].push({goal: goalId, vp});
         continue;
       }
-      const metrics = POWERS.map((p) => ({power: p, value: goalMetric(G, p, goal)}));
-      const sorted = [...metrics].sort((a, b) => b.value - a.value);
-      const value = goalMetric(G, power, goal);
-      const greater = sorted.filter((m) => m.value > value).length;
-      const equal = sorted.filter((m) => m.value === value).length;
-      const place = greater + 1;
       // Tied players share the place; the next place reward is skipped.
-      let vp = 0;
-      if (place === 1) vp = 3;
-      else if (place === 2) vp = 2;
-      else if (place === 3) vp = 1;
-      result[power].push({goal: goalId, vp, metric: value, rank: place, note: equal > 1 ? "tied" : undefined});
+      const standing = rankedGoalStanding(G, power, goal);
+      result[power].push({
+        goal: goalId,
+        vp: standing.vp,
+        metric: standing.metric,
+        rank: standing.place,
+        note: standing.tied ? "tied" : undefined,
+      });
     }
   }
   return result;
