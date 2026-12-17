@@ -171,17 +171,13 @@ describe("campaign limited war", () => {
     expect(G.war!.victor).toBe("attacker");
     expect(G.war!.truceTurns).toBe(2);
 
-    // Territorial cession with two objectives is ambiguous, so it opens a
-    // follow-up `treatySpace` decision.
+    // 16.2.1 cedes every targeted space in one option: two objectives need no
+    // follow-up space choice.
     expect(resolvePending(G, ctx, "territorialCession")).toBeUndefined();
-    expect(G.pending?.kind).toBe("treatySpace");
-    expect(optionIds(G)).toEqual(
-      expect.arrayContaining(OBJECTIVES),
-    );
-
-    expect(resolvePending(G, ctx, "alsace-lorraine")).toBeUndefined();
     expect(G.spaces["alsace-lorraine"].control).toBe("GE");
     expect(G.spaces["alsace-lorraine"].occupiedBy).toBeNull();
+    expect(G.spaces.aden.control).toBe("GE");
+    expect(G.spaces.aden.occupiedBy).toBeNull();
     expect(G.war!.treaties).toContain("territorialCession");
 
     expect(G.pending?.kind).toBe("treatyOption");
@@ -226,7 +222,7 @@ describe("campaign limited war", () => {
 
   // Normal victory: objectives only
 
-  test("objectives alone win a normal war, and its single cession pick settles after the space", () => {
+  test("objectives alone win a normal war, and its single cession pick takes both spaces", () => {
     const G = fresh();
     beginAction(G);
     const ctx = makeCtx("0");
@@ -247,12 +243,9 @@ describe("campaign limited war", () => {
     expect(G.war!.victor).toBe("attacker");
     expect(G.war!.truceTurns).toBe(2);
 
+    // 16.2.1: the one cession pick takes all targeted spaces, with no follow-up
+    // `treatySpace` decision even when the war named two objectives.
     expect(resolvePending(G, ctx, "territorialCession")).toBeUndefined();
-    expect(G.pending?.kind).toBe("treatySpace");
-    expect(resolvePending(G, ctx, "aden")).toBeUndefined();
-
-    // With one pick there is no follow-up chooser: the space decision finishes
-    // the settlement and the free-action prompt follows.
     expect(G.pending?.kind).toBe("demobilizationFreeAction");
     expect(declinePending(G, ctx)).toBeUndefined();
     expect(G.pending).toBeNull();
@@ -263,6 +256,7 @@ describe("campaign limited war", () => {
     expect(G.wars[0].treaties).toEqual(["territorialCession"]);
     expect(G.spaces.aden.control).toBe("GE");
     expect(G.spaces.aden.occupiedBy).toBeNull();
+    expect(G.spaces["alsace-lorraine"].control).toBe("GE");
     expect(G.phase).toBe("action");
     // 17.0 / 4.3: an attacker victory hands the action phase to the next seat.
     expect(G.activePower).toBe("UK");
