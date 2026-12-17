@@ -246,6 +246,13 @@ describe("bot self-play", () => {
         const undone = POWERS.find((p) => !G.powers[p].flags.endDone);
         return undone ?? G.activePower;
       }
+      // 14.0/14.3: the alliance step belongs to the defender until it has set up,
+      // and the attacker may not pass then — `botSeat` parks it the same way.
+      if (G.phase === "wartime" && G.war?.status === "alliance") {
+        if (G.war.defenderSetupDone === false && POWERS.includes(G.war.defender as Power)) {
+          return G.war.defender as Power;
+        }
+      }
       return actingPower(G);
     };
 

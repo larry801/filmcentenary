@@ -15,7 +15,7 @@ import {
   POWERS,
   SpaceId,
 } from "../types";
-import {cardById, isCardId} from "./deck";
+import {cardById} from "./deck";
 import {dealsOf, negotiationDoneFor} from "./negotiation";
 import {powerOfSeat, seatOf} from "./pending";
 import {cpPlayability, eventPlayability, type PlayBlockReason} from "./playability";
@@ -41,12 +41,13 @@ import {
   PORT_NAVAL_LIMIT,
   ownsKey,
   commandsAlliedMinor,
+  minorController,
   unitsOfPower,
 } from "./rules";
-import {diplomacyPlacementProblem, influencePlacementProblem, minorAllianceProblem} from "./foreignAffairs";
+import {diplomacyPlacementProblem, influencePlacementProblem, minorAllianceProblem, removeMarkerProblem} from "./foreignAffairs";
 import {buildEf as buildEfMove, constructFleet as constructFleetMove, impulseAlreadyUsed, industrialize as industrializeMove, recruit as recruitMove, responseCardEligibility} from "../moves";
 import {isBotPower} from "../configuration";
-import {ottomanArmyTypeFor, pacificationCost, passRestriction} from "./characteristics";
+import {ottomanArmyTypeFor, pacificationCost, passRestriction, recruitmentLimits} from "./characteristics";
 import {battleDrmTotals, canBeginLandBattle} from "./combat";
 import {canRecruitIn} from "./characteristics";
 import {gwDraftProblem, gwDraftSpaces, gwLandMoveProblem, GwManeuverRequest, performGwManeuver} from "./greatWarFlow";
@@ -57,7 +58,7 @@ import {reserveRemaining} from "./economy";
 import {planWartimeLandMove} from "./wartimeMovement";
 import {ctxWithBotRandom} from "./botRandom";
 import {hasCounterFor} from "./counters";
-import {allyCallEligibility, holdsWarImpulse, truceRivals, validateWarAim, warBudgetCardIds, warCapitalFallen, warTargetKey} from "./limitedWar";
+import {allyCallEligibility, canPassWarImpulse, hasTruce, holdsWarImpulse, truceRivals, validateWarAim, warBudgetCardIds, warCapitalFallen, warTargetKey} from "./limitedWar";
 import {pacificationProblem} from "./pacification";
 
 // BDIT — Bot Diplomatic Interest Table (B2): die range → region/focus.
@@ -173,9 +174,14 @@ const stableDie = (text: string, sides = 6): number => {
  * stored in `G`: a bot is asked from an immer-frozen client view, so it cannot
  * write a flag itself.
  */
-export const alliedBmpitTarget = (G: ImperialElegyState, power: Power): {power: Power; track: MpitTrack} => {
+export const alliedBmpitDice = (G: ImperialElegyState, power: Power): [number, number] => {
   const seed = `${G.seed ?? ""}|${G.turn}|${G.activePower ?? ""}|${power}`;
-  return bmpitTarget(stableDie(`${seed}|col`), stableDie(`${seed}|row`));
+  return [stableDie(`${seed}|col`), stableDie(`${seed}|row`)];
+};
+
+export const alliedBmpitTarget = (G: ImperialElegyState, power: Power): {power: Power; track: MpitTrack} => {
+  const [col, row] = alliedBmpitDice(G, power);
+  return bmpitTarget(col, row);
 };
 
 // Space classification helpers for BDIT targeting.
@@ -409,6 +415,28 @@ const influenceTarget = (
   spacesInBditRegion(region).filter((id) => influencePlacementProblem(G, power, id) === null),
 );
 
+/**
+ * The space this power placed its diplomacy marker in this impulse, read from the
+ * public log: `removeInfluence` records only `markerRemoved`, so the preceding
+ * `diplomacyPlaced` entry is the only signal that the roll-2 "place and remove"
+ * pair is half done.
+ */
+const lastDiplomacyPlacement = (G: ImperialElegyState, power: Power): SpaceId | null => {
+  for (let i = G.log.length - 1; i >= 0; i -= 1) {
+    const entry = G.log[i];
+    // An earlier turn's placement is not this impulse's, and an influence placement
+    // (12.5.1) shares the once-per-impulse flag without being a diplomacy marker.
+    if (entry.turn !== G.turn) return null;
+    if (entry.key === "markerRemoved") return null;
+    if (entry.power !== power) continue;
+    if (entry.key === "influencePlaced") return null;
+    if (entry.key !== "diplomacyPlaced") continue;
+    const space = entry.args?.space;
+    return typeof space === "string" ? (space as SpaceId) : null;
+  }
+  return null;
+};
+
 /** Every space 12.5.3 allows a diplomacy marker in (a minor-controlled one, not 12.5.1's uncontrolled land). */
 const diplomacyTarget = (
   G: ImperialElegyState,
@@ -556,14 +584,10 @@ export const botPendingMove = (
     case "warAllyConsent": {
       // 34.4.4: "Bots will always call allies.  Aligned bots will join a war on a roll of
       // 3+; committed bots always join" — the pending is the ally's own answer.
+      // B2: "Bots will use their top non-home card to join a war", so the accept
+      // options follow the hand (pile) order; the engine already excludes home cards.
       const committed = G.powers[pending.power]?.alliance?.endsWith("Committed") === true;
-      const accepts = pending.options
-        .filter((entry) => entry.id === "accept" || entry.id.startsWith("accept:"))
-        .sort((left, right) => {
-          const leftCard = isCardId(left.data?.cardId) ? cardById(left.data.cardId).cp : 0;
-          const rightCard = isCardId(right.data?.cardId) ? cardById(right.data.cardId).cp : 0;
-          return rightCard - leftCard;
-        });
+      const accepts = pending.options.filter((entry) => entry.id === "accept" || entry.id.startsWith("accept:"));
       const accept = accepts[0] ?? pending.options.find((entry) => entry.id === "join") ?? pending.options[0];
       const refuse = pending.options.find((entry) => entry.id === "refuse") ?? pending.options[0];
       if (committed) return {move: "resolvePending", args: [accept.id]};
@@ -690,6 +714,53 @@ export const botPendingMove = (
 };
 
 /**
+ * B1's "Home Card Revealed" row: which card the bot puts in its pile.  34.2 deals
+ * the bot a random home card, so the PAC row chooses among the ones still in the
+ * pool; a power with no printed preference returns null and keeps the random pile.
+ */
+export const botPreferredHomeCard = (G: ImperialElegyState, power: Power): CardId | null => {
+  const p = G.powers[power];
+  const pool = p?.homeCards.filter((id) => !p.hand.includes(id)) ?? [];
+  if (pool.length === 0) return null;
+  const has = (id: CardId): CardId | null => (pool.includes(id) ? id : null);
+  if (power === "GE") {
+    // "Play Bismarck to declare war or play the next GE card."  With the army and
+    // reserve the printed condition requires, Bismarck is the pick; otherwise the
+    // General Staff row (last card, Bismarck removed, or Germany unified).
+    if (G.powers.GE.unified === true || G.removed.includes("IE-H-GE-1")) return has("IE-H-GE-2");
+    return geMayDeclare(G) ? has("IE-H-GE-1") : null;
+  }
+  if (power === "UK") {
+    // "Always play Sun Never Sets"; Balance of Power is the war-time swap a human
+    // makes on the UK's own declaration, which the bot cannot do for itself.
+    return has("IE-H-UK-3");
+  }
+  if (power === "FR") {
+    // "Roll a die; on 1 play Aux Armes, Citoyens!, otherwise play City of Lights."
+    return stableDie(`${G.seed ?? ""}|${G.turn}|FR-home`) === 1 ? has("IE-H-FR-6") : has("IE-H-FR-5");
+  }
+  if (power === "AU") {
+    // "Play Habsburg Dynasty on turn 1 using BDIT; later turns roll, 1-2 Habsburg,
+    // otherwise Kaiserreich."
+    if (G.turn <= 1) return has("IE-H-AU-7");
+    return stableDie(`${G.seed ?? ""}|${G.turn}|AU-home`) <= 2 ? has("IE-H-AU-7") : has("IE-H-AU-8");
+  }
+  if (power === "RU") {
+    // "On 1-3 play the Russo-Turkish Wars (unless RU has an OT truce), otherwise
+    // God Save the Tsar."
+    const russian = stableDie(`${G.seed ?? ""}|${G.turn}|RU-home`) <= 3 && !hasTruce(G, "RU", "OT");
+    return russian ? has("IE-H-RU-9") : has("IE-H-RU-10");
+  }
+  if (power === "OT") {
+    // "Always play Modernization unless industry is 3+, in which case a die is
+    // rolled. OT will play Jihad on a roll of 1-2."
+    if (G.powers.OT.industry < 3) return has("IE-H-OT-11");
+    return stableDie(`${G.seed ?? ""}|${G.turn}|OT-home`) <= 2 ? has("IE-H-OT-12") : has("IE-H-OT-11");
+  }
+  return null;
+};
+
+/**
  * The home-card war declaration this seat still owes, as a `declareWar` move.
  *
  * The four cards printing "declare war using this card's CP value" leave an
@@ -742,18 +813,91 @@ const objectiveDistances = (G: ImperialElegyState, power: Power): Map<SpaceId, n
 export const withinDeclarationStrength = (G: ImperialElegyState, power: Power, defender: PowerOrMinor): boolean =>
   declarationTargetArmySteps(G, defender) - botArmySteps(G, power) < 4;
 
+/**
+ * B2 Bot Wars: "Bots will never attack an enemy that has ≥4 army steps more than
+ * them."  The same army-step comparison as the declaration guard, applied to a
+ * battle's defender: a player power plus its commanded minor allies, or a minor's
+ * controlling player.  Never gates a defence — only attacks the bot initiates.
+ */
+const withinBattleStrength = (G: ImperialElegyState, power: Power, defender: PowerOrMinor): boolean => {
+  const side = isPower(defender) ? defender : minorController(G, defender) ?? defender;
+  return declarationTargetArmySteps(G, side) - botArmySteps(G, power) < 4;
+};
+
+/** The player side defending `space`, for B2's battle-strength guard. */
+const battleDefenderSide = (G: ImperialElegyState, space: SpaceId): PowerOrMinor | null => {
+  const state = G.spaces[space];
+  if (!state) return null;
+  const unitOwner = landUnitsIn(G, space).find((unit) => isPower(unit.owner))?.owner;
+  if (typeof unitOwner === "string" && isPower(unitOwner)) return unitOwner;
+  if (isPower(state.control)) return state.control;
+  if (typeof state.control === "string") return state.control;
+  if (isPower(state.ally)) return state.ally;
+  return null;
+};
+
+/**
+ * B2's "Bot War Aims" rows.  RU rolls for its aim (1-3 conquest, 4-6 liberation);
+ * the others print one aim outright (GE unification, UK never offensive, AU
+ * unification, OT liberation, FR conquest).  The rulebook adds that RU picks the
+ * closest objectives, which the shared distance sort already does.
+ */
+const printedWarAim = (
+  G: ImperialElegyState,
+  power: Power,
+): {aim: "liberation" | "conquest" | "unification"; defender?: PowerOrMinor} | undefined => {
+  if (power === "RU") {
+    // 34.3: the PAC does not print the die, so take the state-keyed face for the turn.
+    return stableDie(`${G.seed ?? ""}|${G.turn}|RU-aim`) <= 3
+      ? {aim: "conquest"}
+      : {aim: "liberation"};
+  }
+  if (power === "GE") return {aim: "unification"};
+  if (power === "FR") return {aim: "conquest"};
+  if (power === "AU") return {aim: "unification"};
+  if (power === "OT") return {aim: "liberation"};
+  // UK — "will not declare an offensive war": no aim row, so the generic order stands
+  // and any declaration it makes is one the engine itself allows.
+  return undefined;
+};
+
+/** B2 Bot Wars: an attack is legal for the bot only against a side with <4 more army steps. */
+const attackWithinStrength = (G: ImperialElegyState, power: Power, target: SpaceId): boolean => {
+  const defender = battleDefenderSide(G, target);
+  return defender === null || withinBattleStrength(G, power, defender);
+};
+
+/**
+ * B1's "Home Card Revealed" GE row: "GE will only declare war if they have armies
+ * equal to their peacetime manpower limit and at least 1 reserve army."
+ */
+const geMayDeclare = (G: ImperialElegyState): boolean => {
+  const limits = recruitmentLimits(G, "GE");
+  return limits.currentArmies >= limits.armyLimit && G.powers.GE.reserves.length >= 1;
+};
+
 const homeDeclarationMove = (G: ImperialElegyState, power: Power): BotMove | null => {
   if (G.phase !== "action") return null;
   const entitlement = warDeclarationEntitlement(G, power);
   if (entitlement === null || G.war !== null) return null;
+  if (power === "GE" && !geMayDeclare(G)) return null;
   const candidates = declarationTargetCandidates(G, power, entitlement)
     .filter((candidate) => withinDeclarationStrength(G, power, candidate.defender));
   if (candidates.length === 0) return null;
-  // Prefer liberation or conquest, which the printed text is written around;
-  // `ALL_WAR_AIMS` order otherwise puts conquest first even for RU-9.
-  const preferred = candidates.find((candidate) => candidate.aim === "liberation")
-    ?? candidates.find((candidate) => candidate.aim === "conquest")
-    ?? candidates[0];
+  // B2's per-power war-aim rows, then the generic preference: liberation or conquest,
+  // which the printed text is written around (`ALL_WAR_AIMS` order otherwise puts
+  // conquest first even for RU-9).
+  const printed = printedWarAim(G, power);
+  const preferred = printed === undefined
+    ? candidates.find((candidate) => candidate.aim === "liberation")
+      ?? candidates.find((candidate) => candidate.aim === "conquest")
+      ?? candidates[0]
+    : candidates.find((candidate) => candidate.aim === printed.aim
+      && (printed.defender === undefined || candidate.defender === printed.defender))
+      ?? candidates.find((candidate) => candidate.aim === printed.aim)
+      ?? candidates.find((candidate) => candidate.aim === "liberation")
+      ?? candidates.find((candidate) => candidate.aim === "conquest")
+      ?? candidates[0];
   // 34.4.2: "Bots will always target the closest spaces.  If a bot has 0 industry they
   // will only target a single space, otherwise they will target two spaces" — by land-hop distance from the nearest army.
   const distances = objectiveDistances(G, power);
@@ -963,6 +1107,43 @@ const botNavalBuildMove = (G: ImperialElegyState, power: Power, ctx: Ctx): BotMo
   return null;
 };
 
+/** Every space the automatic priority-2 band could pacify right now. */
+const botPacifyCandidates = (
+  G: ImperialElegyState,
+  power: Power,
+  shouldPacify?: PacificationPolicy,
+): SpaceId[] => {
+  const out: SpaceId[] = [];
+  for (const [id, state] of Object.entries(G.spaces)) {
+    if (!state.pacificationMarker && (state.pacification ?? 0) <= 0) continue;
+    if (pacificationProblem(G, power, id) !== null) continue;
+    if (shouldPacify && !shouldPacify(G, power, id)) continue;
+    out.push(id);
+  }
+  return out;
+};
+
+/**
+ * B1 Priority 2's printed modifiers: "AU bot; GE bot before unification: +1 DRM.
+ * UK bot; FR bots not currently pacifying a space: -1 DRM."  They shift the
+ * priority die (the BDIT die is a separate, unmodified roll), clamped to 1-6.
+ */
+export const priorityTwoModifier = (G: ImperialElegyState, power: Power, shouldPacify?: PacificationPolicy): number => {
+  if (power === "AU") return 1;
+  if (power === "GE" && G.powers.GE.unified !== true) return 1;
+  if (power === "UK") return -1;
+  if (power === "FR" && botPacifyCandidates(G, "FR", shouldPacify).length === 0) return -1;
+  return 0;
+};
+
+/** The priority-2 row after the printed DRMs (1-6). */
+const priorityTwoRoll = (
+  G: ImperialElegyState,
+  power: Power,
+  ctx: Ctx,
+  shouldPacify?: PacificationPolicy,
+): number => Math.max(1, Math.min(6, roll2d6(ctx) + priorityTwoModifier(G, power, shouldPacify)));
+
 /**
  * B1 Priority 2, by die roll: 1 influence/EF then pacify, 2 minor alliance then
  * diplomacy, 3-4 armies then a sub-die (naval/fort/EC), 5-6 event.
@@ -987,12 +1168,10 @@ const priorityTwo = (
   // refused move the driver can only escape by passing.
   const pacifyCost = pacificationCost(G, power).cost;
   if (roll >= 1 && roll <= 4 && G.cpRemaining >= pacifyCost) {
-    for (const [id, state] of Object.entries(G.spaces)) {
-      if (!state.pacificationMarker && (state.pacification ?? 0) <= 0) continue;
-      if (pacificationProblem(G, power, id) !== null) continue;
-      if (shouldPacify && !shouldPacify(G, power, id)) continue;
-      const value = state.pacification ?? 0;
-      return value >= 1 ? {move: "pacify", args: [id, true]} : {move: "pacify", args: [id]};
+    const target = botPacifyCandidates(G, power, shouldPacify)[0];
+    if (target !== undefined) {
+      const value = G.spaces[target].pacification ?? 0;
+      return value >= 1 ? {move: "pacify", args: [target, true]} : {move: "pacify", args: [target]};
     }
   }
 
@@ -1034,6 +1213,16 @@ const priorityTwo = (
       const dipTarget = diplomacyTarget(G, power, mainRegion, ctx);
       if (dipTarget !== null) {
         return {move: "placeDiplomacy", args: [dipTarget]};
+      }
+    }
+    // "then place and remove (in that order) diplomacy on the main map": once this
+    // impulse's placement is spent, the follow-up is removing that same marker (12.6
+    // costs 1 CP).  The space comes from this turn's own log entry, so an older
+    // marker of the bot's is never the one picked.
+    if (G.cpRemaining >= 1 && p.flags.alreadyInfluenced) {
+      const placed = lastDiplomacyPlacement(G, power);
+      if (placed !== null && removeMarkerProblem(G, power, placed) === null) {
+        return {move: "removeInfluence", args: [placed]};
       }
     }
   }
@@ -1103,6 +1292,13 @@ const excessCp = (G: ImperialElegyState, power: Power): BotMove | null => {
     return {move: "recruit", args: [space, "army", 1, {}]};
   }
 
+  // B1's BMPIT line: "Italy — if doubles are rolled the bot will influence Italy
+  // if able."  "If able" is the printed 22.2 grant (2 free CP that may only go to
+  // Italy's own column, `placeItalyMpit`); a bot without it uses its normal row.
+  const [col, row] = alliedBmpitDice(G, power);
+  if (col === row && italyMpitGrantLive(G, power)) {
+    return {move: "placeItalyMpit", args: [bmpitTarget(col, row).track]};
+  }
   // Then BMPIT (`placeInfluence` is the map marker; the track moves with
   // `placeMpit`). 34.3: "Bots will always spend all their CP to influence a single
   // power. Exception: Neutral bots may split their CP".
@@ -1111,6 +1307,12 @@ const excessCp = (G: ImperialElegyState, power: Power): BotMove | null => {
     : alliedBmpitTarget(G, power);
   return {move: "placeMpit", args: [target.power, target.track]};
 };
+
+/** 22.2: this power still holds an unspent free CP for Italy's own MPIT column this turn. */
+const italyMpitGrantLive = (G: ImperialElegyState, power: Power): boolean =>
+  G.flags.italyUnificationMpitCpPower === power
+  && Number(G.flags.italyUnificationMpitCpTurn ?? -1) === G.turn
+  && Number(G.flags.italyUnificationMpitCp ?? 0) > 0;
 
 /** A fort site: a controlled European home key, no fort there or this decade, under the three-fort cap. */
 const botFortSpace = (G: ImperialElegyState, power: Power): SpaceId | null => {
@@ -1223,7 +1425,8 @@ const wartimePriorityOne = (G: ImperialElegyState, power: Power): BotMove | null
         const ourUnits = landUnitsIn(G, nId).filter((u) => u.owner === armyOwner);
         // The capital's ports are neighbours, and it is only an enemy while its owner
         // is at war with us: both settled by the move's own gate.
-        if (ourUnits.length > 0 && budget >= 1 && legalLandBattle(G, power, nId, id)) {
+        if (ourUnits.length > 0 && budget >= 1 && legalLandBattle(G, power, nId, id)
+          && attackWithinStrength(G, power, id)) {
           // `landBattle` takes only (from, to): the whole force in `nId` fights.
           return {move: "landBattle", args: [nId, id]};
         }
@@ -1239,8 +1442,11 @@ const wartimePriorityOne = (G: ImperialElegyState, power: Power): BotMove | null
     }
   }
 
-  // Pass if conditions are met.
-  if (budget <= 2) {
+  // Pass if conditions are met.  The engine's own gate decides whether the pass
+  // will land: 15.0 blocks it while the printed budget (not the remaining CP) is
+  // over 2 and the impulse has spent nothing, so asking `canPassWarImpulse` here
+  // keeps the two from disagreeing.
+  if (budget <= 2 && canPassWarImpulse(G, power, war)) {
     const opponentMaxBudget = Math.max(
       ...enemyPowers.map((p) => cpBudgetFor(G, p)),
     );
@@ -1299,6 +1505,8 @@ const gwPriorityTwo = (G: ImperialElegyState, power: Power, roll: number, ctx: C
     // 34.3: the PAC does not print which equally-close target to take, so roll a die
     // among every legal land battle rather than always walking map order.
     const battleCandidates: {from: SpaceId; to: SpaceId}[] = [];
+    /** B2's strength guard would skip these; they are the only way to act when the pass is illegal. */
+    const overStrength: {from: SpaceId; to: SpaceId}[] = [];
     for (const [id] of Object.entries(G.spaces)) {
       // A naval box holds ships: it is never a land-battle origin, and naming one
       // makes `performGwManeuver` refuse with "Land battles need land spaces".
@@ -1311,12 +1519,19 @@ const gwPriorityTwo = (G: ImperialElegyState, power: Power, roll: number, ctx: C
         if (enemies.length === 0) continue;
         if (!gwActionAllowance(G, power, "landBattle").ok || !legalLandBattle(G, power, id, to)) continue;
         if (!gwRequestAccepted(G, ctx, {kind: "landBattle", power, from: id, to})) continue;
-        battleCandidates.push({from: id, to});
+        if (attackWithinStrength(G, power, to)) battleCandidates.push({from: id, to});
+        else overStrength.push({from: id, to});
       }
     }
-    if (battleCandidates.length > 0) {
+    // 27.1/15.0: a budget over 2 (or a played card still owing an action) forbids
+    // passing, so with no in-strength target the bot must still act or the maneuver
+    // step stalls on its own refused pass.
+    const pool = battleCandidates.length > 0
+      ? battleCandidates
+      : gwFinishImpulseProblem(G, power) === "mustAct" ? overStrength : [];
+    if (pool.length > 0) {
       // `landBattle` takes (from, to): the whole force in `from` attacks.
-      const pick = battleCandidates[botChoiceIndex(ctx, battleCandidates.length)];
+      const pick = pool[botChoiceIndex(ctx, pool.length)];
       return {move: "landBattle", args: [pick.from, pick.to]};
     }
   }
@@ -1477,9 +1692,12 @@ const botDecisionInPhase = (G: ImperialElegyState, ctx: Ctx, power: Power, shoul
       return {move: "finishNegotiation"};
     }
     // 34.2: "Do not choose a home card for bots, instead each bot adds a random home
-    // card to their pile" — hidden, revealed at its action impulse.
+    // card to their pile" — hidden, revealed at its action impulse.  B1's "Home Card
+    // Revealed" row narrows which card that is; the pile move ignores an unavailable
+    // pick, so the printed fallback is still a random card.
     if (!p.flags.homeChosen) {
-      return {move: "pileHomeCard"};
+      const preferred = botPreferredHomeCard(G, power);
+      return preferred === null ? {move: "pileHomeCard"} : {move: "pileHomeCard", args: [preferred]};
     }
     return {move: "endDiplomacy"};
   }
@@ -1542,7 +1760,7 @@ const botDecisionInPhase = (G: ImperialElegyState, ctx: Ctx, power: Power, shoul
     // 3-4 = armies, 5-6 = event); a constant would collapse the table onto 3-4. The
     // constant stays as the documented fallback for direct/test callers.
     if (G.cpRemaining > 0) {
-      const p2 = priorityTwo(G, power, roll2d6(ctx), roll2d6(ctx), ctx, shouldPacify);
+      const p2 = priorityTwo(G, power, priorityTwoRoll(G, power, ctx, shouldPacify), roll2d6(ctx), ctx, shouldPacify);
       if (p2 !== null) return p2;
 
       // Excess CP: build armies, then BMPIT.

@@ -212,6 +212,11 @@ describe("34.4.2 closest/two-space war aims", () => {
     G.powers.GE.flags.warDeclarationCard = "IE-H-GE-1";
     G.powers.GE.industry = industry;
     G.wtt = 1;
+    // B1's Home Card Revealed row: GE declares only at its peacetime manpower limit
+    // with a reserve army in hand.
+    G.powers.GE.manpower = 0;
+    const reserve = placeUnit(G, "GE", "reserveArmy", null, 2);
+    G.powers.GE.reserves = [reserve.id];
     return G;
   };
 
