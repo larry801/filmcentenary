@@ -719,6 +719,7 @@ const RULES: Rule[] = [
     [/^Mary Queen of Scots' wedding is resolved immediately \(rule 21\)\.$/, "苏格兰女王玛丽的婚礼立即结算（规则 21）。"],
     [/^Philip II's prearranged marriage to Elisabeth de Valois is broken: Spain draws one card less next turn\.$/, "腓力二世未履行与瓦卢瓦的伊丽莎白的预定婚约：西班牙下回合少抽 1 张牌。"],
     [/^(.+) is jilted by Elizabeth I: (.+)\.$/, (_m, p, roll) => `${p} 被伊丽莎白一世抛弃：${roll}。`],
+    [/^(.+) is no longer free to marry; the proposal lapses\.$/, (_m, royal) => `${royal} 已不能再婚配，求婚失效。`],
     [/^Elizabeth I remains unmarried: England gains 1 Virgin Queen VP \((\d+)\/(\d+)\)\.$/, (_m, a, b) => `伊丽莎白一世仍未结婚：英格兰获得 1 点童贞女王分（${a}/${b}）。`],
     [/^(.+) gains (\d+) \+1 Card marker\(s\)\.$/, (_m, p, n) => `${p} 获得 ${n} 个 +1 抽牌标记。`],
     [/^(.+) gains (\d+) CP for Diplomatic Influence and\/or Mercenaries\.$/, (_m, p, cp) => `${p} 获得 ${cp} CP，用于外交影响力或雇佣兵。`],

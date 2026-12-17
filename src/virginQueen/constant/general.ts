@@ -1516,6 +1516,13 @@ export interface VQGame {
      * Bull (#5 -> Holy League) retrievals all have to honour it.
      */
     playedThisTurn?: Partial<Record<Power, string[]>>;
+    /**
+     * Scenario Book Card FAQ #36: the Virgin Queen "can be used to retrieve a
+     * previously canceled card from the discard pile".  Played-but-canceled
+     * cards are recorded here as well as in `playedThisTurn`, so the retrieval
+     * filter can lift the rule 6.2 bar for exactly those cards.
+     */
+    cancelledThisTurn?: Partial<Record<Power, string[]>>;
     lockedCards?: Partial<Record<Power, string[]>>;
     elizabethExcommunicated?: boolean;
     /** Rule 9.5: England executed Mary Queen of Scots (a -3 CP reduction). */
