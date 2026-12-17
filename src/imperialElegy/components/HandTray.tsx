@@ -19,6 +19,7 @@ import {RuleLink} from "./RuleRef";
 import {ConfirmButton} from "./ConfirmButton";
 import {cardAvailability, cardTypeIcon, type CardAvailability} from "./cardAvailability";
 import {cardDisplayName, pinHomeCards} from "./cardDisplay";
+import {goalProgressDetail} from "./goalProgress";
 
 export interface HandTrayProps {
   connected?: boolean;
@@ -637,6 +638,8 @@ export const HandTray = (props: HandTrayProps) => {
                     {me.goals.map((id) => {
                       const goal = GOALS_BY_ID[id];
                       if (!goal) return null;
+                      const title = locale === "zh_CN" ? goal.titleZh : goal.title;
+                      const progress = goalProgressDetail(G, viewer, id, locale);
                       return (
                         <button
                           key={id}
@@ -644,9 +647,10 @@ export const HandTray = (props: HandTrayProps) => {
                           className="ie-goal-open"
                           data-testid={`ie-goal-${id}`}
                           onClick={() => openInspector({goal}, id)}
-                          title={bi(locale, "Open National Goal", "查看国家目标")}
+                          title={progress ? `${bi(locale, "Open National Goal", "查看国家目标")} — ${title} — ${progress}` : bi(locale, "Open National Goal", "查看国家目标")}
                         >
-                          {locale === "zh_CN" ? goal.titleZh : goal.title}
+                          <span className="ie-goal-open-title">{title}</span>
+                          {progress && <span className="ie-goal-open-progress">{progress}</span>}
                         </button>
                       );
                     })}
@@ -714,6 +718,9 @@ export const HandTray = (props: HandTrayProps) => {
           locale={locale}
           face={inspector.face}
           mode={cardFaceMode}
+          goalProgress={inspector.face.goal && viewer
+            ? goalProgressDetail(G, viewer, inspector.face.goal.id, locale)
+            : undefined}
           actions={inspectorCard
             ? (isGwSlotCard(inspectorCard.id)
               ? gwActionButtons(inspectorCard.id, "inspector")

@@ -215,6 +215,13 @@ describe("CardInspector", () => {
     expect(markup).not.toContain('data-testid="ie-card-inspector-original"');
   });
 
+  test("a National Goal inspector prints its live standing", () => {
+    const markup = render({face: {goal: goalCard}, goalProgress: "当前 5 · 第 1 名（现得 3 VP）"});
+
+    expect(markup).toContain('data-testid="ie-card-inspector-goal-progress"');
+    expect(markup).toContain("当前 5 · 第 1 名（现得 3 VP）");
+  });
+
   // jsdom is not installed (Jest runs with `testEnvironment: "node"`), so the
   // trap's runtime behaviour cannot be exercised here; assert the wiring
   // statically: the ref is the shared trap's, active exactly while open, with

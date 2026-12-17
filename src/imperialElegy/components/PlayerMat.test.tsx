@@ -65,6 +65,18 @@ test("a reminder card in front of the player is shown in the personal slots", ()
   expect(html).toContain("威廉二世");
 });
 
+test("held National Goals show their live ranked standing on the mat", () => {
+  const G = game();
+  for (const [power, stability] of [["GE", 5], ["UK", 4], ["FR", 3], ["AU", 2], ["RU", 1], ["OT", 0]] as const) {
+    G.powers[power].stability = stability;
+  }
+  G.powers.GE.goals = ["NG-04"];
+  const html = render(G);
+  const goal = html.slice(html.indexOf('data-testid="ie-mat-goal-NG-04"'));
+  expect(goal.slice(0, goal.indexOf("</span></span>") + 1)).toContain("稳定");
+  expect(goal).toContain("当前 5 · 第 1 名（现得 3 VP）");
+});
+
 test("the mat prints the printed power-projection track and its sources", () => {
   const G = game();
   const html = render(G, "UK");

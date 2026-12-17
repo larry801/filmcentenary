@@ -26,10 +26,10 @@ import {polishController, polishRecruitDecision} from "../engine/poland";
 import {deployReserveLimit, joinBreaksTruce, loneMinorDefender, minorTruceRivals, minorWarAlly, rapidMobilizationFreeDeploy, sidePowers} from "../engine/limitedWar";
 import {italyAllianceBox, italyAllianceSide} from "../engine/italyEntry";
 import {gwDraftProblem, isIndependentItaly} from "../engine/greatWarFlow";
-import {achievementReached, goalMetric} from "../engine/victory";
 import {currentGwImpulse, gwActionAllowance, gwCanEndTurn, gwFinishImpulseProblem} from "../engine/gwImpulse";
 import {POWER_KEYS, allianceBoxLabel, amphibiousReasonText, bi, gwImpulseReasonText, interceptReasonText, isPowerKey, OPTION_ZH, pickActionTarget, PROMPT_ZH, powerOrMinorLabel, transportReasonText, unitIsCommanded, unitLabel} from "./boardHelpers";
 import {handChoiceAvailability} from "./HandChoices";
+import {goalProgressDetail, goalProgressLabel} from "./goalProgress";
 import {CardChoiceFace} from "./CardChoice";
 import {PhaseAction} from "./PhaseActions";
 import {isUndoShortcut} from "./undoShortcut";
@@ -1817,30 +1817,12 @@ export const useBoardModel = ({
   const ngChoices = String(me?.flags.ngChoices ?? "").split(",").filter(Boolean);
   // 33.1/33.3 progress sentences for the Goal pick: the ranked kind compares all
   // powers' live metrics, achievements read as met/unmet; held goals get the same
-  // sentence so the player can weigh the new draw against what it already keeps.
-  const ngProgressSentence = (goalId: string): string => {
-    const goal = GOALS_BY_ID[goalId];
-    if (!goal || viewer === null) return "";
-    const goalTitle = actualLocale === "zh_CN" ? goal.titleZh : goal.title;
-    if (goal.kind === "achievement") {
-      const met = achievementReached(G, viewer, goal) > 0;
-      return bi(actualLocale,
-        `${goalTitle}: ${met ? `met (+${goal.vp} VP)` : "not met yet"}`,
-        `${goalTitle}：${met ? `已达成（+${goal.vp} VP）` : "尚未达成"}`);
-    }
-    const mine = goalMetric(G, viewer, goal);
-    const others = POWERS.filter((p) => p !== viewer)
-      .map((p) => goalMetric(G, p, goal)).sort((a, b) => b - a);
-    const ahead = others.filter((value) => value > mine).length;
-    const place = ahead + 1;
-    const vpNow = place === 1 ? 3 : place === 2 ? 2 : place === 3 ? 1 : 0;
-    return bi(actualLocale,
-      `${goalTitle}: current ${mine} · place ${place} (${vpNow} VP now)`,
-      `${goalTitle}：当前 ${mine} · 第 ${place} 名（现得 ${vpNow} VP）`);
-  };
-  const ngChoiceMetrics = Object.fromEntries(ngChoices.map((id) => [id, ngProgressSentence(id)]));
+  // status so the player can weigh the new draw against what it already keeps.
+  const ngChoiceMetrics = viewer === null
+    ? {}
+    : Object.fromEntries(ngChoices.map((id) => [id, goalProgressLabel(G, viewer, id, actualLocale)]));
   const heldGoalProgress = viewer !== null && me !== null
-    ? (me.goals ?? []).map((goalId) => ({id: goalId, progressLabel: ngProgressSentence(goalId)}))
+    ? (me.goals ?? []).map((goalId) => ({id: goalId, progressLabel: goalProgressDetail(G, viewer, goalId, actualLocale)}))
     : [];
   // 11.0/11.1: the negotiation table as this seat sees it (redacted by `playerView`):
   // own shows, cards shown to it, and the two-sided offers.

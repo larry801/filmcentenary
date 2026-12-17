@@ -37,6 +37,8 @@ export interface CardInspectorProps {
    * (`cardSituation.ts`); null/absent for a card that asks nothing.
    */
   situation?: CardSituation | null;
+  /** Live standing for a National Goal (ranked place or achievement status). */
+  goalProgress?: string;
   /** Focus target restored on close; defaults to the element that opened the inspector. */
   returnFocus?: HTMLElement | null;
 }
@@ -50,6 +52,7 @@ export const CardInspector = ({
   actions,
   unavailable,
   situation,
+  goalProgress,
   returnFocus,
 }: CardInspectorProps) => {
   // `useFocusTrap` traps Tab, focuses the close button on open and restores the
@@ -146,6 +149,12 @@ export const CardInspector = ({
             <CardFace locale={locale} card={card!} showTranslation={false}/>
           )}
         </div>
+
+        {goalProgress ? (
+          <div className="ie-card-inspector-goal-progress" data-testid="ie-card-inspector-goal-progress">
+            {goalProgress}
+          </div>
+        ) : null}
 
         <div className="ie-card-inspector-actions" data-testid="ie-card-inspector-actions">
           {actions}

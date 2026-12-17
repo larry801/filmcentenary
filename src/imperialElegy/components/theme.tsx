@@ -102,4 +102,6 @@ export const IEBadge = ({children, tone = "default"}: {children: React.ReactNode
   <span className={`ie-badge ie-badge-${tone}`}>{children}</span>
 );
 
-export const IEChip = ({children}: {children: React.ReactNode}) => <span className="ie-chip">{children}</span>;
+export const IEChip = ({children, title}: {children: React.ReactNode; title?: string}) => (
+  <span className="ie-chip" title={title}>{children}</span>
+);

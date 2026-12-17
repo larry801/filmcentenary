@@ -36,7 +36,7 @@ export interface HandChoicesProps {
    * live game state; shown below each Goal card face to help the player decide.
    */
   ngChoiceMetrics?: Record<string, string>;
-  /** Already-held goals with their current progress label. */
+  /** Already-held goals with their current progress detail (no title). */
   heldGoalProgress?: Array<{id: string; progressLabel: string}>;
   doAction: (fn: () => void, describe?: {label: string; reason?: string}) => void;
   moves: Record<string, (...args: any[]) => void>;
@@ -190,7 +190,7 @@ export const HandChoices = (props: HandChoicesProps) => {
         <div className="ie-dock-choice" data-testid="ie-goal-choice">
           <div className="ie-section-title">{bi(locale, "Draw three National Goals and keep one", "抽三张国家目标并保留一张")}</div>
           {heldGoalProgress && heldGoalProgress.length > 0 && (
-            <details className="ie-held-goals" data-testid="ie-held-goals">
+            <details className="ie-held-goals" data-testid="ie-held-goals" open>
               <summary className="ie-muted ie-held-goals-summary">
                 {bi(locale,
                   `Already held: ${heldGoalProgress.length} Goal${heldGoalProgress.length > 1 ? "s" : ""}`,

@@ -448,3 +448,15 @@ describe("one accent per card", () => {
     expect(button(html, "ie-play-cp-IE-A029")).toContain("ie-card-primary");
   });
 });
+
+test("a held National Goal in the tray carries its live ranking hint", () => {
+  const G = game();
+  for (const [power, stability] of [["GE", 5], ["UK", 4], ["FR", 3], ["AU", 2], ["RU", 1], ["OT", 0]] as const) {
+    G.powers[power].stability = stability;
+  }
+  G.powers.GE.goals = ["NG-04"];
+  const html = renderToStaticMarkup(<HandTray {...props(G, true)}/>);
+  const goal = html.match(/<button[^>]*data-testid="ie-goal-NG-04"[\s\S]*?<\/button>/)?.[0] ?? "";
+  expect(goal).toContain("稳定");
+  expect(goal).toContain("当前 5 · 第 1 名（现得 3 VP）");
+});

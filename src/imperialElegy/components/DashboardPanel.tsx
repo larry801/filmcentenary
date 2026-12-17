@@ -18,6 +18,7 @@ import {POWER_KEYS, allianceBoxLabel, bi, powerOrMinorLabel} from "./boardHelper
 import {auFormedForState, seatPowerName} from "./seatNames";
 import {powerProjectionHint} from "./flashpointHints";
 import {NationalFeatureSummary} from "./NationalFeatures";
+import {goalProgressDetail} from "./goalProgress";
 
 export interface DashboardPanelProps {
   G: ImperialElegyState;
@@ -114,7 +115,15 @@ export const PowerOverviewCard = ({G, power: p, active, viewer, locale, t, handC
         {state.selectedHomeCard && <IEChip>{t.homeCard}: {homeCardTitle(state.selectedHomeCard)}</IEChip>}
         {own && state.industryCard && <IEChip>{t.industryCard}: {homeCardTitle(state.industryCard)}</IEChip>}
         {own && !G.gw?.active && state.cpChain.length > 0 && <IEChip>{t.cpChainCard}: {state.cpChain.map(homeCardTitle).join(", ")}</IEChip>}
-        {own && state.goals.map((g) => <IEChip key={g}>{locale === "zh_CN" ? GOALS_BY_ID[g]?.titleZh : GOALS_BY_ID[g]?.title}</IEChip>)}
+        {own && state.goals.map((g) => {
+          const title = (locale === "zh_CN" ? GOALS_BY_ID[g]?.titleZh : GOALS_BY_ID[g]?.title) ?? g;
+          const progress = goalProgressDetail(G, p, g, locale);
+          return (
+            <IEChip key={g} title={progress ? `${title} — ${progress}` : title}>
+              {title}{progress ? ` · ${progress}` : ""}
+            </IEChip>
+          );
+        })}
       </div>
       <details>
         <summary className="ie-muted">{t.characteristics}</summary>
