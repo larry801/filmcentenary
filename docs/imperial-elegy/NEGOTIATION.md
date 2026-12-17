@@ -79,7 +79,7 @@ interface ShownCard { card: CardId; from: Power; to: Power | null; turn: number 
 
 ## 机器人（规则 34）
 
-机器人收到发给自己的提议时直接 `respondDeal(id, false)`，随后 `finishNegotiation`；全桌谈判结束后照常选本土牌并 `endDiplomacy`。机器人不还价：双方都不确认的提议在阶段结束时自动失效。驱动会挑选仍在谈判的 bot 席位，人类未结束时 bot 停等。
+机器人收到发给自己的提议时直接 `respondDeal(id, false)`，随后 `finishNegotiation`；全桌谈判结束后照常选本土牌并 `endDiplomacy`。机器人不还价：双方都不确认的提议在阶段结束时自动失效。驱动会挑选仍在谈判的 bot 席位，人类未结束时 bot 停等。单人对局中唯一的真人席位在外交阶段开始时已自动结束谈判，因此不会再见到「结束谈判」按钮。
 
 ## 验证
 
