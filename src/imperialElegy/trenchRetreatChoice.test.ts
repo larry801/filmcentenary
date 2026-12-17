@@ -89,7 +89,7 @@ const losingAttackerBattle = (): {G: ImperialElegyState; ctx: Ctx; battleId: str
   const ge1 = placeUnit(G, "GE", "army", "saxony", 2).id;
   const ge2 = placeUnit(G, "GE", "army", "saxony", 2).id;
   const fr = placeUnit(G, "FR", "army", "saxony", 2);
-  setTrenchBattleMarker(G, "saxony", "deadlock", 1);
+  setTrenchBattleMarker(G, "saxony", "defender", 1);
   G.pending = null;
   G.battle = {
     kind: "land",

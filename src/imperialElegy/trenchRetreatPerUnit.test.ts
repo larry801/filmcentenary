@@ -79,7 +79,7 @@ const fixture = (spaces: {
   G.pendingStack = [];
   G.battle = null;
   for (const space of ["saxony", "berlin", "bavaria", "silesia", "bohemia"]) clearLand(G, space);
-  setTrenchBattleMarker(G, "saxony", "deadlock", 1);
+  setTrenchBattleMarker(G, "saxony", "attacker", 1);
   const ge = placeUnit(G, "GE", "army", "saxony", 2).id;
   const fr = placeUnit(G, "FR", "army", "saxony", 2).id;
   const uk = placeUnit(G, "UK", "army", "saxony", 2).id;

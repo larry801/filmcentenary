@@ -293,7 +293,7 @@ export const ACTION_CARDS: CardDef[] = [
   A(48, 1, "event", "Multicultural Empire", "多元帝国",
     "If The Dual Monarchy has been played choose one of the following options: (1) Austria grants rights to one nationality, or (2) Austria attempts to grant citizenship to a nationality; this attempt succeeds on a roll of 4 or more on one die. Decrease Austrian stability by 1.",
     "若“二元君主国”已打出，选择：奥地利给予 1 个民族权利，或尝试授予完整公民权（掷 4+ 成功）。奥地利稳定 -1。",
-    [{type: "special", handler: "multiculturalEmpire"}, {type: "stability", target: "AU", delta: -1}]),
+    [{type: "special", handler: "multiculturalEmpire"}]),
   A(49, 3, "event", "South German Confederation", "南德意志邦联",
     "Austria gains control of Bavaria. Bavaria becomes an Austrian home space. The Bavaria minor power ceases to exist. Special: as long as Austria controls Bavaria, Austria is still treated as allied to the Bavaria minor power for the purpose of National Goals. Playable if Bavaria is independent and an Austrian ally.",
     "奥地利取得巴伐利亚控制权，巴伐利亚成为奥地利本土空间，巴伐利亚小国消失。特殊：只要奥地利控制巴伐利亚，国家目标上仍视为与其结盟。",
@@ -324,11 +324,10 @@ export const ACTION_CARDS: CardDef[] = [
     "苏伊士运河建成。埃及成为地中海与印度洋港口，两海域连通；埃及成为苏伊士运河热点，控制埃及的玩家每回合 +1/2 张牌。",
     [{type: "special", handler: "suezCanal"}]),
   A(56, 3, "event", "Nationalism", "民族主义",
-    "Choose a player that controls a space with a minority nationality. That player must either decrease their stability by 1 or discard a random card (they must decrease their stability if they cannot discard a card). Gain 1 stability.",
-    "选择一名控制少数民族空间的玩家：其稳定 -1 或随机弃 1 张牌。你稳定 +1。",
-    // 23.1 / A56: the actor chooses a player controlling a minority-nationality
-    // space; that player then chooses stability -1 or a random discard.
-    [{type: "special", handler: "choosePlayerStabilityOrCard", args: {minorityOnly: true, actorStability: 1}}]),
+    "OR choose a player that controls a space with a minority nationality. That player must either decrease their stability by 1 or discard a random card (they must decrease their stability if they cannot discard a card).",
+    "二选一：令控制少数民族空间的对手稳定 -1 或随机弃牌（无牌可弃则降稳定）；或自己稳定 +1。",
+    // 9.0 / playbook: A056's grey second option is exclusive with the opponent effect.
+    [{type: "special", handler: "choosePlayerStabilityOrCard", args: {minorityOnly: true, choiceMode: true}}]),
   A(57, 3, "event", "Impregnable", "坚不可摧",
     "Place a level 3 fort in a friendly controlled space on the Europe map.",
     "在欧洲地图一个友方控制空间放置 3 级要塞。",

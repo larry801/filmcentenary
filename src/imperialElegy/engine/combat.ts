@@ -100,6 +100,11 @@ export const nextTrenchStatus = (
   return current === "attacker" ? "deadlock" : "defender";
 };
 
+/** 28.1.1: only an attack by an advantaged side already in the space forces the other side out. */
+const winsAdvantagedTrenchAttack = (status: TrenchStatus | undefined, winner: "attacker" | "defender"): boolean =>
+  (winner === "attacker" && status === "attacker") ||
+  (winner === "defender" && status === "defender");
+
 /** Place / update the 28.1.1 trench battle marker on a space. */
 export const setTrenchBattleMarker = (
   G: ImperialElegyState,
@@ -3352,6 +3357,12 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
   const noRetreat = battle.notes.includes("noRetreat");
   // 28.1.2: a trench battle fought from inside the space has from === to.
   const intraSpace = battle.kind === "land" && battle.from === battle.to;
+  // Unlike an adjacent attack or an Attacker advantage side flipping the initial
+  // capture, 28.1.1 only forces a retreat in a same-space trench battle when
+  // the advantageous side (not necessarily the current attacker seat) wins.
+  // A Deadlock win, a failed attack or a win from the other advantage side
+  // shifts or preserves the marker without expelling the opponent.
+  const trenchAttackWins = battle.trench && winsAdvantagedTrenchAttack(G.spaces[battle.to].trench?.status, winner);
   // 21.4: under enemy-power defence, rebels in the battle space stand out of the
   // battle and are neither retreated nor eliminated by its result.  A rebel-only
   // defence is still a real battle, so its rebels are combat defenders.
@@ -3459,7 +3470,7 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
   // 28.1.1/18.7: the side forced out of a shared trench battle space chooses its retreat
   // destination when more than one legal space exists.  The decision opens before any
   // mutation, so the battle is untouched until answered; the second pass applies it.
-  if (intraSpace && !noRetreat && battle.retreatAssignments === undefined && G.pending === null) {
+  if (intraSpace && trenchAttackWins && !noRetreat && battle.retreatAssignments === undefined && G.pending === null) {
     const retreatPower = winner === "attacker"
       ? defenderSupportPower(G, battle)
       : battle.attacker;
@@ -3520,10 +3531,9 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
   // 18.7.1: when the defender retreated (or was eliminated), at least one main
   // attack unit must advance and the rest may advance too; decide before any
   // retreat mutation so an unanswered choice leaves the battle intact.
-  const landAttackerAdvances =
-    battle.kind === "land" &&
-    winner === "attacker" &&
-    (!noRetreat || defenderCombatUnits().length === 0);
+  const landAttackerAdvances = (battle.kind === "land" && (!noRetreat || defenderCombatUnits().length === 0)) &&
+    ((!intraSpace && winner === "attacker") || (intraSpace && trenchAttackWins && winner === "attacker") ||
+      (intraSpace && battle.trench && defenderCombatUnits().length === 0));
   if (landAttackerAdvances && battle.advanceUnitIds === undefined) {
     const candidateIds = landAdvanceCandidates(G, battle).map((unit) => unit.id);
     if (candidateIds.length === 1) {
@@ -3649,9 +3659,9 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
     const defenderUnits = defenderCombatUnits();
     const trenchDefence = Boolean(battle.trench);
     let retreated = false;
-    if (intraSpace) {
-      // 28.1.1: in a trench battle the losing side must retreat from the shared space
-      // and a side that cannot retreat is eliminated; a mixed force uses each unit's
+    if (trenchAttackWins && intraSpace) {
+      // 28.1.1: only the advantageous side forces the other side out. An expelled
+      // force that cannot retreat is eliminated; a mixed force uses each unit's
       // own chosen/legal space.
       const retreatPower = defenderSupportPower(G, battle);
       const losers = defenderUnits.filter((u) => hostileOwner(G, battle.attacker, u.owner));
@@ -3725,10 +3735,9 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
   } else {
     // Land attacker loses; no retreat (18.7).  A trench marker shifts on the defender's
     // successful attack (28.1.1), and a beaten attacker must leave a same-space battle.
-    if (intraSpace && !noRetreat) {
-      // GW-06 "They Shall Not Pass" keeps the losing units in the space; without
-      // the guard even a no-retreat attacker was pushed out, so 28.1.1 could never
-      // place a defender-advantage marker in a live same-space battle.
+    if (trenchAttackWins && !noRetreat) {
+      // GW-06 keeps the losing units in the space and does not prevent the
+      // marker changing; a Deadlock/Defender advantage defender win pushes back.
       const losers = battle.mainAttack
         .map((id) => G.units[id])
         .filter((unit): unit is Unit => Boolean(unit) && unit!.space === battle.to && !unit!.naval);

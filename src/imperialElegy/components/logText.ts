@@ -802,6 +802,8 @@ const FORMATTERS: Record<string, Formatter> = {
 
   stabilityOrCardGain: (entry, locale) =>
     withActor(entry, locale, "gained 1 stability.", "获得 1 点稳定度。"),
+  multiculturalEmpire: (entry, locale) =>
+    withActor(entry, locale, "chose to decrease Austrian stability by 1.", "选择令奥地利稳定 -1。"),
   atAnyCostDiscard: discardText(" to play At Any Cost from the discard pile", "（以从弃牌堆打出不惜一切）"),
 
   // ------------------------------------------------------------------ action phase

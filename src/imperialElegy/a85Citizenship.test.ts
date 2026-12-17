@@ -136,12 +136,14 @@ describe("A85 blocks the AU card handlers that grant rights/citizenship", () => 
     // With a card in hand the stability loss would also open AU's 33.4 Unstable
     // Situation choice; empty the hand to isolate the A85 grant restriction here.
     G.powers.AU.hand = [];
+    G.persistent.dualMonarchyPlayed = true;
 
     expect(resolveCard(G, ctx, "AU", cardById("IE-A048"))).toBe(true);
 
     expect(G.powers.AU.rights).toEqual([]);
     expect(G.powers.AU.citizenship).toEqual([]);
     expect(G.powers.AU.stability).toBe(stabilityBefore - 1);
+    expect(G.log.some((entry) => entry.key === "multiculturalEmpire" && entry.args?.choice === "stability")).toBe(true);
   });
 
   test("A95 Death of Franz Joseph records the death but grants nothing while A85 is active", () => {
