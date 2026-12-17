@@ -11,6 +11,7 @@ import {Anchor} from "./Anchor";
 import {BOARD_FONT, capitalStar, Flag, largeFlagName, PrintedNameplate, smallFlagName} from "./printedStyle";
 import {counterOwnerName, UnitToken} from "./UnitToken";
 import {COUNTER_NAMES, counterAt, counterStyle, type PlacedCounter, spaceCounters} from "./spaceCounters";
+import {allyMarkerHere} from "../engine/foreignAffairs";
 import {auFormedForState, seatPowerName} from "./seatNames";
 import {mapHelp, useCoarsePointer} from "./useCoarsePointer";
 import {usePieceDrag} from "./usePieceDrag";
@@ -565,11 +566,13 @@ export const IEMap = React.memo(
       const index = new Map<SpaceId, PlacedCounter[]>();
       for (const id of SPACE_IDS) {
         if (!G.spaces[id] || (detail === "dot" && selected !== id && !highlight.has(id))) continue;
-        const counters = spaceCounters(SPACES[id], G.spaces[id], radiusOf(id), locale);
+        const counters = spaceCounters(SPACES[id], G.spaces[id], radiusOf(id), locale, {
+          allyMarker: allyMarkerHere(G, id),
+        });
         if (counters.length) index.set(id, counters);
       }
       return index;
-    }, [G.spaces, detail, selected, highlight, radiusOf, locale]);
+    }, [G, G.spaces, detail, selected, highlight, radiusOf, locale]);
     const mapCounters = React.useMemo(() => [...counterIndex.values()].flat(), [counterIndex]);
 
     // The first frame waits for a *real* measurement: the panel is the 960x600

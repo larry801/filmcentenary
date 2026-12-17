@@ -56,6 +56,29 @@ describe("map tokens", () => {
       .toMatchObject([{kind: "control", mark: "DEN", art: null}]);
   });
 
+  it("draws one ally counter per minor, on the namesake space", () => {
+    const spaces = createSpaceStates();
+    // 13.4.2 writes the alliance on every space Egypt controls; 12.8 prints one marker.
+    for (const id of ["egypt", "sinai", "great-sand-sea"]) {
+      spaces[id].control = "Egypt";
+      spaces[id].ally = "UK";
+    }
+    const allies = tableSpaceCounters(game({spaces}))
+      .filter((counter) => counter.kind === "ally")
+      .map((counter) => counter.space);
+    expect(allies).toEqual(["egypt"]);
+
+    // A minor that lost its namesake space keeps exactly one marker on what it
+    // still holds (12.8: "otherwise, it is the player's choice").
+    spaces.egypt.control = "OT";
+    spaces.egypt.ally = null;
+    const homeless = tableSpaceCounters(game({spaces}))
+      .filter((counter) => counter.kind === "ally")
+      .map((counter) => counter.space);
+    expect(homeless).toHaveLength(1);
+    expect(["sinai", "great-sand-sea"]).toContain(homeless[0]);
+  });
+
   it("draws both A032 South diplomacy markers while the UK and FR share the space", () => {
     const counters = spaceCounters(SPACES["the-south"], {
       control: "United States", units: [], diplomacy: "UK", diplomacyExtra: ["FR"],
