@@ -621,6 +621,15 @@ export const hostileOwner = (
     }
     const controller = minorController(G, owner);
     if (controller !== null) return atWar(G, power, controller);
+    // 15.4: a minor fighting on my side of the live war is a comrade, not a target.
+    // `legalLandBattleTarget` and `spaceHostileTo` already read the rosters; this
+    // branch used to fall through to "hostile", so an independent ally's counter
+    // (Japan beside the UK, say) cut LoCs and counted as an enemy fleet.
+    if (G.war !== null) {
+      const minorSide = limitedWarSide(G.war, owner);
+      const mine = limitedWarSide(G.war, power);
+      if (minorSide !== null && mine !== null && minorSide === mine) return false;
+    }
     // 32.3: during the Great War a neutral non-player is not a legal target.
     // Before the war the permissive behaviour is kept for the limited-war
     // paths that resolve the declaration first.
@@ -1460,6 +1469,68 @@ export const trenchExitBlocked = (
   return spaceHostileTo(G, power, to);
 };
 
+/**
+ * 32.4: for a declared non-player (`G.gw.nonPlayerBelligerents`), whether it fights
+ * against `power`'s alliance; `null` when it was never declared.
+ */
+const declaredNonPlayerHostile = (
+  G: ImperialElegyState,
+  power: Power,
+  owner: PowerOrMinor,
+): boolean | null => {
+  const declared = gwNonPlayerSide(G, owner);
+  if (declared === null) return null;
+  const mine = gwSideOfPower(G, power);
+  return mine !== null && mine !== declared;
+};
+
+/**
+ * Whether `owner`'s marker or counter in a space is an enemy *garrison* for `power`:
+ * LoC tracing (5.6), naval boxes and routes (12.3), 28.1.5 trench exits.  One answer
+ * for every owner kind — a 32.4 declaration, a minor's controller or war roster, else
+ * `hostileOwner` for player powers, the US/Italy majors and rebels.  A neutral,
+ * unaligned minor is deliberately not an enemy here (28.1.5), while `hostileOwner`
+ * keeps its permissive pre-war answer for the battle paths that resolve the
+ * declaration first.
+ */
+export const hostileGarrisonFor = (
+  G: ImperialElegyState,
+  power: Power,
+  owner: PowerOrMinor,
+): boolean => {
+  if (owner === power) return false;
+  if (isPower(owner)) return atWar(G, power, owner);
+  if (typeof owner === "string" && owner.startsWith("REBEL:")) return hostileOwner(G, power, owner);
+  if (isMinorPowerOwner(owner)) {
+    const declared = declaredNonPlayerHostile(G, power, owner);
+    if (declared !== null) return declared;
+    const side = minorController(G, owner) ?? minorUpkeepPower(G, owner);
+    return side !== null && atWar(G, power, side);
+  }
+  // The US and Italy are written both ways in state ("US"/"United States",
+  // "IT"/"Italy").  The printed US home key ("the-south") carries the long form,
+  // so it must not fall through to a name match that would call the South hostile.
+  const major = owner === "US" || owner === "United States" ? "US"
+    : owner === "IT" || owner === "Italy" ? "IT"
+      : null;
+  if (major !== null) {
+    if (major === "IT" && G.war !== null && G.gw?.active !== true) {
+      const italy = limitedWarSide(G.war, "IT");
+      const mine = limitedWarSide(G.war, power);
+      if (italy !== null && mine !== null) return italy !== mine;
+    }
+    // 32.4 declaration first, then the 26.3 entry flag; otherwise neutral.
+    const declared = declaredNonPlayerHostile(G, power, major);
+    if (declared !== null) return declared;
+    const side = gwMajorSide(G, major);
+    const mine = gwSideOfPower(G, power);
+    return side !== null && mine !== null && side !== mine;
+  }
+  // Anything else is a label this model does not place on a side (a minor's
+  // printed name without a chart row, say): not an enemy garrison.
+  return false;
+};
+
 /** A space is enemy controlled/occupied (or garrisoned) for `power`. */
 export const spaceHostileTo = (
   G: ImperialElegyState,
@@ -1470,25 +1541,9 @@ export const spaceHostileTo = (
   if (!state) return false;
   for (const owner of [state.occupiedBy, state.control]) {
     if (owner === null || owner === undefined) continue;
-    if (isPower(owner)) {
-      if (atWar(G, power, owner)) return true;
-      continue;
-    }
-    const controller = isMinorPowerOwner(owner)
-      ? minorController(G, owner) ?? minorUpkeepPower(G, owner)
-      : null;
-    if (controller !== null && atWar(G, power, controller)) return true;
+    if (hostileGarrisonFor(G, power, owner)) return true;
   }
-  return unitsIn(G, space).some((unit) => {
-    if (isPower(unit.owner)) return atWar(G, power, unit.owner);
-    if (isMinorPowerOwner(unit.owner)) {
-      // A neutral, unaligned minor's army is not an "enemy" for 28.1.5.
-      const side = minorController(G, unit.owner) ?? minorUpkeepPower(G, unit.owner);
-      return side !== null && atWar(G, power, side);
-    }
-    // US/Italian and rebel units keep the battle-hostility rule.
-    return hostileOwner(G, power, unit.owner);
-  });
+  return unitsIn(G, space).some((unit) => hostileGarrisonFor(G, power, unit.owner));
 };
 
 // 5.6.1 / 5.6.2 non-player (minor power) supply

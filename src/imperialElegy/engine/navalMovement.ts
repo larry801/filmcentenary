@@ -30,7 +30,7 @@ import {
   hasDenmarkPassage,
   isDenmarkCrossing,
   isDardanellesCrossing,
-  gwMajorSide,
+  hostileGarrisonFor,
   isArmyKind,
   isPower,
   landUnitsIn,
@@ -151,16 +151,14 @@ const hasEnemyUnits = (G: ImperialElegyState, power: Power, space: SpaceId): boo
   return false;
 };
 
-const isEnemyOwner = (G: ImperialElegyState, power: Power, owner: PowerOrMinor): boolean => {
-  if (isPower(owner)) return atWar(G, power, owner);
-  if (owner === "IT" || owner === "US") {
-    const side = gwMajorSide(G, owner);
-    if (side === null || !G.gw?.active) return false;
-    const mySide = G.gw.te.includes(power) ? "te" : G.gw.ta.includes(power) ? "ta" : null;
-    return mySide !== null && mySide !== side;
-  }
-  return false;
-};
+/**
+ * An enemy counter in a box or port.  `hostileGarrisonFor` is the one answer shared
+ * with `spaceHostileTo` (LoC and retreats), so a minor's squadron reads hostile on
+ * the same terms everywhere: a controller or war roster puts it on a side, a 32.4
+ * declaration on the other alliance, and a neutral unaligned minor stays harmless.
+ */
+const isEnemyOwner = (G: ImperialElegyState, power: Power, owner: PowerOrMinor): boolean =>
+  hostileGarrisonFor(G, power, owner);
 
 /** Suez gate for one sea hop (rules 3.4 / 12.3). */
 const suezGate = (G: ImperialElegyState, power: Power, a: SpaceId, b: SpaceId): NavalPathReason | null => {
@@ -441,7 +439,9 @@ export const planNavalMove = (
   const trenchPort = G.spaces[to]?.trench != null;
   if (portBoxes(to).length > 0 && !(trenchPort && options.allowTrenchPort === true)) {
     const control = G.spaces[to].control;
-    const enemyControl = isPower(control) && atWar(G, power, control);
+    // The same garrison rule as `spaceHostileTo`: a minor's control marker (or a
+    // 32.4 declaration) makes the port an enemy port, not only a player's.
+    const enemyControl = control !== null && control !== undefined && hostileGarrisonFor(G, power, control);
     const enemyShips = hasEnemyUnits(G, power, to);
     if (enemyControl || enemyShips) {
       // Ending in an enemy port is only legal when there is an enemy fleet there
