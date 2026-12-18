@@ -118,6 +118,7 @@ import {
   refreshPowerProjection,
   resolveImpulseLoss,
   setSpaceControl,
+  spaceHostileTo,
   spendCpFor,
   spendGrantCp,
   freeGrantCp,
@@ -132,6 +133,7 @@ import {
   warDeclarationAllowsTwoPowers,
   warDeclarationEntitlement,
   warDeclarationMayForbidJoins,
+  warSideFriendlySpace,
   warDeclarationNeutralJoinOnDouble,
   warDeclarationPolicy,
   warDeclarationTargetLegal,
@@ -2964,6 +2966,8 @@ export type AmphibiousBlockReason =
   | "unit-count"
   | "target-port"
   | "target-friendly"
+  /** 19.10: a neutral power's port is not "enemy controlled (or occupied)". */
+  | "target-neutral"
   | "origin"
   | "origin-not-adjacent"
   | "army"
@@ -3021,9 +3025,6 @@ export const amphibiousAssaultCheck = (
   if (!target) return {ok: false, reason: "target-port"};
   // 32.1: only the US can have units in the South space.
   if (usSouthEntryRefusal(G, power, to) !== null) return {ok: false, reason: "us-south"};
-  if ((isPower(target.control) || target.occupiedBy) && friendlySpace(G, to, power)) {
-    return {ok: false, reason: "target-friendly"};
-  }
   if (cpBudgetFor(G, power) < 1) return {ok: false, reason: "no-cp"};
   const armies = unitIds
     .map((id) => G.units[id])
@@ -3048,6 +3049,17 @@ export const amphibiousAssaultCheck = (
   // 3.4.1(4): an Eastern Mediterranean landing must first land in the Dardanelles; the assault on Istanbul from that box is refused.
   if (to === "istanbul" && box === "eastern-mediterranean") {
     return {ok: false, reason: "dardanelles-first", box};
+  }
+  // 19.10: "Landing in an enemy controlled (or occupied) port" — only an enemy port
+  // may be assaulted.  `warSideFriendlySpace` reads the war's own sides, so a war ally
+  // whose alliance chit never moved (14.2.1) or an allied minor's port is friendly too.
+  if (warSideFriendlySpace(G, power, to)) {
+    return {ok: false, reason: "target-friendly"};
+  }
+  // 4.9.4: a neutral power's port is neither friendly nor enemy, and 19.10 offers an
+  // assault only against an enemy port.
+  if (!spaceHostileTo(G, power, to)) {
+    return {ok: false, reason: "target-neutral"};
   }
   // GW tutorial p. 7: the UK cannot assault GE home spaces containing a GE naval unit; read from the scenario's own rule block.
   if (ukNoAmphibiousGermanPorts(G) && blocksUkAmphibiousPort(G, power, to)) {
@@ -3169,7 +3181,9 @@ export const navalInterceptCheck = (
   }
   if (isNavalBox(port) || !isNavalBox(box)) return {ok: false, reason: "port"};
   if (!portBoxes(port).includes(box)) return {ok: false, reason: "port-not-adjacent"};
-  if (!friendlySpace(G, port, power)) return {ok: false, reason: "not-owner"};
+  // 19.1: ships intercept from a port of their own side; `warSideFriendlySpace`
+  // lets a war ally whose alliance chit never moved (14.2.1) intercept too.
+  if (!warSideFriendlySpace(G, power, port)) return {ok: false, reason: "not-owner"};
   const last = G.log[G.log.length - 1];
   if (!last || last.turn !== G.turn) return {ok: false, reason: "no-naval-move"};
   let mover: Power | null = null;
