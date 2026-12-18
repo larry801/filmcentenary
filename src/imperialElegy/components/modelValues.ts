@@ -424,6 +424,15 @@ export interface ModelValues {
   /** True below 768 px; the shell renders the phone bottom sheet. */
   isPhone: boolean;
   connected: boolean;
+  /**
+   * The match's ID and seat credentials on an online board, so the Log tab can
+   * fetch the earlier history a view's log tail leaves out.  Hotseat and solo
+   * boards have no server copy and leave both undefined.
+   */
+  matchID?: string;
+  credentials?: string;
+  /** boardgame.io: a remote transport is attached, so the Log tab may fetch. */
+  isMultiplayer: boolean;
   /** The phone dock's open tab. */
   mobileTab: MobileTab;
   setMobileTab: SetState<MobileTab>;

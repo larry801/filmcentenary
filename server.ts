@@ -1,10 +1,11 @@
 import path from 'path';
 import fs from 'fs';
 import {randomBytes} from 'crypto';
+import type {ServerOptions as SocketServerOptions} from 'socket.io';
 import * as Koa from "koa"
 import serve from 'koa-static';
 import {FilmCentenaryGame} from "./src/Game";
-import {Server, FlatFile} from "boardgame.io/server";
+import {Server, FlatFile, SocketIO} from "boardgame.io/server";
 import RedisStorage from "./ioredis-stroage";
 import {PostgresStore} from "bgio-postgres"
 import {SongJinnGameDef} from "./src/songJinn/game";
@@ -12,6 +13,7 @@ import {VirginQueenGameDef} from "./src/virginQueen/game";
 import {ImperialElegyGameDef} from "./src/imperialElegy/game";
 import {createMatchDataStorageWrapper, createInMemoryStorage} from "./src/game/matchStorage";
 import {attachBotDriverToStorage, createIEBotDriver} from "./src/game/ieBotDriver";
+import {redactFullLog} from "./src/imperialElegy/engine/privacy";
 
 const DB_DIR = process.env.DB_DIR || process.env.FILE_DB_DIR;
 if (DB_DIR) {
@@ -40,9 +42,27 @@ const db = process.env.REDIS_URL
             // interception hooks fire for local development.
             : createMatchDataStorageWrapper(createInMemoryStorage());
 
+/**
+ * Every move broadcasts the whole filtered state, so the socket payload is the
+ * bandwidth, not the move.  engine.io only compresses when the server opts in —
+ * the browser client already asks for permessage-deflate — and Caddy's
+ * `encode zstd gzip` never touches WebSocket frames, so this is the one place
+ * that shrinks an Imperial Elegy mid-game update from ~104 KB to ~5 KB.
+ * `maxHttpBufferSize` leaves room for a long-log sync on the polling transport,
+ * which caps payloads at 1 MB by default.  bgio types `socketOpts` as socket.io's
+ * full `ServerOptions`, whose required members (path, adapter, …) socket.io
+ * itself fills in, so the partial object is cast.
+ */
+const socketOpts = {
+    perMessageDeflate: {threshold: 1024},
+    maxHttpBufferSize: 2e6,
+} as unknown as SocketServerOptions;
+const transport = new SocketIO({socketOpts});
+
 const server = Server({
     games,
     db,
+    transport,
     origins: [
         // Allow any domain connect.
         '*'
@@ -114,6 +134,41 @@ server.router.get('/games/:name/:id/log', async (ctx) => {
         matchID: id,
         gameover: state.ctx.gameover,
         log: log ?? [],
+    };
+});
+
+/**
+ * The whole redacted Imperial Elegy log for one viewer.
+ *
+ * `playerView` only sends the newest entries (`LOG_TAIL` in
+ * `src/imperialElegy/engine/privacy.ts`), so the Log tab asks here for the
+ * earlier history when a seat wants it.  The seat comes from headers, never the
+ * URL: server.ts logs every request path, and a credential in a URL would land
+ * in those logs.  A spectator (no credentials) gets the spectator view.
+ */
+server.router.get('/games/imperialElegy/:id/log-entries', async (ctx) => {
+    const {id} = ctx.params;
+    const {state, metadata} = await server.db.fetch(id, {state: true, metadata: true});
+    if (!metadata || metadata.gameName !== "imperialElegy" || !state) {
+        ctx.throw(404, 'Match ' + id + ' not found');
+    }
+    const credentials = ctx.get('x-bgio-credentials') || undefined;
+    let seat: string | null = null;
+    const claimedSeat = ctx.get('x-bgio-player-id');
+    if (claimedSeat !== '') {
+        // A seat claim without valid credentials is refused rather than read as
+        // a spectator: silently downgrading would mask the mistake, and the
+        // seat's own history is what the reader asked to see.
+        const authentic = await server.auth.authenticateCredentials({playerID: claimedSeat, credentials, metadata: metadata});
+        if (!authentic) {
+            ctx.throw(403, 'Invalid credentials');
+        }
+        seat = claimedSeat;
+    }
+    ctx.body = {
+        matchID: id,
+        logCount: state.G?.log?.length ?? 0,
+        log: redactFullLog(state.G, seat),
     };
 });
 

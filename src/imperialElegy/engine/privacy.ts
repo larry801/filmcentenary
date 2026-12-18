@@ -21,6 +21,14 @@ import {StableProjectionCache} from "../../reuseStable";
 /** Placeholder written where a hidden card id used to be. */
 export const HIDDEN_CARD = "hidden" as const;
 
+/**
+ * How many of the newest log entries travel in a view. The log is the largest
+ * part of every state broadcast (~10 KB per 100 entries at mid-game) and it is
+ * the only part that grows all game long; the server keeps the whole thing for
+ * the finished-match export, and the Log tab asks for the rest on demand.
+ */
+export const LOG_TAIL = 200;
+
 /** Public counters added to every redacted view. */
 export interface RedactedView extends ImperialElegyState {
   handCounts: Record<Power, number>;
@@ -34,6 +42,10 @@ export interface RedactedView extends ImperialElegyState {
   faceupCombat: FaceupCombatMap;
   /** Public sizes of the delayed bands (10.1); their contents stay hidden from every seat. */
   delayedCardCounts: Record<string, number>;
+  /** Entries in the full log, so the Log tab knows earlier history exists. */
+  logCount: number;
+  /** Index of the first entry in `log`; 0 when the view carries the whole log. */
+  logOffset: number;
 }
 
 /**
@@ -314,7 +326,14 @@ const buildRedactedView = (
   const seat = requestedSeat === undefined ? ctx?.playerID ?? null : requestedSeat;
   const viewerPower = powerOfSeat(seat);
 
-  const view = JSON.parse(JSON.stringify(G)) as RedactedView;
+  // The log is both the largest and the fastest-growing field of a mid-game
+  // state, and its redaction needs the whole history (owner lookup, public plays
+  // this turn, reshuffle resets).  Clone everything but the log, redact the
+  // source log in full, then keep only its tail, so truncation can never change
+  // what an entry says.  `logCount`/`logOffset` tell the Log tab how much earlier
+  // history the server still holds.
+  const {log: sourceLog, ...rest} = G;
+  const view = JSON.parse(JSON.stringify(rest)) as RedactedView;
 
   // Public counts replace the hidden orderings.  `?? 0` keeps a save that
   // predates one of the piles loadable: `playerView` must never throw.
@@ -404,7 +423,10 @@ const buildRedactedView = (
     }
   }
 
-  view.log = redactLog(G, view.log ?? [], seat);
+  const redactedLog = redactLog(G, sourceLog ?? [], seat);
+  view.logCount = redactedLog.length;
+  view.log = redactedLog.slice(-LOG_TAIL);
+  view.logOffset = redactedLog.length - view.log.length;
 
   // Rules 11.0/11.1: the negotiation table is private to the two sides while an
   // offer is open; settled deals are public and a shown card stays between the two.
@@ -447,6 +469,22 @@ export const redactForView = (
   const requestedSeat = viewerSeat as string | null | undefined;
   const seat = requestedSeat === undefined ? ctx?.playerID ?? null : requestedSeat;
   return stableViewCache.stabilize(seat === null ? "__spectator__" : `seat:${seat}`, view);
+};
+
+/**
+ * The whole redacted log for one viewer, for the Log tab's on-demand fetch of
+ * the history a view's tail leaves out.  Redaction runs over the entire source
+ * log exactly as in `buildRedactedView`, so an entry reads the same here as it
+ * would have in a full view.
+ */
+export const redactFullLog = (
+  G: ImperialElegyState,
+  viewerSeat: string | null,
+  ctx?: RedactContext,
+): LogEntry[] => {
+  const requestedSeat = viewerSeat as string | null | undefined;
+  const seat = requestedSeat === undefined ? ctx?.playerID ?? null : requestedSeat;
+  return redactLog(G, G.log ?? [], seat);
 };
 
 export default redactForView;

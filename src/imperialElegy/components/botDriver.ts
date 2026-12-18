@@ -117,7 +117,8 @@ export const useBotAutoSubmit = ({G, ctx, moves, viewer, enabled, label = "[IE b
     if (!owed.owed) return;
     // A seat already reported stuck on this exact state must not keep re-sending
     // the refused escape every 500 ms; a state change clears it.
-    const stuckStateKey = `${G.turn}|${phase}|${G.activePower}|${G.cpRemaining}|${G.log.length}|${pending?.id ?? "-"}`;
+    // A view's `log` is only its newest tail, so its full length is `logCount`.
+    const stuckStateKey = `${G.turn}|${phase}|${G.activePower}|${G.cpRemaining}|${G.logCount ?? G.log.length}|${pending?.id ?? "-"}`;
     if (failureRef.current?.stuck === true && failureRef.current.state === stuckStateKey) return;
 
     if (timerRef.current !== null) clearTimeout(timerRef.current);
