@@ -229,6 +229,8 @@ import {
     declareOttomanTributeWar,
     ottomanTributeTargets,
     tributeAssets,
+    canPlayHolyRomanIntercession,
+    canPlayOttomanTributeEvent,
 } from "./util";
 import type {OttomanTributeTarget} from "./util";
 
@@ -5075,6 +5077,15 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
     if (args.asEvent === true && cardHandler === "louiseOfLorraine" && p === "ottoman") return INVALID_MOVE;
     if (args.asEvent === true && cardHandler === "virginQueen" &&
         !canPlayVirginQueenEvent(G, p, args.target)) return INVALID_MOVE;
+    // #2 and #34 are single-use Home cards.  Like the Virgin Queen (#36), a
+    // play with no legal use must be rejected instead of spending the card;
+    // the same helper also vetoes a target the card is not currently offering.
+    // The tutorial scripts #2 through its own pending menu, which may legitimately
+    // open without a target from the drawer.
+    if (args.asEvent === true && G.scenario !== "tutorial" && cardHandler === "ottomanTribute" &&
+        !canPlayOttomanTributeEvent(G, args.target)) return INVALID_MOVE;
+    if (args.asEvent === true && G.scenario !== "tutorial" && cardHandler === "holyRomanIntercession" &&
+        !canPlayHolyRomanIntercession(G, args.target)) return INVALID_MOVE;
     if (args.asEvent === true && beneficiary !== undefined) {
         const enemyUnits = Number(args.target);
         if ((enemyUnits !== 3 && enemyUnits !== 5) || G.foreignWars[beneficiary] !== undefined ||
@@ -5145,13 +5156,8 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
         if (args.target === undefined || G.worldCaptains[args.target] === undefined) return INVALID_MOVE;
         if (Object.entries(G.worldCaptains).some(([id, expedition]) => id !== args.target && expedition.navigationBonus !== undefined)) return INVALID_MOVE;
     }
-    if (args.asEvent === true && cardHandler === "holyRomanIntercession" && args.target !== undefined) {
-        const parts = (args.target ?? "").split(":");
-        const [ally, enemy] = parts;
-        if (!isPower(ally) || !isPower(enemy) || ally === enemy || ally === "hre" || enemy === "hre" ||
-            !atWar(G, ally, enemy) || atWar(G, "hre", ally) || atWar(G, "hre", enemy) ||
-            allied(G, "hre", enemy)) return INVALID_MOVE;
-    }
+    // #34 was already validated above by `canPlayHolyRomanIntercession`, which
+    // applies the same war/alliance rules to the chosen pair.
     if (args.asEvent === true && cardHandler === "jeanneOfNavarre") {
         if (allied(G, "france", "protestant") || allied(G, "protestant", "france")) return INVALID_MOVE;
         if (args.target !== undefined) {

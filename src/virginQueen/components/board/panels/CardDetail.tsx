@@ -5,7 +5,7 @@ import {POLISH_ELECTION_POWERS, polishElectionBidOptions, polishElectionBidValue
 import i18n from "../../../../constant/i18n";
 import {powerName, landCount, POWERS, Power} from "../../../constant/general";
 import {cardById, cardName} from "../../../constant/cards";
-import {atWar} from "../../../util";
+import {atWar, canPlayHolyRomanIntercession, canPlayOttomanTributeEvent} from "../../../util";
 import {canPlayVirginQueenEvent} from "../../../moves";
 import {isActivatedMajor} from "../../../ownership";
 import {canPlayTutorialEvent} from "../../../tutorialEvents";
@@ -66,6 +66,13 @@ export const CardDetail = ({id}: {id: string}) => {
     const targetOptions = canPlayAsEvent && branchChoice === undefined && targetMode === "freeText" && me !== undefined
         ? eventTargetOptions(G, id, me) : [];
     const targetChoice = eventTargetValue(targetOptions, eventTarget);
+    // #2 and #34 have one Home-card use each.  With no legal use the engine
+    // rejects the play (the card must stay in hand), so the button is disabled
+    // for exactly the target it would submit, just like the Virgin Queen.
+    const homeCardBlocked = G.scenario === "tutorial" ? false
+        : handler === "ottomanTribute" ? !canPlayOttomanTributeEvent(G, targetChoice)
+        : handler === "holyRomanIntercession" ? !canPlayHolyRomanIntercession(G, targetChoice)
+        : false;
     return <div className="vq-card vq-card--pad">
         <VqStack direction="row" spacing="sm" wrap sx={{alignItems: "center", flexWrap: "wrap"}}>
             <VqText variant="caption" sx={{fontWeight: 700}}>{cardName(id, vqLocale)}</VqText>
@@ -111,7 +118,7 @@ export const CardDetail = ({id}: {id: string}) => {
             value={targetChoice ?? ""} onChange={setEventTarget}/>}
         <VqStack direction="row" spacing="sm" sx={{mt: 0.5}}>
             {canPlayAsEvent && <VqButton variant="primary" small
-                                              disabled={disabled || virginQueenBlocked || foreignWarBlocked || !branchComplete ||
+                                              disabled={disabled || virginQueenBlocked || homeCardBlocked || foreignWarBlocked || !branchComplete ||
                                                   (branchChoice === undefined && isEspionageEvent(handler) && !canPlayEspionageEvent(G, me!, handler, espionageTarget)) ||
                                                   (branchChoice !== undefined && isEspionageEvent(handler) &&
                                                       !canPlayEspionageEvent(G, me!, handler, branchTarget)) ||

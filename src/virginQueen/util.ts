@@ -1799,6 +1799,36 @@ export const allied = (G: VQGame, a: Power, b: Power): boolean =>
 export const friendly = (G: VQGame, a: Power, b: Power): boolean => a === b || allied(G, a, b);
 
 /**
+ * #34 Holy Roman Intercession: the HRE joins one side of a war between two
+ * *other* major powers, and may not do so while at war with either of them or
+ * allied with the one it would attack (Card FAQ #34).  The Home card has no
+ * other use, so playing it with no such war would silently burn it; `playCard`
+ * rejects that instead.
+ */
+export const canPlayHolyRomanIntercession = (G: VQGame, target?: string): boolean => {
+    // The effect is "join one side of a war", so a play without a chosen war
+    // has nothing to resolve.  Rejecting it keeps the single-use Home card.
+    if (target === undefined) return false;
+    const [ally, enemy] = target.split(":");
+    if (!isPower(ally) || !isPower(enemy)) return false;
+    return ally !== enemy && ally !== "hre" && enemy !== "hre" && atWar(G, ally, enemy) &&
+        !atWar(G, "hre", ally) && !atWar(G, "hre", enemy) && !allied(G, "hre", enemy);
+};
+
+/**
+ * #2 Ottoman Tribute has no use when Spain, the HRE and Venice are all
+ * unavailable (both majors allied to the Ottoman and Venice closed).  As with
+ * #34 and the Virgin Queen, `playCard` rejects the Home card rather than
+ * spending it for nothing, and rejects a target that is not currently offered.
+ */
+export const canPlayOttomanTributeEvent = (G: VQGame, target?: string): boolean => {
+    // The printed card always names a threatened power, so a target is
+    // required; the drawer supplies the first offered one by default.
+    if (target === undefined) return false;
+    return ottomanTributeTargets(G).includes(target.split(":")[0] as never);
+};
+
+/**
  * #2 Ottoman Tribute targets.  The card threatens Spain, the Holy Roman
  * Empire or Venice; the target must not already be allied with the Ottoman.
  * Venice is a minor power (it has no seat), so it is a target only while it is
