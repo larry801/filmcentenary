@@ -1565,6 +1565,14 @@ export interface ImperialElegyState {
   seed: number;
   /** Public log; hidden details are stripped by playerView. */
   log: LogEntry[];
+  /**
+   * Redacted views only: how many entries the full log holds.  A view carries
+   * only its newest `LOG_TAIL` entries (`engine/privacy.ts`), so the Log tab
+   * offers to fetch the rest on demand when this exceeds `log.length`.
+   */
+  logCount?: number;
+  /** Redacted views only: index of the first entry `log` carries. */
+  logOffset?: number;
   nextLogId: number;
   /** Per-turn flags. */
   flags: Record<string, boolean | number | string>;

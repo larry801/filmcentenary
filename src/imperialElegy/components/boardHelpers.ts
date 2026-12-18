@@ -350,6 +350,7 @@ export const amphibiousReasonText = (
     case "unit-count": return bi(locale, "Choose one or two loaded armies.", "请选择 1 至 2 个已装载军团。");
     case "target-port": return bi(locale, "The target must be an enemy coastal port.", "目标必须是敌方沿海港口。");
     case "target-friendly": return bi(locale, "That port is friendly; only enemy ports may be assaulted.", "该港口属于友方；只能突击敌方港口。");
+    case "target-neutral": return bi(locale, "That port belongs to a neutral power; only enemy ports may be assaulted (19.10).", "该港口属于中立方；只能突击敌方港口（19.10）。");
     case "origin": return bi(locale, "Choose a friendly port or a naval box as the origin.", "请选择友方港口或海域作为出发地。");
     case "origin-not-adjacent": return bi(locale, "The origin is not adjacent to that port.", "出发地与目标港口不相邻。");
     case "army": return bi(locale, "Only your own land armies can land.", "只能装载本国陆军军团。");

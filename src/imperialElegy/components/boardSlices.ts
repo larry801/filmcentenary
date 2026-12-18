@@ -29,7 +29,7 @@ const CORE_KEYS = [
   "canSpend", "dockVisible", "dockCollapsed", "setDockCollapsed", "isCurrentSeat",
   "isPhone", "mobileTab", "setMobileTab", "trayOpen", "setTrayOpen", "trayExpanded", "setTrayExpanded",
   "panelOpen", "setPanelOpen", "mapFullscreen", "setMapFullscreen",
-  "connected", "actedThisImpulse", "freeGrantTotal", "gwImpulseProblem", "gwImpulseActed",
+  "connected", "matchID", "credentials", "isMultiplayer", "actedThisImpulse", "freeGrantTotal", "gwImpulseProblem", "gwImpulseActed",
   "seatUi", "pendingPrompt", "pendingKind", "responseWindow", "handChoicesHint",
   "cardFaceMode", "setCardFaceMode", "confirmActions", "setConfirmActions", "board", "setBoard", "choiceKinds",
   "mapView", "setMapView", "tableArt", "setTableArt", "tableCounters", "setTableCounters",
@@ -132,7 +132,7 @@ const WAR_KEYS = [
 const REFERENCE_KEYS = [
   "G", "t", "locale", "actualLocale", "viewer", "me", "active", "war", "gw", "pending",
   "handCounts", "goalCounts", "minorMarkerRows", "homeCardTitle", "cpBudget", "canAct", "canSpend",
-  "doAction", "moves", "trayOpen",
+  "doAction", "moves", "trayOpen", "matchID", "credentials", "playerID", "isMultiplayer",
 ] as const;
 
 export type CoreSlice = Pick<ModelValues, typeof CORE_KEYS[number]>;

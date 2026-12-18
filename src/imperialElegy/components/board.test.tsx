@@ -122,6 +122,26 @@ const buttonTag = (markup: string, testId: string): string =>
 const divTag = (markup: string, testId: string): string =>
   markup.match(new RegExp(`<div[^>]*data-testid="${testId}"[^>]*>[\\s\\S]*?</div>`))?.[0] ?? "";
 
+describe("12.2 / 22.5: the reserve recruit stands outside the space list", () => {
+  test("the Orders page and the player panel each carry it, with no space selected", () => {
+    const markup = html(freshGame(), "0");
+    // The Orders actions page: one block, before the space's own list.
+    expect(markup).toContain('data-testid="ie-spaceless-spaceless"');
+    expect(markup).toContain('data-testid="ie-spaceless-action-recruitReserve"');
+    // The player panel's mat: the same row under its own namespace.
+    expect(markup).toContain('data-testid="ie-mat-reserve-action"');
+    expect(markup).toContain('data-testid="ie-mat-action-recruitReserve"');
+  });
+
+  test("a selected space's list no longer repeats it", () => {
+    const G = freshGame();
+    placeUnit(G, "GE", "army", "berlin", 2);
+    const markup = html(G, "0");
+    // The selection there offers the space's own rows, not the off-map recruit.
+    expect(markup).not.toContain('data-testid="ie-action-recruitReserve"');
+  });
+});
+
 describe("Imperial Elegy board controls", () => {
   test("score breakdown opens from the command menu and prints on game over", () => {
     const strip = html(freshGame(), "0");
@@ -1700,5 +1720,35 @@ describe("the alliance resolution result dialog", () => {
     const markup = html(industry, "0");
     expect(markup).toContain('data-testid="ie-industrialization-modal"');
     expect(markup).not.toContain('data-testid="ie-alliance-resolution-modal"');
+  });
+
+  test("a chit already in the winning direction's box reads as no move, not a shortened shift", () => {
+    const G = withAllianceReport();
+    G.allianceReport = {
+      id: "alliance-4-9",
+      turn: 4,
+      source: "endPhase",
+      entries: [
+        {
+          power: "GE",
+          influence: {te: 2, ta: 0, neutral: 2},
+          dice: {te: 5, ta: 0, neutral: 2},
+          totals: {te: 4, ta: 0, neutral: 7},
+          direction: "neutral",
+          plannedSteps: 1,
+          steps: 0,
+          blocked: false,
+          from: "neutral",
+          to: "neutral",
+          tied: false,
+          orderTotal: 4,
+        },
+      ],
+      italy: null,
+    };
+    const markup = html(G, "0");
+    expect(markup).toMatch(/ie-alliance-resolution-GE[^]*中立 · 不移动[^]*留在中立框[^]*已在目标框（中立框），不移动/);
+    expect(markup).not.toContain("按 8.6.1 应移");
+    expect(markup).not.toContain("被 8.4 上限或轨道端点阻挡");
   });
 });

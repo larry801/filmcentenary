@@ -165,6 +165,43 @@ export const fetchFullLog = async (
 };
 
 /**
+ * The whole redacted Imperial Elegy log for one viewer.
+ *
+ * A view only carries the newest log entries, so the Log tab asks for the rest
+ * when a seat wants the earlier history. The seat rides in headers, not the
+ * URL: the server logs request paths. A spectator (`playerID = null`) gets the
+ * spectator redaction, the same as a seat-less board.
+ */
+export const fetchIELog = async (
+    serverURL: string,
+    matchID: string,
+    playerID?: string | null,
+    credentials?: string,
+): Promise<{log: unknown[]; logCount: number}> => {
+    const requestHeaders: Record<string, string> = {Accept: "application/json"};
+    if (playerID !== undefined && playerID !== null) requestHeaders["x-bgio-player-id"] = playerID;
+    if (credentials !== undefined && credentials !== "") requestHeaders["x-bgio-credentials"] = credentials;
+    const resp = await fetch(
+        `${serverURL}/games/imperialElegy/${encodeURIComponent(matchID)}/log-entries`,
+        {headers: requestHeaders},
+    );
+    const contentType = resp.headers.get("content-type") ?? "";
+    if (!resp.ok) {
+        throw new Error("failed to load the log: " + (await resp.text()));
+    }
+    // A static host or dev server answers unknown paths with index.html and a
+    // 200; that is a missing log, not one that parsed to nothing.
+    if (!contentType.includes("application/json")) {
+        throw new Error("server did not return a log");
+    }
+    const data = await resp.json();
+    if (!Array.isArray(data?.log)) {
+        throw new Error("invalid log response");
+    }
+    return {log: data.log, logCount: typeof data.logCount === "number" ? data.logCount : data.log.length};
+};
+
+/**
  * Download the full, unredacted log of a finished match as a JSON file.
  * The server refuses (403) while the match is still running.
  */

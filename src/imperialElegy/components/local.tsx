@@ -88,7 +88,10 @@ const MATCH_ID = "local_imperial_elegy";
 
 const stateKey = (G: ImperialElegyState | null): string => {
   if (G === null) return "";
-  return [G.turn, G.phase, G.activePower, G.log.length, G.pending?.id ?? "-", G.pending?.power ?? "-"]
+  // `logCount` (the full length), not `log.length` (the view's tail): a hotseat board
+  // sits inside the local `playerView`, so the tail stops growing once the log
+  // passes it and only `logCount` keeps changing on every new entry.
+  return [G.turn, G.phase, G.activePower, G.logCount ?? G.log.length, G.pending?.id ?? "-", G.pending?.power ?? "-"]
     .join("|");
 };
 

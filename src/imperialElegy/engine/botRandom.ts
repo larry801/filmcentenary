@@ -11,7 +11,10 @@ import {Power} from "../types";
 import type {ImperialElegyState} from "../types";
 
 export const botRandom = (G: ImperialElegyState, power: Power): Ctx["random"] => {
-  const seedText = `${G.seed}|${G.turn}|${G.phase}|${G.activePower}|${power}|${G.decisionSeq}|${G.log.length}`;
+  // `logCount` is the full log length on a redacted view (whose `log` is only
+  // its newest tail and stops growing once it passes LOG_TAIL), so the seed
+  // keeps varying with every new entry on the hotseat client too.
+  const seedText = `${G.seed}|${G.turn}|${G.phase}|${G.activePower}|${power}|${G.decisionSeq}|${G.logCount ?? G.log.length}`;
   let h = 2166136261 >>> 0;
   for (let i = 0; i < seedText.length; i += 1) {
     h ^= seedText.charCodeAt(i);

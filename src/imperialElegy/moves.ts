@@ -118,6 +118,7 @@ import {
   refreshPowerProjection,
   resolveImpulseLoss,
   setSpaceControl,
+  spaceHostileTo,
   spendCpFor,
   spendGrantCp,
   freeGrantCp,
@@ -132,6 +133,7 @@ import {
   warDeclarationAllowsTwoPowers,
   warDeclarationEntitlement,
   warDeclarationMayForbidJoins,
+  warSideFriendlySpace,
   warDeclarationNeutralJoinOnDouble,
   warDeclarationPolicy,
   warDeclarationTargetLegal,
@@ -1307,11 +1309,16 @@ export interface RecruitOptions {
   cw?: boolean;
 }
 
-/** 12.2 / 33.2 / 33.6 recruitment: limits live in `engine/characteristics.ts#recruitmentLimits`/`canRecruitIn`; this move applies the decision and spends CP. */
+/**
+ * 12.2 / 33.2 / 33.6 recruitment: limits live in
+ * `engine/characteristics.ts#recruitmentLimits`/`canRecruitIn`; this move applies
+ * the decision and spends CP. `space` is null only for a reserve army: 12.2
+ * builds it into the off-map holding box, so no space is asked for.
+ */
 export const recruit = (
   G: ImperialElegyState,
   ctx: Ctx,
-  space: SpaceId,
+  space: SpaceId | null,
   kind: "army" | "reserveArmy" | "eliteCorps",
   steps: 1 | 2 = 1,
   options: RecruitOptions = {},
@@ -1328,10 +1335,9 @@ export const recruit = (
 
   // A83 Liberal Reforms' gate lives in `canRecruitIn`, so the UI, bot and this move read one answer.
 
-  const ottoman = power === "OT" ? options.ottoman ?? ottomanArmyTypeFor(space) : undefined;
+  // A reserve army is the one build with no space: it goes to the off-map box,
+  // so the Ottoman/Indian derivations (which read the space) sit after the branch.
   const cw = power === "UK" && options.cw === true;
-  const indian =
-    power === "UK" && !cw ? options.indian ?? isIndianArmySpace(space) : undefined;
 
   if (kind === "reserveArmy") {
     // 33.2 Professional Army: the UK has no reserve box at all.
@@ -1345,6 +1351,17 @@ export const recruit = (
     const reducedReserve = steps === 1
       ? p.reserves.map((id) => G.units[id]).find((unit) => unit && unit.kind === "reserveArmy" && unit.steps < 2)
       : undefined;
+    // A16/A83 (the card CP may not build armies) live in `canRecruitIn`; the
+    // reduced-counter flip is the one rule its at-cap refusal must not block.
+    const decision = canRecruitIn(G, power, null, "reserveArmy");
+    const buildGatesBlock = decision.allowed ? false
+      : reducedReserve !== undefined
+        ? !decision.reasons.every((reason) => /^Reserve limit \d+ reached$/.test(reason))
+        : true;
+    if (buildGatesBlock) {
+      log(G, power, "recruitRejected", {kind, space, reasons: decision.reasons.join(" | ")});
+      return INVALID_MOVE;
+    }
     if (reducedReserve === undefined) {
       // 7.3 / 33.5: the reserve box holds the lower of manpower and industry, plus A110's bonus.
       if (reserveRemaining(G, power) <= 0) {
@@ -1370,6 +1387,10 @@ export const recruit = (
     return undefined;
   }
 
+  if (space === null) return INVALID_MOVE;
+  const ottoman = power === "OT" ? options.ottoman ?? ottomanArmyTypeFor(space) : undefined;
+  const indian =
+    power === "UK" && !cw ? options.indian ?? isIndianArmySpace(space) : undefined;
   const decision = canRecruitIn(G, power, space, kind, {ottoman, indian, cw});
   if (!decision.allowed) {
     log(G, power, "recruitRejected", {kind, space, reasons: decision.reasons.join(" | ")});
@@ -2991,6 +3012,8 @@ export type AmphibiousBlockReason =
   | "unit-count"
   | "target-port"
   | "target-friendly"
+  /** 19.10: a neutral power's port is not "enemy controlled (or occupied)". */
+  | "target-neutral"
   | "origin"
   | "origin-not-adjacent"
   | "army"
@@ -3048,9 +3071,6 @@ export const amphibiousAssaultCheck = (
   if (!target) return {ok: false, reason: "target-port"};
   // 32.1: only the US can have units in the South space.
   if (usSouthEntryRefusal(G, power, to) !== null) return {ok: false, reason: "us-south"};
-  if ((isPower(target.control) || target.occupiedBy) && friendlySpace(G, to, power)) {
-    return {ok: false, reason: "target-friendly"};
-  }
   if (cpBudgetFor(G, power) < 1) return {ok: false, reason: "no-cp"};
   const armies = unitIds
     .map((id) => G.units[id])
@@ -3075,6 +3095,17 @@ export const amphibiousAssaultCheck = (
   // 3.4.1(4): an Eastern Mediterranean landing must first land in the Dardanelles; the assault on Istanbul from that box is refused.
   if (to === "istanbul" && box === "eastern-mediterranean") {
     return {ok: false, reason: "dardanelles-first", box};
+  }
+  // 19.10: "Landing in an enemy controlled (or occupied) port" — only an enemy port
+  // may be assaulted.  `warSideFriendlySpace` reads the war's own sides, so a war ally
+  // whose alliance chit never moved (14.2.1) or an allied minor's port is friendly too.
+  if (warSideFriendlySpace(G, power, to)) {
+    return {ok: false, reason: "target-friendly"};
+  }
+  // 4.9.4: a neutral power's port is neither friendly nor enemy, and 19.10 offers an
+  // assault only against an enemy port.
+  if (!spaceHostileTo(G, power, to)) {
+    return {ok: false, reason: "target-neutral"};
   }
   // GW tutorial p. 7: the UK cannot assault GE home spaces containing a GE naval unit; read from the scenario's own rule block.
   if (ukNoAmphibiousGermanPorts(G) && blocksUkAmphibiousPort(G, power, to)) {
@@ -3196,7 +3227,9 @@ export const navalInterceptCheck = (
   }
   if (isNavalBox(port) || !isNavalBox(box)) return {ok: false, reason: "port"};
   if (!portBoxes(port).includes(box)) return {ok: false, reason: "port-not-adjacent"};
-  if (!friendlySpace(G, port, power)) return {ok: false, reason: "not-owner"};
+  // 19.1: ships intercept from a port of their own side; `warSideFriendlySpace`
+  // lets a war ally whose alliance chit never moved (14.2.1) intercept too.
+  if (!warSideFriendlySpace(G, power, port)) return {ok: false, reason: "not-owner"};
   const last = G.log[G.log.length - 1];
   if (!last || last.turn !== G.turn) return {ok: false, reason: "no-naval-move"};
   let mover: Power | null = null;

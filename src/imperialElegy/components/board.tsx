@@ -15,6 +15,13 @@ export interface IEBoardProps {
   playerID: string | null;
   isConnected?: boolean | null;
   matchID?: string;
+  /** The seat's credentials, passed down by the boardgame.io React client. */
+  credentials?: string;
+  /**
+   * boardgame.io's own flag: true when a remote transport is attached.  Hotseat
+   * and solo play run a local master, so there is no server log to fetch.
+   */
+  isMultiplayer?: boolean;
   hotseat?: boolean;
   /** Whether Rule 34's seat hand-over control is offered (default true; the solo page turns it off). */
   allowSeatHandover?: boolean;

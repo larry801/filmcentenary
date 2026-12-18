@@ -11,6 +11,7 @@ import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {placeUnit, removeUnit} from "./engine/effects";
 import {landUnitsIn, recomputeTracks} from "./engine/rules";
+import {reserveRemaining} from "./engine/economy";
 import {canRecruitIn, recruitmentLimits} from "./engine/characteristics";
 import {recruit} from "./moves";
 
@@ -392,5 +393,39 @@ describe("recruit restrictions from cards", () => {
     startAction(G, "OT", 6);
     expect(recruit(G, makeCtx([], seat("OT")), "arabia", "army")).toBe(INVALID_MOVE);
     expect(G.cpRemaining).toBe(6);
+  });
+});
+
+describe("12.2: the off-map reserve recruit", () => {
+  test("takes no space, and the box grows by one counter", () => {
+    const G = fresh();
+    startAction(G, "FR", 4);
+    const before = G.powers.FR.reserves.length;
+    expect(recruit(G, makeCtx([], seat("FR")), null, "reserveArmy", 1)).toBeUndefined();
+    expect(G.powers.FR.reserves.length).toBe(before + 1);
+    expect(lastLog(G, "recruited")?.args?.space).toBe(null);
+  });
+
+  test("A16/A83's no-build flag also stops a reserve army", () => {
+    const G = fresh();
+    startAction(G, "FR", 4);
+    G.powers.FR.flags.noBuildArmiesThisImpulse = true;
+    expect(recruit(G, makeCtx([], seat("FR")), null, "reserveArmy", 1)).toBe(INVALID_MOVE);
+    expect(lastLog(G, "recruitRejected")?.args?.reasons).toMatch(/may not be built/);
+  });
+
+  test("12.2 still flips a reduced counter at the cap for 1 CP", () => {
+    const G = fresh();
+    startAction(G, "FR", 4);
+    // Fill FR's box to its allowance with one reduced counter among the full ones.
+    const reduced = placeUnit(G, "FR", "reserveArmy", null, 1);
+    G.powers.FR.reserves.push(reduced.id);
+    while (reserveRemaining(G, "FR") > 0) {
+      G.powers.FR.reserves.push(placeUnit(G, "FR", "reserveArmy", null, 2).id);
+    }
+    expect(reserveRemaining(G, "FR")).toBe(0);
+    expect(recruit(G, makeCtx([], seat("FR")), null, "reserveArmy", 1)).toBeUndefined();
+    expect(G.units[reduced.id].steps).toBe(2);
+    expect(G.cpRemaining).toBe(3);
   });
 });

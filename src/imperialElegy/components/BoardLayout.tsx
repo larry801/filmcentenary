@@ -8,7 +8,8 @@
  */
 import React from "react";
 import {Icon} from "./Icon";
-import {ImperialElegyState, Power, POWERS, SpaceId} from "../types";
+import {ImperialElegyState, LogEntry, Power, POWERS, SpaceId} from "../types";
+import {fetchIELog} from "../../api/match";
 import {SPACES} from "../constant/spaces";
 import {IEBadge, IESurface} from "./theme";
 import {bi} from "./boardHelpers";
@@ -20,7 +21,8 @@ import type {CardFaceMode} from "./preferences";
 import {MapPanel} from "./MapPanel";
 import {SpaceActionPopover} from "./SpaceActionPopover";
 import {SpaceActionsPanel, SpaceDetailPanel, SpaceUnitPicker} from "./SpacePanel";
-import {useSpaceActions} from "./spaceActionModel";
+import {SpacelessActions} from "./SpacelessActions";
+import {useSpaceActions, useSpacelessActions} from "./spaceActionModel";
 import {OrdersPanel, ordersLabels} from "./OrdersPanel";
 import {DesktopNav} from "./DesktopNav";
 import {DiplomacyPanel} from "./DiplomacyPanel";
@@ -232,6 +234,11 @@ export const OrdersRegion = (props: OrdersSlice & {
     startNavalBattle: () => navalFrom !== selected && setNavalFrom.current(selected),
     locale, battleFrom, navalFrom,
   });
+  // 12.2 / 22.5: reserve armies go to an off-map box, so their rows stand outside
+  // any space — the list no longer repeats the same button in every space.
+  const spacelessRows = useSpacelessActions({
+    G, viewer, phase, cp: cpBudget(), canAct, me, moves, doAction, polishReserveDecision, locale,
+  });
 
   const amphibiousNode = viewer !== null ? (
     <AmphibiousPanel show G={G} viewer={viewer} locale={locale} t={t}
@@ -289,6 +296,9 @@ export const OrdersRegion = (props: OrdersSlice & {
         actions: (
           <>
             {actionsTopSlot}
+            {/* 12.2 / 22.5: the off-map recruits lead, since they need no map click
+                and a player with a full reserve box has no other button for them. */}
+            <SpacelessActions locale={locale} rows={spacelessRows} testIdPrefix="ie-spaceless-"/>
             {/* The unit chips come first: choosing a unit is the first click of
                 most actions and arms the map's rings, so it must not cost a page
                 switch. */}
@@ -650,7 +660,7 @@ const TurnGuide = ({core, step, targetOpen, navigate}: {
 
 const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellProps) => {
   const {
-    G, t, locale, viewer, phase, active, botSeats, pending, battle, canUndo,
+    G, t, locale, viewer, phase, active, botSeats, pending, battle, canUndo, me,
     canHandOverSeat, setSeatBot,
     seatUi, pendingPrompt, pendingKind, responseWindow, cardFaceMode,
     setCardFaceMode, confirmActions, setConfirmActions, mapView, setMapView, tableArt, setTableArt,
@@ -663,7 +673,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     moves, mapHint, cpBudget, canSpend, canDecide, refAnchor, setRefAnchor, toast, dismissToast, goalCounts,
     playerPanelOpen, setPlayerPanelOpen, playerPanelTab, setPlayerPanelTab, handCounts, minorMarkerRows, homeCardTitle,
     isPhone, mobileTab, setMobileTab, trayOpen, setTrayOpen, trayExpanded, setTrayExpanded, isCurrentSeat,
-    panelOpen, setPanelOpen, isBotViewer, canAct,
+    panelOpen, setPanelOpen, isBotViewer, canAct, matchID, credentials, playerID, isMultiplayer,
   } = core;
   const {spaceActionRowsFor} = orders;
   const {selected, onSelect, modePill, mapTargets, mapFocusedTarget, chooser, targeting} = interaction;
@@ -888,6 +898,12 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     if (chart !== null) setPlayerLightbox(chart);
     else setRefAnchor(anchor);
   }, [locale, setRefAnchor]);
+  // 12.2 / 22.5: the off-map recruits, printed beside the mat's reserve figure.
+  // The mat is presentation only, so the rows are built here and handed in.
+  const matReserveRows = useSpacelessActions({
+    G, viewer, phase, cp: cpBudget(), canAct, me, moves, doAction,
+    polishReserveDecision: orders.polishReserveDecision, locale,
+  });
   // The mat is the viewer's own display; a spectator has none.
   const playerMat = viewer !== null && core.me !== null ? (
     <PlayerMat
@@ -900,6 +916,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       // Every printed chart a mat names opens over the panel, not in the drawer.
       onOpenChart={openPlayerChart}
       onOpenDisplay={() => openPlayerChart(`display:${viewer}`)}
+      reserveAction={<SpacelessActions locale={locale} rows={matReserveRows} testIdPrefix="ie-mat-" compact/>}
     />
   ) : undefined;
   const playerPanelBody = (
@@ -1557,7 +1574,10 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                   }
                 />
               ),
-              log: <LogRegion key={`log-${locale}`} G={G} locale={locale} t={t} mode={cardFaceMode}/>,
+              log: (
+                <LogRegion key={`log-${locale}`} G={G} locale={locale} t={t} mode={cardFaceMode}
+                  matchID={matchID} credentials={credentials} playerID={playerID} online={isMultiplayer}/>
+              ),
             }}
           />
           </div>
@@ -1736,17 +1756,69 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
  * The Log tab: public history, newest first; a card an entry names is a chip that
  * opens the inspector, as in the reference drawer's copy of the log.
  */
-const LogRegion = ({G, locale, t, mode}: {
+export const LogRegion = ({G, locale, t, mode, matchID, credentials, playerID, online}: {
   G: ImperialElegyState;
   locale: "en" | "zh_CN";
   t: T;
   mode?: CardFaceMode;
-}) => (
-  <section className="ie-log-panel">
-    <h3>{t.log}</h3>
-    {/* The permanent rules still in force lead the history: a sibling of `.ie-log`,
-        which styles every descendant div and would restyle this block. */}
-    <RulesInForce G={G} locale={locale} mode={mode}/>
-    <LogList entries={G.log.slice().reverse()} locale={locale} testId="ie-log" mode={mode}/>
-  </section>
-);
+  matchID?: string;
+  credentials?: string;
+  playerID: string | null;
+  online: boolean;
+}) => {
+  // A view carries only its newest log entries; the server keeps the rest for
+  // the on-demand fetch below (`engine/privacy.ts#LOG_TAIL`).
+  const [earlier, setEarlier] = React.useState<{match: string; entries: LogEntry[]} | null>(null);
+  const [loading, setLoading] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  // A seat switch or a new match starts from the view's own tail again.
+  React.useEffect(() => {
+    setEarlier(null);
+    setError(null);
+    setLoading(false);
+  }, [matchID, playerID]);
+
+  const total = G.logCount ?? G.log.length;
+  const fetched = earlier !== null && earlier.match === `${matchID}|${playerID}` ? earlier.entries : null;
+  const entries = fetched ?? G.log;
+  // A local (hotseat/solo) board has the whole log in the view and no server to
+  // ask, so the control only appears on an online match with an older tail.
+  const missingHistory = fetched === null && online && matchID !== undefined && total > G.log.length;
+
+  const loadEarlier = () => {
+    if (matchID === undefined || loading) return;
+    setLoading(true);
+    setError(null);
+    fetchIELog(`${window.location.protocol}//${window.location.host}`, matchID, playerID, credentials)
+      .then((result) => setEarlier({match: `${matchID}|${playerID}`, entries: result.log as LogEntry[]}))
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)))
+      .finally(() => setLoading(false));
+  };
+
+  return (
+    <section className="ie-log-panel">
+      <h3>{t.log}</h3>
+      {/* The permanent rules still in force lead the history: a sibling of `.ie-log`,
+          which styles every descendant div and would restyle this block. */}
+      <RulesInForce G={G} locale={locale} mode={mode}/>
+      {missingHistory && (
+        <div className="ie-log-earlier">
+          <button type="button" className="ie-btn secondary ie-mini" data-testid="ie-log-load-earlier"
+            disabled={loading} onClick={loadEarlier}>
+            {loading
+              ? bi(locale, "Loading history…", "正在载入历史…")
+              : bi(locale, `Show all ${total} entries (${total - G.log.length} earlier)`,
+                `显示全部 ${total} 条记录（更早的 ${total - G.log.length} 条）`)}
+          </button>
+          {error !== null && (
+            <p className="ie-muted" role="alert" data-testid="ie-log-earlier-error">
+              {bi(locale, "Could not load the earlier history. Showing the newest entries.",
+                "未能载入更早的历史，仅显示最新记录。")}
+            </p>
+          )}
+        </div>
+      )}
+      <LogList entries={entries.slice().reverse()} locale={locale} testId="ie-log" mode={mode}/>
+    </section>
+  );
+};
