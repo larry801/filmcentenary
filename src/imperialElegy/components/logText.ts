@@ -2134,6 +2134,16 @@ const FORMATTERS: Record<string, Formatter> = {
   recruited: (entry, locale) => {
     const kind = unitKind(entry.args?.kind, locale);
     const space = spaceName(entry.args?.space, locale);
+    // 12.2: a reserve army is built into the off-map box, so the move logs no
+    // space — printing `spaceName("")` would read "an unknown space".
+    if (str(entry.args?.kind) === "reserveArmy" && str(entry.args?.space) === "") {
+      return withActor(
+        entry,
+        locale,
+        "recruited a reserve army into its holding box.",
+        "征募了 1 支预备军，放入场外预备军框。",
+      );
+    }
     if (bool(entry.args?.cw)) {
       return withActor(
         entry,

@@ -122,6 +122,26 @@ const buttonTag = (markup: string, testId: string): string =>
 const divTag = (markup: string, testId: string): string =>
   markup.match(new RegExp(`<div[^>]*data-testid="${testId}"[^>]*>[\\s\\S]*?</div>`))?.[0] ?? "";
 
+describe("12.2 / 22.5: the reserve recruit stands outside the space list", () => {
+  test("the Orders page and the player panel each carry it, with no space selected", () => {
+    const markup = html(freshGame(), "0");
+    // The Orders actions page: one block, before the space's own list.
+    expect(markup).toContain('data-testid="ie-spaceless-spaceless"');
+    expect(markup).toContain('data-testid="ie-spaceless-action-recruitReserve"');
+    // The player panel's mat: the same row under its own namespace.
+    expect(markup).toContain('data-testid="ie-mat-reserve-action"');
+    expect(markup).toContain('data-testid="ie-mat-action-recruitReserve"');
+  });
+
+  test("a selected space's list no longer repeats it", () => {
+    const G = freshGame();
+    placeUnit(G, "GE", "army", "berlin", 2);
+    const markup = html(G, "0");
+    // The selection there offers the space's own rows, not the off-map recruit.
+    expect(markup).not.toContain('data-testid="ie-action-recruitReserve"');
+  });
+});
+
 describe("Imperial Elegy board controls", () => {
   test("score breakdown opens from the command menu and prints on game over", () => {
     const strip = html(freshGame(), "0");

@@ -1239,7 +1239,7 @@ const priorityTwo = (
       // Probe the move on a copy: re-deriving its gates here drifts. The probe must be
       // seated (`botProbeCtx`) or `requireActive` refuses it first.
       const probe = JSON.parse(JSON.stringify(G)) as ImperialElegyState;
-      const accepted = recruitMove(probe, botProbeCtx(power), null as unknown as SpaceId, "reserveArmy", 1, {}) !== "INVALID_MOVE";
+      const accepted = recruitMove(probe, botProbeCtx(power), null, "reserveArmy", 1, {}) !== "INVALID_MOVE";
       if (accepted) return {move: "recruit", args: [null, "reserveArmy", 1, {}]};
     }
     // The chart says the UK bot treats this sub-result as a 1 when it has max armies.

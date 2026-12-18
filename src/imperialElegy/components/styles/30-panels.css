@@ -558,6 +558,25 @@
 
 .ie-actions-grid { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 
+/* 12.2 / 22.5: the off-map recruits (reserve armies), printed once above the
+   space list — the same brass edge as the available strip, no map click. */
+.ie-spaceless {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border: 1px solid var(--ie-rule-strong);
+  border-left: 3px solid var(--ie-brass);
+  border-radius: 0 var(--ie-radius-sm) var(--ie-radius-sm) 0;
+  padding: 4px 6px;
+  background: var(--ie-panel-2);
+}
+
+.ie-spaceless-title { font-size: var(--ie-font-xs); color: var(--ie-brass-soft); letter-spacing: .02em; }
+
+.ie-spaceless .ie-actions-grid { margin-top: 0; }
+
+.ie-spaceless-compact { padding: 3px 5px; }
+
 .ie-action-group .ie-actions-grid { margin-top: 0; }
 
 .ie-cp-remaining { display: none; }

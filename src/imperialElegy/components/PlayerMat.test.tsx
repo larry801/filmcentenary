@@ -288,3 +288,17 @@ test("only the displays that print a secondary manpower track show one", () => {
   expect(ottoman).toContain("<dt>人力</dt><dd>3/1</dd>");
   expect(ottoman).toContain("<dt>阿拉伯关键区</dt><dd>5</dd>");
 });
+
+test("12.2: the caller's off-map recruit node sits beside the reserve figure", () => {
+  const G = game();
+  const html = renderToStaticMarkup(
+    <PlayerMat
+      G={G} viewer="GE" me={G.powers.GE} active="GE" locale="zh_CN" t={ieT()}
+      reserveAction={<button data-testid="fake-reserve-button">征募预备军</button>}
+    />,
+  );
+  expect(html).toContain('data-testid="ie-mat-reserve-action"');
+  expect(html).toContain('data-testid="fake-reserve-button"');
+  // Without the node the slot is absent, so the standalone page keeps its old markup.
+  expect(render(G)).not.toContain('data-testid="ie-mat-reserve-action"');
+});

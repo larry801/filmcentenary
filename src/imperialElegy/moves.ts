@@ -1286,11 +1286,16 @@ export interface RecruitOptions {
   cw?: boolean;
 }
 
-/** 12.2 / 33.2 / 33.6 recruitment: limits live in `engine/characteristics.ts#recruitmentLimits`/`canRecruitIn`; this move applies the decision and spends CP. */
+/**
+ * 12.2 / 33.2 / 33.6 recruitment: limits live in
+ * `engine/characteristics.ts#recruitmentLimits`/`canRecruitIn`; this move applies
+ * the decision and spends CP. `space` is null only for a reserve army: 12.2
+ * builds it into the off-map holding box, so no space is asked for.
+ */
 export const recruit = (
   G: ImperialElegyState,
   ctx: Ctx,
-  space: SpaceId,
+  space: SpaceId | null,
   kind: "army" | "reserveArmy" | "eliteCorps",
   steps: 1 | 2 = 1,
   options: RecruitOptions = {},
@@ -1307,10 +1312,9 @@ export const recruit = (
 
   // A83 Liberal Reforms' gate lives in `canRecruitIn`, so the UI, bot and this move read one answer.
 
-  const ottoman = power === "OT" ? options.ottoman ?? ottomanArmyTypeFor(space) : undefined;
+  // A reserve army is the one build with no space: it goes to the off-map box,
+  // so the Ottoman/Indian derivations (which read the space) sit after the branch.
   const cw = power === "UK" && options.cw === true;
-  const indian =
-    power === "UK" && !cw ? options.indian ?? isIndianArmySpace(space) : undefined;
 
   if (kind === "reserveArmy") {
     // 33.2 Professional Army: the UK has no reserve box at all.
@@ -1324,6 +1328,17 @@ export const recruit = (
     const reducedReserve = steps === 1
       ? p.reserves.map((id) => G.units[id]).find((unit) => unit && unit.kind === "reserveArmy" && unit.steps < 2)
       : undefined;
+    // A16/A83 (the card CP may not build armies) live in `canRecruitIn`; the
+    // reduced-counter flip is the one rule its at-cap refusal must not block.
+    const decision = canRecruitIn(G, power, null, "reserveArmy");
+    const buildGatesBlock = decision.allowed ? false
+      : reducedReserve !== undefined
+        ? !decision.reasons.every((reason) => /^Reserve limit \d+ reached$/.test(reason))
+        : true;
+    if (buildGatesBlock) {
+      log(G, power, "recruitRejected", {kind, space, reasons: decision.reasons.join(" | ")});
+      return INVALID_MOVE;
+    }
     if (reducedReserve === undefined) {
       // 7.3 / 33.5: the reserve box holds the lower of manpower and industry, plus A110's bonus.
       if (reserveRemaining(G, power) <= 0) {
@@ -1349,6 +1364,10 @@ export const recruit = (
     return undefined;
   }
 
+  if (space === null) return INVALID_MOVE;
+  const ottoman = power === "OT" ? options.ottoman ?? ottomanArmyTypeFor(space) : undefined;
+  const indian =
+    power === "UK" && !cw ? options.indian ?? isIndianArmySpace(space) : undefined;
   const decision = canRecruitIn(G, power, space, kind, {ottoman, indian, cw});
   if (!decision.allowed) {
     log(G, power, "recruitRejected", {kind, space, reasons: decision.reasons.join(" | ")});
