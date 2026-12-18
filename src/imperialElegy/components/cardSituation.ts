@@ -32,6 +32,9 @@ import {
   unitsIn,
 } from "../engine/rules";
 import {diplomacyHolders} from "../engine/foreignAffairs";
+import {maxIndustryOf} from "../engine/greatWarFlow";
+import {hasCounterFor} from "../engine/counters";
+import {reserveAllowance} from "../engine/economy";
 import {CARD_BY_ID} from "../engine/deck";
 import {cardDisplayNameById} from "./cardDisplay";
 import {matchedAuCitizenshipCount} from "../engine/nationality";
@@ -368,6 +371,103 @@ export const cardSituation = (
 const reserveStepsInBox = (G: ImperialElegyState, power: Power): number =>
   G.powers[power].reserves.reduce((sum, id) => sum + (G.units[id]?.steps ?? 0), 0);
 
+/** A power's printed name, the one string every describer needs. */
+const powerName = (power: Power, locale: IELocale): string =>
+  bi(locale, POWER_DEFS[power].name, POWER_DEFS[power].nameZh);
+
+/** The stability track clamps at 0..6 (`characteristics.ts#clampStability`). */
+const stabilityAfter = (before: number, delta: number): number =>
+  Math.max(0, Math.min(6, before + delta));
+
+/**
+ * A stability line that never promises a change the clamp will refuse. AU pays for
+ * a loss through Unstable Situation (a public roll), so say so rather than claiming
+ * the result.
+ */
+const stabilityLine = (
+  power: Power,
+  G: ImperialElegyState,
+  delta: number,
+  locale: IELocale,
+): SituationLine => {
+  const before = G.powers[power].stability;
+  const after = stabilityAfter(before, delta);
+  const name = powerName(power, locale);
+  if (after === before) {
+    return {
+      key: `stability-${power}`,
+      text: bi(locale,
+        `${name} — stability ${before}: already at the ${delta < 0 ? "floor" : "ceiling"}, no change.`,
+        `${name} — 稳定 ${before}：已在${delta < 0 ? "下限" : "上限"}，无变化。`),
+    };
+  }
+  const sign = after > before ? `+${after - before}` : String(after - before);
+  const unstable = power === "AU" && delta < 0 && G.gw?.active !== true
+    ? bi(locale, "; then Unstable Situation rolls on the loss", "；随后奥匈不稳定局势掷骰")
+    : "";
+  return {
+    key: `stability-${power}`,
+    text: bi(locale,
+      `${name} — stability ${before} → ${after} (${sign})${unstable}.`,
+      `${name} — 稳定 ${before} → ${after}（${sign}）${unstable}。`),
+  };
+};
+
+/** An industry line, clamped at the printed maximum (29.1 blockade included). */
+const industryLine = (
+  power: Power,
+  G: ImperialElegyState,
+  delta: number,
+  locale: IELocale,
+): SituationLine => {
+  const before = G.powers[power].industry;
+  const after = Math.max(0, Math.min(maxIndustryOf(G, power), before + delta));
+  const name = powerName(power, locale);
+  return {
+    key: `industry-${power}`,
+    text: after === before
+      ? bi(locale,
+        `${name} — industry ${before}: already at the maximum, no change.`,
+        `${name} — 工业 ${before}：已达上限，无变化。`)
+      : bi(locale,
+        `${name} — industry ${before} → ${after}.`,
+        `${name} — 工业 ${before} → ${after}。`),
+  };
+};
+
+/**
+ * The World Tension moves within 0..5, and reaching 5 opens the Crisis Table, so a
+ * card that only nudges the track still has a real consequence at the ceiling.
+ */
+const wttLine = (G: ImperialElegyState, delta: number, locale: IELocale): SituationLine => {
+  const max = G.worldTensionMax ?? 5;
+  const after = Math.max(0, Math.min(max, G.wtt + delta));
+  const sign = after > G.wtt ? `+${after - G.wtt}` : String(after - G.wtt);
+  if (after === G.wtt) {
+    return {
+      key: "wtt",
+      text: bi(locale,
+        `World Tension ${G.wtt}: already at the ${delta < 0 ? "floor" : "ceiling"}, no change.`,
+        `世界紧张 ${G.wtt}：已在${delta < 0 ? "下限" : "上限"}，无变化。`),
+    };
+  }
+  const crisis = after >= max && G.gw?.active !== true
+    ? bi(locale, "; the Crisis Table is rolled", "；随后掷危机表")
+    : "";
+  return {
+    key: "wtt",
+    text: bi(locale,
+      `World Tension ${G.wtt} → ${after} (${sign}; the track runs 0–${max})${crisis}.`,
+      `世界紧张 ${G.wtt} → ${after}（${sign}；轨道为 0–${max}）${crisis}。`),
+  };
+};
+
+/** A permanent-rule line: the card changes a rule, not a figure on the board. */
+const ruleLine = (key: string, en: string, zh: string, locale: IELocale): SituationLine => ({
+  key,
+  text: bi(locale, en, zh),
+});
+
 /**
  * A card whose event resolves itself still depends on the board. `probeCardTargets`
  * cannot describe those — it reads the decision the handler opens, and an `auto`
@@ -666,20 +766,427 @@ const theUnitedStatesEffect: EffectDescriber = (G, _viewer, locale) => {
 };
 
 /**
- * The autoplay cards the inspector can describe. A card absent here gets no
- * "what it would do" block: a hand-written describer is the only honest source,
- * since the handler's own result may depend on a die or on hidden information.
+ * The declarative cards' describers. Each one applies the card's own printed
+ * figures to live state; none runs the handler.
  */
+const economicBoomEffect: EffectDescriber = (G, viewer, locale) => [stabilityLine(viewer, G, 1, locale)];
+
+const theRuhrEffect: EffectDescriber = (G, _viewer, locale) => [
+  industryLine("GE", G, 1, locale),
+  ruleLine("industrialization", "This does not use GE's industrialization card for the turn.",
+    "这不占用德国本回合用于工业化的那张牌。", locale),
+];
+
+const concertOfEuropeEffect: EffectDescriber = (G, _viewer, locale) => {
+  const lines = [wttLine(G, -1, locale)];
+  // CardDef.removeFromTurn: printed "remove from the game if played during or after turn 5".
+  lines.push(G.turn >= 5
+    ? ruleLine("removal", "Played on turn 5 or later: the card is removed from the game.",
+      "第 5 回合及以后打出：此牌移出游戏。", locale)
+    : ruleLine("removal", `On turn 5 or later it would be removed from the game instead of discarded (now turn ${G.turn}).`,
+      `第 5 回合及以后打出会移出游戏而非弃置（现为第 ${G.turn} 回合）。`, locale));
+  return lines;
+};
+
+const secondIndustrialRevolutionEffect: EffectDescriber = (G, viewer, locale) => [
+  industryLine(viewer, G, 1, locale),
+  ruleLine("industrialization", "This does not use your industrialization card for the turn.",
+    "这不占用你本回合用于工业化的那张牌。", locale),
+  ruleLine("drm", "Every other player gets a +2 DRM on industrialization rolls for the rest of this turn.",
+    "本回合其余时间内，其他所有玩家的工业化掷骰 +2 DRM。", locale),
+];
+
+const eiffelTowerEffect: EffectDescriber = (G, _viewer, locale) => {
+  const before = G.powers.FR.cityOfLight ?? 0;
+  const after = Math.min(6, before + 1);
+  return [ruleLine("cityOfLight",
+    after === before
+      ? `France — City of Light ${before}: already at the maximum, no change.`
+      : `France — City of Light ${before} → ${after}.`,
+    after === before
+      ? `法国 — 光之城 ${before}：已达上限，无变化。`
+      : `法国 — 光之城 ${before} → ${after}。`, locale)];
+};
+
+const theBlackHandEffect: EffectDescriber = (G, _viewer, locale) => [wttLine(G, 1, locale)];
+
+const funeralOfEdwardEffect: EffectDescriber = (G, _viewer, locale) => [wttLine(G, -1, locale)];
+
+/**
+ * The permanent-rule flags. Each prints a rule the engine reads later, so there is
+ * no figure to diff — only the rule the card switches on, in the card's own terms.
+ */
+const machineGunsEffect: EffectDescriber = (G, _viewer, locale) =>
+  (G.persistent.machineGuns === true
+    ? [ruleLine("permanent", "Machine Guns is already in effect.", "机枪已生效。", locale)]
+    : [
+      ruleLine("permanent", "Permanent: non-rebel units in land battles roll a minimum of 3.",
+        "永久：陆战中非叛军单位骰点最低为 3。", locale),
+      ruleLine("elimination", "An EC or elite colonial EF that uses its combat bonus against a non-rebel army is eliminated.",
+        "精英军或精锐殖民远征军对非叛军使用战斗加值后即被消灭。", locale),
+    ]);
+
+const hydraulicRecoilEffect: EffectDescriber = (G, _viewer, locale) =>
+  (G.persistent.hydraulicRecoil === true
+    ? [ruleLine("permanent", "Hydraulic Recoil is already in effect.", "液压后坐已生效。", locale)]
+    : [
+      ruleLine("permanent", "Permanent: the CRT's asterisk and double-asterisk results apply.",
+        "永久：战斗结果表中的星号与双星号结果生效。", locale),
+      ruleLine("elimination", "An EC or elite colonial EF that uses its combat bonus against a non-rebel army is eliminated.",
+        "精英军或精锐殖民远征军对非叛军使用战斗加值后即被消灭。", locale),
+    ]);
+
+const nicholasIIEffect: EffectDescriber = (G, _viewer, locale) => [
+  G.persistent.nicholasII === true
+    ? ruleLine("permanent", "Nicholas II is already in effect: God Save the Tsar needs a 3+.", "尼古拉二世已生效：天佑沙皇需掷 3+。", locale)
+    : ruleLine("permanent", "Permanent: Russia's God Save the Tsar grants stability only on a roll of 3+.",
+      "永久：俄国的天佑沙皇只有掷 3+ 才获得稳定。", locale),
+];
+
+const wilhelmIIEffect: EffectDescriber = (G, _viewer, locale) => [
+  // `homeCards` is a permanent public pool, unlike `removed` (cleared in every
+  // player view), so the card's own zone is the honest place to read this from.
+  G.powers.GE.homeCards.includes("IE-H-GE-1")
+    ? ruleLine("removal",
+      "At the end of this turn, Otto von Bismarck (GE's home card) is removed from the game; this card stays in front of Germany as a reminder.",
+      "本回合结束时，奥托·冯·俾斯麦（德国本土牌）移出游戏；此牌留在德国玩家面前作提醒。", locale)
+    : ruleLine("removal",
+      "Bismarck is already out of the game: only the reminder card is placed.",
+      "俾斯麦已不在游戏中：只放置提醒牌。", locale),
+];
+
+const hungarianObstinacyEffect: EffectDescriber = (G, _viewer, locale) => [
+  G.flags.auNoCitizenship === true
+    ? ruleLine("block", "Austria-Hungary already cannot grant rights or citizenship this turn.",
+      "奥匈本回合已无法授予权利或公民权。", locale)
+    : ruleLine("block", "For the rest of this turn, Austria-Hungary cannot grant rights or citizenship.",
+      "本回合剩余时间内，奥匈不能授予权利或公民权。", locale),
+];
+
+const youngTurksEffect: EffectDescriber = (G, _viewer, locale) => {
+  const lines: SituationLine[] = [];
+  // "Place an Ottoman EC with an Ottoman army": 5.1.3 forbids a lone EC.
+  const army = Object.values(G.units).find(
+    (unit) => unit.owner === "OT" && unit.kind === "army" && unit.space !== null && unit.space !== undefined,
+  );
+  lines.push(army === undefined
+    ? ruleLine("ec", "No Ottoman army is on the map: the EC cannot be placed (it must stack with an army).",
+      "场上没有奥斯曼军团：精英军无法放置（必须与军团同格）。", locale)
+    : ruleLine("ec", hasCounterFor(G, "OT", "eliteCorps")
+      ? `Place an Ottoman elite corps with the army in ${spaceLabel(army.space as SpaceId, locale)}.`
+      : "The Ottoman elite-corps counters are all in play: no EC is placed.",
+      hasCounterFor(G, "OT", "eliteCorps")
+        ? `在${spaceLabel(army.space as SpaceId, locale)}的军团处放置 1 个奥斯曼精英军。`
+        : "奥斯曼精英军棋子已全部在场：不放置精英军。", locale));
+  lines.push({
+    key: "manpower",
+    text: bi(locale,
+      `Ottoman Turkish manpower ${G.powers.OT.manpower} → ${G.powers.OT.manpower + 1}; permanently 2 ECs instead of 1.`,
+      `奥斯曼土耳其人力 ${G.powers.OT.manpower} → ${G.powers.OT.manpower + 1}；此后可拥有 2 个精英军（原为 1）。`),
+  });
+  return lines;
+};
+
+/** A021: the printed effect is the industrialization commitment, not the event. */
+const nationalRailroadEffect: EffectDescriber = (_G, _viewer, locale) => [
+  ruleLine("event", "Played as an event it has no immediate effect; committed as an industrialization card it raises industry by 1 at the end phase.",
+    "作为事件打出没有立即效果；作为工业化牌投入时，结束阶段工业 +1。", locale),
+];
+
+const suezCanalEffect: EffectDescriber = (G, _viewer, locale) => {
+  if (G.persistent.suezCanal === true) {
+    return [ruleLine("canal", "The Suez Canal is already complete.", "苏伊士运河已通航。", locale)];
+  }
+  const egypt = G.spaces.egypt?.control ?? null;
+  const lines = [ruleLine("canal",
+    "The Suez Canal is complete: Egypt becomes a port in both the Mediterranean and the Indian Ocean, and the two boxes are linked.",
+    "苏伊士运河通航：埃及成为连接地中海与印度洋的港口，两个海域连通。", locale)];
+  lines.push(ruleLine("flashpoint",
+    isPower(egypt)
+      ? `Egypt is ${powerName(egypt, locale)}-controlled: that player gains the Suez flashpoint's +½ card per turn.`
+      : egypt === null
+        ? "Egypt is uncontrolled: nobody gains the Suez flashpoint's +½ card yet."
+        : `Egypt is controlled by ${egypt}: its player ally gains the Suez flashpoint's +½ card per turn.`,
+    isPower(egypt)
+      ? `埃及由${powerName(egypt, locale)}控制：该玩家获得苏伊士热点每回合 +½ 张牌。`
+      : egypt === null
+        ? "埃及无人控制：暂无人获得苏伊士热点的 +½ 张牌。"
+        : `埃及由${egypt}控制：与其结盟的玩家获得苏伊士热点每回合 +½ 张牌。`, locale));
+  return lines;
+};
+
+const americanCivilWarEffect: EffectDescriber = (G, _viewer, locale) => [
+  G.persistent.acw === true
+    ? ruleLine("acw", "The American Civil War is already in effect.", "美国内战已生效。", locale)
+    : ruleLine("acw",
+      "The American South rebels: at the start of every end phase a die is rolled, and on 6+ the CSA becomes independent.",
+      "美国南方叛乱：每个结束阶段开始时掷骰，掷出 6+ 则南方邦联独立。", locale),
+  ruleLine("support",
+    "The UK and France may add +1 DRM each by placing a diplomacy marker in The South and moving a squadron there (one of each per power).",
+    "英国与法国可各在南方面放置 1 个外交标记并移入 1 个分舰队，各得 +1 DRM。", locale),
+];
+
+const meijiRestorationEffect: EffectDescriber = (G, _viewer, locale) => {
+  if (G.persistent.meiji === true) {
+    return [ruleLine("meiji", "The Meiji Restoration is already in effect.", "明治维新已生效。", locale)];
+  }
+  const control = G.spaces.japan?.control ?? null;
+  return [
+    ruleLine("meiji", "The Meiji Restoration takes effect: Japan becomes an independent power no player controls.",
+      "明治维新生效：日本成为不受任何玩家控制的独立势力。", locale),
+    ruleLine("japan",
+      control === "Japan"
+        ? "Japan already controls itself: the control write changes nothing."
+        : control === null
+          ? "Japan is uncontrolled: it takes control of itself."
+          : `Japan is ${control}-controlled: the event gives it to Japan itself.`,
+      control === "Japan"
+        ? "日本已自我控制：控制权不变。"
+        : control === null
+          ? "日本无人控制：改由日本自身控制。"
+          : `日本由${control}控制：事件改为由日本自身控制。`, locale),
+    ruleLine("units", "Japan places 1 army and 1 squadron there, if its printed counters allow.",
+      "日本在本地放置 1 个军团与 1 个分舰队（受其印刷棋子数限制）。", locale),
+  ];
+};
+
+const zulusEffect: EffectDescriber = (G, _viewer, locale) => {
+  const lines = [ruleLine("rebel", "A reduced Zulu army is placed in South Africa.", "在南非放置 1 个减员祖鲁军团。", locale)];
+  const controller = G.spaces["south-africa"]?.control ?? null;
+  lines.push(isPower(controller)
+    ? ruleLine("marker",
+      `${powerName(controller, locale)} — −1 card marker for controlling South Africa (now ${G.powers[controller].cardMarkers}).`,
+      `${powerName(controller, locale)} — 因控制南非获得 −1 抽牌标记（现为 ${G.powers[controller].cardMarkers}）。`, locale)
+    : ruleLine("marker", "No player controls South Africa: no card marker is given.",
+      "没有玩家控制南非：无人获得抽牌标记。", locale));
+  return lines;
+};
+
+const boerWarsEffect: EffectDescriber = (G, _viewer, locale) => {
+  const lines = [ruleLine("marker",
+    G.persistent.boers === "south-africa"
+      ? "The Boer pacification marker is already in South Africa; pacifying it needs 11+."
+      : "The Boer pacification marker goes in South Africa; pacifying it needs 11+.",
+    G.persistent.boers === "south-africa"
+      ? "布尔绥靖标记已在南非；绥靖需掷 11+。"
+      : "布尔绥靖标记置于南非；绥靖需掷 11+。", locale)];
+  const controller = G.spaces["south-africa"]?.control ?? null;
+  if (isPower(controller)) {
+    lines.push(ruleLine("holder",
+      `${powerName(controller, locale)} — −1 card marker (now ${G.powers[controller].cardMarkers}).`,
+      `${powerName(controller, locale)} — −1 抽牌标记（现为 ${G.powers[controller].cardMarkers}）。`, locale));
+  }
+  return lines;
+};
+
+const indianNationalismEffect: EffectDescriber = (G, _viewer, locale) => [
+  G.powers.UK.indiaIndependent === true
+    ? ruleLine("india", "India is already independent: the event does nothing more.", "印度已独立：事件无更多效果。", locale)
+    : G.powers.UK.indiaStable === false
+      ? ruleLine("india", "India is already unstable, so India gains independence immediately.",
+        "印度已处于不稳定面：印度立即独立。", locale)
+      : ruleLine("india", "The UK flips the Indian Stability marker to its unstable side; a second copy would grant independence.",
+        "英国将印度稳定标记翻到不稳定面；再打一次就会使印度独立。", locale),
+];
+
+const conquestCentralAsiaEffect: EffectDescriber = (G, _viewer, locale) => [
+  ruleLine("control", G.spaces["central-asia"]?.control === "RU"
+    ? "Russia already controls Central Asia: only the reserve army is added."
+    : "Central Asia becomes a Russian home space under Russian control.",
+    G.spaces["central-asia"]?.control === "RU"
+      ? "俄国已控制中亚：只增加预备军。"
+      : "中亚成为俄国本土空间并由俄国控制。", locale),
+  ruleLine("reserve", "Russia places a fresh 2-step reserve army in Central Asia.",
+    "俄国在中亚放置 1 个满编（2 步）预备军。", locale),
+];
+
+/** A110: the reserve, the box limit, and the printed VP penalty. */
+const extremeMilitarismEffect: EffectDescriber = (G, viewer, locale) => [
+  {
+    key: "reserve",
+    text: bi(locale,
+      `${POWER_DEFS[viewer].name} — reserve box ${G.powers[viewer].reserves.length}/${reserveAllowance(G, viewer)}; the event adds 1 reserve army and raises the limit by 1 permanently.`,
+      `${POWER_DEFS[viewer].nameZh} — 预备军 ${G.powers[viewer].reserves.length}/${reserveAllowance(G, viewer)}；事件增加 1 个预备军并把上限永久 +1。`),
+  },
+  ruleLine("vp",
+    G.gw === null
+      ? "If the Great War never breaks out, −1 VP for playing this event."
+      : "The Great War already exists: the −1 VP penalty does not apply.",
+    G.gw === null
+      ? "若大战未爆发，打出本事件 −1 VP。"
+      : "大战已存在：不适用 −1 VP 惩罚。", locale),
+];
+
+/** A049: Austria takes Bavaria outright; the gate guarantees it is independent and allied. */
+const southGermanConfederationEffect: EffectDescriber = (G, _viewer, locale) => {
+  const bavaria = G.spaces.bavaria;
+  const lines: SituationLine[] = [
+    ruleLine("control", bavaria.control === "AU"
+      ? "Austria already controls Bavaria: only the home-space and removal clauses apply."
+      : "Austria takes control of Bavaria and Bavaria becomes an Austrian home space.",
+      bavaria.control === "AU"
+        ? "奥匈已控制巴伐利亚：只适用本土空间与移除条款。"
+        : "奥匈取得巴伐利亚控制权，巴伐利亚成为奥匈本土空间。", locale),
+  ];
+  const armies = unitsIn(G, "bavaria").filter((unit) => unit.owner === "Bavaria");
+  lines.push(armies.length === 0
+    ? ruleLine("units", "The Bavaria minor ceases to exist: no Bavarian counter stands there to remove.",
+      "巴伐利亚小国消失：当地没有巴伐利亚棋子需要移除。", locale)
+    : ruleLine("units",
+      `The Bavaria minor ceases to exist: ${armies.length} Bavarian ${armies.length === 1 ? "counter is" : "counters are"} removed from Bavaria.`,
+      `巴伐利亚小国消失：从巴伐利亚移除 ${armies.length} 个巴伐利亚棋子。`, locale));
+  lines.push(ruleLine("goals", "For National Goals Austria still counts as allied to Bavaria while it controls it.",
+    "就国家目标而言，奥匈控制巴伐利亚期间仍视为与其结盟。", locale));
+  return lines;
+};
+
+/** A088: five CP that may only be spent on the printed colonial actions. */
+const ourPlaceInTheSunEffect: EffectDescriber = (_G, _viewer, locale) => [
+  ruleLine("cp", "5 CP become available this impulse, spendable only on naval movement, constructing a fleet, expeditionary forces and pacification.",
+    "本行动轮获得 5 CP，只能用于海军移动、建造舰队、远征军与绥靖。", locale),
+];
+
+/**
+ * A040: the UK takes back the home card it did not choose this turn. Which card
+ * that is lives partly in a private flag, so the line names the pool, not the card.
+ */
+const britishTradeEffect: EffectDescriber = (G, _viewer, locale) => {
+  const pool = G.powers.UK.homeCards
+    .map((id) => cardDisplayNameById(id, locale))
+    .join(bi(locale, ", ", "、"));
+  return [ruleLine("home",
+    `The UK takes the home card it did not choose for this turn into its hand (its pool: ${pool}).`,
+    `英国将本回合未选择的那张本土牌加入手牌（其本土牌池：${pool}）。`, locale)];
+};
+
+/** A019: four influence markers, answered one at a time. */
+const skilledDiplomatsEffect: EffectDescriber = (_G, _viewer, locale) => [
+  ruleLine("mpit", "Allocate 4 influence points on the Major Power Influence Track, one marker per answer; any power's markers may be moved in either direction.",
+    "在大国影响力轨道上分配 4 点影响力，每次作答放置 1 个标记；可移动任意势力的标记，方向不限。", locale),
+];
+
+/** H-UK-3: the printed clauses, each guarded by what the board currently allows. */
+const sunNeverSetsEffect: EffectDescriber = (G, _viewer, locale) => {
+  const lines: SituationLine[] = [stabilityLine("UK", G, 1, locale)];
+  const squadron = hasCounterFor(G, "UK", "squadron");
+  const dreadnought = (G.persistent.dreadnoughts === true || G.powers.UK.flags.navalLimit === true)
+    && hasCounterFor(G, "UK", "dreadnought");
+  lines.push(squadron || dreadnought
+    ? ruleLine("fleet", `The UK adds one ship in a home territorial key port: ${squadron && dreadnought ? "a squadron or a dreadnought (it chooses)" : squadron ? "a squadron" : "a dreadnought"}.`,
+      `英国在本土领土关键区的港口增加 1 艘舰船：${squadron && dreadnought ? "分舰队或无畏舰（由其选择）" : squadron ? "分舰队" : "无畏舰"}。`, locale)
+    : ruleLine("fleet", "No squadron or dreadnought counter is left: the naval clause adds no ship.",
+      "已无分舰队或无畏舰棋子：海军条款不增加舰船。", locale));
+  lines.push(G.powers.UK.indiaIndependent === true
+    ? ruleLine("india", "India is independent: the Indian clauses do nothing.", "印度已独立：印度条款无效果。", locale)
+    : ruleLine("india", "The Indian Stability marker returns to stable, the Indian Fort is placed, and the UK gets 2 CP for India this turn.",
+      "印度稳定标记恢复为稳定，放置印度要塞，英国本回合获得 2 点印度专用 CP。", locale));
+  lines.push(ruleLine("cp", "The UK also gets 2 CP for a naval operation this turn.", "英国本回合另获得 2 点海军专用 CP。", locale));
+  return lines;
+};
+
+/** A047: +1 AU stability, then the Hungarian grant and the Dual Monarchy marker. */
+const theDualMonarchyEffect: EffectDescriber = (G, _viewer, locale) => {
+  const hasCitizenship = G.powers.AU.citizenship.includes("Hungarians");
+  return [
+    stabilityLine("AU", G, 1, locale),
+    ruleLine("citizenship",
+      hasCitizenship
+        ? "Hungarians already hold full citizenship: the grant adds nothing, but the Dual Monarchy still takes effect."
+        : "Austria-Hungary grants the Hungarians full citizenship; the Dual Monarchy is in effect for the rest of the game.",
+      hasCitizenship
+        ? "匈牙利人已持有完整公民权：授予无额外变化，但双重君主制仍生效。"
+        : "奥匈授予匈牙利人完整公民权；双重君主制在余下对局中生效。", locale),
+  ];
+};
+
+/** H-GE-1: the printed stability, then the war-declaration entitlement. */
+const bismarckHomeEffect: EffectDescriber = (G, _viewer, locale) => [
+  stabilityLine("GE", G, 1, locale),
+  ruleLine("war", "Germany may then declare a war of unification with this card's CP; that declaration spends no further CP.",
+    "德国随后可用本牌 CP 宣战（统一战争），该宣战不额外消耗 CP。", locale),
+];
+
+/** H-UK-4 option B: gain 1 stability and draw a card. */
+const balanceOfPowerEffect: EffectDescriber = (G, _viewer, locale) => [
+  stabilityLine("UK", G, 1, locale),
+  ruleLine("draw", "The UK draws 1 card.", "英国抽 1 张牌。", locale),
+];
+
+/** H-OT-12: two Jihad markers, then the Ottoman declaration entitlement. */
+const jihadHomeEffect: EffectDescriber = (G, _viewer, locale) => {
+  const before = G.powers.OT.jihad ?? 0;
+  return [
+    ruleLine("jihad", `Ottoman Jihad markers ${before} → ${Math.min(6, before + 2)}.`,
+      `奥斯曼圣战标记 ${before} → ${Math.min(6, before + 2)}。`, locale),
+    ruleLine("war", "The Ottomans may then declare war on a power holding an Ottoman home space or on Russia, with no WTT or stability cost.",
+      "随后奥斯曼可对控制其本土空间的势力或俄国宣战，不计世界紧张与稳定惩罚。", locale),
+  ];
+};
+
+/**
+ * H-FR-6: both printed halves. The discard's contents are hidden from every
+ * player view (`privacy.ts`), so this cannot say whether a retrieval target is
+ * there — only which cards the printed option names.
+ */
+const auxArmesEffect: EffectDescriber = (_G, _viewer, locale) => [
+  ruleLine("war", "Gain 2 reserve army steps (1 step each) and declare war using this card's CP.",
+    "获得 2 个预备军步骤（各 1 步）并用本牌 CP 宣战。", locale),
+  ruleLine("retrieve",
+    "Or, if French Intervention or Papal Influence lies in the discard pile, take that card and play it immediately.",
+    "或者，若法国干预或教宗影响在弃牌堆中，可取该牌并立即打出。", locale),
+];
+
+/** H-RU-9: the printed war half; the Balkan ally is another seat's decision. */
+const russoTurkishWarsEffect: EffectDescriber = (_G, _viewer, locale) => [
+  ruleLine("war", "Russia declares war on the Ottomans with this card's CP, with no WTT or stability cost.",
+    "俄国用本牌 CP 对奥斯曼宣战，不计世界紧张与稳定惩罚。", locale),
+  ruleLine("ally", "Before declaring, one Bulgarian/Serbian/Greek/Romanian diplomacy marker becomes an alliance; if more than one is legal the Russian player chooses.",
+    "宣战前把一个保加利亚/塞尔维亚/希腊/罗马尼亚的外交标记变为同盟；若不止一个合法，由俄国玩家选择。", locale),
+];
+
 const EFFECT_DESCRIBERS: Readonly<Record<string, EffectDescriber>> = {
   "IE-A016": liberalReformsEffect,
+  "IE-A019": skilledDiplomatsEffect,
+  "IE-A021": nationalRailroadEffect,
   "IE-A027": foreignInvestmentEffect,
   "IE-A028": seaPowerEffect,
+  "IE-A029": economicBoomEffect,
   "IE-A031": graveyardOfEmpiresEffect,
+  "IE-A032": americanCivilWarEffect,
   "IE-A033": sepoyMutinyEffect,
   "IE-A035": sickManEffect,
+  "IE-A040": britishTradeEffect,
+  "IE-A042": theRuhrEffect,
+  "IE-A047": theDualMonarchyEffect,
+  "IE-A049": southGermanConfederationEffect,
   "IE-A050": reforms1860sEffect,
+  "IE-A055": suezCanalEffect,
   "IE-A068": theUnitedStatesEffect,
+  "IE-A069": concertOfEuropeEffect,
+  "IE-A072": meijiRestorationEffect,
+  "IE-A075": secondIndustrialRevolutionEffect,
+  "IE-A076": zulusEffect,
+  "IE-A077": indianNationalismEffect,
+  "IE-A080": machineGunsEffect,
+  "IE-A081": conquestCentralAsiaEffect,
+  "IE-A082": wilhelmIIEffect,
+  "IE-A085": hungarianObstinacyEffect,
+  "IE-A086": boerWarsEffect,
+  "IE-A088": ourPlaceInTheSunEffect,
+  "IE-A090": eiffelTowerEffect,
+  "IE-A091": hydraulicRecoilEffect,
+  "IE-A093": nicholasIIEffect,
   "IE-A094": boxerRebellionEffect,
+  "IE-A101": theBlackHandEffect,
+  "IE-A104": funeralOfEdwardEffect,
+  "IE-A106": youngTurksEffect,
+  "IE-A110": extremeMilitarismEffect,
+  "IE-H-GE-1": bismarckHomeEffect,
+  "IE-H-UK-3": sunNeverSetsEffect,
+  "IE-H-UK-4": balanceOfPowerEffect,
+  "IE-H-FR-6": auxArmesEffect,
+  "IE-H-RU-9": russoTurkishWarsEffect,
+  "IE-H-OT-12": jihadHomeEffect,
 };
 
 /**

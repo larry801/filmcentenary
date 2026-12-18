@@ -9,7 +9,7 @@
 import {addReserve, placeUnit} from "../engine/effects";
 import {SPACES} from "../constant/spaces";
 import {setupImperialElegy} from "../engine/setup";
-import {cardById} from "../engine/deck";
+import {ALL_CARDS, cardById} from "../engine/deck";
 import {cardEffectPreview, cardSituation, pendingSituation, probeCardTargets} from "./cardSituation";
 import {POWERS} from "../types";
 
@@ -526,12 +526,99 @@ describe("cardEffectPreview", () => {
     expect(cardEffectPreview(G, cardById("IE-A094"), "GE", "en")!.noTarget).toBe(true);
   });
 
-  test("cards without a describer, responses and a shut gate get no block", () => {
+  test("cards without a describer still get no block", () => {
+    // A022 draws privately from the goal deck, A030 rolls a table: neither can be
+    // stated honestly, so the block stays absent rather than guessed.
     const G = fresh();
-    expect(cardEffectPreview(G, cardById("IE-A029"), "GE", "en")).toBeNull();
+    expect(cardEffectPreview(G, cardById("IE-A022"), "GE", "en")).toBeNull();
+    expect(cardEffectPreview(G, cardById("IE-A030"), "GE", "en")).toBeNull();
+    expect(cardEffectPreview(G, cardById("IE-A071"), "GE", "en")).toBeNull();
+  });
+
+  test("responses, Great War cards and a spectator get no effect block", () => {
+    const G = fresh();
     expect(cardEffectPreview(G, cardById("IE-A023"), "GE", "en")).toBeNull();
     expect(cardEffectPreview(G, cardById("IE-GW-01"), "GE", "en")).toBeNull();
     expect(cardEffectPreview(G, cardById("IE-A016"), null, "en")).toBeNull();
+  });
+
+  test("a stability describer respects the track's 0..6 clamp", () => {
+    const G = fresh();
+    G.powers.GE.stability = 6;
+    expect(text(cardEffectPreview(G, cardById("IE-A029"), "GE", "en")!))
+      .toContain("already at the ceiling, no change");
+
+    G.powers.GE.stability = 5;
+    expect(text(cardEffectPreview(G, cardById("IE-A029"), "GE", "en")!))
+      .toContain("stability 5 → 6 (+1)");
+  });
+
+  test("a World Tension describer names the floor, the ceiling and the crisis", () => {
+    const G = fresh();
+    G.wtt = 0;
+    expect(text(cardEffectPreview(G, cardById("IE-A104"), "GE", "en")!))
+      .toContain("already at the floor, no change");
+
+    G.wtt = 4;
+    const rising = text(cardEffectPreview(G, cardById("IE-A101"), "GE", "en")!);
+    expect(rising).toContain("World Tension 4 → 5");
+    expect(rising).toContain("Crisis Table");
+
+    G.wtt = 5;
+    expect(text(cardEffectPreview(G, cardById("IE-A101"), "GE", "en")!))
+      .toContain("already at the ceiling, no change");
+  });
+
+  test("industry describers stop at the printed maximum", () => {
+    const G = fresh();
+    G.powers.GE.industry = 7; // GE's printed maximum
+    expect(text(cardEffectPreview(G, cardById("IE-A042"), "GE", "en")!))
+      .toContain("already at the maximum, no change");
+  });
+
+  test("A082 names the Bismarck removal and reads the card's actual zone", () => {
+    const G = fresh();
+    expect(text(cardEffectPreview(G, cardById("IE-A082"), "GE", "en")!))
+      .toContain("Otto von Bismarck");
+    G.powers.GE.homeCards = G.powers.GE.homeCards.filter((id) => id !== "IE-H-GE-1");
+    expect(text(cardEffectPreview(G, cardById("IE-A082"), "GE", "en")!))
+      .toContain("already out of the game");
+  });
+
+  test("A021 says its event has no immediate effect", () => {
+    expect(text(cardEffectPreview(fresh(), cardById("IE-A021"), "GE", "en")!))
+      .toContain("no immediate effect");
+  });
+
+  test("A055 describes the canal once and never rewrites the map", () => {
+    const G = fresh();
+    expect(text(cardEffectPreview(G, cardById("IE-A055"), "GE", "en")!)).toContain("is complete");
+    G.persistent.suezCanal = true;
+    expect(text(cardEffectPreview(G, cardById("IE-A055"), "GE", "en")!)).toContain("already complete");
+  });
+
+  test("the home cards describe their printed halves by live state", () => {
+    const G = fresh();
+    expect(text(cardEffectPreview(G, cardById("IE-H-GE-1"), "GE", "en")!)).toContain("war of unification");
+    expect(text(cardEffectPreview(G, cardById("IE-H-UK-4"), "UK", "en")!)).toContain("draws 1 card");
+    expect(text(cardEffectPreview(G, cardById("IE-H-OT-12"), "OT", "en")!)).toContain("Jihad markers");
+    // The discard is empty in every player view, so the line names the printed
+    // option and says the discard has to hold it — never that it does not.
+    const auxArmes = text(cardEffectPreview(G, cardById("IE-H-FR-6"), "FR", "en")!);
+    expect(auxArmes).toContain("if French Intervention or Papal Influence lies in the discard pile");
+    expect(auxArmes).not.toContain("only the war half");
+  });
+
+  test("every describer leaves the state untouched", () => {
+    const G = fresh();
+    const before = JSON.stringify(G);
+    const ids = ALL_CARDS.filter((card) => card.kind !== "greatWar")
+      .filter((card) => cardEffectPreview(G, card, "GE", "en") !== null)
+      .map((card) => card.id);
+    // A guard on the list itself: the sweep must actually cover describer cards.
+    expect(ids.length).toBeGreaterThan(20);
+    for (const id of ids) cardEffectPreview(G, cardById(id), "GE", "en");
+    expect(JSON.stringify(G)).toBe(before);
   });
 
   test("previewing cards never writes the map's module data", () => {
