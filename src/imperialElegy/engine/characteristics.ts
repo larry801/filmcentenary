@@ -21,7 +21,7 @@ import {
 import {POWER_DEFS, PowerDef} from "../constant/powers";
 import {MINOR_POWER_HOMES} from "../constant/setup";
 import {SPACES, TSRR_ROUTE, isNavalBox, neighboursOf} from "../constant/spaces";
-import {isScenarioFirstTurn} from "./scenario";
+import {isMetternichTurn} from "./scenario";
 import {hasOttomanArmyCounterFor, hasUkArmyCounterFor, nonPlayerHasCounterFor} from "./counters";
 import {ottomanArmyVariantOf} from "./ottomanArmy";
 import {isCwArmySpace, isIndianArmySpace} from "./ukArmy";
@@ -1553,18 +1553,18 @@ export interface MetternichDecision {
   reasons: string[];
 }
 
-/** End of the scenario's first diplomacy phase: two eligible minors — independent European, no rival marker, no ally. */
+/** End of turn 1's diplomacy phase: two eligible minors — independent European, no rival marker, no ally. */
 export const metternichAllies = (G: ImperialElegyState): MetternichDecision => {
   const consumed = Boolean(G.persistent.metternich);
   const reasons: string[] = [];
-  const firstTurn = isScenarioFirstTurn(G);
+  const turnOne = isMetternichTurn(G);
   const applies =
     !consumed &&
     !G.powers.AU.eliminated &&
-    firstTurn &&
+    turnOne &&
     G.phase === "diplomacy";
   if (consumed) reasons.push("Metternich's Legacy already resolved");
-  if (!firstTurn) reasons.push("Only applies on the scenario's first turn");
+  if (!turnOne) reasons.push("Only applies on turn 1");
   if (G.phase !== "diplomacy") reasons.push("Only applies at the end of the diplomacy phase");
 
   const candidates = Object.values(SPACES)

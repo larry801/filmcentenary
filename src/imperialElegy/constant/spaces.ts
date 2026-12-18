@@ -111,7 +111,11 @@ const ROWS: Row[] = [
   {id: "auvergne", name: "Auvergne", nameZh: "奥弗涅", type: "key", region: "europe", submap: "main", control: "FR", home: "FR", keyType: "territorial", x: 1608, y: 2360},
   {id: "burgundy", name: "Burgundy", nameZh: "勃艮第", type: "key", region: "europe", submap: "main", control: "FR", home: "FR", keyType: "territorial", x: 1843, y: 2225},
   {id: "provence", name: "Provence", nameZh: "普罗旺斯", type: "key", region: "europe", submap: "main", control: "FR", home: "FR", ports: ["western-mediterranean"], keyType: "territorial", x: 1652, y: 2622},
-  {id: "alsace-lorraine", name: "Alsace-Lorraine", nameZh: "阿尔萨斯-洛林", type: "key", region: "europe", submap: "main", control: "FR", home: "FR", keyType: "territorial", nationalities: ["French", "Germans"], x: 2076, y: 2027},
+  // 3.2.5.2 / 3.2.6.1: the map marks Alsace-Lorraine with the German unification
+  // flag, and the playbook names it a German unification space (alt. GW 3: "all
+  // home German Unification Spaces except Alsace-Lorraine").  It stays a FR home
+  // space as well, so a GE conquest makes it a dual home (3.2.5.2).
+  {id: "alsace-lorraine", name: "Alsace-Lorraine", nameZh: "阿尔萨斯-洛林", type: "key", region: "europe", submap: "main", control: "FR", home: "FR", keyType: "territorial", flashpoints: ["germany"], nationalities: ["French", "Germans"], x: 2076, y: 2027},
 
   // ---------------------------------------------------------------- Italy
   {id: "piedmont", name: "Piedmont", nameZh: "皮埃蒙特", type: "key", region: "europe", submap: "main", control: "Sardinia-Piedmont", minorHome: "Sardinia-Piedmont", ports: ["western-mediterranean"], flashpoints: ["italy"], nationalities: ["Italians"], x: 1981, y: 2484},

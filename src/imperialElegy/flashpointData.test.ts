@@ -59,12 +59,12 @@ describe("the printed Flashpoint Summary", () => {
   });
 });
 
-describe("Germany is the nine German keys, so its printed eight is reachable", () => {
+describe("Germany is the ten German keys, so its printed eight is reachable", () => {
   test("the campaign starts with five of them and no domination", () => {
     const G = fresh();
-    expect(flashpointMemberCount(G, "germany")).toBe(9);
+    expect(flashpointMemberCount(G, "germany")).toBe(10);
     expect(germanKeys().sort()).toEqual([
-      "bavaria", "berlin", "hanover", "pomerania", "prussia",
+      "alsace-lorraine", "bavaria", "berlin", "hanover", "pomerania", "prussia",
       "saxony", "schleswig-holstein", "silesia", "westphalia",
     ].sort());
     expect(flashpointCounts(G, "germany").get("GE")).toBe(5);

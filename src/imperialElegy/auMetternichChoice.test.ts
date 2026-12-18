@@ -1,7 +1,8 @@
 /**
- * 33.4 Metternich's Legacy: at the end of the scenario's first diplomacy phase
- * AU allies two minors of its choice with no opponent marker; zero or exactly
- * two candidates skip the choice.
+ * 33.4 Metternich's Legacy: at the end of turn 1's diplomacy phase AU allies two
+ * minors of its choice with no opponent marker; zero or exactly two candidates
+ * skip the choice.  The printed turn is 1, so scenarios that open later (1870,
+ * 1880) never reach it.
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -125,21 +126,23 @@ describe("33.4 Metternich's Legacy", () => {
   test.each([
     ["s1870", 3],
     ["s1880", 4],
-  ] as const)("%s triggers at the end of its first diplomacy phase (turn %i)", (scenario, firstTurn) => {
+  ] as const)("%s opens later than turn 1, so Metternich's Legacy does not trigger (turn %i)", (scenario, firstTurn) => {
     const G = setupImperialElegy(makeCtx(), {scenario});
     expect(G.turn).toBe(firstTurn);
     G.phase = "diplomacy";
-    expect(metternichAllies(G).applies).toBe(true);
+    // 33.4 says "the diplomacy phase of turn 1"; a scenario that starts on a
+    // later campaign turn has no such window.
+    expect(metternichAllies(G).applies).toBe(false);
+    expect(metternichAllies(G).reasons).toContain("Only applies on turn 1");
     for (const power of POWERS) G.powers[power].flags.homeChosen = true;
     expect(endDiplomacy(G, makeCtx([3], seat("GE")))).toBeUndefined();
-    expect(G.pending?.kind).toBe("metternich");
-    expect(G.pending?.power).toBe("AU");
+    expect(G.pending?.kind).not.toBe("metternich");
     expect(G.persistent.metternich).not.toBe(true);
-
-    // Only the scenario's first turn: a later turn cannot open the choice again.
-    const later = setupImperialElegy(makeCtx(), {scenario});
-    later.turn = firstTurn + 1;
-    later.phase = "diplomacy";
-    expect(metternichAllies(later).applies).toBe(false);
+    expect(G.phase).toBe("action");
+    // AU gained no free minor allies either.
+    const allied = Object.values(SPACES)
+      .filter((def) => def.minorHome && G.spaces[def.id]?.ally === "AU")
+      .map((def) => def.id);
+    expect(allied).toEqual([]);
   });
 });

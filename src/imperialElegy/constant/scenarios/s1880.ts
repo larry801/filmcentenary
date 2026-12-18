@@ -254,12 +254,10 @@ export const S1880_SCENARIO: ScenarioDef = {
     // "Mexico: US control marker".
     {space: "mexico", control: "United States"},
   ],
-  // v1.1 Playbook p.5 prints "Power Projection: UK 8, FR 4, RU 3, OT 0, AU 0,
-  // GE 0" and "UK and FR dominate".  FR's fourth point is the Indochina marker
-  // adding an Indian Ocean port.  AU is the one printed value the board
-  // overrules: 3.3.1 scores Croatia's port plus the starting squadron at 1, so
-  // the derived 1 is stored, keeping setup and the first end-phase recompute
-  // equal.
+  // The 1880 page prints no Power Projection line (only the campaign page does),
+  // so these are 3.3.1's board-derived values: UK 8, FR 4 (with the Indochina
+  // port), RU 3, AU 1 (Croatia's port plus the starting squadron), GE 0, OT 0.
+  // Storing them keeps the display equal to the first end-phase recompute.
   powerProjection: {GE: 0, UK: 8, FR: 4, AU: 1, RU: 3, OT: 0},
   removedCards: [
     "Suez Canal",
@@ -341,7 +339,7 @@ export const S1880_SCENARIO: ScenarioDef = {
     "Berlin Conference: at the start of the scenario, set aside five random action cards plus the Berlin Conference mandatory event, shuffle the six and place them on top of the deck.",
     "The printed RU list gives 'Russian Far East: 1 EF' twice (once before the Central Asia line, once after the ally-marker lines). Both are transcribed as printed; if the repeat is a typographical error the second entry should be dropped.",
     "FR's government is not printed for this scenario; the display's removed cards treat the Franco-Prussian War and Paris Commune as past, so FR starts as the Third Republic (`government: \"thirdRepublic\"`), not the Second Empire's +1 GW budget.",
-    "Power Projection (v1.1 Playbook p.5): UK 8, FR 4, RU 3, OT 0, AU 0, GE 0 - 'UK and FR dominate Power Projection'. The scenario stores those printed markers, except AU: 3.3.1 derives AU 1 from Croatia's port and the starting squadron, so the display keeps that value rather than the printed 0 so the first end-phase recompute cannot change it.",
+    "Power Projection: the 1880 page prints no such line, so the display stores 3.3.1's derived values (UK 8, FR 4, RU 3, AU 1, OT 0, GE 0), which the first end-phase recompute reproduces.",
     "UK India Stability marker starts on its stable side. UK Reserve Armies: N/A.",
     "Minor powers in the End Phase Build Box at the start: Egypt, Bosnia.",
   ],
