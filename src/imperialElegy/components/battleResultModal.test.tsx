@@ -71,9 +71,9 @@ describe("the battle result dialog", () => {
     // 1 attacker step, 2 defender steps, and the casualty split by unit.
     expect(html).toMatch(/ie-battle-result-attacker-losses[^>]*>1</);
     expect(html).toMatch(/ie-battle-result-defender-losses[^>]*>2</);
-    expect(html).toContain("军团（受损）");
+    expect(html).toContain("军团（减员）");
     expect(html).toContain("军团（被消灭）");
-    expect(html).toContain("分舰队（受损）");
+    expect(html).toContain("分舰队（减员）");
   });
 
   test("also reports a pre-dice result with no rolls", () => {

@@ -114,7 +114,7 @@ const UnitRows = ({
         <span className="ie-stack-popover-power">{counterOwnerName(locale, entry.power, auFormed)}</span>
         <span className="ie-stack-popover-count">×{entry.count}</span>
         {entry.reduced && (
-          <span className="ie-stack-popover-reduced">{bi(locale, "reduced", "受损")}</span>
+          <span className="ie-stack-popover-reduced">{bi(locale, "reduced", "减员")}</span>
         )}
       </li>
     ))}

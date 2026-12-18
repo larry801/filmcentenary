@@ -177,3 +177,25 @@ describe("one accent per surface", () => {
     expect(folded).toContain('class="ie-btn secondary"');
   });
 });
+
+describe("12.2 refill beside a reduced army's button", () => {
+  test("a reduced own army gets its own button; a full one does not", () => {
+    const G = freshGame(4);
+    const full = placeUnit(G, "GE", "army", "berlin", 2);
+    const reduced = placeUnit(G, "GE", "army", "berlin", 1);
+    const html = render(G);
+    expect(html).toContain(`data-testid="ie-unit-refill-${reduced.id}"`);
+    expect(html).not.toContain(`data-testid="ie-unit-refill-${full.id}"`);
+    // The unit buttons themselves stay as they were.
+    expect(html).toContain(`data-testid="ie-unit-${reduced.id}"`);
+  });
+
+  test("a refused refill stay visible with its printed reason", () => {
+    const G = freshGame(0);
+    const army = placeUnit(G, "GE", "army", "berlin", 1);
+    const html = render(G);
+    expect(html).toContain(`data-testid="ie-unit-refill-${army.id}"`);
+    expect(html).toContain('data-enabled="false"');
+    expect(html).toContain("ie-action-reason");
+  });
+});

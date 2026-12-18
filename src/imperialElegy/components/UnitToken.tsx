@@ -101,7 +101,7 @@ export const UnitToken = ({kind, power, reduced, size, locale, variant, ottoman,
     : ottoman !== undefined
       ? ottomanArmyVariantLabel(locale, ottoman, kind === "reserveArmy")
       : kindLong(locale, kind);
-  const label = `${counterOwnerName(locale, power, auFormed)} ${baseLabel}${reduced ? bi(locale, " · reduced", " · 受损") : ""}`;
+  const label = `${counterOwnerName(locale, power, auFormed)} ${baseLabel}${reduced ? bi(locale, " · reduced", " · 减员") : ""}`;
   const common = {
     className: `ie-unit-token ie-unit-token-${shape} ie-power-pip-${pip}${reduced ? " is-reduced" : ""}`,
     width: size,

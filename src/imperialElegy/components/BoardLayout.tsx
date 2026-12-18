@@ -310,6 +310,7 @@ export const OrdersRegion = (props: OrdersSlice & {
               selectUnitGroup={selectUnitGroup}
               pending={pending} canDecide={canDecide}
               doAction={doAction} moves={moves}
+              cpRemaining={cpBudget()}
             />
             <SpaceActionsPanel
               G={G} selected={selected} viewer={viewer} me={me} locale={locale} t={t} phase={phase} canAct={canAct}

@@ -96,7 +96,7 @@ describe("StackPopover as the space card", () => {
 
   test("marks a reduced counter", () => {
     const units = [army("g1", "GE", 1)];
-    expect(render({G: state({units}), space: "berlin" as SpaceId})).toContain("受损");
+    expect(render({G: state({units}), space: "berlin" as SpaceId})).toContain("减员");
   });
 
   test("names the UK army families instead of collapsing them into one Army row", () => {

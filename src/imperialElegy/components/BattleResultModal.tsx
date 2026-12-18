@@ -43,7 +43,7 @@ const casualtySummary = (units: readonly BattleLossRecord[], locale: "en" | "zh_
       `${group.count} × ${unitKindLabel(group.kind, locale)}${
         group.eliminated
           ? bi(locale, " (eliminated)", "（被消灭）")
-          : bi(locale, " (reduced)", "（受损）")
+          : bi(locale, " (reduced)", "（减员）")
       }`,
     )
     .join(bi(locale, ", ", "，"));

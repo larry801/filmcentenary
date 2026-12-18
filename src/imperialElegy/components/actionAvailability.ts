@@ -935,7 +935,7 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
     const refit = gwAllowed(selected.naval ? "refitFleet" : "refit");
     push({
       id: "refit", group: "move", enabled: refit.ok,
-      reason: refit.ok ? undefined : bi(locale, "Only a reduced unit in a friendly port can refit.", "仅限友好港口内的受损单位整补。"),
+      reason: refit.ok ? undefined : bi(locale, "Only a reduced unit in a friendly port can refit.", "仅限友好港口内的减员单位整补。"),
       run: () => doAction(() => selected.naval ? moves.gwRefitFleet(selected.id) : moves.gwRefit(selected.id)),
     });
   }
@@ -947,7 +947,7 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
     push({
       id: "refitFleet", group: "move", enabled,
       reason: enabled ? undefined
-        : port ? spendReason(ACTION_COSTS.refitFleet) : bi(locale, "A reduced fleet can only refit in a friendly port.", "受损舰队只能在友好港口内整补。"),
+        : port ? spendReason(ACTION_COSTS.refitFleet) : bi(locale, "A reduced fleet can only refit in a friendly port.", "减员舰队只能在友好港口内整补。"),
       run: () => doAction(() => moves.refitNavalUnit(selected.id)),
     });
   }
@@ -1200,4 +1200,70 @@ export const spacelessActionRows = (input: SpacelessActionsInput): SpaceAction[]
 
   applyPhaseGate(G, rows, locale);
   return rows;
+};
+
+/** The inputs one reduced army's refill button reads. */
+export interface ArmyRefillInput {
+  G: ImperialElegyState;
+  viewer: Power;
+  space: SpaceId;
+  unit: import("../types").Unit;
+  phase: string;
+  /** This impulse's wallet (`cpBudget`). */
+  cp: number;
+  canAct: boolean;
+  moves: Record<string, (...args: any[]) => void>;
+  locale: "en" | "zh_CN";
+}
+
+/** One reduced army's refill button: the row's data, with `run` left for the picker's `doAction`. */
+export interface ArmyRefill {
+  label: string;
+  cost: number;
+  enabled: boolean;
+  reason?: string;
+  /** The engine call, unwrapped so the caller makes the one `doAction` (never twice). */
+  run: () => void;
+}
+
+/**
+ * 12.2: flip *this* reduced army back to full strength, 1 CP — the picker's shortcut
+ * beside a reduced own army's button. It reads the same gates as the space's
+ * `recruitArmy` row (`canRecruitIn`, the phase family, the wallet) and passes the
+ * army's own nationality family, so the move flips the counter the player chose
+ * instead of the first reduced one in the space. `null` when the button should not
+ * be offered at all: action phase only (the GW keeps its 27.5.1 `refit` row),
+ * own standing armies only, and only reduced counters standing here.
+ */
+export const armyRefillAction = (input: ArmyRefillInput): ArmyRefill | null => {
+  const {G, viewer, space, unit, phase, cp, canAct, moves, locale} = input;
+  if (phase !== "action") return null;
+  if (unit.kind !== "army" || unit.owner !== viewer || unit.steps >= 2) return null;
+  if (unit.space !== space) return null;
+  const cost = ACTION_COSTS.recruitArmy;
+  const family = {
+    cw: unit.flags?.cw === true,
+    indian: unit.flags?.indian === true,
+    ...(viewer === "OT" ? {ottoman: unit.flags?.arab === true ? "arab" as const : "turkish" as const} : {}),
+  };
+  const decision = canRecruitIn(G, viewer, space, "army", family);
+  const problem = phaseActionProblem(G, "recruit");
+  const [problemEn, problemZh] = problem === null ? ["", ""] : PHASE_ACTION_TEXT[problem];
+  const affordable = unit.flags?.indian === true
+    ? Number(G.powers[viewer].flags.freeIndianCp ?? 0) + cp >= cost
+    : cp >= cost;
+  const enabled = canAct && decision.allowed && problem === null && affordable;
+  const reason = enabled
+    ? undefined
+    : !canAct ? REASON.notYourTurn(locale)
+      : problem !== null ? bi(locale, problemEn, problemZh)
+        : !decision.allowed ? engineReasonText(locale, decision.reasons.join(" · "))
+          : REASON.cp(locale, cost);
+  return {
+    label: bi(locale, `Refill · ${cost} CP`, `补满 · ${cost} CP`),
+    cost,
+    enabled,
+    reason,
+    run: () => moves.recruit(space, "army", 1, {...family, unitId: unit.id}),
+  };
 };

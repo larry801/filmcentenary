@@ -14,7 +14,7 @@ import {landUnitsIn} from "../engine/rules";
 import {createWarState} from "../engine/limitedWar";
 import * as moves from "../moves";
 import {
-  ACTION_COSTS, ACTION_COST_ORDER, spacelessActionRows, spaceActions,
+  ACTION_COSTS, ACTION_COST_ORDER, armyRefillAction, spacelessActionRows, spaceActions,
   landBattleBlockerText, navalBattleBlockerText, type SpaceAction, type SpaceActionsInput, type SpacelessActionsInput,
 } from "./actionAvailability";
 
@@ -307,6 +307,61 @@ describe("12.2 refit a reduced army from the Orders panel", () => {
     const recruit = row(spaceActions(input({G, viewer: "GE", space: "berlin"})), "recruitArmy");
     expect(recruit?.enabled).toBe(false);
     expect(recruit?.reason).toMatch(/Manpower/);
+  });
+});
+
+describe("12.2 per-army refill beside the unit button", () => {
+  const refill = (
+    G: ImperialElegyState,
+    unit: Unit,
+    over: {space?: SpaceId; cp?: number; canAct?: boolean; phase?: string; viewer?: Power} = {},
+  ) => armyRefillAction({
+    G, viewer: over.viewer ?? "GE", space: over.space ?? ("berlin" as SpaceId), unit,
+    phase: over.phase ?? "action", cp: over.cp ?? G.cpRemaining, canAct: over.canAct ?? true,
+    moves: moves as unknown as Record<string, (...args: any[]) => void>, locale: "en",
+  });
+
+  test("a reduced own army offers a 1 CP refill that runs the engine with its unitId", () => {
+    const G = game("GE", 4);
+    const army = landUnitsIn(G, "berlin").find((unit) => unit.owner === "GE" && unit.kind === "army")!;
+    army.steps = 1;
+    const recruit = jest.fn();
+    const action = armyRefillAction({
+      G, viewer: "GE", space: "berlin", unit: army, phase: "action", cp: G.cpRemaining,
+      canAct: true, moves: {recruit} as unknown as Record<string, (...args: any[]) => void>, locale: "en",
+    });
+    expect(action?.cost).toBe(ACTION_COSTS.recruitArmy);
+    expect(action?.enabled).toBe(true);
+    action!.run();
+    expect(recruit).toHaveBeenCalledWith("berlin", "army", 1, expect.objectContaining({unitId: army.id}));
+  });
+
+  test("a full army, another power's army, and a unit outside the space offer no button", () => {
+    const G = game("GE", 4);
+    const army = landUnitsIn(G, "berlin").find((unit) => unit.owner === "GE" && unit.kind === "army")!;
+    expect(refill(G, army)).toBeNull();
+    army.steps = 1;
+    expect(refill(G, {...army, owner: "FR"}, {viewer: "GE"})).toBeNull();
+    expect(refill(G, army, {space: "prussia"})).toBeNull();
+  });
+
+  test("the GW keeps only its 27.5.1 refit row: no per-army button", () => {
+    const G = game("GE", 4);
+    const army = landUnitsIn(G, "berlin").find((unit) => unit.owner === "GE" && unit.kind === "army")!;
+    army.steps = 1;
+    expect(refill(G, army, {phase: "gwManeuver"})).toBeNull();
+  });
+
+  test("a refused refill explains itself: no CP, or not a home territorial key", () => {
+    const G = game("GE", 4);
+    const army = landUnitsIn(G, "berlin").find((unit) => unit.owner === "GE" && unit.kind === "army")!;
+    army.steps = 1;
+    expect(refill(G, army, {cp: 0})?.enabled).toBe(false);
+    expect(refill(G, army, {cp: 0})?.reason).toMatch(/CP/);
+    const away = placeUnit(G, "GE", "army", "saxony", 1);
+    const blocked = refill(G, away, {space: "saxony"});
+    expect(blocked?.enabled).toBe(false);
+    expect(blocked?.reason).toBeTruthy();
   });
 });
 

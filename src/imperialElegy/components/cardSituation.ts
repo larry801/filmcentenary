@@ -172,7 +172,7 @@ const spaceLines = (
   const groups = spaceUnitGroups(G, id);
   const counters = groups.slice(0, 4).map((group) =>
     `${controlLabel(t, group.power as PowerOrMinor, locale)} ${unitKindLabel(group.kind, locale)}×${group.count}` +
-    (group.reduced ? bi(locale, " (reduced)", "（受损）") : ""));
+    (group.reduced ? bi(locale, " (reduced)", "（减员）") : ""));
   if (groups.length > counters.length) {
     counters.push(bi(locale, `+${groups.length - counters.length} more kinds`, `另 ${groups.length - counters.length} 种`));
   }
