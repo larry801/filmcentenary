@@ -29,7 +29,11 @@ import {
   isPower,
   landUnitsIn,
   refreshPowerProjection,
+  unitsIn,
 } from "../engine/rules";
+import {diplomacyHolders} from "../engine/foreignAffairs";
+import {CARD_BY_ID} from "../engine/deck";
+import {cardDisplayNameById} from "./cardDisplay";
 import {matchedAuCitizenshipCount} from "../engine/nationality";
 import {hasTruce} from "../engine/limitedWar";
 import {resolveCard, resolveCardDecision} from "../engine/effects";
@@ -589,17 +593,92 @@ const sepoyMutinyEffect: EffectDescriber = (G, _viewer, locale) => {
 };
 
 /**
+ * A027: the recipient takes the card as its industrialization card and will
+ * industrialize automatically. The target block already lists the two seats; this
+ * says what each choice does to them, including the slot being replaced.
+ */
+const foreignInvestmentEffect: EffectDescriber = (G, _viewer, locale) => {
+  return (["OT", "RU"] as const).map((power) => {
+    const p = G.powers[power];
+    const name = bi(locale, POWER_DEFS[power].name, POWER_DEFS[power].nameZh);
+    if (p.eliminated === true) {
+      return {
+        key: power,
+        text: bi(locale, `${name} — eliminated: nothing happens.`, `${name} — 已淘汰：无效果。`),
+      };
+    }
+    // 12.13: one industrialisation slot; a parked card returns to its own zone. A
+    // stale save could name a card this build no longer knows, so the lookup is a
+    // map read rather than `cardById` (which throws).
+    const previous = p.industryCard;
+    const previousCard = previous === null ? undefined : CARD_BY_ID[previous];
+    const replaces = previous === null
+      ? ""
+      : bi(locale,
+        ` (its current ${cardDisplayNameById(previous, locale)} goes back to ${previousCard?.kind === "home" ? "its home slot" : "the discard"})`,
+        `（现有工业化牌${cardDisplayNameById(previous, locale)}退回${previousCard?.kind === "home" ? "本土牌槽" : "弃牌堆"}）`);
+    const industry = p.autoIndustry === true
+      ? bi(locale, "it is already on the auto-industrialisation chit, so the end phase raises its industry by 1",
+        "该势力已持有自动工业化标记，结束阶段工业必 +1")
+      : bi(locale, "the end phase industrializes automatically for it",
+        "结束阶段自动为其结算工业化");
+    return {key: power, text: `${name} — ${industry}${replaces}.`};
+  });
+};
+
+/**
+ * A068: a printed choice whose two branches do different things, so the target
+ * block (which only knows the Carry a Big Stick spaces) cannot show the trade half.
+ */
+const theUnitedStatesEffect: EffectDescriber = (G, _viewer, locale) => {
+  if (G.persistent.acw === true || G.persistent.csaIndependent === true) return null;
+  const lines: SituationLine[] = [{
+    key: "trade",
+    text: bi(locale,
+      "American Trade — draw 1 card and gain a +1 card marker.",
+      "美国贸易 — 抽 1 张牌并获得 +1 抽牌标记。"),
+  }];
+  for (const id of ["mexico", "japan"] as const) {
+    const state = G.spaces[id];
+    if (state === undefined) continue;
+    const parts = [bi(locale, "the United States takes control", "美国取得控制")];
+    const diplomacy = diplomacyHolders(state);
+    if (diplomacy.length > 0) {
+      const names = diplomacy.map((power) => bi(locale, POWER_DEFS[power].name, POWER_DEFS[power].nameZh)).join(bi(locale, ", ", "、"));
+      parts.push(bi(locale, `diplomacy markers removed: ${names}`, `移除外交标记：${names}`));
+    }
+    // Only player units are displaced; a minor's own army stays (printed card).
+    const displaced = unitsIn(G, id).filter((unit) => isPower(unit.owner));
+    if (displaced.length > 0) {
+      const owners = [...new Set(displaced.map((unit) => unit.owner as Power))]
+        .map((power) => bi(locale, POWER_DEFS[power].name, POWER_DEFS[power].nameZh));
+      parts.push(bi(locale,
+        `${displaced.length} player ${displaced.length === 1 ? "unit is" : "units are"} displaced (${owners.join(", ")})`,
+        `驱逐 ${displaced.length} 个玩家单位（${owners.join("、")}）`));
+    }
+    parts.push(bi(locale, "then take 3 CP of actions", "随后获得 3 CP 行动"));
+    lines.push({
+      key: `stick-${id}`,
+      text: `${bi(locale, "Carry a Big Stick", "挥舞大棒")} — ${spaceLabel(id, locale)}: ${parts.join(bi(locale, "; ", "；"))}。`,
+    });
+  }
+  return lines;
+};
+
+/**
  * The autoplay cards the inspector can describe. A card absent here gets no
  * "what it would do" block: a hand-written describer is the only honest source,
  * since the handler's own result may depend on a die or on hidden information.
  */
 const EFFECT_DESCRIBERS: Readonly<Record<string, EffectDescriber>> = {
   "IE-A016": liberalReformsEffect,
+  "IE-A027": foreignInvestmentEffect,
   "IE-A028": seaPowerEffect,
   "IE-A031": graveyardOfEmpiresEffect,
   "IE-A033": sepoyMutinyEffect,
   "IE-A035": sickManEffect,
   "IE-A050": reforms1860sEffect,
+  "IE-A068": theUnitedStatesEffect,
   "IE-A094": boxerRebellionEffect,
 };
 
