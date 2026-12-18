@@ -169,6 +169,12 @@ export interface BoardModelProps {
   moves: Record<string, (...args: any[]) => void>;
   playerID: string | null;
   hotseat?: boolean;
+  /** Online play only: the Log tab's on-demand fetch of the earlier history. */
+  matchID?: string;
+  /** Online play only: the seat credentials that authorize that fetch. */
+  credentials?: string;
+  /** boardgame.io's own flag: a remote transport is attached (online play). */
+  isMultiplayer?: boolean;
   /** Rule 34 seat hand-over is offered; the solo page sets this false. */
   allowSeatHandover?: boolean;
   /** Force the hand tray open (or shut); used by embeds and the rules suites. */
@@ -228,7 +234,7 @@ export const useIsPhone = (): boolean => {
 export const useBoardModel = ({
   G: seatState, ctx, moves, playerID, hotseat = false, allowSeatHandover = true,
   handOpen, expandHand = false, _stateID, isConnected = true, plugins, injectedUi,
-  playerPanelOpen: playerPanelStartsOpen = false, handOffSeat,
+  playerPanelOpen: playerPanelStartsOpen = false, handOffSeat, matchID, credentials, isMultiplayer = false,
 }: BoardModelProps) => {
   i18n.use();
   const t = injectedUi?.i18n ?? ieT();
@@ -2383,6 +2389,9 @@ export const useBoardModel = ({
     setDockCollapsed,
     isPhone,
     connected: isConnected !== false,
+    matchID,
+    credentials,
+    isMultiplayer,
     mobileTab,
     setMobileTab,
     trayOpen,
