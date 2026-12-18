@@ -1015,8 +1015,12 @@ describe("Imperial Elegy board controls", () => {
     const markup = html(G, "0");
     expect(markup).toContain('data-testid="ie-ng-progress-NG-01"');
     expect(markup).toContain("欧洲关键区：当前");
-    expect(markup).toContain('data-testid="ie-ng-progress-NG-06"');
-    expect(markup).toContain("我们时代的和平：已达成（+3 VP）");
+    // A ranked pick lists the other seats' live totals beside its own standing.
+    expect(markup).toContain("其他玩家：");
+    // Peace in Our Time carries no live hint: before the outbreak it would read
+    // as already met, so the face prints the rule alone.
+    expect(markup).not.toContain('data-testid="ie-ng-progress-NG-06"');
+    expect(markup).not.toContain("我们时代的和平：已达成");
     expect(markup).toContain('data-testid="ie-held-goal-NG-04"');
     expect(markup).toContain("当前 5 · 第 1 名（现得 3 VP）");
   });
