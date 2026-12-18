@@ -13,6 +13,7 @@ import {VirginQueenGameDef} from "./src/virginQueen/game";
 import {ImperialElegyGameDef} from "./src/imperialElegy/game";
 import {createMatchDataStorageWrapper, createInMemoryStorage} from "./src/game/matchStorage";
 import {attachBotDriverToStorage, createIEBotDriver} from "./src/game/ieBotDriver";
+import {createSyncInitialStateStripper} from "./src/game/syncInitialState";
 import {redactFullLog} from "./src/imperialElegy/engine/privacy";
 
 const DB_DIR = process.env.DB_DIR || process.env.FILE_DB_DIR;
@@ -23,7 +24,7 @@ if (DB_DIR) {
 // The match-data wrapper intercepts createMatch / setState so a finished match
 // is written to a local JSONL backup with its initialState and full log.
 const games = [FilmCentenaryGame, SongJinnGameDef, VirginQueenGameDef, ImperialElegyGameDef];
-const db = process.env.REDIS_URL
+const storage = process.env.REDIS_URL
     ? createMatchDataStorageWrapper(new RedisStorage(process.env.REDIS_URL))
     : process.env.POSTGRES_URL
         ? createMatchDataStorageWrapper(new PostgresStore(
@@ -41,6 +42,12 @@ const db = process.env.REDIS_URL
             // No external db: keep the matches in memory, still wrapped so the
             // interception hooks fire for local development.
             : createMatchDataStorageWrapper(createInMemoryStorage());
+
+// A sync would otherwise send every seat the raw `setup` state — all six
+// opening hands, the deck order and the PRNG state, ~38 KB per connect (see
+// `src/game/syncInitialState.ts`). The server never reads it back: no client
+// here runs the Debug UI, and the finished-match backup caches it at createMatch.
+const db = createSyncInitialStateStripper(storage);
 
 /**
  * Every move broadcasts the whole filtered state, so the socket payload is the

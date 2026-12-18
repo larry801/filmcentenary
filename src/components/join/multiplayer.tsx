@@ -112,7 +112,9 @@ export const Spectate = ({matchID, server, gameName}: ISpectateProps) => {
     const {gameClient: SpectateClient, error} = useGameClient(gameName, server);
     if (error) return <div>{error}</div>;
     if (!SpectateClient) return <Loading/>;
-    return <SpectateClient matchID={matchID}/>;
+    // No Debug UI: its rewind is the one reader of the client's `initialState`,
+    // which the server no longer sends (see `src/game/syncInitialState.ts`).
+    return <SpectateClient matchID={matchID} debug={false}/>;
 }
 
 export const MultiPlayer = ({matchID, serverURL, credentials, player, gameName}: MultiplayerProps) => {
