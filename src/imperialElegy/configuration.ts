@@ -64,7 +64,49 @@ export const DEFAULT_BOT_DIFFICULTY: BotDifficulty = "normal";
 const isBotDifficulty = (value: unknown): value is BotDifficulty =>
   value === "easy" || value === "normal" || value === "hard";
 
-/** A `setupData` bag with an optional scenario, bot list and difficulty. */
+/**
+ * Which bot policy drives this match's bot seats.  `rule34` is the printed B1/B2
+ * bot PAC the rulebook ships; `victoria` is the Victoria bot (v2) aid's pile
+ * policy (`~/Downloads/Imperial_Elegy_Victoria_bot_(v2).pdf`, transcribed in
+ * `engine/botVictoriaTables.ts`).  A third-party design, not a Rule 34 variant.
+ */
+export type BotProfile = "rule34" | "victoria";
+
+/** `setupData` key carrying the bot policy of this match. */
+export const IE_BOT_PROFILE_SETUP_KEY = "botProfile" as const;
+
+/** The printed Rule 34 bot is the default policy. */
+export const DEFAULT_BOT_PROFILE: BotProfile = "rule34";
+
+const isBotProfile = (value: unknown): value is BotProfile =>
+  value === "rule34" || value === "victoria";
+
+/**
+ * Read the bot profile of a `setupData` bag; an absent or unknown value reads as
+ * the printed Rule 34 bot, so an old client or a typo never changes how seats play.
+ */
+export const parseBotProfile = (setupData: unknown): BotProfile => {
+  if (setupData === null || typeof setupData !== "object" || Array.isArray(setupData)) {
+    return DEFAULT_BOT_PROFILE;
+  }
+  const raw = (setupData as Record<string, unknown>)[IE_BOT_PROFILE_SETUP_KEY];
+  return isBotProfile(raw) ? raw : DEFAULT_BOT_PROFILE;
+};
+
+/** True when a `setupData` bag explicitly names a profile. */
+export const declaresBotProfile = (setupData: unknown): boolean =>
+  setupData !== null
+  && typeof setupData === "object"
+  && !Array.isArray(setupData)
+  && IE_BOT_PROFILE_SETUP_KEY in (setupData as Record<string, unknown>);
+
+/** Read the profile of a live game state (legacy saves read as printed Rule 34). */
+export const botProfileOf = (G: {botProfile?: unknown} | null | undefined): BotProfile => {
+  const raw = G?.botProfile;
+  return isBotProfile(raw) ? raw : DEFAULT_BOT_PROFILE;
+};
+
+/** A `setupData` bag with an optional scenario, bot list, difficulty and profile. */
 export interface IESetupData {
   /** The printed scenario to set up; absent reads as the campaign. */
   scenario?: ScenarioId;
@@ -72,6 +114,7 @@ export interface IESetupData {
   noGw?: boolean;
   bots?: Power[];
   botDifficulty?: BotDifficulty;
+  botProfile?: BotProfile;
 }
 
 /**

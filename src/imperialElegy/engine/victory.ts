@@ -23,6 +23,7 @@ import {matchedAuCitizenshipCount} from "./nationality";
 import {drawBotGoals} from "./botGoals";
 import {altGwVictoryOnly, campaignWindow, countsVp, isNoGwScenario, noGwVictory, startsInGreatWar} from "./scenario";
 import {GERMAN_CONFEDERATION_MINORS} from "./characteristics";
+import {botProfileOf, isBotPower} from "../configuration";
 
 const initialControl = (G: ImperialElegyState, id: SpaceId): string | null => {
   const override = scenarioOf(G).controlOverrides.find((o) => o.space === id);
@@ -329,16 +330,27 @@ export const scoreBreakdowns = (G: ImperialElegyState): Record<Power, ScoreBreak
     const stability = state.outbreakStabilityVp ?? stabilityVp(G, power);
     const colonialVp = colonialKeysVp(G, power);
     const secondRomeVp = power === "RU" && scoresControl(G, "istanbul", "RU") ? 2 : 0;
+    // Victoria bot (v2, p. 1): "Bots can score a maximum of 10 VP from NG cards."  The
+    // cap covers the NG subtotal only (the banked GW goals and RU's Second Rome stay
+    // outside it), and it leaves a human seat at the printed maximum.
+    const goalCap: number | null = botProfileOf(G) === "victoria"
+      && (isBotPower(G, power) || state.flags?.isBot === true)
+      ? 10
+      : null;
+    const goalsTotal = goals.reduce((sum, entry) => sum + entry.vp, 0)
+      + bankedGoals.reduce((sum, entry) => sum + entry.vp, 0);
+    const goalsCounted = goalCap === null ? goalsTotal : Math.min(goalsTotal, goalCap);
     const war = G.gw;
     const gwVictoryBonus = war?.victor && war[war.victor].includes(power) && !state.eliminated &&
       war.neutrals.some((neutral) => !G.powers[neutral].eliminated) && !altGwVictoryOnly(G) && !isNoGwScenario(G)
       ? 4 - war.turn : 0;
-    const total = state.vp + goals.reduce((sum, entry) => sum + entry.vp, 0) + stability + colonialVp + secondRomeVp + gwVictoryBonus;
+    const total = state.vp + goalsCounted + stability + colonialVp + secondRomeVp + gwVictoryBonus;
     return [power, {
       bankedVp: state.vp,
       bankedGoals,
       bankedSecondRomeVp,
       goals,
+      goalCap,
       stabilityVp: stability,
       colonialVp,
       secondRomeVp,
