@@ -13,6 +13,7 @@ import {SPACES} from "../constant/spaces";
 import {IEBadge, IESurface} from "./theme";
 import {bi} from "./boardHelpers";
 import {LogList} from "./LogList";
+import {RulesInForce} from "./RulesInForce";
 import {PhaseActions, type PhaseAction} from "./PhaseActions";
 import {WarStageBanner} from "./WarStageBanner";
 import type {CardFaceMode} from "./preferences";
@@ -1743,6 +1744,9 @@ const LogRegion = ({G, locale, t, mode}: {
 }) => (
   <section className="ie-log-panel">
     <h3>{t.log}</h3>
+    {/* The permanent rules still in force lead the history: a sibling of `.ie-log`,
+        which styles every descendant div and would restyle this block. */}
+    <RulesInForce G={G} locale={locale} mode={mode}/>
     <LogList entries={G.log.slice().reverse()} locale={locale} testId="ie-log" mode={mode}/>
   </section>
 );

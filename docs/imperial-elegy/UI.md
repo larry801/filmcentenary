@@ -50,7 +50,7 @@ yarn ie:table:check   # 3D 派生纹理校验和
 ### 6.1 面板与页签
 
 - **Orders**：`actions`（`ie-orders-tab-actions`，合法行动按费用排序、每项渲染一次；不可用行动折叠在 `ie-unavailable` 并保留印刷原因，折叠状态记忆在 `ie_show_unavailable`）、`space`（只读控制/标记/要塞/平定/连接/补给与单位片 `ie-space-unit-<id>`）、`influence`（`ie-mpit` 6×3 矩阵与 33.x 国家行动，开战后消失）、`deals`（谈判桌，仅外交阶段）、`naval`（`ie-amphibious`、`ie-naval-transport`、`ie-naval-intercept`）。待决、战斗或结果替换 Orders 正文。
-- **Hand**：仅当前席位可见的手牌与操作；本土牌固定在手中最前（`pinHomeCards`）。**War** 常驻（`ie-turn-tab-war`）：战前显示宣战表单，战时显示 `ie-war`，大战时显示战壕板。**Log**：公开历史，最新在前。
+- **Hand**：仅当前席位可见的手牌与操作；本土牌固定在手中最前（`pinHomeCards`）。**War** 常驻（`ie-turn-tab-war`）：战前显示宣战表单，战时显示 `ie-war`，大战时显示战壕板。**Log**：公开历史，最新在前；其上方是「仍生效的永久事件」块（`components/inForceEvents.ts` / `RulesInForce.tsx`，`ie-inforce-events`），只列 `G.persistent` 仍在生效的永久规则牌（柏林会议、机枪、液压后坐、尼古拉二世、无畏舰、苏伊士、明治维新、双重君主制、美国内战、俄国亚洲预备军、青年土耳其党、海军军备竞赛等），每条给卡名 chip（`ie-inforce-card-<id>` 打开只读检查器）、当前效果与来源：公开日志有该牌事件打出行时为「第 N 回合由某国打出」（`ie-inforce-event-<key>` 的 `data-provenance="played"`），剧本定义能解释时为「剧本开局即生效」（`scenario`），其余（9.1.4 弃牌触发、桌面直写）只写「已生效」（`active`），不编造回合。空列表整块不渲染。
 - 空间行动统一由 `spaceActions`（`actionAvailability.ts`）计算；不可逆与确认行为见上节。行动阶段唯一出口是 `pass`（12.0）：未用行动轮时显示「停牌」，已出牌或存入 CP 后显示「结束行动轮」。
 - 必选卡牌选择是对话框（`CardChoiceModal.tsx`）：本土牌从 `ie-open-home-card` 打开，每个在场席位按 `ie-finish-negotiation` 后才开放；国家目标选择自动弹出。本席位欠下的决定以 `DecisionModal.tsx` 覆盖棋盘；其他席位的决定、战斗与终局比分留在 Orders 正文，并在席位条、面板标题、dock 摘要与 `ie-seat-alert` 中具名。8.6 同盟结算结果窗（`AllianceResolutionResultModal.tsx`，`ie-alliance-resolution-modal`）在 20.9 与卡牌触发结算后立即弹出，展示影响力、骰点、方向与位移，排在工业化结算窗之后，保留到手动关闭。
 
@@ -104,6 +104,7 @@ yarn ie:table:check   # 3D 派生纹理校验和
 - [ ] 依次走 Ready、Deals、本土牌、Hand、Orders、结束行动轮、War、Continue，CP 与地图一致；导航打开对应页后消失，返回时保留滚动位置。
 - [ ] 桌面「玩家面板」（`ie-nav-panel`）与档案栏互斥：打开后 `data-player-panel="true"`、档案栏隐藏；「我的面板」「各国总览」两页各自保留滚动位置，只有一个 `ie-mat-display` 入口，`ie-mat-details` 可折叠。全屏且侧栏关闭时，浮动条 `ie-map-hud-panel` 可开合面板；观战者只有公开总览与 `ie-player-spectator` 提示。
 - [ ] Esc 先关浮层再退出全景；`F` 进入全景。
+- [ ] 记录页顶部「仍生效的永久事件」（`ie-inforce-events`）：1880 开局见双重君主制/明治维新/苏伊士，来源为「剧本开局即生效」；打出柏林会议后条目改为「第 N 回合由某国打出」，效应写明非洲影响限制解除；`ie-inforce-card-<id>` 打开只读卡面；手机 390×844 与 320×568 下不横向溢出；无条目时整块消失。
 
 ### 7.2 地图与目标选择
 
@@ -184,3 +185,4 @@ yarn ie:table:check   # 3D 派生纹理校验和
 - 手机弹窗的必选提示文案视觉隐藏但保留无障碍文本；`ie-choice-required` 的读屏文本是必选性的唯一来源。
 - 3D 牌桌的浏览器覆盖按 `--grep 'the diplomatic archive'` 只跑档案场景；其余交互由 Jest 与上面的手工清单覆盖。
 - 横屏手机（如 844×390）宽于 767 px，仍走桌面三栏；本次只保证 `viewport-fit=cover` 下不被刘海裁切，不重排横屏版式。
+- 「仍生效的永久事件」只列永久规则，刻意不含 `kielCanal`（被记录但无规则读取）、`franzJosephDead`（A112 前置闩）、`italyUnified`/`italyAlliance`/`imperialGermany`（棋面状态，轨道条与面板已有）、`usAlliance`（大战中移动的同盟片）与 GW 的 `politicalPressure`/`exhaustion`（只当个 GW 回合生效）；该块只做显示，可打出门控仍直接读 `persistent`。
