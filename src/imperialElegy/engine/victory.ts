@@ -314,6 +314,18 @@ export const stabilityVp = (G: ImperialElegyState, power: Power): number => {
 };
 
 /**
+ * Victoria bot (v2, p. 1): "Bots can score a maximum of 10 VP from NG cards."  The
+ * cap covers the NG subtotal only — RU's Second Rome stays outside it — and leaves
+ * a human seat at the printed maximum.  The outbreak applies the same cap when it
+ * banks the 25.5 score, so the banked and the held NG totals agree.
+ */
+export const goalCapFor = (G: ImperialElegyState, power: Power): number | null =>
+  botProfileOf(G) === "victoria"
+  && (isBotPower(G, power) || G.powers[power]?.flags?.isBot === true)
+    ? 10
+    : null;
+
+/**
  * Break each power's score into its printed sources; the same arithmetic feeds
  * `scoreGame`.  A Great War clears the NG cards after scoring (25.5), so their VP
  * lives in `PowerState.vp`; `outbreakGoalScores` keeps the lines explainable.
@@ -330,15 +342,11 @@ export const scoreBreakdowns = (G: ImperialElegyState): Record<Power, ScoreBreak
     const stability = state.outbreakStabilityVp ?? stabilityVp(G, power);
     const colonialVp = colonialKeysVp(G, power);
     const secondRomeVp = power === "RU" && scoresControl(G, "istanbul", "RU") ? 2 : 0;
-    // Victoria bot (v2, p. 1): "Bots can score a maximum of 10 VP from NG cards."  The
-    // cap covers the NG subtotal only (the banked GW goals and RU's Second Rome stay
-    // outside it), and it leaves a human seat at the printed maximum.
-    const goalCap: number | null = botProfileOf(G) === "victoria"
-      && (isBotPower(G, power) || state.flags?.isBot === true)
-      ? 10
-      : null;
-    const goalsTotal = goals.reduce((sum, entry) => sum + entry.vp, 0)
-      + bankedGoals.reduce((sum, entry) => sum + entry.vp, 0);
+    const goalCap = goalCapFor(G, power);
+    // The cap covers the NGs scored here.  A Great War folds its outbreak score
+    // into `state.vp` (25.5), so `bankedGoals` are display-only and never added
+    // again; the outbreak itself applies the same cap when it banks them.
+    const goalsTotal = goals.reduce((sum, entry) => sum + entry.vp, 0);
     const goalsCounted = goalCap === null ? goalsTotal : Math.min(goalsTotal, goalCap);
     const war = G.gw;
     const gwVictoryBonus = war?.victor && war[war.victor].includes(power) && !state.eliminated &&

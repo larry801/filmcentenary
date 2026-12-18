@@ -206,16 +206,25 @@ describe("v2's bot-only rules", () => {
     const G = victoriaMatch();
     const p = G.powers.GE;
     p.goals = [];
-    p.vp = 0;
-    // Three 4 VP goals reach 12 on their own.
+    // Three 4 VP goals reach 12 on their own; only the cap's total is asserted,
+    // since a hand-built goal list is scored by id.
     p.goals.push("NG-1", "NG-2", "NG-3");
     const breakdown = scoreBreakdowns(G);
-    void breakdown;
-    // The cap reads off the score, so a hand-built goal list is scored by id; the
-    // assertion that matters is the cap itself.
-    const cap = scoreBreakdowns(G).GE.goalCap;
-    expect(cap).toBe(10);
-    expect(scoreBreakdowns(G).UK.goalCap).toBe(10);
+    expect(breakdown.GE.goalCap).toBe(10);
+    expect(breakdown.UK.goalCap).toBe(10);
+    // An unbounded Rule 34 seat keeps the full printed total.
+    const R = setupImperialElegy(makeCtx(), {bots: [...POWERS]});
+    expect(scoreBreakdowns(R).GE.goalCap).toBeNull();
+  });
+
+  test("an outbreak's banked NG score is not added twice", () => {
+    const G = victoriaMatch();
+    const p = G.powers.GE;
+    // 25.5 folds the outbreak score into `vp` and keeps the lines for display.
+    p.vp = 4;
+    p.outbreakGoalScores = [{goal: "NG-01", vp: 4}];
+    p.goals = [];
+    expect(scoreBreakdowns(G).GE.total).toBe(4 + scoreBreakdowns(G).GE.stabilityVp);
   });
 
   test("the cap does not apply to a human seat", () => {
