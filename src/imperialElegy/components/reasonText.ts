@@ -31,6 +31,7 @@ const EXACT_ZH: Readonly<Record<string, string>> = {
   "An allied minor's army may only rail during wartime (12.8)":
     "盟国小国的军团只能在战时使用铁路移动（12.8）",
   "An army build is one or two steps": "军团建造为 1 或 2 个步骤",
+  "That army cannot be refit here": "该军团不能在此整补",
   "An army needs a Polish space": "军团需要波兰空间",
   "An elite corps needs a Polish army to attach to": "精英军需有波兰军团可编入",
   "An elite corps needs a friendly army to attach to": "精锐军团需有友方军团可编入",
