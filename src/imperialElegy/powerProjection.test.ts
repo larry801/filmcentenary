@@ -254,23 +254,23 @@ describe("live refresh points", () => {
 });
 
 /**
- * The 1870 and 1880 scenarios print their own power-projection line, so the setup
- * display must show it: it used to start every power at 0 and jump to the board's
- * totals at the first end phase.  France's printed 4 is the "+1" over FR 3.
+ * The 1870 and 1880 pages print no power-projection line (only the campaign page
+ * does), so the setup stores 3.3.1's derived values; the display used to start
+ * every power at 0 and jump to the board's totals at the first end phase.
  */
-describe("1870/1880 printed power-projection display", () => {
+describe("1870/1880 derived power-projection display", () => {
   const setupScenario = (id: "s1870" | "s1880"): ImperialElegyState =>
     setupImperialElegy(makeCtx(), {scenario: id});
 
-  test.each(["s1870", "s1880"] as const)("%s stores the printed line (FR 4, RU 3, UK 8)", (id) => {
+  test.each(["s1870", "s1880"] as const)("%s stores the derived line (FR 4, RU 3, UK 8)", (id) => {
     const pp = SCENARIOS[id].powerProjection;
     expect(pp.UK).toBe(8);
     expect(pp.FR).toBe(4);
     expect(pp.RU).toBe(3);
     expect(pp.OT).toBe(0);
     expect(pp.GE).toBe(0);
-    // The print's "AU 0" disagrees with its map: Croatia is a port with an AU squadron, so
-    // 3.3.1 yields 1; storing it keeps the display equal to the first recompute.
+    // AU 1 is what the map derives (Croatia's port plus the starting squadron);
+    // storing it keeps the display equal to the first recompute.
     expect(pp.AU).toBe(1);
     expect(pp.AU).toBe(computePowerProjection(setupScenario(id), "AU"));
   });

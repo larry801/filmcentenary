@@ -39,7 +39,8 @@ import {openSetupDecisions, playCard, resolvePending} from "./moves";
 import {eventPlayability} from "./engine/playability";
 import {diplomacyPlacementProblem, japanInPlay} from "./engine/foreignAffairs";
 import {placeUnit} from "./engine/effects";
-import {cardsToDraw, recomputeTracks} from "./engine/rules";
+import {cardsToDraw, flashpointCounts, recomputeTracks} from "./engine/rules";
+import {checkGermanUnification} from "./engine/victory";
 import {ImperialElegyGameDef} from "./game";
 
 /** A deterministic boardgame.io context: every die rolls its maximum. */
@@ -377,6 +378,66 @@ test("a No-GW state keeps the printed scenario window", () => {
 
 // 1870 — The Franco-Prussian War
 
+test("Alsace-Lorraine is a German unification space, so 1870 starts 9 of 10", () => {
+  // 3.2.5.2 / 3.2.6.1: the map marks Alsace-Lorraine with the German unification
+  // flag, and the alternate GW 3 setup prints "all home German Unification Spaces
+  // except Alsace-Lorraine".  Without it Germany would already hold all nine other
+  // spaces (seven controlled plus the Bavaria/Saxony ally markers), so the opening
+  // action would unify Germany while France still held Alsace-Lorraine.
+  expect(SPACES["alsace-lorraine"].flashpoints).toContain("germany");
+  const G = setupScenario("s1870");
+  expect(flashpointCounts(G, "germany").get("GE")).toBe(9);
+  const ctx = ctxOf();
+  expect(checkGermanUnification(G, ctx)).toBe(false);
+  expect(G.powers.GE.unified).toBe(false);
+  // Only the concession's step 1 hands Germany its tenth space.
+  expect(applyFrancoPrussianConcession(G, ctx)).toBe(true);
+  expect(G.spaces["alsace-lorraine"].control).toBe("GE");
+  // Every move ends with the unification check (`moves.ts`), so the concession
+  // settles it too: the tenth space completes the ten German keys.
+  expect(flashpointCounts(G, "germany").get("GE")).toBe(10);
+  expect(checkGermanUnification(G, ctx)).toBe(true);
+  expect(G.powers.GE.unified).toBe(true);
+  // It stays a French home as well (3.2.5.2 dual home).
+  expect(SPACES["alsace-lorraine"].home).toBe("FR");
+  expect(G.spaces["alsace-lorraine"].homeOverride).toBe("GE");
+  expect(G.eliminatedMinors).toEqual(expect.arrayContaining(["Bavaria", "Saxony", "Hanover"]));
+});
+
+test("fighting the Franco-Prussian War leaves Germany ununified", () => {
+  const G = setupScenario("s1870");
+  const ctx = ctxOf();
+  // Refusing the concession changes nothing on the board, so Alsace-Lorraine
+  // stays French and Germany holds nine of ten German spaces.
+  expect(checkGermanUnification(G, ctx)).toBe(false);
+  expect(G.powers.GE.unified).toBe(false);
+  expect(G.spaces["alsace-lorraine"].control).toBe("FR");
+  expect(G.eliminatedMinors ?? []).toEqual([]);
+});
+
+test("the 1870 stored key tracks equal the board's first recompute", () => {
+  const G = setupScenario("s1870");
+  const before = Object.fromEntries(
+    POWERS.map((power) => [power, {
+      territorial: G.powers[power].territorialKeys,
+      colonial: G.powers[power].colonialKeys,
+      arab: G.powers[power].arabKeys ?? 0,
+    }]),
+  );
+  recomputeTracks(G);
+  for (const power of POWERS) {
+    expect({
+      power,
+      territorial: G.powers[power].territorialKeys,
+      colonial: G.powers[power].colonialKeys,
+      arab: G.powers[power].arabKeys ?? 0,
+    }).toEqual({power, ...before[power]});
+  }
+  // The page prints OT 7; the board's eight non-Arab keys are what the campaign's
+  // marker also says, so the scenario stores the derived total.
+  expect(G.powers.OT.territorialKeys).toBe(8);
+});
+
 test("the 1870 Franco-Prussian concession applies all six printed steps", () => {
   const G = setupScenario("s1870");
   const ctx = ctxOf();
@@ -700,6 +761,27 @@ test.each(["altGw1", "altGw2", "altGw3"])("%s opens inside the Great War", (id) 
     const placed = Object.values(G.units).filter((unit) => unit.owner === power).length;
     expect(placed).toBeGreaterThanOrEqual(printed);
   }
+});
+
+test.each([
+  // altGw2 prints "Control all home German Unification Spaces" with Alsace-Lorraine
+  // held, so Germany's ten keys are complete and it prints 3 dreadnoughts.
+  ["altGw2", true],
+  // altGw3 prints "all home German Unification Spaces except Alsace-Lorraine";
+  // with the ten-key map that is 9/10, so the 2/2 Continental Focus naval limit
+  // and its printed 2 dreadnoughts / 2 squadrons stay in force.
+  ["altGw3", false],
+  // altGw1 leaves Bavaria and Alsace-Lorraine outside GE control.
+  ["altGw1", false],
+] as const)("%s starts %s unified", (id, unified) => {
+  const G = finishSetupDecisions(setupScenario(id));
+  const tenKeys = Object.values(SPACES).filter((def) => def.flashpoints?.includes("germany"));
+  expect(tenKeys).toHaveLength(10);
+  expect(flashpointCounts(G, "germany").get("GE")).toBe(unified ? 10 : id === "altGw3" ? 9 : 8);
+  // The setup itself does not unify anyone; the first move's check decides.
+  expect(G.powers.GE.unified).toBe(false);
+  expect(checkGermanUnification(G, ctxOf())).toBe(unified);
+  expect(G.powers.GE.unified).toBe(unified);
 });
 
 test("a pre-war scenario starts at GW turn zero of nothing", () => {

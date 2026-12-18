@@ -81,14 +81,17 @@ export const S1870_SCENARIO: ScenarioDef = {
       alliance: "neutral",
       mpit: {te: 0, ta: 0, neutral: 1},
     },
-    // OT: Stability 3, Industry 1, Manpower Turkish 3 / Arab 1, Arab Keys 5,
-    // Territorial 7.
+    // OT: Stability 3, Industry 1, Manpower Turkish 3 / Arab 1, Arab Keys 5.
+    // The page prints "Territorial Keys: 7", but the board gives 8 (Bosnia,
+    // Serbia, Bulgaria, Macedonia, Istanbul, Izmir, Ankara, Antalya; Tripoli and
+    // Tunisia are excluded by 33.6), and the campaign's own marker is 8.  Stored
+    // at the derived 8 so the display and the first end-phase recompute agree.
     OT: {
       stability: 3,
       manpower: 3,
       secondaryManpower: 1,
       industry: 1,
-      territorialKeys: 7,
+      territorialKeys: 8,
       colonialKeys: 0,
       arabKeys: 5,
       alliance: "neutral",
@@ -247,12 +250,10 @@ export const S1870_SCENARIO: ScenarioDef = {
     // "Mexico: US control marker".
     {space: "mexico", control: "United States"},
   ],
-  // v1.1 Playbook p.4 prints "UK 8, FR 4, RU 3, OT 0, AU 0, GE 0" and "UK and FR
-  // dominate Power Projection"; FR's fourth point is the +1 from the Indochina
-  // control marker. AU is the one value the board overrules: 3.3.1 derives 1
-  // from Croatia's port plus the starting squadron, so the stored marker is that
-  // 1 rather than the printed 0 (a playbook slip), keeping the display and the
-  // first end-phase recompute equal.
+  // The 1870 page prints no Power Projection line (only the campaign page does),
+  // so these are 3.3.1's board-derived values: UK 8, FR 4 (with the Indochina
+  // port), RU 3, AU 1 (Croatia's port plus the starting squadron), GE 0, OT 0.
+  // Storing them keeps the display equal to the first end-phase recompute.
   powerProjection: {GE: 0, UK: 8, FR: 4, AU: 1, RU: 3, OT: 0},
   removedCards: [
     "Suez Canal",
@@ -317,7 +318,8 @@ export const S1870_SCENARIO: ScenarioDef = {
     "  5. Cards: on the first turn GE selects no home card and FR receives one less card.",
     "  6. Turn Sequence: skip GE's first impulse (they are assumed to have fought the war).",
     "The Franco-Prussian-War branch's truces (GE/FR, 2 turns) and card markers (GE +1, FR -1) are printed only inside that branch, so `truces` and `cardMarkers` are unset here.",
-    "Power Projection (v1.1 Playbook p.4): UK 8, FR 4, RU 3, OT 0, AU 0, GE 0 - 'UK and FR dominate Power Projection'. The scenario stores those printed markers, except AU: 3.3.1 derives AU 1 from Croatia's port and the starting squadron, so the display keeps that value rather than the printed 0 so the first end-phase recompute cannot change it.",
+    "Power Projection: the 1870 page prints no such line, so the display stores 3.3.1's derived values (UK 8, FR 4, RU 3, AU 1, OT 0, GE 0), which the first end-phase recompute reproduces.",
+    "Alsace-Lorraine is a German unification space (3.2.5.2 / 3.2.6.1, the map's German flag), so Germany starts 9 of 10 German spaces: only the Franco-Prussian concession's step 1 hands it Alsace-Lorraine and completes 33.1.1 unification. The space remains a FR home as well, so it becomes a dual home when GE takes it.",
     "UK India Stability marker starts on its stable side. UK Reserve Armies: N/A.",
     "Minor powers in the End Phase Build Box at the start: Bulgaria, Serbia, Bosnia.",
   ],

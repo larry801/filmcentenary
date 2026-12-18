@@ -43,9 +43,13 @@ export const campaignWindow = (G: ImperialElegyState): {first: number; last: num
 /** The scenario's printed first campaign turn. */
 export const scenarioFirstTurn = (G: ImperialElegyState): number => scenarioOf(G).firstTurn;
 
-/** True during the scenario's opening turn (campaign 1, 1870 3, 1880 4). */
-export const isScenarioFirstTurn = (G: ImperialElegyState, turn: number = G.turn): boolean =>
-  turn === scenarioFirstTurn(G);
+/**
+ * 33.4 Metternich's Legacy: "at the end of the diplomacy phase of turn 1" — the
+ * printed turn, not the scenario's opening turn.  Only the campaign and the 1850
+ * tutorial (first turn 1) reach it; 1870 (3), 1880 (4) and the GW setups (7) do
+ * not, so AU gains no free allies there.
+ */
+export const isMetternichTurn = (G: ImperialElegyState, turn: number = G.turn): boolean => turn === 1;
 
 /** True on the scenario's final turn, replacing the hard-coded `>= 7` in `moves.ts#endPhaseTurn`/`endTurn`. */
 export const isFinalTurn = (G: ImperialElegyState, turn: number = G.turn): boolean =>

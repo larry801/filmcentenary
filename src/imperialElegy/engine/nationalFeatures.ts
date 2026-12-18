@@ -37,6 +37,7 @@ import {
 } from "./characteristics";
 import {cardsToDraw} from "./rules";
 import {reserveAllowance} from "./economy";
+import {isMetternichTurn, scenarioFirstTurn} from "./scenario";
 
 // ---- Types ----------------------------------------------------------------
 
@@ -607,11 +608,20 @@ const austrianFeatures = (G: ImperialElegyState, p: PowerState): NationalFeature
     {
       id: "metternich",
       label: L("Metternich's Legacy", "梅特涅的遗产"),
-      state: G.turn > 1 ? "spent" : "available",
-      value: L(G.turn > 1 ? "Settled" : "Pending", G.turn > 1 ? "已结算" : "待触发"),
+      // 33.4 is the printed turn 1, so a scenario whose first turn is later
+      // (1870, 1880, the GW setups) never has the window at all.
+      state: scenarioFirstTurn(G) !== 1 ? "blocked" : isMetternichTurn(G) ? "available" : "spent",
+      value: L(
+        scenarioFirstTurn(G) !== 1 ? "Not in this scenario" : isMetternichTurn(G) ? "Pending" : "Settled",
+        scenarioFirstTurn(G) !== 1 ? "本剧本不触发" : isMetternichTurn(G) ? "待触发" : "已结算",
+      ),
       detail: L(
-        "At the end of the turn-1 diplomacy phase Austria gains alliances with two free minors",
-        "第 1 回合外交阶段结束时获得两个不含对手外交标记的小国盟友。",
+        scenarioFirstTurn(G) !== 1
+          ? "Only the campaign and the 1850 tutorial play the printed turn 1; this scenario opens later"
+          : "At the end of the turn-1 diplomacy phase Austria gains alliances with two free minors",
+        scenarioFirstTurn(G) !== 1
+          ? "只有战役与 1850 教学从印刷的第 1 回合开始，本剧本开局更晚"
+          : "第 1 回合外交阶段结束时获得两个不含对手外交标记的小国盟友。",
       ),
       threshold: L("Turn-1 diplomacy phase", "第 1 回合外交阶段"),
     },

@@ -65,7 +65,7 @@ describe("the space panel's flashpoint line", () => {
     give(G, "FR", germanKeys());
     const line = spaceFlashpointLines(G, "berlin", "GE", "en").join("");
     expect(line).toContain("France dominates");
-    expect(line).toContain("9/8");
+    expect(line).toContain("10/8");
   });
 
   test("an empty theatre says nobody controls it yet", () => {
