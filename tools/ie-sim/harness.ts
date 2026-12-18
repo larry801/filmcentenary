@@ -526,12 +526,18 @@ export function runSeededGame(opts: SimOptions): SimResult {
   const needsSimMoves = Boolean(opts.greatWar || opts.amphibious);
   const def = needsSimMoves ? withSimMoves(ImperialElegyGameDef) : ImperialElegyGameDef;
   const scenario = opts.scenario;
+  // `IE_BOT_PROFILE=victoria` runs the whole harness under the Victoria bot: every
+  // seat is a bot, so the profile travels in the setup even for the campaign.
+  const victoria = process.env.IE_BOT_PROFILE === "victoria";
   const game = ProcessGameConfig({
     ...def,
     seed: opts.seed,
-    ...(scenario === undefined
+    ...(scenario === undefined && !victoria
       ? {}
-      : {setup: (ctx: Parameters<typeof setupImperialElegy>[0]) => setupImperialElegy(ctx, {scenario})}),
+      : {setup: (ctx: Parameters<typeof setupImperialElegy>[0]) =>
+        setupImperialElegy(ctx, victoria
+          ? {scenario: scenario ?? "campaign", bots: ["GE", "UK", "FR", "AU", "RU", "OT"], botProfile: "victoria" as const}
+          : {scenario: scenario as string})}),
   } as any);
   const reducer = CreateGameReducer({game, isClient: false});
   const rng = opts.rng ?? mulberry32(0x51ed);

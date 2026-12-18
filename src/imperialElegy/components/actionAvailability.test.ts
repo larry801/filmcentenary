@@ -9,10 +9,14 @@ import {POWERS, Power, SpaceId, Unit} from "../types";
 import type {ImperialElegyState} from "../types";
 import {setupImperialElegy} from "../engine/setup";
 import {placeUnit, removeUnit} from "../engine/effects";
+import {reserveRemaining} from "../engine/economy";
 import {landUnitsIn} from "../engine/rules";
 import {createWarState} from "../engine/limitedWar";
 import * as moves from "../moves";
-import {ACTION_COSTS, ACTION_COST_ORDER, spaceActions, landBattleBlockerText, navalBattleBlockerText, type SpaceAction, type SpaceActionsInput} from "./actionAvailability";
+import {
+  ACTION_COSTS, ACTION_COST_ORDER, spacelessActionRows, spaceActions,
+  landBattleBlockerText, navalBattleBlockerText, type SpaceAction, type SpaceActionsInput, type SpacelessActionsInput,
+} from "./actionAvailability";
 
 const testCtx = (power: Power, playerID?: string): Ctx => ({
   random: {Die: () => 1, Number: () => 1, Shuffle: (a: unknown[]) => a},
@@ -310,7 +314,9 @@ describe("spaceActions: disabled means the engine says no", () => {
   test("with no CP every spending row is disabled and explains the cost", () => {
     const G = game("GE", 0);
     const rows = spaceActions(input({G, viewer: "GE", space: "berlin", cp: 0}));
-    const spending = rows.filter((candidate) => candidate.cost > 0 && candidate.id !== "recruitReserve");
+    // The off-map recruit is not in this list any more (`spacelessActionRows`), so
+    // every spending row here is a space's own.
+    const spending = rows.filter((candidate) => candidate.cost > 0);
     expect(spending.length).toBeGreaterThan(0);
     for (const candidate of spending) {
       if (candidate.enabled) continue; // a free path (staff deploy) may still be legal
@@ -638,5 +644,87 @@ describe("Great War rows ask the engine's own question", () => {
     const legal = rowsFor(G, "GE", "pomerania", army.id);
     expect(row(legal, "gwRail")?.enabled).toBe(true);
     expect(row(legal, "gwMarch")?.enabled).toBe(true);
+  });
+});
+
+describe("12.2 / 22.5: the off-map recruits need no space", () => {
+  const spaceless = (G: ImperialElegyState, viewer: Power, overrides: Partial<SpacelessActionsInput> = {}): SpaceAction[] =>
+    spacelessActionRows({
+      G, viewer, phase: G.phase, cp: G.cpRemaining, canAct: true, me: G.powers[viewer],
+      moves: moves as unknown as Record<string, (...args: any[]) => void>,
+      doAction: (fn) => fn(),
+      polishReserveDecision: null,
+      describeRow: (candidate) => ({label: candidate.label, reason: candidate.reason}),
+      locale: "en",
+      ...overrides,
+    });
+
+  test("the reserve rows render with no space selected, and the space list no longer carries them", () => {
+    // GE starts with one reserve at the allowance; FR has room for one.
+    const G = game("FR", 4);
+    const rows = spaceless(G, "FR");
+    expect(row(rows, "recruitReserve")?.enabled).toBe(true);
+    expect(rows.map((candidate) => candidate.id)).not.toContain("polishReserve");
+
+    const berlin = spaceActions(input({G, viewer: "GE", space: "berlin"}));
+    expect(row(berlin, "recruitReserve")).toBeUndefined();
+    expect(row(berlin, "polishReserve")).toBeUndefined();
+  });
+
+  test("12.2: a reduced reserve counter may be flipped at the cap, and the old row hid it", () => {
+    const G = game("FR", 1);
+    const allowance = reserveRemaining(G, "FR");
+    // Fill the box to the limit, then leave one counter reduced.
+    const reduced = placeUnit(G, "FR", "reserveArmy", null, 1);
+    G.powers.FR.reserves.push(reduced.id);
+    for (let i = 1; i < allowance; i += 1) {
+      G.powers.FR.reserves.push(placeUnit(G, "FR", "reserveArmy", null, 2).id);
+    }
+    expect(reserveRemaining(G, "FR")).toBe(0);
+    expect(row(spaceless(G, "FR"), "recruitReserve")?.enabled).toBe(true);
+  });
+
+  test("33.2 Professional Army refuses the UK with the engine's own reason", () => {
+    const G = game("UK", 4);
+    const reserve = row(spaceless(G, "UK"), "recruitReserve");
+    expect(reserve?.enabled).toBe(false);
+    expect(reserve?.reason).toBe("UK may not build reserve armies");
+  });
+
+  test("A093's build grant pays the recruit without the wallet", () => {
+    // RU starts with a reserve at the allowance, so the grant is tried on FR.
+    const G = game("FR", 0);
+    G.powers.FR.flags.freeBuildCp = 4;
+    const reserve = row(spaceless(G, "FR"), "recruitReserve");
+    expect(reserve?.enabled).toBe(true);
+    // With no wallet and no grant, the reason names the CP.
+    delete G.powers.FR.flags.freeBuildCp;
+    expect(row(spaceless(G, "FR"), "recruitReserve")?.reason).toMatch(/1 CP/);
+  });
+
+  test("the phase gate disables the rows in wartime and the Great War", () => {
+    const G = game("GE", 4);
+    G.phase = "wartime";
+    G.war = createWarState(G, "GE", "FR", "conquest", ["alsace"], 2);
+    G.war.status = "maneuver";
+    const wartime = row(spaceless(G, "GE"), "recruitReserve");
+    expect(wartime?.enabled).toBe(false);
+    expect(wartime?.reason).toContain("15.2");
+
+    G.phase = "gwManeuver";
+    G.war = null;
+    const gw = row(spaceless(G, "GE"), "recruitReserve");
+    expect(gw?.enabled).toBe(false);
+    expect(gw?.reason).toContain("27.5");
+  });
+
+  test("22.5: a controlled Poland adds its reserve row, priced by the decision", () => {
+    const G = game("GE", 4);
+    const rows = spaceless(G, "GE", {
+      polishReserveDecision: {allowed: true, cost: 1, reasons: []},
+    });
+    const polish = row(rows, "polishReserve");
+    expect(polish?.enabled).toBe(true);
+    expect(polish?.cost).toBe(1);
   });
 });

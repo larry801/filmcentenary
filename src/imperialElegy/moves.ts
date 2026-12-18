@@ -22,7 +22,7 @@ import type {Effect} from "./constant/cards";
 import {CAMPAIGN_SETUP, MINOR_POWER_HOMES} from "./constant/setup";
 import {scenarioOf} from "./constant/scenarios";
 import {GOALS_BY_ID} from "./constant/goals";
-import {botPowersOf, handOverSeat, isBotPower} from "./configuration";
+import {botPowersOf, botProfileOf, handOverSeat, isBotPower} from "./configuration";
 import {cardById, discardCard, discardCpChainsAtActionEnd, drawCards, drawOne, handWithoutSpecials, isCardId, removeCard, shuffle} from "./engine/deck";
 import {
   dealProblem,
@@ -166,7 +166,7 @@ import {
 } from "./engine/playability";
 import {ensureStateDefaults} from "./engine/migrations";
 import {reviewDefault, snapshotBoard} from "./engine/settlement";
-import {botFreeRedeployment, warBotPowers} from "./engine/botRedeployment";
+import {botEndPhaseRedeployment, botFreeRedeployment, warBotPowers} from "./engine/botRedeployment";
 import {planWartimeLandMove, railAllowance, wartimeRailed} from "./engine/wartimeMovement";
 
 // Re-export the start-of-impulse penalties (rules.ts avoids an import cycle).
@@ -1015,7 +1015,15 @@ export const chooseHomeCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardId):
  * PAC's "Home Card Revealed" row (which card the bot piles); it is ignored when the
  * named card is not available, so the random pile stays the fallback.
  */
-export const pileHomeCard = (G: ImperialElegyState, ctx: Ctx, preferred?: CardId): string | void => {
+/** Where `pileHomeCard` may place a bot's home card in its pile. */
+export type HomeCardPlacement = "top" | "bottom" | "shuffled" | "bottomHalf";
+
+export const pileHomeCard = (
+  G: ImperialElegyState,
+  ctx: Ctx,
+  preferred?: CardId,
+  placement?: HomeCardPlacement,
+): string | void => {
   const playerID = ctx.playerID ?? null;
   const power = actor(G, playerID);
   if (power === null || G.phase !== "diplomacy") return INVALID_MOVE;
@@ -1030,7 +1038,22 @@ export const pileHomeCard = (G: ImperialElegyState, ctx: Ctx, preferred?: CardId
     const cardId = named ?? candidates[randomIndex(ctx, candidates.length)];
     p.selectedHomeCard = cardId;
     p.flags.homeCardThisTurn = cardId;
-    if (power === "GE" || power === "OT") {
+    if (placement === "top") {
+      p.hand.unshift(cardId);
+    } else if (placement === "bottom") {
+      p.hand.push(cardId);
+    } else if (placement === "bottomHalf") {
+      // GE (Victoria v2 p. 2): "shuffled in bottom half (round up)" when Bismarck
+      // is removed or Germany is unified.  The card goes into the bottom half and
+      // that half is shuffled, leaving the top half's order untouched.
+      const half = Math.ceil(p.hand.length / 2);
+      const split = p.hand.length - half;
+      const bottom = shuffle(ctx, [...p.hand.slice(split), cardId]);
+      p.hand = [...p.hand.slice(0, split), ...bottom];
+    } else if (placement === "shuffled") {
+      const index = randomIndex(ctx, p.hand.length + 1);
+      p.hand.splice(index, 0, cardId);
+    } else if (power === "GE" || power === "OT") {
       p.hand.unshift(cardId);
     } else if (power === "UK") {
       p.hand.push(cardId);
@@ -1286,11 +1309,16 @@ export interface RecruitOptions {
   cw?: boolean;
 }
 
-/** 12.2 / 33.2 / 33.6 recruitment: limits live in `engine/characteristics.ts#recruitmentLimits`/`canRecruitIn`; this move applies the decision and spends CP. */
+/**
+ * 12.2 / 33.2 / 33.6 recruitment: limits live in
+ * `engine/characteristics.ts#recruitmentLimits`/`canRecruitIn`; this move applies
+ * the decision and spends CP. `space` is null only for a reserve army: 12.2
+ * builds it into the off-map holding box, so no space is asked for.
+ */
 export const recruit = (
   G: ImperialElegyState,
   ctx: Ctx,
-  space: SpaceId,
+  space: SpaceId | null,
   kind: "army" | "reserveArmy" | "eliteCorps",
   steps: 1 | 2 = 1,
   options: RecruitOptions = {},
@@ -1307,10 +1335,9 @@ export const recruit = (
 
   // A83 Liberal Reforms' gate lives in `canRecruitIn`, so the UI, bot and this move read one answer.
 
-  const ottoman = power === "OT" ? options.ottoman ?? ottomanArmyTypeFor(space) : undefined;
+  // A reserve army is the one build with no space: it goes to the off-map box,
+  // so the Ottoman/Indian derivations (which read the space) sit after the branch.
   const cw = power === "UK" && options.cw === true;
-  const indian =
-    power === "UK" && !cw ? options.indian ?? isIndianArmySpace(space) : undefined;
 
   if (kind === "reserveArmy") {
     // 33.2 Professional Army: the UK has no reserve box at all.
@@ -1324,6 +1351,17 @@ export const recruit = (
     const reducedReserve = steps === 1
       ? p.reserves.map((id) => G.units[id]).find((unit) => unit && unit.kind === "reserveArmy" && unit.steps < 2)
       : undefined;
+    // A16/A83 (the card CP may not build armies) live in `canRecruitIn`; the
+    // reduced-counter flip is the one rule its at-cap refusal must not block.
+    const decision = canRecruitIn(G, power, null, "reserveArmy");
+    const buildGatesBlock = decision.allowed ? false
+      : reducedReserve !== undefined
+        ? !decision.reasons.every((reason) => /^Reserve limit \d+ reached$/.test(reason))
+        : true;
+    if (buildGatesBlock) {
+      log(G, power, "recruitRejected", {kind, space, reasons: decision.reasons.join(" | ")});
+      return INVALID_MOVE;
+    }
     if (reducedReserve === undefined) {
       // 7.3 / 33.5: the reserve box holds the lower of manpower and industry, plus A110's bonus.
       if (reserveRemaining(G, power) <= 0) {
@@ -1349,6 +1387,10 @@ export const recruit = (
     return undefined;
   }
 
+  if (space === null) return INVALID_MOVE;
+  const ottoman = power === "OT" ? options.ottoman ?? ottomanArmyTypeFor(space) : undefined;
+  const indian =
+    power === "UK" && !cw ? options.indian ?? isIndianArmySpace(space) : undefined;
   const decision = canRecruitIn(G, power, space, kind, {ottoman, indian, cw});
   if (!decision.allowed) {
     log(G, power, "recruitRejected", {kind, space, reasons: decision.reasons.join(" | ")});
@@ -2295,7 +2337,11 @@ export const removeMinorAlliance = (G: ImperialElegyState, ctx: Ctx, space: Spac
   if (requireActionFamily(G, "breakAlliance") === INVALID_MOVE) return INVALID_MOVE;
   // The space gate runs before the wallet so a refusal here costs nothing.
   if (removeMinorAllianceProblem(G, space) !== null) return INVALID_MOVE;
-  const cost = removeAllianceCost(G, power, space);
+  // The Victoria bot (v2) aid: "When removing an alliance marker, bots always pay
+  // only 3 CP (instead of 3-4)."  Rule 34's printed cost stands for its own profile.
+  const botCost = botProfileOf(G) === "victoria"
+    && (isBotPower(G, power) || G.powers[power]?.flags?.isBot === true);
+  const cost = botCost ? 3 : removeAllianceCost(G, power, space);
   if (!spendCpFor(G, power, cost)) return INVALID_MOVE;
   if (G.phase === "action") {
     G.powers[power].flags.actionCpSpentThisImpulse = true;
@@ -3957,6 +4003,24 @@ export const declareWar = (
     if (entitlement.aim !== null && entitlement.aim !== aim) return INVALID_MOVE;
     if (policy !== null && !policy.aims.includes(aim)) return INVALID_MOVE;
     if (cp !== entitlement.cp) return INVALID_MOVE;
+  }
+
+  // The Victoria bot (v2, p. 11/14): a bot declares only with its home card, except
+  // a surprise war (declared on doubles from the whole impulse card), and a human
+  // may not declare on a Victoria bot with their final card.  Both gates are
+  // profile-scoped: the printed Rule 34 bot and every human keep the base rules.
+  if (botProfileOf(G) === "victoria"
+    && (isBotPower(G, power) || G.powers[power]?.flags?.isBot === true)
+    && entitlement === null && cp !== G.impulseCardCp) {
+    log(G, power, "declareWarRefused", {reason: "victoria-bot-home-card-only"});
+    return INVALID_MOVE;
+  }
+  if (botProfileOf(G) === "victoria"
+    && !(isBotPower(G, power) || G.powers[power]?.flags?.isBot === true)
+    && typeof target === "string" && isBotPower(G, target)
+    && G.powers[power].hand.length <= 1) {
+    log(G, power, "declareWarRefused", {reason: "victoria-human-final-card"});
+    return INVALID_MOVE;
   }
 
   // Rule 14.1: the two-power clause; any `WarTarget` is a legal second target.
@@ -7716,6 +7780,8 @@ export const resolveEnd = (G: ImperialElegyState, ctx: Ctx, trace?: string[]): v
 /** Rule 20.0 live end phase: start the twelve printed steps and suspend on the per-player 20.1/20.5/20.9 decisions; `continueEndPhase` resumes after one is recorded. */
 export const beginEndPhase = (G: ImperialElegyState, ctx: Ctx): void => {
   displaceIndianArmies(G, "endOfTurn");
+  // Victoria bot (v2, p. 1): all bots redeploy 1 army for free in the End Phase.
+  botEndPhaseRedeployment(G);
   delete G.endPhase;
   runEndPhase(G, ctx, undefined, true);
 };
@@ -8952,6 +9018,53 @@ export const playResponseCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardId
   G.impulseCard = null;
   G.impulseCardCp = null;
   return;
+};
+
+/**
+ * The Victoria bot's Impulsive Ruler (v2, p. 15).  The printed card is a mandatory
+ * response whose window opens on a WTT increase; the sheet replaces it for bots with
+ * a die: [1-3] the WTT rises by 1 and the bot draws a replacement, resolving it if it
+ * is the active seat; [4-6] the active seat plays the card for 2 CP, otherwise it is
+ * discarded without effect.  Bot-only, and only on the Victoria profile: the printed
+ * response path stays the Rule 34 answer.
+ */
+export const botImpulsiveRuler = (G: ImperialElegyState, ctx: Ctx): string | void => {
+  const playerID = ctx.playerID ?? null;
+  const power = actor(G, playerID);
+  if (power === null || G.pending !== null) return INVALID_MOVE;
+  if (G.phase !== "action" && G.phase !== "wartime" && G.phase !== "gwManeuver") return INVALID_MOVE;
+  if (G.powers[power].flags?.isBot !== true && !isBotPower(G, power)) return INVALID_MOVE;
+  if (botProfileOf(G) !== "victoria") return INVALID_MOVE;
+  const p = G.powers[power];
+  if (!p.hand.includes("IE-A105")) return INVALID_MOVE;
+  const die = randomIndex(ctx, 6) + 1;
+  p.hand = p.hand.filter((id) => id !== "IE-A105");
+  if (die <= 3) {
+    // "Increase the WTT by 1. Then draw a replacement card and, if they are the
+    // active player and have yet to resolve a card, resolve it."
+    changeWtt(G, 1, ctx, "IE-A105");
+    drawCards(G, ctx, power, 1);
+    log(G, power, "impulsiveRuler", {wtt: G.wtt, roll: die, profile: "victoria"});
+    if (G.activePower === power && !impulseAlreadyUsed(G, power)) {
+      const next = p.hand[0];
+      if (next !== undefined && playCard(G, ctx, next, "event") !== INVALID_MOVE) return undefined;
+    }
+    return undefined;
+  }
+  if (G.activePower === power && G.cpRemaining === 0 && !impulseAlreadyUsed(G, power)) {
+    // "The active player plays the card for 2 CP without resolving the event."
+    G.cpRemaining = 2;
+    G.impulseCard = "IE-A105";
+    G.impulseCardCp = 2;
+    p.flags.impulseCpBudget = 2;
+    p.flags.actionCpSpentThisImpulse = true;
+    if (G.phase === "action") G.passed = [];
+    log(G, power, "impulsiveRuler", {wtt: G.wtt, roll: die, profile: "victoria", mode: "cp"});
+    return undefined;
+  }
+  discardCard(G, power, "IE-A105", "impulsiveRulerDiscard");
+  log(G, power, "impulsiveRuler", {wtt: G.wtt, roll: die, profile: "victoria", mode: "discard"});
+  return undefined;
 };
 
 // ------------------------------------------------------------------ card economy

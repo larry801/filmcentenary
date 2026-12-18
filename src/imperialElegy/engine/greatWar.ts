@@ -37,7 +37,7 @@ import {
 } from "./rules";
 import {closeDecision, decision, openDecision, option} from "./pending";
 import {counterRemaining, hasCounterFor, ukArmyCounterRemaining} from "./counters";
-import {colonialKeysVp, finishScenario, gameOutcome, scoreGame, scoreGoals, stabilityVp} from "./victory";
+import {colonialKeysVp, finishScenario, gameOutcome, goalCapFor, scoreGame, scoreGoals, stabilityVp} from "./victory";
 import {drawBotGoals} from "./botGoals";
 import {grantRapidDeployment, placeNonPlayerCounter, placeUnit, removeUnit} from "./effects";
 import {maxIndustryOf, resolveGwNeutralOption, resolveGwWinter, resolveItalyAtOutbreak, redeployItaly} from "./greatWarFlow";
@@ -1505,7 +1505,17 @@ const advanceOutbreak = (G: ImperialElegyState, ctx: Ctx, run: OutbreakRun): "pe
       for (const p of POWERS) {
         const state = G.powers[p];
         state.outbreakStabilityVp = stabilityVp(G, p);
-        const lines = scores[p].map(({goal, vp}) => ({goal, vp}));
+        // The Victoria bot's 10 VP NG cap (v2, p. 1) applies at the outbreak too:
+        // the lines keep their order, and the last one is truncated at the cap.
+        const cap = goalCapFor(G, p);
+        let kept = 0;
+        const lines = scores[p].flatMap(({goal, vp}) => {
+          if (cap === null) return [{goal, vp}];
+          const room = Math.max(0, cap - kept);
+          if (room <= 0) return [];
+          kept += Math.min(vp, room);
+          return [{goal, vp: Math.min(vp, room)}];
+        });
         if (lines.length > 0) state.outbreakGoalScores = lines;
         const goalsVp = lines.reduce((sum, entry) => sum + entry.vp, 0);
         if (lines.length > 0) {

@@ -31,8 +31,10 @@ import {italyMpitOf} from "./italyEntry";
 import {
   botPowersOf,
   declaresBotDifficulty,
+  declaresBotProfile,
   parseBotDifficulty,
   parseBotPowers,
+  parseBotProfile,
   parseNoGw,
   parseScenarioId,
 } from "../configuration";
@@ -84,6 +86,9 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
   const botDifficulty = bots.length > 0 || declaresBotDifficulty(setupData)
     ? parseBotDifficulty(setupData)
     : undefined;
+  const botProfile = bots.length > 0 || declaresBotProfile(setupData)
+    ? parseBotProfile(setupData)
+    : undefined;
   const scenarioId = parseScenarioId(setupData);
   const def: ScenarioDef = scenarioById(scenarioId);
   const noGw = parseNoGw(setupData);
@@ -107,6 +112,7 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
     },
     bots,
     ...(botDifficulty === undefined ? {} : {botDifficulty}),
+    ...(botProfile === undefined ? {} : {botProfile}),
     spaces: createSpaceStates(),
     units: {},
     nextUnitId: 1,

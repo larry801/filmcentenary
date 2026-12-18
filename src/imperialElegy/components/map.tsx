@@ -65,6 +65,17 @@ const TOKEN_VISIBLE = 3;
 /** Label text size, in *screen* pixels at any zoom (scaled back to board units). */
 const LABEL_PX = 12;
 
+/**
+ * How often a gesture hands its live view to React (ms).
+ *
+ * The DOM already shows the right frame (see `viewRef` in `IEMap`); this is only
+ * the cadence at which the derived work dependent on `view` (stroke widths tied
+ * to `unitsPerPx`, label density tied to `view.k`) catches up.  ~100 ms keeps
+ * those changes imperceptible while cutting a 120 Hz drag from ~120 renders a
+ * second to ten.
+ */
+const GESTURE_COMMIT_MS = 100;
+
 const SpaceChit = ({counter, locale, formed}: {counter: PlacedCounter; locale: "en" | "zh_CN"; formed: boolean}) => {
   const {space, kind, owner, art, mark, caption, size, x, y} = counter;
   const style = counterStyle(counter);
@@ -352,6 +363,25 @@ export const IEMap = React.memo(
     // viewport rectangle changes.  `PAPER` stays the full sheet for masks/paint.
     const board = section ?? PAPER;
     const [view, setView] = React.useState<MapView>({k: MIN_ZOOM, x: 0, y: 0});
+    /**
+     * The view the DOM is showing between commits.
+     *
+     * A pan or a pinch reports many pointer moves per frame, and each `setView`
+     * re-renders 145 markers, 340 frontier lines and the label layer.  The
+     * gestures write the board group's `transform` directly (coalesced into one
+     * rAF) and keep the authoritative view here: a pan then commits nothing at
+     * all (nothing rendered reads `view.x/y`), a zoom commits at most every
+     * `GESTURE_COMMIT_MS` so the layers tied to `view.k` catch up, and the release
+     * commits once.  Event handlers read this ref, never a render's closure, so
+     * a click right after a move aims at what is on screen.
+     */
+    const viewRef = React.useRef<MapView>(view);
+    const boardGroupRef = React.useRef<SVGGElement | null>(null);
+    const liveFrame = React.useRef<number | null>(null);
+    const pendingLive = React.useRef<MapView | null>(null);
+    const commitTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+    /** A pointer is down (so a pan/pinch may be in flight): no hover card during it. */
+    const gesture = React.useRef(false);
     /** Whether the map has framed itself once. After that the view belongs to the player. */
     const framed = React.useRef(false);
     /** The capital the current framing was for: a late or changed seat still frames. */
@@ -397,6 +427,113 @@ export const IEMap = React.memo(
     const pointerInside = React.useRef(false);
     /** The pointer's last client point, so a dismissal can anchor to it. */
     const lastPointRef = React.useRef<{x: number; y: number} | null>(null);
+
+    /** Write the view into the DOM without a React render (one write per frame). */
+    const applyLive = React.useCallback((next: MapView) => {
+      viewRef.current = next;
+      const write = (pending: MapView) => {
+        boardGroupRef.current?.setAttribute("transform", `translate(${pending.x} ${pending.y}) scale(${pending.k})`);
+        svgRef.current?.setAttribute("data-k", pending.k.toFixed(2));
+      };
+      // Without rAF there is no frame to coalesce against; write through so a
+      // gesture still moves.
+      if (typeof requestAnimationFrame !== "function") {
+        write(next);
+        return;
+      }
+      pendingLive.current = next;
+      if (liveFrame.current !== null) return;
+      liveFrame.current = requestAnimationFrame(() => {
+        liveFrame.current = null;
+        const pending = pendingLive.current;
+        pendingLive.current = null;
+        if (pending !== null) write(pending);
+      });
+    }, []);
+
+    /** Hand the live view to React (one commit), for discrete actions and gesture tails. */
+    const commitView = React.useCallback((next: MapView) => {
+      viewRef.current = next;
+      setView(next);
+    }, []);
+
+    /** Flush any pending direct DOM write synchronously (used when a gesture ends). */
+    const flushLive = React.useCallback(() => {
+      const pending = pendingLive.current;
+      pendingLive.current = null;
+      if (liveFrame.current !== null) {
+        if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(liveFrame.current);
+        liveFrame.current = null;
+      }
+      if (pending === null) return;
+      boardGroupRef.current?.setAttribute("transform", `translate(${pending.x} ${pending.y}) scale(${pending.k})`);
+      svgRef.current?.setAttribute("data-k", pending.k.toFixed(2));
+    }, []);
+
+    /**
+     * A gesture's throttled commit: the DOM is already current, this only lets
+     * the view-dependent derivations catch up every `GESTURE_COMMIT_MS`.
+     */
+    const scheduleCommit = React.useCallback(() => {
+      if (typeof setTimeout !== "function") return;
+      if (commitTimer.current !== null) return;
+      commitTimer.current = setTimeout(() => {
+        commitTimer.current = null;
+        setView(viewRef.current);
+      }, GESTURE_COMMIT_MS);
+    }, []);
+
+    const cancelCommit = React.useCallback(() => {
+      if (commitTimer.current === null) return;
+      clearTimeout(commitTimer.current);
+      commitTimer.current = null;
+    }, []);
+
+    // A pending frame/timer must not fire after unmount.
+    React.useEffect(() => () => {
+      cancelCommit();
+      if (liveFrame.current !== null && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(liveFrame.current);
+        liveFrame.current = null;
+      }
+      pendingLive.current = null;
+    }, [cancelCommit]);
+
+    /**
+     * A zoom step (wheel or pinch): live DOM write plus the throttled commit,
+     * because the drawn layers depend on `view.k` (marker strokes from
+     * `unitsPerPx`, label density, the detail tier) and must catch up.
+     */
+    const zoomView = React.useCallback((next: MapView) => {
+      // A wheel notch at the zoom limits changes only `x/y`; that is a pan's
+      // business, so it schedules nothing.
+      const zoomChanged = next.k !== viewRef.current.k;
+      applyLive(next);
+      if (zoomChanged) scheduleCommit();
+    }, [applyLive, scheduleCommit]);
+
+    /**
+     * A pan step: live DOM write only.  The pan does not change `view.k`, and
+     * nothing rendered reads `view.x`/`view.y` except the transform itself (the
+     * card anchor, and no card opens while a press is down), so a pan needs no
+     * commit between the press and the release at all.
+     */
+    const panView = React.useCallback((next: MapView) => {
+      applyLive(next);
+    }, [applyLive]);
+
+    // Whenever a render does happen, React rewrites the transform from `view`; if
+    // the hand already moved the map further than the last commit, put the live
+    // value back so an unrelated render (a resize, a decision arriving) cannot
+    // snap the sheet under the finger.  This runs before paint (a layout effect),
+    // so the stale frame is never shown, and is a no-op after a release, which
+    // commits the live view first.
+    React.useLayoutEffect(() => {
+      const live = viewRef.current;
+      if (live === view) return;
+      boardGroupRef.current?.setAttribute("transform", `translate(${live.x} ${live.y}) scale(${live.k})`);
+      svgRef.current?.setAttribute("data-k", live.k.toFixed(2));
+    }, [view]);
 
     /** Every unit once, so a direct counter click can recover the ids behind it. */
     const allUnits = React.useMemo(() => Object.values(G.units ?? {}) as Unit[], [G.units]);
@@ -501,19 +638,19 @@ export const IEMap = React.memo(
 
     /** Apply a framing request against a measured viewport. */
     const applyFrame = React.useCallback((request: MapFrameRequest, viewport: {width: number; height: number}) => {
-      if (request.kind === "fit") return setView({k: MIN_ZOOM, x: 0, y: 0});
+      if (request.kind === "fit") return commitView({k: MIN_ZOOM, x: 0, y: 0});
       if (request.kind === "capital") {
         const pioneer = request.space ?? homeCapital;
-        if (!pioneer) return setView({k: MIN_ZOOM, x: 0, y: 0});
+        if (!pioneer) return commitView({k: MIN_ZOOM, x: 0, y: 0});
         const space = SPACES[pioneer];
         // A capital is framed by its theatre, not by a fixed zoom: the view has
         // to hold its neighbours (where the fighting starts) and little else.
-        if (space) setView(viewForTheatre(theatreOf(space), board, viewport));
+        if (space) commitView(viewForTheatre(theatreOf(space), board, viewport));
         return;
       }
       const theatre: Theatre | undefined = request.theatre ? theatreById(request.theatre) : undefined;
-      setView(theatre ? viewForTheatre(theatre, board, viewport) : {k: MIN_ZOOM, x: 0, y: 0});
-    }, [homeCapital, board]);
+      commitView(theatre ? viewForTheatre(theatre, board, viewport) : {k: MIN_ZOOM, x: 0, y: 0});
+    }, [homeCapital, board, commitView]);
 
     // Track the element's rendered size: hit radii and label density depend on
     // how many pixels a board unit actually occupies.
@@ -604,8 +741,8 @@ export const IEMap = React.memo(
 
     React.useEffect(() => {
       if (!focus) return;
-      setView(centreOn({x: focus.x, y: focus.y}, focus.k ?? 3.2, board));
-    }, [focus, board]);
+      commitView(centreOn({x: focus.x, y: focus.y}, focus.k ?? 3.2, board));
+    }, [focus, board, commitView]);
 
     // The pinned card describes the space it was opened on.  Selecting another
     // space must not leave it standing over the previous one's record.
@@ -627,26 +764,32 @@ export const IEMap = React.memo(
       const onWheel = (event: WheelEvent) => {
         event.preventDefault();
         const rect = node.getBoundingClientRect();
-        setView((current) => {
-          const anchor = toBoardPoint({x: event.clientX, y: event.clientY}, rect, board, current);
-          return zoomAt(current, event.deltaY < 0 ? 1.2 : 1 / 1.2, anchor, board);
-        });
+        // The anchor is resolved against the live view: consecutive wheel events
+        // inside one frame each zoom from where the last one left the map, not
+        // from a render that has not happened yet.
+        const current = viewRef.current;
+        const anchor = toBoardPoint({x: event.clientX, y: event.clientY}, rect, board, current);
+        zoomView(zoomAt(current, event.deltaY < 0 ? 1.2 : 1 / 1.2, anchor, board));
       };
       node.addEventListener("wheel", onWheel, {passive: false});
       return () => node.removeEventListener("wheel", onWheel);
-    }, [board]);
+    }, [board, zoomView]);
 
     const zoom = (factor: number, anchor = {x: board.x + board.width / 2, y: board.y + board.height / 2}) =>
-      setView((current) => zoomAt(current, factor, anchor, board));
+      commitView(zoomAt(viewRef.current, factor, anchor, board));
 
     /** The space under a screen point, or null.  One rule for click, right-click and long-press. */
     const hitSpaceAt = (clientX: number, clientY: number): SpaceId | null => {
       const rect = svgRef.current?.getBoundingClientRect();
       if (!rect) return null;
-      const point = toBoardPoint({x: clientX, y: clientY}, rect, board, view);
+      // Read the live view, not the render's copy: a wheel zoom or a pan may be
+      // one commit ahead of the DOM, and a click right after it must still aim
+      // at the marker under the pointer.
+      const live = viewRef.current;
+      const point = toBoardPoint({x: clientX, y: clientY}, rect, board, live);
       const counterSpace = counterAt(point, mapCounters);
       if (counterSpace !== undefined) return counterSpace;
-      const radius = hitRadiusUnits(size, board, view.k, coarse.current);
+      const radius = hitRadiusUnits(size, board, live.k, coarse.current);
       const candidates = SPACE_IDS.filter((id) => G.spaces[id]).map((id) => ({
         id,
         x: SPACES[id].x,
@@ -687,6 +830,10 @@ export const IEMap = React.memo(
       hoverSpaceRef.current = null;
       setHoverSpace(null);
       setHoverAt(null);
+      // While a finger/mouse is down, entering a space must not open a card: a
+      // pan crosses many markers and each `pointerenter` was a render plus a
+      // forced layout (the card's `coveredRight` probe).
+      gesture.current = true;
       coarse.current = event.pointerType === "touch" || event.pointerType === "pen";
       pointers.current.set(event.pointerId, {x: event.clientX, y: event.clientY});
       if (pointers.current.size === 1) {
@@ -744,8 +891,8 @@ export const IEMap = React.memo(
       const other = [...pointers.current.entries()].find(([id]) => id !== event.pointerId);
       if (other) {
         // Pinch: scale about the midpoint of the two fingers.  The anchor is
-        // resolved inside the state update, against the view the gesture reached:
-        // two fingers report separately, so a render-captured view can be stale.
+        // resolved against the live view: two fingers report separately, so
+        // each step must build on the zoom the last step reached.
         const [, second] = other;
         const before = Math.hypot(previous.x - second.x, previous.y - second.y);
         const after = Math.hypot(current.x - second.x, current.y - second.y);
@@ -753,7 +900,8 @@ export const IEMap = React.memo(
           const midX = (previous.x + second.x) / 2;
           const midY = (previous.y + second.y) / 2;
           const ratio = after / before;
-          setView((v) => zoomAt(v, ratio, toBoardPoint({x: midX, y: midY}, rect, board, v), board));
+          const live = viewRef.current;
+          zoomView(zoomAt(live, ratio, toBoardPoint({x: midX, y: midY}, rect, board, live), board));
         }
         pointers.current.set(event.pointerId, current);
         return;
@@ -774,7 +922,7 @@ export const IEMap = React.memo(
       // Pan by the step since the last move, against the view *now*: a pinch
       // changes the zoom mid-press, and dragging from a pointerdown-captured view
       // would undo it, so the finger left behind must pan what was just zoomed.
-      setView((v) => panBy(v, current.x - previous.x, current.y - previous.y, fit, board));
+      panView(panBy(viewRef.current, current.x - previous.x, current.y - previous.y, fit, board));
       pointers.current.set(event.pointerId, current);
     };
 
@@ -782,6 +930,13 @@ export const IEMap = React.memo(
       cancelLongPress();
       pointers.current.delete(event.pointerId);
       if (pointers.current.size === 0) {
+        gesture.current = false;
+        // The DOM already shows the final frame: flush the coalesced write, then
+        // hand the view to React once (which also re-renders the shot's
+        // `dragging` class off), so nothing snaps back.
+        flushLive();
+        cancelCommit();
+        setView(viewRef.current);
         setDragging(false);
         // Keep the press record until the click fires so a pointerup after a
         // drag does not turn into a selection.
@@ -836,7 +991,7 @@ export const IEMap = React.memo(
       setKbFocus(next);
       onFocusTarget?.(next);
       const space = SPACES[next];
-      if (space) setView((current) => centreOn({x: space.x, y: space.y}, current.k, board));
+      if (space) commitView(centreOn({x: space.x, y: space.y}, viewRef.current.k, board));
       window.setTimeout(() => svgRef.current?.focus(), 0);
     };
     const onMapKeyDown = (event: React.KeyboardEvent<SVGSVGElement>) => {
@@ -995,14 +1150,14 @@ export const IEMap = React.memo(
           <button aria-label={t.zoomIn} title={t.zoomIn} onClick={() => zoom(1.3)}>+</button>
           <button aria-label={t.zoomOut} title={t.zoomOut} onClick={() => zoom(1 / 1.3)}>−</button>
           <button aria-label={t.resetZoom} title={t.resetZoom}
-            onClick={() => setView({k: MIN_ZOOM, x: 0, y: 0})}>⟲</button>
+            onClick={() => commitView({k: MIN_ZOOM, x: 0, y: 0})}>⟲</button>
           {layerToggle}
           {highlight.size > 0 && (
             <button
               aria-label={t.mapTargets}
               title={t.mapTargets}
               data-testid="ie-map-fit-targets"
-              onClick={() => setView(viewForPoints(
+              onClick={() => commitView(viewForPoints(
                 [...highlight.keys()].map((id) => ({x: SPACES[id].x, y: SPACES[id].y})),
                 board, size,
               ))}
@@ -1013,7 +1168,7 @@ export const IEMap = React.memo(
               aria-label={t.mapFocus}
               title={t.mapFocus}
               data-testid="ie-map-focus-selected"
-              onClick={() => setView(centreOn({x: SPACES[selected].x, y: SPACES[selected].y}, Math.max(view.k, 2.6), board))}
+              onClick={() => commitView(centreOn({x: SPACES[selected].x, y: SPACES[selected].y}, Math.max(viewRef.current.k, 2.6), board))}
             ><Icon name="crosshair" size={16}/></button>
           )}
         </div>
@@ -1086,7 +1241,7 @@ export const IEMap = React.memo(
             ))}
           </defs>
 
-          <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
+          <g ref={boardGroupRef} transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
             {/* One board: the Great War is fought on the same printed map (its
                 sideboard is a reference chart), so there is no separate JPG tab. */}
             {(
@@ -1185,6 +1340,9 @@ export const IEMap = React.memo(
                     // rather than for "mouse": some engines report an empty type on a
                     // synthesised SVG pointer.)
                     if (event.pointerType === "touch") return;
+                    // A pan crosses many markers; the card is for pointing, not for
+                    // dragging, so nothing opens until the press ends.
+                    if (gesture.current) return;
                     hoverSpaceAt(id);
                   }}
                   onPointerLeave={(event) => {
@@ -1251,7 +1409,7 @@ export const IEMap = React.memo(
                     <g className="ie-map-tokens" data-testid={`ie-tokens-${id}`}
                       data-count={units}
                       data-extra={tokenStack.extra}
-                      onPointerEnter={() => { if (!pointerInside.current) setHovered(id); }}
+                      onPointerEnter={() => { if (!pointerInside.current || gesture.current) return; setHovered(id); }}
                       onPointerLeave={() => { if (!stackOpen) setHovered(null); }}
                       onFocus={() => setHovered(id)}
                       onBlur={() => { if (!stackOpen) setHovered(null); }}>

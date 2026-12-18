@@ -46,7 +46,7 @@ import {
 } from "./rules";
 import {diplomacyPlacementProblem, influencePlacementProblem, minorAllianceProblem, removeMarkerProblem} from "./foreignAffairs";
 import {buildEf as buildEfMove, constructFleet as constructFleetMove, impulseAlreadyUsed, industrialize as industrializeMove, recruit as recruitMove, responseCardEligibility} from "../moves";
-import {isBotPower} from "../configuration";
+import {botProfileOf, isBotPower} from "../configuration";
 import {ottomanArmyTypeFor, pacificationCost, passRestriction, recruitmentLimits} from "./characteristics";
 import {battleDrmTotals, canBeginLandBattle} from "./combat";
 import {canRecruitIn} from "./characteristics";
@@ -60,6 +60,10 @@ import {ctxWithBotRandom} from "./botRandom";
 import {hasCounterFor} from "./counters";
 import {allyCallEligibility, canPassWarImpulse, hasTruce, holdsWarImpulse, truceRivals, validateWarAim, warBudgetCardIds, warCapitalFallen, warTargetKey} from "./limitedWar";
 import {pacificationProblem} from "./pacification";
+// A static import, not `require`: `botDecision` runs in the Vite-bundled board as
+// well as the server, and `require` is undefined there.  Neither module calls the
+// other at evaluation time, so the cycle is safe.
+import {victoriaDecision} from "./botVictoria";
 
 // BDIT — Bot Diplomatic Interest Table (B2): die range → region/focus.
 
@@ -187,7 +191,7 @@ export const alliedBmpitTarget = (G: ImperialElegyState, power: Power): {power: 
 // Space classification helpers for BDIT targeting.
 
 /** All map SpaceIds belonging to a BDIT region (influence/diplomacy targets). */
-const spacesInBditRegion = (region: BditRegion): SpaceId[] => {
+export const spacesInBditRegion = (region: BditRegion): SpaceId[] => {
   const defs = Object.values(SPACES);
   switch (region) {
     case "germany":
@@ -221,7 +225,7 @@ const powerFromPlayerID = (playerID: PlayerID): Power | undefined =>
   powerOfSeat(playerID);
 
 /** Return friendly home spaces the bot can recruit in (has LoC, not over-stacked). */
-const botHomeRecruit = (G: ImperialElegyState, power: Power): SpaceId | null => {
+export const botHomeRecruit = (G: ImperialElegyState, power: Power): SpaceId | null => {
   for (const [id, def] of Object.entries(SPACES)) {
     if (def.home !== power) continue;
     if (!ownsKey(G, id, power)) continue;
@@ -234,7 +238,7 @@ const botHomeRecruit = (G: ImperialElegyState, power: Power): SpaceId | null => 
 
 /** A home space `canRecruitIn` accepts now (manpower, nationalities, Professional Army). */
 /** 34.3.1: capital first, then home keys touching another player, allied borders last. */
-const orderedHomeSpaces = (G: ImperialElegyState, power: Power): SpaceId[] => {
+export const orderedHomeSpaces = (G: ImperialElegyState, power: Power): SpaceId[] => {
   const homes = Object.entries(SPACES).filter(([, def]) => def.home === power).map(([id]) => id as SpaceId);
   const otherPlayerSpace = (space: SpaceId): Power | null => {
     const state = G.spaces[space];
@@ -270,7 +274,7 @@ const orderedHomeSpaces = (G: ImperialElegyState, power: Power): SpaceId[] => {
   return [capital, ...ranked].filter((id) => id !== null);
 };
 
-const botRecruitSpace = (G: ImperialElegyState, power: Power): SpaceId | null => {
+export const botRecruitSpace = (G: ImperialElegyState, power: Power): SpaceId | null => {
   for (const id of orderedHomeSpaces(G, power)) {
     const def = SPACES[id];
     if (!def || def.home !== power) continue;
@@ -293,16 +297,16 @@ const botRecruitSpace = (G: ImperialElegyState, power: Power): SpaceId | null =>
 };
 
 /** Cards spendable for CP: every non-home card (12.0); A105's clause is filtered via `cpPlayability`. */
-const isCpSpendable = (cardId: CardId): boolean => cardById(cardId).kind !== "home";
+export const isCpSpendable = (cardId: CardId): boolean => cardById(cardId).kind !== "home";
 
 /** The engine's own CP gate, so the bot never names a card the move refuses. */
-const cpPlayProblem = (G: ImperialElegyState, power: Power, cardId: CardId): PlayBlockReason | undefined => {
+export const cpPlayProblem = (G: ImperialElegyState, power: Power, cardId: CardId): PlayBlockReason | undefined => {
   const decision = cpPlayability(G, power, cardId);
   return decision.ok ? undefined : decision.reason;
 };
 
 /** Mandatory cards that still require a play before the bot can pass. */
-const mandatoryInHand = (G: ImperialElegyState, power: Power): CardId | null => {
+export const mandatoryInHand = (G: ImperialElegyState, power: Power): CardId | null => {
   const found = G.powers[power].hand.find((id) => {
     const def = cardById(id);
     if (def.type === "mandatory") return true;
@@ -314,7 +318,7 @@ const mandatoryInHand = (G: ImperialElegyState, power: Power): CardId | null => 
 };
 
 /** True when card is worth playing for event (not 3-CP, not harmful per bot rules). */
-const worthPlayingForEvent = (
+export const worthPlayingForEvent = (
   G: ImperialElegyState,
   power: Power,
   cardId: CardId,
@@ -342,7 +346,7 @@ const worthPlayingForEvent = (
  * B1 Priority 1 step 3 — the "event the bot will always play" from the BOT BOX
  * (9.2 / 34.3.4), returned only when `eventPlayability` accepts it now.
  */
-const botBoxEvent = (G: ImperialElegyState, power: Power): BotMove | null => {
+export const botBoxEvent = (G: ImperialElegyState, power: Power): BotMove | null => {
   if (impulseAlreadyUsed(G, power)) return null; // 12.0: one card opens the impulse
   for (const cardId of G.powers[power].hand) {
     const def = cardById(cardId);
@@ -367,7 +371,7 @@ const botBoxEvent = (G: ImperialElegyState, power: Power): BotMove | null => {
 };
 
 /** 34.3 B1: bot seats pay 2 CP for a minor alliance; human seats still pay the printed 3. */
-const botAllianceCost = (G: ImperialElegyState, power: Power): number =>
+export const botAllianceCost = (G: ImperialElegyState, power: Power): number =>
   isBotPower(G, power) || G.powers[power]?.flags?.isBot === true ? 2 : 3;
 
 /**
@@ -376,11 +380,11 @@ const botAllianceCost = (G: ImperialElegyState, power: Power): number =>
  * legal targets (the printed rulebook example rolls Belgium vs. the Netherlands),
  * and the PAC names no preference between them, so the pick is a die, not map order.
  */
-const pickAmong = (ctx: Ctx | undefined, candidates: readonly SpaceId[]): SpaceId | null =>
+export const pickAmong = (ctx: Ctx | undefined, candidates: readonly SpaceId[]): SpaceId | null =>
   candidates.length === 0 ? null : candidates[botChoiceIndex(ctx, candidates.length)];
 
 /** Every minor in `candidates` the bot can ally (12.8: its own diplomacy marker first). */
-const minorAllianceTargets = (
+export const minorAllianceTargets = (
   G: ImperialElegyState,
   power: Power,
   candidates: readonly SpaceId[],
@@ -393,7 +397,7 @@ const minorAllianceTargets = (
 });
 
 /** Find a minor the bot can ally: the engine's own gates, so no refused target. */
-const minorAllianceTarget = (
+export const minorAllianceTarget = (
   G: ImperialElegyState,
   power: Power,
   region: BditRegion | null,
@@ -404,7 +408,7 @@ const minorAllianceTarget = (
 );
 
 /** Every space in a BDIT region where 12.5.1 actually allows influence. */
-const influenceTarget = (
+export const influenceTarget = (
   G: ImperialElegyState,
   power: Power,
   region: BditRegion,
@@ -421,7 +425,7 @@ const influenceTarget = (
  * `diplomacyPlaced` entry is the only signal that the roll-2 "place and remove"
  * pair is half done.
  */
-const lastDiplomacyPlacement = (G: ImperialElegyState, power: Power): SpaceId | null => {
+export const lastDiplomacyPlacement = (G: ImperialElegyState, power: Power): SpaceId | null => {
   for (let i = G.log.length - 1; i >= 0; i -= 1) {
     const entry = G.log[i];
     // An earlier turn's placement is not this impulse's, and an influence placement
@@ -438,7 +442,7 @@ const lastDiplomacyPlacement = (G: ImperialElegyState, power: Power): SpaceId | 
 };
 
 /** Every space 12.5.3 allows a diplomacy marker in (a minor-controlled one, not 12.5.1's uncontrolled land). */
-const diplomacyTarget = (
+export const diplomacyTarget = (
   G: ImperialElegyState,
   power: Power,
   region: BditRegion,
@@ -456,7 +460,7 @@ export const botProbeCtx = (power: Power): Ctx =>
   ({...botBattleCtx, playerID: String(POWERS.indexOf(power))}) as Ctx;
 
 /** A land battle the engine would actually accept. */
-const legalLandBattle = (G: ImperialElegyState, power: Power, from: SpaceId, to: SpaceId): boolean => {
+export const legalLandBattle = (G: ImperialElegyState, power: Power, from: SpaceId, to: SpaceId): boolean => {
   // 32.5: a battle targeting a rebel space is refused by the GW flow before `beginLandBattle`, so ask the destination gate too.
   if (maneuverDestinationProblem(G, power, {kind: "landBattle", to}) !== null) return false;
   // `canBeginLandBattle` is the gate `beginLandBattle` itself applies, so the
@@ -465,7 +469,7 @@ const legalLandBattle = (G: ImperialElegyState, power: Power, from: SpaceId, to:
 };
 
 /** Find rebel armies on the map that the bot can attack (adjacent or in space). */
-const findRebelTarget = (G: ImperialElegyState, power: Power): {space: SpaceId; from: SpaceId} | null => {
+export const findRebelTarget = (G: ImperialElegyState, power: Power): {space: SpaceId; from: SpaceId} | null => {
   for (const [spaceId, spaceState] of Object.entries(G.spaces)) {
     if (!spaceState.rebellion) continue;
     // Neighbours include the space's ports and naval boxes, which are never a
@@ -768,7 +772,7 @@ export const botPreferredHomeCard = (G: ImperialElegyState, power: Power): CardI
  * only candidates `declareWar` accepts are used (13.0, 13.4, 13.5, card limits).
  */
 /** Army steps a power has on the map, including its controlled minor allies. */
-const botArmySteps = (G: ImperialElegyState, owner: Power): number =>
+export const botArmySteps = (G: ImperialElegyState, owner: Power): number =>
   Object.values(G.units).reduce((sum, unit) => {
     if (!isArmyKind(unit.kind)) return sum;
     if (unit.owner === owner) return sum + unit.steps;
@@ -777,7 +781,7 @@ const botArmySteps = (G: ImperialElegyState, owner: Power): number =>
   }, 0);
 
 /** Army steps on a declaration target's side (the defender plus its minor allies). */
-const declarationTargetArmySteps = (G: ImperialElegyState, defender: PowerOrMinor): number =>
+export const declarationTargetArmySteps = (G: ImperialElegyState, defender: PowerOrMinor): number =>
   Object.values(G.units).reduce((sum, unit) => {
     if (!isArmyKind(unit.kind)) return sum;
     if (unit.owner === defender) return sum + unit.steps;
@@ -788,7 +792,7 @@ const declarationTargetArmySteps = (G: ImperialElegyState, defender: PowerOrMino
   }, 0);
 
 /** Land-hop distance from the bot's nearest army space to every space. */
-const objectiveDistances = (G: ImperialElegyState, power: Power): Map<SpaceId, number> => {
+export const objectiveDistances = (G: ImperialElegyState, power: Power): Map<SpaceId, number> => {
   const distances = new Map<SpaceId, number>();
   const sources = new Set<SpaceId>(
     Object.values(G.units)
@@ -819,13 +823,13 @@ export const withinDeclarationStrength = (G: ImperialElegyState, power: Power, d
  * battle's defender: a player power plus its commanded minor allies, or a minor's
  * controlling player.  Never gates a defence — only attacks the bot initiates.
  */
-const withinBattleStrength = (G: ImperialElegyState, power: Power, defender: PowerOrMinor): boolean => {
+export const withinBattleStrength = (G: ImperialElegyState, power: Power, defender: PowerOrMinor): boolean => {
   const side = isPower(defender) ? defender : minorController(G, defender) ?? defender;
   return declarationTargetArmySteps(G, side) - botArmySteps(G, power) < 4;
 };
 
 /** The player side defending `space`, for B2's battle-strength guard. */
-const battleDefenderSide = (G: ImperialElegyState, space: SpaceId): PowerOrMinor | null => {
+export const battleDefenderSide = (G: ImperialElegyState, space: SpaceId): PowerOrMinor | null => {
   const state = G.spaces[space];
   if (!state) return null;
   const unitOwner = landUnitsIn(G, space).find((unit) => isPower(unit.owner))?.owner;
@@ -842,7 +846,7 @@ const battleDefenderSide = (G: ImperialElegyState, space: SpaceId): PowerOrMinor
  * unification, OT liberation, FR conquest).  The rulebook adds that RU picks the
  * closest objectives, which the shared distance sort already does.
  */
-const printedWarAim = (
+export const printedWarAim = (
   G: ImperialElegyState,
   power: Power,
 ): {aim: "liberation" | "conquest" | "unification"; defender?: PowerOrMinor} | undefined => {
@@ -862,7 +866,7 @@ const printedWarAim = (
 };
 
 /** B2 Bot Wars: an attack is legal for the bot only against a side with <4 more army steps. */
-const attackWithinStrength = (G: ImperialElegyState, power: Power, target: SpaceId): boolean => {
+export const attackWithinStrength = (G: ImperialElegyState, power: Power, target: SpaceId): boolean => {
   const defender = battleDefenderSide(G, target);
   return defender === null || withinBattleStrength(G, power, defender);
 };
@@ -871,12 +875,12 @@ const attackWithinStrength = (G: ImperialElegyState, power: Power, target: Space
  * B1's "Home Card Revealed" GE row: "GE will only declare war if they have armies
  * equal to their peacetime manpower limit and at least 1 reserve army."
  */
-const geMayDeclare = (G: ImperialElegyState): boolean => {
+export const geMayDeclare = (G: ImperialElegyState): boolean => {
   const limits = recruitmentLimits(G, "GE");
   return limits.currentArmies >= limits.armyLimit && G.powers.GE.reserves.length >= 1;
 };
 
-const homeDeclarationMove = (G: ImperialElegyState, power: Power): BotMove | null => {
+export const homeDeclarationMove = (G: ImperialElegyState, power: Power): BotMove | null => {
   if (G.phase !== "action") return null;
   const entitlement = warDeclarationEntitlement(G, power);
   if (entitlement === null || G.war !== null) return null;
@@ -933,7 +937,7 @@ const homeDeclarationMove = (G: ImperialElegyState, power: Power): BotMove | nul
  * BOT BOX always-play event 4. industrialize (auto marker) 5. GE builds armies
  * 6. UK builds dreadnoughts 7. any bot builds armies at WTT ≥ 3.
  */
-const priorityOne = (G: ImperialElegyState, power: Power, ctx: Ctx): BotMove | null => {
+export const priorityOne = (G: ImperialElegyState, power: Power, ctx: Ctx): BotMove | null => {
   const p = G.powers[power];
 
   // 1. Play home card for its event (stability > 0 or card gives < 3 CP). †A card
@@ -1037,14 +1041,14 @@ const priorityOne = (G: ImperialElegyState, power: Power, ctx: Ctx): BotMove | n
 // Action Phase — Priority 2 (die roll 1–6)
 
 /** The first EF the power can move for the B1 priority-2 roll-1 step. */
-const movableEf = (G: ImperialElegyState, power: Power): string | null => {
+export const movableEf = (G: ImperialElegyState, power: Power): string | null => {
   const unit = Object.values(G.units).find((entry) =>
     entry.owner === power && entry.kind === "expeditionary" && entry.steps > 0 && entry.space !== null);
   return unit ? unit.id : null;
 };
 
 /** B1 Priority 2 roll 1 step 2: build (preferred) or move an EF to a pacifiable space. */
-const botEfPacifyMove = (G: ImperialElegyState, power: Power): BotMove | null => {
+export const botEfPacifyMove = (G: ImperialElegyState, power: Power): BotMove | null => {
   const existing = movableEf(G, power);
   // The chart's step reads "build or move an EF … and then attempt to pacify", so the
   // pacification has to stay affordable (AU and a pre-unification GE pay 2 CP, 33.4).
@@ -1083,7 +1087,7 @@ const botEfPacifyMove = (G: ImperialElegyState, power: Power): BotMove | null =>
 };
 
 /** B1 Priority 2 roll 3-4 sub-result 1-3: build an affordable naval unit in a legal port. */
-const botNavalBuildMove = (G: ImperialElegyState, power: Power, ctx: Ctx): BotMove | null => {
+export const botNavalBuildMove = (G: ImperialElegyState, power: Power, ctx: Ctx): BotMove | null => {
   const ports = Object.values(SPACES)
     .filter((def) => fleetPlacementProblem(G, power, def.id) === null)
     .filter((def) => navalUnitsIn(G, def.id).length < PORT_NAVAL_LIMIT)
@@ -1108,7 +1112,7 @@ const botNavalBuildMove = (G: ImperialElegyState, power: Power, ctx: Ctx): BotMo
 };
 
 /** Every space the automatic priority-2 band could pacify right now. */
-const botPacifyCandidates = (
+export const botPacifyCandidates = (
   G: ImperialElegyState,
   power: Power,
   shouldPacify?: PacificationPolicy,
@@ -1148,7 +1152,7 @@ const priorityTwoRoll = (
  * B1 Priority 2, by die roll: 1 influence/EF then pacify, 2 minor alliance then
  * diplomacy, 3-4 armies then a sub-die (naval/fort/EC), 5-6 event.
  */
-const priorityTwo = (
+export const priorityTwo = (
   G: ImperialElegyState,
   power: Power,
   roll: number,
@@ -1239,7 +1243,7 @@ const priorityTwo = (
       // Probe the move on a copy: re-deriving its gates here drifts. The probe must be
       // seated (`botProbeCtx`) or `requireActive` refuses it first.
       const probe = JSON.parse(JSON.stringify(G)) as ImperialElegyState;
-      const accepted = recruitMove(probe, botProbeCtx(power), null as unknown as SpaceId, "reserveArmy", 1, {}) !== "INVALID_MOVE";
+      const accepted = recruitMove(probe, botProbeCtx(power), null, "reserveArmy", 1, {}) !== "INVALID_MOVE";
       if (accepted) return {move: "recruit", args: [null, "reserveArmy", 1, {}]};
     }
     // The chart says the UK bot treats this sub-result as a 1 when it has max armies.
@@ -1283,7 +1287,7 @@ const priorityTwo = (
 // Excess CP spending
 
 /** B1 excess CP: build armies first, then spend on BMPIT influence. */
-const excessCp = (G: ImperialElegyState, power: Power): BotMove | null => {
+export const excessCp = (G: ImperialElegyState, power: Power): BotMove | null => {
   if (G.cpRemaining <= 0) return null;
 
   // Build armies first.
@@ -1309,13 +1313,13 @@ const excessCp = (G: ImperialElegyState, power: Power): BotMove | null => {
 };
 
 /** 22.2: this power still holds an unspent free CP for Italy's own MPIT column this turn. */
-const italyMpitGrantLive = (G: ImperialElegyState, power: Power): boolean =>
+export const italyMpitGrantLive = (G: ImperialElegyState, power: Power): boolean =>
   G.flags.italyUnificationMpitCpPower === power
   && Number(G.flags.italyUnificationMpitCpTurn ?? -1) === G.turn
   && Number(G.flags.italyUnificationMpitCp ?? 0) > 0;
 
 /** A fort site: a controlled European home key, no fort there or this decade, under the three-fort cap. */
-const botFortSpace = (G: ImperialElegyState, power: Power): SpaceId | null => {
+export const botFortSpace = (G: ImperialElegyState, power: Power): SpaceId | null => {
   const forts = Object.values(G.spaces).filter((s) => s.fort?.power === power).length;
   if (forts >= 3) return null;
   for (const id of orderedHomeSpaces(G, power)) {
@@ -1332,7 +1336,7 @@ const botFortSpace = (G: ImperialElegyState, power: Power): SpaceId | null => {
 };
 
 /** A legal 15.2.3 / 5.5.3 deploy space: main-map land the power holds, LoC, room. */
-const botDeploySpace = (G: ImperialElegyState, power: Power): SpaceId | null => {
+export const botDeploySpace = (G: ImperialElegyState, power: Power): SpaceId | null => {
   for (const [id, def] of Object.entries(SPACES)) {
     if (def.submap !== "main") continue;
     const state = G.spaces[id];
@@ -1348,7 +1352,7 @@ const botDeploySpace = (G: ImperialElegyState, power: Power): SpaceId | null => 
 };
 
 /** A home key 27.5.2 allows a draft into; the engine owns eligibility. */
-const botDraftSpace = (G: ImperialElegyState, power: Power): SpaceId | null =>
+export const botDraftSpace = (G: ImperialElegyState, power: Power): SpaceId | null =>
   gwDraftSpaces(G, power).find((space) => gwDraftProblem(G, power, space) === null) ?? null;
 
 // Wartime action priorities (B2)
@@ -1357,7 +1361,7 @@ const botDraftSpace = (G: ImperialElegyState, power: Power): SpaceId | null =>
  * Wartime Priority 1 (B2): attack/enter an enemy capital, protect a threatened one,
  * deploy reserves when undeployed > 1, else pass at budget ≤ 2 against a richer foe.
  */
-const wartimePriorityOne = (G: ImperialElegyState, power: Power): BotMove | null => {
+export const wartimePriorityOne = (G: ImperialElegyState, power: Power): BotMove | null => {
   const war = G.war;
   if (!war) return null;
   const budget = cpBudgetFor(G, power);
@@ -1459,7 +1463,7 @@ const wartimePriorityOne = (G: ImperialElegyState, power: Power): BotMove | null
 };
 
 /** 15.0: passing needs budget ≤ 2, so a bot with no Priority action must spend it: reserves, then a march/rail. */
-const wartimeRequiredAction = (G: ImperialElegyState, ctx: Ctx, power: Power): BotMove | null => {
+export const wartimeRequiredAction = (G: ImperialElegyState, ctx: Ctx, power: Power): BotMove | null => {
   if (G.war?.status !== "maneuver" || !holdsWarImpulse(G, power)) return null;
   if (G.powers[power].flags.warCpSpentThisImpulse === true) return null;
   if (cpBudgetFor(G, power) <= 2) return null;
@@ -1482,7 +1486,7 @@ const wartimeRequiredAction = (G: ImperialElegyState, ctx: Ctx, power: Power): B
 // GW Planning and Maneuver
 
 /** Probe a GW request through the engine, like `gwRequiredAction` does. */
-const gwRequestAccepted = (G: ImperialElegyState, ctx: Ctx, request: GwManeuverRequest): boolean => {
+export const gwRequestAccepted = (G: ImperialElegyState, ctx: Ctx, request: GwManeuverRequest): boolean => {
   // A partial `gw` fixture or a harness call outside a move has no `ctx.random`:
   // with no live probe context, keep the historic answer.
   if (typeof (ctx?.random as {Die?: unknown} | undefined)?.Die !== "function") return true;
@@ -1492,7 +1496,7 @@ const gwRequestAccepted = (G: ImperialElegyState, ctx: Ctx, request: GwManeuverR
 };
 
 /** GW Priority 2 (B2) — roll 1–6. */
-const gwPriorityTwo = (G: ImperialElegyState, power: Power, roll: number, ctx: Ctx): BotMove | null => {
+export const gwPriorityTwo = (G: ImperialElegyState, power: Power, roll: number, ctx: Ctx): BotMove | null => {
   const budget = cpBudgetFor(G, power);
   if (budget <= 0) return null;
 
@@ -1574,7 +1578,7 @@ const gwManeuverRefusedByGuards = (G: ImperialElegyState, request: GwManeuverReq
 };
 
 /** Find a legal required action when a priority row cannot spend this impulse. */
-const gwRequiredAction = (G: ImperialElegyState, ctx: Ctx, power: Power): BotMove | null => {
+export const gwRequiredAction = (G: ImperialElegyState, ctx: Ctx, power: Power): BotMove | null => {
   const owner = gwAllyImpulseFor(G, power) ?? power;
   const candidates: {request: GwManeuverRequest; move: BotMove}[] = [];
   for (const unit of Object.values(G.units)) {
@@ -1617,7 +1621,7 @@ const gwRequiredAction = (G: ImperialElegyState, ctx: Ctx, power: Power): BotMov
  * One B1 die: `ctx.random` exists only inside a real move (and in the harness), so a
  * bare ctx gets the documented conservative 3.
  */
-const roll2d6 = (ctx: Ctx | undefined): number => {
+export const roll2d6 = (ctx: Ctx | undefined): number => {
   const random = ctx?.random;
   if (random === undefined) return 3;
   let value: number;
@@ -1635,6 +1639,11 @@ export const botDecision = (
   power: Power,
   shouldPacify?: PacificationPolicy,
 ): BotMove => {
+  // The Victoria bot (v2) is a separate policy selected per match; `engine/botVictoria.ts`
+  // carries it, and this module keeps the printed Rule 34 bot unchanged.
+  if (isVictoriaSeat(G, power)) {
+    return victoriaDecision(G, ctxWithBotRandom(G, ctx, power), power, shouldPacify);
+  }
   return actionPhaseExitForPhase(G, botDecisionInPhase(G, ctx, power, shouldPacify));
 };
 
@@ -1852,6 +1861,17 @@ export const enumerateBot = (
   return [move];
 };
 
+/** The Victoria policy as a `ai.enumerate` value, for a driver that prefers it. */
+export const enumerateVictoria = (
+  G: ImperialElegyState,
+  ctx: Ctx,
+  playerID: PlayerID,
+): BotMove[] => {
+  const power = powerFromPlayerID(playerID);
+  if (power === undefined) return [];
+  return [victoriaDecision(G, ctxWithBotRandom(G, ctx, power), power)];
+};
+
 // Public API for the UI bot driver (non-MCTS usage)
 
 /**
@@ -1860,6 +1880,10 @@ export const enumerateBot = (
  */
 export const isBotSeat = (G: ImperialElegyState, power: Power): boolean =>
   Boolean(G.powers[power]?.flags?.isBot);
+
+/** True when this seat plays the Victoria (v2) policy rather than the printed bot. */
+const isVictoriaSeat = (G: ImperialElegyState, power: Power): boolean =>
+  botProfileOf(G) === "victoria" && (isBotPower(G, power) || G.powers[power]?.flags?.isBot === true);
 
 /** The bot's move for the board's auto-submit timer (non-MCTS, hotseat bots). */
 export const botMoveFor = (G: ImperialElegyState, ctx: Ctx, power: Power): BotMove =>

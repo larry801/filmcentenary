@@ -68,12 +68,18 @@ const EntryBlock = ({
   orderTotal?: number;
 }) => {
   const present = TRACKS.filter((track) => influence[track] >= 1);
+  // Already in the box the winning direction points at (neutral box for neutral,
+  // or the committed box at the track end): the chit simply stays put.  That is
+  // not a shortened shift, so it must not read as a blocked/8.6.1 discrepancy.
+  const alreadyThere = steps === 0 && from === to && !blocked;
   return (
     <section className="ie-alliance-entry" data-testid={testId}>
       <header>
         <strong>{name}</strong>
         <strong>
-          {trackLabel(locale, direction)} · {stepWord(locale, steps)}
+          {trackLabel(locale, direction)} · {steps === 0
+            ? bi(locale, "no move", "不移动")
+            : stepWord(locale, steps)}
         </strong>
       </header>
       <div>
@@ -100,7 +106,9 @@ const EntryBlock = ({
         </div>
       )}
       <div>
-        {allianceBoxLabel(locale, from)} → {allianceBoxLabel(locale, to)}
+        {from === to
+          ? bi(locale, `Stays in the ${allianceBoxLabel(locale, from)}`, `留在${allianceBoxLabel(locale, from)}`)
+          : <>{allianceBoxLabel(locale, from)} → {allianceBoxLabel(locale, to)}</>}
         {blocked && (
           <> · {bi(locale, "Blocked (8.4 cap or track end)", "被 8.4 上限或轨道端点阻挡")}</>
         )}
@@ -110,9 +118,16 @@ const EntryBlock = ({
           {bi(locale, "Tie — the player chose the direction", "平局——由玩家选择偏移方向")}
         </div>
       )}
-      {plannedSteps > steps && !blocked && (
+      {alreadyThere && (
+        <div className="ie-muted">
+          {direction === "neutral"
+            ? bi(locale, "Already in the neutral box — no move toward neutrality is possible", "已在目标框（中立框），不移动")
+            : bi(locale, "Already at the track end — no further move is possible", "已在轨道端点，不移动")}
+        </div>
+      )}
+      {blocked && plannedSteps > steps && (
         <div className="ie-alliance-note">
-          {bi(locale, `The printed ${stepWord(locale, plannedSteps)} shift was shortened`, `按 8.6.1 应移 ${stepWord(locale, plannedSteps)}，实际只移了 ${stepWord(locale, steps)}`)}
+          {bi(locale, `The shift called for ${stepWord(locale, plannedSteps)} but only ${stepWord(locale, steps)} were possible`, `应移 ${stepWord(locale, plannedSteps)}，实际只移了 ${stepWord(locale, steps)}`)}
         </div>
       )}
     </section>

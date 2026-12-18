@@ -21,7 +21,8 @@ import type {CardFaceMode} from "./preferences";
 import {MapPanel} from "./MapPanel";
 import {SpaceActionPopover} from "./SpaceActionPopover";
 import {SpaceActionsPanel, SpaceDetailPanel, SpaceUnitPicker} from "./SpacePanel";
-import {useSpaceActions} from "./spaceActionModel";
+import {SpacelessActions} from "./SpacelessActions";
+import {useSpaceActions, useSpacelessActions} from "./spaceActionModel";
 import {OrdersPanel, ordersLabels} from "./OrdersPanel";
 import {DesktopNav} from "./DesktopNav";
 import {DiplomacyPanel} from "./DiplomacyPanel";
@@ -66,8 +67,8 @@ import type {MobileTab} from "./modelValues";
 import {isReferenceShortcut} from "./referenceShortcut";
 import {phaseAnchor} from "./phaseSteps";
 import {useDocumentLocale} from "./useDocumentLocale";
-import {botDifficultyLabel} from "./localSetup";
-import {botDifficultyOf} from "../configuration";
+import {botDifficultyLabel, botProfileLabel} from "./localSetup";
+import {botDifficultyOf, botProfileOf} from "../configuration";
 import {UNDO_MOVE} from "../engine/undo";
 import {auFormedForState, seatPowerName} from "./seatNames";
 import i18n from "../../constant/i18n";
@@ -233,6 +234,11 @@ export const OrdersRegion = (props: OrdersSlice & {
     startNavalBattle: () => navalFrom !== selected && setNavalFrom.current(selected),
     locale, battleFrom, navalFrom,
   });
+  // 12.2 / 22.5: reserve armies go to an off-map box, so their rows stand outside
+  // any space — the list no longer repeats the same button in every space.
+  const spacelessRows = useSpacelessActions({
+    G, viewer, phase, cp: cpBudget(), canAct, me, moves, doAction, polishReserveDecision, locale,
+  });
 
   const amphibiousNode = viewer !== null ? (
     <AmphibiousPanel show G={G} viewer={viewer} locale={locale} t={t}
@@ -290,6 +296,9 @@ export const OrdersRegion = (props: OrdersSlice & {
         actions: (
           <>
             {actionsTopSlot}
+            {/* 12.2 / 22.5: the off-map recruits lead, since they need no map click
+                and a player with a full reserve box has no other button for them. */}
+            <SpacelessActions locale={locale} rows={spacelessRows} testIdPrefix="ie-spaceless-"/>
             {/* The unit chips come first: choosing a unit is the first click of
                 most actions and arms the map's rings, so it must not cost a page
                 switch. */}
@@ -651,7 +660,7 @@ const TurnGuide = ({core, step, targetOpen, navigate}: {
 
 const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellProps) => {
   const {
-    G, t, locale, viewer, phase, active, botSeats, pending, battle, canUndo,
+    G, t, locale, viewer, phase, active, botSeats, pending, battle, canUndo, me,
     canHandOverSeat, setSeatBot,
     seatUi, pendingPrompt, pendingKind, responseWindow, cardFaceMode,
     setCardFaceMode, confirmActions, setConfirmActions, mapView, setMapView, tableArt, setTableArt,
@@ -889,6 +898,12 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     if (chart !== null) setPlayerLightbox(chart);
     else setRefAnchor(anchor);
   }, [locale, setRefAnchor]);
+  // 12.2 / 22.5: the off-map recruits, printed beside the mat's reserve figure.
+  // The mat is presentation only, so the rows are built here and handed in.
+  const matReserveRows = useSpacelessActions({
+    G, viewer, phase, cp: cpBudget(), canAct, me, moves, doAction,
+    polishReserveDecision: orders.polishReserveDecision, locale,
+  });
   // The mat is the viewer's own display; a spectator has none.
   const playerMat = viewer !== null && core.me !== null ? (
     <PlayerMat
@@ -901,6 +916,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       // Every printed chart a mat names opens over the panel, not in the drawer.
       onOpenChart={openPlayerChart}
       onOpenDisplay={() => openPlayerChart(`display:${viewer}`)}
+      reserveAction={<SpacelessActions locale={locale} rows={matReserveRows} testIdPrefix="ie-mat-" compact/>}
     />
   ) : undefined;
   const playerPanelBody = (
@@ -1110,7 +1126,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       )}
       {viewer !== null && botSeats.has(viewer) && (
         <div className="ie-bot-banner" data-testid="ie-bot-banner" role="status" aria-live="polite">
-          <Icon name="bot" size={14}/> {seatPowerName(t, viewer, locale, auFormedForState(G))} — {t.botSeatBadge} · {t.botDifficultyLabel} {botDifficultyLabel(botDifficultyOf(G), locale)} · {t.seatBotHint}
+          <Icon name="bot" size={14}/> {seatPowerName(t, viewer, locale, auFormedForState(G))} — {t.botSeatBadge} · {t.botProfileLabel} {botProfileLabel(botProfileOf(G), locale)} · {t.botDifficultyLabel} {botDifficultyLabel(botDifficultyOf(G), locale)} · {t.seatBotHint}
           {/* A local hotseat seat can be taken back; the bot keeps it until
               someone claims it, so the control lives on the banner. */}
           {canHandOverSeat && (

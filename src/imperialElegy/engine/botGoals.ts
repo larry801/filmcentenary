@@ -6,12 +6,16 @@
  */
 import {Ctx} from "boardgame.io";
 import {ImperialElegyState, POWERS} from "../types";
-import {botDifficultyOf, isBotPower} from "../configuration";
+import {botDifficultyOf, botProfileOf, isBotPower} from "../configuration";
 import {log} from "./rules";
 import {shuffle} from "./deck";
 
-/** The number of NGs a bot draws for the match's difficulty (34.1). */
+/**
+ * The number of NGs a bot draws.  Rule 34.1 prints Easy 3 / Normal 4 / Hard 5;
+ * the Victoria bot (v2) always draws 4 (p. 1), whatever level is set.
+ */
 export const botGoalCount = (G: ImperialElegyState): number => {
+  if (botProfileOf(G) === "victoria") return 4;
   switch (botDifficultyOf(G)) {
     case "easy": return 3;
     case "hard": return 5;
@@ -35,6 +39,6 @@ export const drawBotGoals = (G: ImperialElegyState, ctx: Ctx): void => {
     p.goalDeck = shuffle(ctx, p.goalDeck);
     const drawn = p.goalDeck.splice(0, Math.min(need, p.goalDeck.length));
     p.goals.push(...drawn);
-    log(G, power, "botGoalsDrawn", {count: drawn.length, difficulty: botDifficultyOf(G)});
+    log(G, power, "botGoalsDrawn", {count: drawn.length, difficulty: botDifficultyOf(G), profile: botProfileOf(G)});
   }
 };

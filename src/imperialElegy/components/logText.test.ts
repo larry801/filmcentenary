@@ -85,11 +85,13 @@ const SAMPLES: Record<string, LogTextEntry> = {
   eventDiscard: {key: "eventDiscard", power: "GE", args: {card: CARD_ID}},
   prepStabilityDiscard: {key: "prepStabilityDiscard", power: "GE", args: {card: CARD_ID}},
 prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args: {card: CARD_ID}},
+  impulsiveRulerDiscard: {key: "impulsiveRulerDiscard", power: "GE", args: {card: CARD_ID}},
   atAnyCostDiscard: {key: "atAnyCostDiscard", power: "GE", args: {card: CARD_ID}},
   cardPlayed: {key: "cardPlayed", power: "GE", args: {card: CARD_ID, mode: "cp"}},
   gwCardPlayed: {key: "gwCardPlayed", power: "GE", args: {card: "IE-GW-04", mode: "bonus"}},
   passed: {key: "passed", power: "GE", args: {}},
   warDeclared: {key: "warDeclared", power: "GE", args: {target: "FR", aim: "conquest", objectives: "paris,berlin"}},
+  declareWarRefused: {key: "declareWarRefused", power: "GE", args: {reason: "victoria-bot-home-card-only"}},
   warDefenseSetupFinished: {key: "warDefenseSetupFinished", power: "AU", args: {attacker: "GE"}},
   combatCardPlayed: {key: "combatCardPlayed", power: "GE", args: {card: CARD_ID, space: "paris"}},
   battleRoll: {
@@ -517,6 +519,14 @@ describe("Imperial Elegy engine log localization", () => {
       if (match !== null) leaks.push(`${key}: ${match[0]}`);
     }
     expect(leaks).toEqual([]);
+  });
+
+  it("says where a spaceless reserve army went instead of an unknown space", () => {
+    const entry: LogTextEntry = {key: "recruited", power: "FR", args: {kind: "reserveArmy", space: null}};
+    expect(logText(entry, "en")).toContain("holding box");
+    expect(logText(entry, "en")).not.toContain("unknown space");
+    expect(logText(entry, "zh_CN")).toContain("场外预备军框");
+    expect(logText(entry, "zh_CN")).not.toContain("未知地区");
   });
 
   it("distinguishes an Indian recruit from a British or CW one", () => {

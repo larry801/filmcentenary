@@ -192,11 +192,15 @@ describe("the solo page", () => {
     for (const power of POWERS) {
       expect(html).toContain(`data-testid="ie-solo-power-${power}"`);
     }
-    // Six power radios plus Rule 34.1's three difficulty levels; GE and Normal are selected.
-    expect((html.match(/type="radio"/g) ?? []).length).toBe(POWERS.length + 3);
-    expect((html.match(/checked=""/g) ?? []).length).toBe(2);
+    // Six power radios, Rule 34.1's three difficulty levels and the two bot policies;
+    // GE, Normal and the printed Rule 34 bot are selected.
+    expect((html.match(/type="radio"/g) ?? []).length).toBe(POWERS.length + 3 + 2);
+    expect((html.match(/checked=""/g) ?? []).length).toBe(3);
     for (const level of ["easy", "normal", "hard"]) {
       expect(html).toContain(`data-testid="ie-solo-difficulty-${level}"`);
+    }
+    for (const profile of ["rule34", "victoria"]) {
+      expect(html).toContain(`data-testid="ie-solo-profile-${profile}"`);
     }
     // The start button and a summary naming the five bot seats.
     expect(html).toContain('data-testid="ie-solo-start"');

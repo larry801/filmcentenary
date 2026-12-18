@@ -4,11 +4,13 @@ import {IESurface} from "./theme";
 import {ieT} from "./i18n";
 import i18n from "../../constant/i18n";
 import {POWERS, Power} from "../types";
-import {BotDifficulty, IE_NO_GW_LABEL, IE_SCENARIOS} from "../configuration";
+import {BotDifficulty, BotProfile, DEFAULT_BOT_PROFILE, IE_NO_GW_LABEL, IE_SCENARIOS} from "../configuration";
 import {ScenarioId} from "../constant/scenarios";
 import {
   botDifficultyLabel,
+  botProfileLabel,
   loadBotDifficulty,
+  loadBotProfile,
   loadNoGw,
   loadScenario,
   loadSoloPower,
@@ -37,6 +39,8 @@ const LocalImperialElegySolo = () => {
   const [noGw, setNoGw] = React.useState<boolean>(loadNoGw);
   // 34.1: one difficulty level for every bot seat.
   const [difficulty, setDifficulty] = React.useState<BotDifficulty>(loadBotDifficulty);
+  // Which bot policy plays the five seats: the printed Rule 34 bot or Victoria (v2).
+  const [profile, setProfile] = React.useState<BotProfile>(loadBotProfile);
 
   // i18n is mutable state React cannot observe; a tick forces the re-render.
   const [, setLocaleTick] = React.useState(0);
@@ -115,6 +119,34 @@ const LocalImperialElegySolo = () => {
           ))}
         </div>
 
+        <h2 className="ie-local-subtitle">{t.botProfileTitle}</h2>
+        <p className="ie-muted">{t.botProfileIntro}</p>
+        <div
+          className="ie-solo-difficulty"
+          role="radiogroup"
+          aria-label={t.botProfileTitle}
+          data-testid="ie-solo-profile"
+        >
+          {(["rule34", "victoria"] as BotProfile[]).map((entry) => (
+            <label
+              key={entry}
+              className="ie-solo-difficulty-level"
+              data-level={entry}
+              data-selected={profile === entry ? "true" : "false"}
+            >
+              <input
+                type="radio"
+                name="ie-solo-profile"
+                value={entry}
+                data-testid={`ie-solo-profile-${entry}`}
+                checked={profile === entry}
+                onChange={() => setProfile(entry)}
+              />
+              <span>{botProfileLabel(entry, locale)}</span>
+            </label>
+          ))}
+        </div>
+
         <h2 className="ie-local-subtitle">{t.scenarioTitle}</h2>
         <p className="ie-muted">{t.scenarioIntro}</p>
         <label className="ie-local-scenario">
@@ -154,7 +186,7 @@ const LocalImperialElegySolo = () => {
             data-testid="ie-solo-start"
             onClick={() => {
               // Persist the choice, then the solo match page deals a fresh match.
-              saveSoloSetup(power, scenario, noGw, difficulty);
+              saveSoloSetup(power, scenario, noGw, difficulty, profile);
               navigate(soloMatchPath());
             }}
           >

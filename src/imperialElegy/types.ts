@@ -280,6 +280,12 @@ export interface ScoreBreakdown {
   bankedSecondRomeVp: number;
   /** National Goals still in hand and scored at the end of the game. */
   goals: ScoreLine[];
+  /**
+   * Victoria bot (v2): a bot scores at most 10 VP from NG cards; `null` on a seat
+   * with no cap (every human seat and the printed Rule 34 bot).  `goals` above keep
+   * every scored card, so the cap is visible without hiding a line.
+   */
+  goalCap: number | null;
   /** Stability-track VP from the power display. */
   stabilityVp: number;
   /** End-of-game half of rule 33.5 (2 VP while Russia holds Istanbul). */
@@ -1478,6 +1484,12 @@ export interface ImperialElegyState {
    * rulebook notes per-bot levels are impractical.  Defaults to "normal".
    */
   botDifficulty?: "easy" | "normal" | "hard";
+  /**
+   * The bot policy of this match's bot seats: `rule34` (the printed B1/B2 PAC, the
+   * default) or `victoria` (the Victoria bot v2 aid's pile policy, a third-party
+   * design).  Absent on older saves and hotseat matches, which read as `rule34`.
+   */
+  botProfile?: "rule34" | "victoria";
   spaces: Record<SpaceId, SpaceState>;
   units: Record<string, Unit>;
   nextUnitId: number;

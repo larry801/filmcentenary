@@ -10,13 +10,14 @@ import {ImperialElegyState, POWERS, Power} from "../types";
 import {BotSeatsContext} from "./botContext";
 import {deriveSeatStatuses} from "./SeatStrip";
 import {SeatUiContext} from "./seatUiContext";
-import {BotDifficulty, IE_NO_GW_LABEL, IE_SCENARIOS} from "../configuration";
+import {BotDifficulty, BotProfile, IE_NO_GW_LABEL, IE_SCENARIOS} from "../configuration";
 import {ScenarioId} from "../constant/scenarios";
 import {setupImperialElegy} from "../engine/setup";
 import {withUndo} from "../engine/undo";
 import {Modal} from "./Modal";
 import {
   botDifficultyLabel,
+  botProfileLabel,
   readLocalSetup,
   saveBotSeats,
   saveMatchSetup,
@@ -34,10 +35,16 @@ const HotseatBoard = (props: React.ComponentProps<typeof ImperialElegyBoard>) =>
  * whose `setup` already carries it, keeping `setupImperialElegy` the single setup
  * path for both entrances.
  */
-const hotseatGame = (scenario: ScenarioId, noGw: boolean, botDifficulty: BotDifficulty, bots: Power[]) => withUndo({
+const hotseatGame = (
+  scenario: ScenarioId,
+  noGw: boolean,
+  botDifficulty: BotDifficulty,
+  bots: Power[],
+  botProfile: BotProfile,
+) => withUndo({
   ...ImperialElegyGameDef,
   setup: (ctx: Parameters<typeof setupImperialElegy>[0]) =>
-    setupImperialElegy(ctx, {scenario, ...(noGw ? {noGw: true} : {}), botDifficulty, bots}),
+    setupImperialElegy(ctx, {scenario, ...(noGw ? {noGw: true} : {}), botDifficulty, botProfile, bots}),
 });
 
 /**
@@ -56,13 +63,19 @@ const BoardClient = Client({
 
 /** Cache one client per (scenario, No-GW) pair so React keeps the same component. */
 const clients = new Map<string, typeof BoardClient>();
-const boardClientFor = (scenario: ScenarioId, noGw: boolean, botDifficulty: BotDifficulty, bots: Power[]): typeof BoardClient => {
-  const key = `${scenario}:${noGw ? "noGw" : "normal"}:${botDifficulty}:${bots.join(",")}`;
+const boardClientFor = (
+  scenario: ScenarioId,
+  noGw: boolean,
+  botDifficulty: BotDifficulty,
+  bots: Power[],
+  botProfile: BotProfile,
+): typeof BoardClient => {
+  const key = `${scenario}:${noGw ? "noGw" : "normal"}:${botDifficulty}:${botProfile}:${bots.join(",")}`;
   const cached = clients.get(key);
   if (cached !== undefined) return cached;
   const created = Client({
     numPlayers: 6,
-    game: hotseatGame(scenario, noGw, botDifficulty, bots),
+    game: hotseatGame(scenario, noGw, botDifficulty, bots, botProfile),
     board: HotseatBoard,
     multiplayer: Local(),
     debug: false,
@@ -110,6 +123,8 @@ const LocalImperialElegy = () => {
   // 34.1: the difficulty saved by the solo page (hotseat defaults to normal); it
   // travels in the game definition like the scenario.
   const [botDifficulty] = React.useState<BotDifficulty>(initial.botDifficulty);
+  // The bot policy travels in the game definition too, like the scenario.
+  const [botProfile] = React.useState<BotProfile>(initial.botProfile);
   const [setupScenario, setSetupScenario] = React.useState<ScenarioId>(initial.scenario);
   const [setupNoGw, setSetupNoGw] = React.useState<boolean>(initial.noGw);
   // Bumping the match id discards the running match; an explicit `?fresh=<stamp>`
@@ -186,7 +201,7 @@ const LocalImperialElegy = () => {
 
   // `Local()` never forwards setupData, so the scenario travels in the game definition
   // the client was built with (see `hotseatGame`).
-  const SeatBoard = React.useMemo(() => boardClientFor(scenario, noGw, botDifficulty, openingBots), [scenario, noGw, botDifficulty, openingBots]);
+  const SeatBoard = React.useMemo(() => boardClientFor(scenario, noGw, botDifficulty, openingBots, botProfile), [scenario, noGw, botDifficulty, openingBots, botProfile]);
 
   // A one-line summary of the chosen scenario for the setup screen.
   const scenarioText = React.useMemo(
@@ -222,6 +237,7 @@ const LocalImperialElegy = () => {
       <>
         <span className="ie-chip" data-testid="ie-local-difficulty">
           {t.botDifficultyLabel} {botDifficultyLabel(botDifficulty, locale)}
+          {` · ${t.botProfileLabel} ${botProfileLabel(botProfile, locale)}`}
         </span>
         <details className="ie-local-help">
           <summary>{t.localHelpLabel}</summary>
@@ -297,6 +313,7 @@ const LocalImperialElegy = () => {
           </div>
           <p className="ie-muted" data-testid="ie-local-bot-difficulty">
             {t.botDifficultyLabel}: {botDifficultyLabel(initial.botDifficulty, locale)}
+            {` · ${t.botProfileLabel}: ${botProfileLabel(initial.botProfile, locale)}`}
           </p>
           <p className="ie-muted" data-testid="ie-local-seat-summary">
             {setupBotSeats.size === 0 ? t.seatSetupAnyHuman : `${t.seatSetupHuman} ${POWERS.length - setupBotSeats.size} · ${t.seatSetupBot} ${setupBotSeats.size}`}
