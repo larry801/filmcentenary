@@ -519,6 +519,14 @@ describe("Imperial Elegy engine log localization", () => {
     expect(leaks).toEqual([]);
   });
 
+  it("says where a spaceless reserve army went instead of an unknown space", () => {
+    const entry: LogTextEntry = {key: "recruited", power: "FR", args: {kind: "reserveArmy", space: null}};
+    expect(logText(entry, "en")).toContain("holding box");
+    expect(logText(entry, "en")).not.toContain("unknown space");
+    expect(logText(entry, "zh_CN")).toContain("场外预备军框");
+    expect(logText(entry, "zh_CN")).not.toContain("未知地区");
+  });
+
   it("distinguishes an Indian recruit from a British or CW one", () => {
     const entry: LogTextEntry = {key: "recruited", power: "UK", args: {kind: "army", space: "bengal", indian: true}};
     expect(logText(entry, "en")).toContain("Indian army");
