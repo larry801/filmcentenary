@@ -206,8 +206,12 @@ export const HandChoices = (props: HandChoicesProps) => {
                       <span className="ie-held-goal-title">
                         {heldGoal ? (locale === "zh_CN" ? heldGoal.titleZh : heldGoal.title) : id}
                       </span>
-                      {" — "}
-                      <span className="ie-ng-progress ie-muted">{progressLabel}</span>
+                      {progressLabel && (
+                        <>
+                          {" — "}
+                          <span className="ie-ng-progress ie-muted">{progressLabel}</span>
+                        </>
+                      )}
                     </li>
                   );
                 })}
