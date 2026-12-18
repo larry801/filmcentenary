@@ -1701,4 +1701,34 @@ describe("the alliance resolution result dialog", () => {
     expect(markup).toContain('data-testid="ie-industrialization-modal"');
     expect(markup).not.toContain('data-testid="ie-alliance-resolution-modal"');
   });
+
+  test("a chit already in the winning direction's box reads as no move, not a shortened shift", () => {
+    const G = withAllianceReport();
+    G.allianceReport = {
+      id: "alliance-4-9",
+      turn: 4,
+      source: "endPhase",
+      entries: [
+        {
+          power: "GE",
+          influence: {te: 2, ta: 0, neutral: 2},
+          dice: {te: 5, ta: 0, neutral: 2},
+          totals: {te: 4, ta: 0, neutral: 7},
+          direction: "neutral",
+          plannedSteps: 1,
+          steps: 0,
+          blocked: false,
+          from: "neutral",
+          to: "neutral",
+          tied: false,
+          orderTotal: 4,
+        },
+      ],
+      italy: null,
+    };
+    const markup = html(G, "0");
+    expect(markup).toMatch(/ie-alliance-resolution-GE[^]*中立 · 不移动[^]*留在中立框[^]*已在目标框（中立框），不移动/);
+    expect(markup).not.toContain("按 8.6.1 应移");
+    expect(markup).not.toContain("被 8.4 上限或轨道端点阻挡");
+  });
 });
