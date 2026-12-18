@@ -54,6 +54,7 @@ import {CityOfLightResultModal} from "./CityOfLightResultModal";
 import {ItalyTableResultModal} from "./ItalyTableResultModal";
 import {PacificationResultModal} from "./PacificationResultModal";
 import {IndustrializationResultModal} from "./IndustrializationResultModal";
+import {AllianceResolutionResultModal} from "./AllianceResolutionResultModal";
 import {Toast} from "./Toast";
 import {SettlementPanel} from "./SettlementPanel";
 import {readShowUnavailable, writeShowUnavailable} from "./preferences";
@@ -806,6 +807,16 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     canShowNextReport && !pacificationReport
     ? G.log.filter(entry => entry.turn === endingTurn && entry.key === "industrializationResolved")
     : [];
+
+  /**
+   * Rule 8.6: the public MPIT / Alliance Resolution result, queued behind the
+   * other reports.  Not tied to the end phase, so dismissing it is the only way
+   * to clear it once the turn advances.
+   */
+  const allianceReport = G.allianceReport ?? null;
+  const [dismissedAllianceReport, setDismissedAllianceReport] = React.useState<string | null>(null);
+  const allianceReportOpen = canShowNextReport && !pacificationReport && industryResults.length === 0 &&
+    allianceReport !== null && allianceReport.id !== dismissedAllianceReport;
 
   /**
    * The optional prep discard is skippable, so it stays one line atop the Actions
@@ -1677,6 +1688,18 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           onClose={() => setDismissedIndustryTurn(endingTurn)}
         />
       )}
+
+      {/* Rule 8.6: the MPIT / Alliance Resolution result, public and dismissible. */}
+      <AllianceResolutionResultModal
+        report={allianceReport}
+        open={allianceReportOpen}
+        locale={locale}
+        t={t}
+        auFormed={auFormedForState(G)}
+        onClose={() => {
+          if (allianceReport !== null) setDismissedAllianceReport(allianceReport.id);
+        }}
+      />
 
       {/* A refused move is explained here: the engine answers a bare
           INVALID_MOVE, so the board says what it tried and why it is not allowed,

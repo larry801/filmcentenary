@@ -174,7 +174,11 @@ import {applyWoiIndependence, finishCard, deployableReserveIds, deployAttachedEl
 import {POLAND, polishDeploySpace, polishRecruitDecision, polishReserveDeployer, polishReserveIds} from "./engine/poland";
 import {
   allianceResolutionOrder,
+  allianceReportEntry,
+  allianceTieDetails,
   applyAllianceResolution,
+  italyReportEntry,
+  recordAllianceReport,
   resolveAllianceResolutionTie,
   rollAllianceResolution,
   type AllianceDirection,
@@ -7438,7 +7442,8 @@ const endPhaseAllianceResolution = (
     G.flags.frAllianceCpTurn = G.turn;
     log(G, "FR", "thirdRepublicCp", {cp: republic.cp});
   }
-  const state = (progress.alliance ??= {order: allianceResolutionOrder(G), index: 0});
+  const state = (progress.alliance ??= {order: allianceResolutionOrder(G), index: 0, entries: []});
+  state.entries ??= [];
   while (state.index < state.order.length) {
     const power = state.order[state.index];
     const roll = rollAllianceResolution(G, ctx, power);
@@ -7446,32 +7451,39 @@ const endPhaseAllianceResolution = (
       openDecision(
         G,
         endPhaseCtx(ctx),
-        decision(
-          "allianceTie",
-          power,
-          `${POWER_DEFS[power].name}: the alliance resolution roll is tied — choose the shift`,
-          roll.tied.map((side) => option(
-            side,
-            side === "te" ? "Triple Entente" : side === "ta" ? "Triple Alliance" : "Neutral",
+        {
+          ...decision(
+            "allianceTie",
+            power,
+            `${POWER_DEFS[power].name}: the alliance resolution roll is tied — choose the shift`,
+            roll.tied.map((side) => option(
+              side,
+              side === "te" ? "Triple Entente" : side === "ta" ? "Triple Alliance" : "Neutral",
+              undefined,
+              false,
+              side === "te" ? "协约国" : side === "ta" ? "同盟国" : "中立",
+            )),
+            {roll},
             undefined,
-            false,
-            side === "te" ? "协约国" : side === "ta" ? "同盟国" : "中立",
-          )),
-          {roll},
-          undefined,
-          `${POWER_DEFS[power].nameZh}：同盟结算掷骰平局——选择偏移方向`,
-        ),
+            `${POWER_DEFS[power].nameZh}：同盟结算掷骰平局——选择偏移方向`,
+          ),
+          details: allianceTieDetails(roll, "en"),
+          detailsZh: allianceTieDetails(roll, "zh_CN"),
+        },
       );
       return true;
     }
-    applyAllianceResolution(G, roll, roll.direction);
+    state.entries.push(allianceReportEntry(applyAllianceResolution(G, roll, roll.direction)));
     state.index += 1;
   }
   // 8.6: "all players and a unified Italy determine if they shift"; Italy's printed tie rerolls instead of asking a player, so no decision opens. The same resolver runs the action-phase Alliance System / Shifting Alliances events.
   if (state.italyDone !== true) {
     state.italyDone = true;
-    resolveItalyAllianceStep(G, ctx);
+    const italy = resolveItalyAllianceStep(G, ctx);
+    state.italy = italy === null ? null : italyReportEntry(italy);
   }
+  // The public 8.6 result dialog reads this; an empty batch (nobody had MPIT influence) publishes nothing.
+  recordAllianceReport(G, "endPhase", state.entries, state.italy ?? null);
   return false;
 };
 
@@ -7732,8 +7744,12 @@ const resolveEndPhasePending = (
       const direction: AllianceDirection = roll.tied.includes(choice.id as AllianceDirection)
         ? (choice.id as AllianceDirection)
         : roll.direction;
-      applyAllianceResolution(G, roll, direction);
-      if (G.endPhase?.alliance) G.endPhase.alliance.index += 1;
+      const resolved = applyAllianceResolution(G, roll, direction);
+      const alliance = G.endPhase?.alliance;
+      if (alliance) {
+        (alliance.entries ??= []).push(allianceReportEntry(resolved));
+        alliance.index += 1;
+      }
     }
   }
   continueEndPhase(G, ctx);

@@ -1606,3 +1606,99 @@ describe("the City of Light result dialog", () => {
     expect(html(report, "0")).not.toContain('data-testid="ie-city-of-light-modal"');
   });
 });
+
+describe("the alliance resolution result dialog", () => {
+  const withAllianceReport = (): ImperialElegyState => {
+    const G = freshGame();
+    G.battle = null;
+    G.allianceReport = {
+      id: "alliance-3-9",
+      turn: 3,
+      source: "endPhase",
+      entries: [
+        {
+          power: "GE",
+          influence: {te: 2, ta: 1, neutral: 0},
+          dice: {te: 3, ta: 5, neutral: 0},
+          totals: {te: 5, ta: 6, neutral: 0},
+          direction: "ta",
+          plannedSteps: 1,
+          steps: 1,
+          blocked: false,
+          from: "neutral",
+          to: "taAligned",
+          tied: true,
+          orderTotal: 3,
+        },
+        {
+          power: "UK",
+          influence: {te: 1, ta: 0, neutral: 0},
+          dice: null,
+          totals: {te: 1, ta: 0, neutral: 0},
+          direction: "te",
+          plannedSteps: 1,
+          steps: 0,
+          blocked: true,
+          from: "neutral",
+          to: "neutral",
+          tied: false,
+          orderTotal: 1,
+        },
+      ],
+      italy: {
+        influence: {te: 0, ta: 0, neutral: 2},
+        dice: null,
+        totals: {te: 0, ta: 0, neutral: 2},
+        direction: "neutral",
+        plannedSteps: 1,
+        steps: 1,
+        blocked: false,
+        from: "teAligned",
+        to: "neutral",
+      },
+    };
+    return G;
+  };
+
+  test("shows every seat the dice, direction and blocked note", () => {
+    const G = withAllianceReport();
+    for (const playerID of ["0", "1", "2"]) {
+      const markup = html(G, playerID);
+      expect(markup).toContain('data-testid="ie-alliance-resolution-modal"');
+      expect(markup).toContain("第 3 回合 · 同盟结算");
+      expect(markup).toMatch(/ie-alliance-resolution-GE[^]*协约国 3 \+ 2 = 5[^]*同盟国 5 \+ 1 = 6/);
+      expect(markup).toMatch(/ie-alliance-resolution-GE[^]*中立框 → 同盟国倾向框/);
+      expect(markup).toContain("平局——由玩家选择偏移方向");
+      expect(markup).toMatch(/ie-alliance-resolution-UK[^]*自动偏移，无需掷骰[^]*被 8.4 上限或轨道端点阻挡/);
+      expect(markup).toMatch(/ie-alliance-resolution-IT[^]*意大利[^]*协约国倾向框 → 中立框/);
+      expect(markup).toContain('data-testid="ie-alliance-resolution-dismiss"');
+    }
+  });
+
+  test("persists past the end phase until dismissed", () => {
+    const G = withAllianceReport();
+    G.phase = "prep";
+    expect(html(G, "0")).toContain('data-testid="ie-alliance-resolution-modal"');
+  });
+
+  test("waits while this seat owes a decision and yields to the industrialization report", () => {
+    const G = withAllianceReport();
+    G.pending = {
+      id: "d-1", createdAt: 1, kind: "allianceTie", power: "GE",
+      prompt: "Choose the shift", options: [{id: "te", label: "TE"}, {id: "ta", label: "TA"}],
+    } as never;
+    expect(html(G, "0")).not.toContain('data-testid="ie-alliance-resolution-modal"');
+
+    const industry = withAllianceReport();
+    industry.phase = "end";
+    industry.turn = 4;
+    industry.flags.turnEnded = 3;
+    industry.log.push({
+      id: industry.nextLogId++, turn: 3, phase: "end", key: "industrializationResolved", power: "GE",
+      args: {card: "IE-A070", cp: 2, roll: 2, drm: 1, target: 5, success: true, before: 7, after: 7},
+    });
+    const markup = html(industry, "0");
+    expect(markup).toContain('data-testid="ie-industrialization-modal"');
+    expect(markup).not.toContain('data-testid="ie-alliance-resolution-modal"');
+  });
+});

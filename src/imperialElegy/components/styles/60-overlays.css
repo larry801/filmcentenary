@@ -869,6 +869,41 @@
 .ie-pacification-modal,
 .ie-industrialization-modal { width: min(560px, 100%); }
 
+/* Rule 8.6 — the MPIT / Alliance Resolution result (20.9 and card events). */
+.ie-alliance-resolution-modal { width: min(560px, 100%); }
+
+.ie-alliance-resolution {
+  display: grid;
+  gap: var(--ie-space-2);
+  font-size: var(--ie-font-sm);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.ie-alliance-source { margin: 0; }
+
+.ie-alliance-entry {
+  display: grid;
+  gap: var(--ie-space-1);
+  padding-bottom: var(--ie-space-2);
+  border-bottom: 1px solid var(--ie-rule);
+}
+
+.ie-alliance-entry:last-child { padding-bottom: 0; border-bottom: 0; }
+
+.ie-alliance-entry header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ie-space-2);
+  font-size: var(--ie-font-md);
+}
+
+.ie-alliance-entry header strong:last-child { margin-left: auto; }
+
+.ie-alliance-order { color: var(--ie-on-dark-2); font-size: var(--ie-font-xs); }
+
+.ie-alliance-note { color: var(--ie-warn-text-dark); }
+
 .ie-pacification-result,
 .ie-industry-result {
   display: grid;

@@ -1,9 +1,12 @@
 import {Ctx} from "boardgame.io";
 import {gwMinorBelligerents, markMinorGwBelligerent} from "./greatWar";
 import {
+  AllianceBox,
+  AllianceResolutionReportEntry,
   CardId,
   GwSide,
   ImperialElegyState,
+  ItalyAllianceResolutionReportEntry,
   PendingDecision,
   PendingOption,
   Power,
@@ -106,6 +109,7 @@ import {
   italyAllianceBox,
   italyEntryOdds,
   rollItalyAllianceResolution,
+  type ItalyAllianceRoll,
   type ItalyAllianceShift,
 } from "./italyEntry";
 import {checkGermanUnification} from "./victory";
@@ -1204,6 +1208,16 @@ export interface AllianceResolutionEntry {
   shift: AllianceShiftResult | null;
   /** True when the printed shift was refused because the alliance was full. */
   blocked: boolean;
+  /** Settlement-dialog detail: MPIT before the 8.5 reset. */
+  influence: {te: number; ta: number; neutral: number};
+  /** Raw d6 per track (rolls minus influence); null for an automatic single-marker shift. */
+  dice: {te: number; ta: number; neutral: number} | null;
+  /** Steps 8.6.1 called for before the 8.4 cap or a track end stopped them. */
+  plannedSteps: number;
+  from: AllianceBox;
+  to: AllianceBox;
+  /** True when several markers tied and the player chose the direction. */
+  tied: boolean;
 }
 
 // ------------------------------------------------------------------ card choice chains
@@ -1583,6 +1597,17 @@ export const allianceStepsFor = (roll: AllianceResolutionRoll, direction: Allian
   return top !== undefined && second !== undefined && top.result - second.result >= 10 ? 2 : 1;
 };
 
+/** Raw d6 per track, recovered from the die+influence totals (null when no die was rolled). */
+const rawAllianceDice = (
+  influence: {te: number; ta: number; neutral: number},
+  rolls: {te: number; ta: number; neutral: number} | null,
+): {te: number; ta: number; neutral: number} | null =>
+  rolls === null ? null : {
+    te: rolls.te - influence.te,
+    ta: rolls.ta - influence.ta,
+    neutral: rolls.neutral - influence.neutral,
+  };
+
 /** Rule 8.6, second half: shift the chit, reset the MPIT except the new box's marker = 1 (8.5). */
 export const applyAllianceResolution = (
   G: ImperialElegyState,
@@ -1592,8 +1617,8 @@ export const applyAllianceResolution = (
 ): AllianceResolutionEntry => {
   const power = roll.power;
   const p = G.powers[power];
-  const steps = allianceStepsFor(roll, direction);
-  const shift = shiftAlliance(G, power, direction, steps, {preventNeutral: preventNeutral === power});
+  const plannedSteps = allianceStepsFor(roll, direction);
+  const shift = shiftAlliance(G, power, direction, plannedSteps, {preventNeutral: preventNeutral === power});
   p.mpit = {te: 0, ta: 0, neutral: 0};
   const position = sideOfAllianceBox(p.alliance);
   if (position === "te") p.mpit.te = 1;
@@ -1614,7 +1639,79 @@ export const applyAllianceResolution = (
     direction,
     shift,
     blocked: shift.blocked,
+    influence: {...roll.influence},
+    dice: rawAllianceDice(roll.influence, roll.rolls),
+    plannedSteps,
+    from: shift.from,
+    to: p.alliance,
+    tied: roll.tied.length > 1,
   };
+};
+
+/** One resolved power as the public result dialog shows it. */
+export const allianceReportEntry = (entry: AllianceResolutionEntry): AllianceResolutionReportEntry => ({
+  power: entry.power,
+  influence: {...entry.influence},
+  dice: entry.dice === null ? null : {...entry.dice},
+  totals: {
+    te: entry.rolls?.te ?? entry.influence.te,
+    ta: entry.rolls?.ta ?? entry.influence.ta,
+    neutral: entry.rolls?.neutral ?? entry.influence.neutral,
+  },
+  direction: entry.direction ?? "neutral",
+  plannedSteps: entry.plannedSteps,
+  steps: entry.shift?.steps ?? 0,
+  blocked: entry.blocked,
+  from: entry.from,
+  to: entry.to,
+  tied: entry.tied,
+  orderTotal: entry.total,
+});
+
+/** Publish the finished 8.6 batch for the result dialog; an empty batch publishes nothing. */
+export const recordAllianceReport = (
+  G: ImperialElegyState,
+  source: "endPhase" | "card",
+  entries: readonly AllianceResolutionReportEntry[],
+  italy: ItalyAllianceResolutionReportEntry | null,
+): void => {
+  if (entries.length === 0 && italy === null) return;
+  G.allianceReport = {
+    id: `alliance-${G.turn}-${G.nextLogId}`,
+    turn: G.turn,
+    source,
+    entries: entries.map((entry) => ({...entry, influence: {...entry.influence}, dice: entry.dice === null ? null : {...entry.dice}, totals: {...entry.totals}})),
+    italy,
+  };
+};
+
+/**
+ * The dice and modifier lines printed under an `allianceTie` decision: the tie is
+ * public information, so every seat reads what was rolled, while only the deciding
+ * seat chooses the direction.
+ */
+export const allianceTieDetails = (roll: AllianceResolutionRoll, locale: "en" | "zh_CN"): string[] => {
+  const label = (side: AllianceDirection): string =>
+    locale === "zh_CN"
+      ? side === "te" ? "协约国" : side === "ta" ? "同盟国" : "中立"
+      : side === "te" ? "Triple Entente" : side === "ta" ? "Triple Alliance" : "Neutral";
+  const lines: string[] = [];
+  for (const side of ["te", "ta", "neutral"] as const) {
+    const influence = roll.influence[side];
+    if (influence < 1) continue;
+    const total = roll.rolls === null ? influence : roll.rolls[side];
+    const die = roll.rolls === null ? null : total - influence;
+    lines.push(locale === "zh_CN"
+      ? `${label(side)}：${die === null ? "" : `骰点 ${die} + `}影响力 ${influence}${die === null ? "" : ` = ${total}`}`
+      : `${label(side)}: ${die === null ? "" : `die ${die} + `}influence ${influence}${die === null ? "" : ` = ${total}`}`);
+  }
+  lines.push(locale === "zh_CN"
+    ? `最高结果平局（${roll.tied.map(label).join("、")}）——由该玩家选择偏移方向。`
+    : `Tied for highest (${roll.tied.map(label).join(", ")}) — the player chooses the shift direction.`);
+  lines.push(locale === "zh_CN"
+    ? "最高与次高相差 10 点或以上时移动两格（8.6.1）。"
+    : "A lead of 10 or more over the second result shifts two boxes (8.6.1).");
+  return lines;
 };
 
 /**
@@ -1643,33 +1740,41 @@ export const continueAllianceResolutionEvent = (
   resume: Effect[],
   resumeOnComplete: boolean,
   preventNeutral?: Power,
+  /** Powers already resolved before a tie suspended this chain. */
+  resolved: readonly AllianceResolutionReportEntry[] = [],
 ): boolean => {
+  const entries = [...resolved];
   for (let i = Math.max(0, index); i < order.length; i += 1) {
     const power = order[i];
     const roll = rollAllianceResolution(G, ctx, power);
     if (roll.tied.length > 1) {
-      openDecision(G, ctx, decision(
-        "allianceTie",
-        power,
-        `${POWER_DEFS[power].name}: the alliance resolution roll is tied — choose the shift`,
-        roll.tied.map((side) => option(
-          side,
-          side === "te" ? "Triple Entente" : side === "ta" ? "Triple Alliance" : "Neutral",
+      openDecision(G, ctx, {
+        ...decision(
+          "allianceTie",
+          power,
+          `${POWER_DEFS[power].name}: the alliance resolution roll is tied — choose the shift`,
+          roll.tied.map((side) => option(
+            side,
+            side === "te" ? "Triple Entente" : side === "ta" ? "Triple Alliance" : "Neutral",
+            undefined,
+            false,
+            side === "te" ? "协约国" : side === "ta" ? "同盟国" : "中立",
+          )),
+          {special: "allianceResolution", actor, preventNeutral, order: [...order], index: i, roll, resume, resolved: entries},
           undefined,
-          false,
-          side === "te" ? "协约国" : side === "ta" ? "同盟国" : "中立",
-        )),
-        {special: "allianceResolution", actor, preventNeutral, order: [...order], index: i, roll, resume},
-        undefined,
-        `${POWER_DEFS[power].nameZh}：同盟结算掷骰平局——选择偏移方向`,
-      ));
+          `${POWER_DEFS[power].nameZh}：同盟结算掷骰平局——选择偏移方向`,
+        ),
+        details: allianceTieDetails(roll, "en"),
+        detailsZh: allianceTieDetails(roll, "zh_CN"),
+      });
       return false;
     }
-    applyAllianceResolution(G, roll, roll.direction, preventNeutral);
+    entries.push(allianceReportEntry(applyAllianceResolution(G, roll, roll.direction, preventNeutral)));
   }
   // Rule 8.6: "all players and a unified Italy determine if they shift". Italy
   // resolves after the players (exempt from the 8.4 cap) with its own tie reroll.
-  resolveItalyAllianceStep(G, ctx);
+  const italy = resolveItalyAllianceStep(G, ctx);
+  recordAllianceReport(G, "card", entries, italy === null ? null : italyReportEntry(italy));
   G.flags.allianceResolutionRequested = true;
   // When the chain continues synchronously the outer `resolveEffects` runs
   // `resume`; only the suspended-and-resumed path owns it here.
@@ -1686,6 +1791,26 @@ export const beginAllianceResolutionEvent = (
   preventNeutral?: Power,
 ): boolean => continueAllianceResolutionEvent(G, ctx, actor, allianceResolutionOrder(G), 0, resume, false, preventNeutral);
 
+/** A unified Italy's 8.6 roll plus the shift it applied. */
+export interface ItalyAllianceOutcome {
+  roll: ItalyAllianceRoll;
+  shift: ItalyAllianceShift;
+}
+
+export const italyReportEntry = ({roll, shift}: ItalyAllianceOutcome): ItalyAllianceResolutionReportEntry => ({
+  influence: {...roll.influence},
+  dice: rawAllianceDice(roll.influence, roll.rolls),
+  totals: roll.rolls === null
+    ? {...roll.influence}
+    : {te: roll.rolls.te, ta: roll.rolls.ta, neutral: roll.rolls.neutral},
+  direction: roll.direction,
+  plannedSteps: roll.steps,
+  steps: shift.steps,
+  blocked: shift.blocked,
+  from: shift.from,
+  to: shift.to,
+});
+
 /**
  * Rules 8.5/8.6: a unified Italy's MPIT column — rolls but rerolls a tie; null when
  * not unified / no influence.
@@ -1693,7 +1818,7 @@ export const beginAllianceResolutionEvent = (
 export const resolveItalyAllianceStep = (
   G: ImperialElegyState,
   ctx: Ctx,
-): ItalyAllianceShift | null => {
+): ItalyAllianceOutcome | null => {
   if (G.persistent.italyUnified !== true) return null;
   const roll = rollItalyAllianceResolution(G, () => die(ctx, 6));
   if (roll === null) return null;
@@ -1709,7 +1834,7 @@ export const resolveItalyAllianceStep = (
     from: shift.from,
     to: shift.to,
   });
-  return shift;
+  return {roll, shift};
 };
 
 /** Rule 8.6 — finish a suspended action-phase resolution once its tie is answered. */
@@ -1726,12 +1851,13 @@ export const resolveAllianceResolutionTie = (
   if (roll === undefined || !Array.isArray(order) || !Number.isFinite(index)) return false;
   if (!roll.tied.includes(optionId as AllianceDirection)) return false;
   const preventNeutral = context.preventNeutral as Power | undefined;
-  applyAllianceResolution(G, roll, optionId as AllianceDirection, preventNeutral);
+  const resolved = Array.isArray(context.resolved) ? (context.resolved as AllianceResolutionReportEntry[]) : [];
+  const entries = [...resolved, allianceReportEntry(applyAllianceResolution(G, roll, optionId as AllianceDirection, preventNeutral))];
   const resume = (context.resume as Effect[] | undefined) ?? [];
   // The continuation may suspend again on a later power's tie; either way the
   // answered tie was handled.
   const actor = isPower(context.actor) ? context.actor : G.activePower;
-  continueAllianceResolutionEvent(G, ctx, actor, order as Power[], index + 1, resume, true, preventNeutral);
+  continueAllianceResolutionEvent(G, ctx, actor, order as Power[], index + 1, resume, true, preventNeutral, entries);
   return true;
 };
 
