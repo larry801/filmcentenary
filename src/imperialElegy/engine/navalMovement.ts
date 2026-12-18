@@ -25,7 +25,7 @@ import {
   dardanellesController,
   denmarkAtWar,
   denmarkClosureController,
-  friendlySpace,
+  warSideFriendlySpace,
   hasDardanellesPermission,
   hasDenmarkPassage,
   isDenmarkCrossing,
@@ -81,7 +81,9 @@ export const crossesHostileGibraltar = (
       (a === "north-atlantic" && b === "western-mediterranean") ||
       (a === "western-mediterranean" && b === "north-atlantic");
     if (!crosses) continue;
-    if (!friendlySpace(G, "gibraltar", power)) return true;
+    // 19.2: the crossing is allowed when Gibraltar is "friendly controlled"; a war
+    // ally's Gibraltar counts even if its alliance chit never moved (14.2.1).
+    if (!warSideFriendlySpace(G, power, "gibraltar")) return true;
   }
   return false;
 };

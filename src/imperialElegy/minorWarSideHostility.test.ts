@@ -93,6 +93,15 @@ describe("hostileOwner — an independent minor follows the live war's sides", (
     expect(hostileGarrisonFor(G, "UK", "Saxony")).toBe(false);
     expect(spaceHostileTo(G, "UK", "saxony")).toBe(false);
   });
+
+  test("15.4.2: a lone non-player defender's roster is its side in both rules", () => {
+    // It has no controller (`minorUpkeepPower` is null), so before the fix the
+    // garrison rule called it neutral: its port was not an enemy port.
+    const G = fresh();
+    G.war = warState({defender: "Egypt", defenderMinors: ["Egypt"]});
+    expect(hostileOwner(G, "UK", "Egypt")).toBe(true);
+    expect(hostileGarrisonFor(G, "UK", "Egypt")).toBe(true);
+  });
 });
 
 describe("spaceHostileTo — a 32.4 declaration is a side", () => {

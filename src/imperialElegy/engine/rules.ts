@@ -1505,7 +1505,16 @@ export const hostileGarrisonFor = (
     const declared = declaredNonPlayerHostile(G, power, owner);
     if (declared !== null) return declared;
     const side = minorController(G, owner) ?? minorUpkeepPower(G, owner);
-    return side !== null && atWar(G, power, side);
+    if (side !== null) return atWar(G, power, side);
+    // 15.4.2: a non-player defending alone has no player to bind it to, so the war
+    // roster is the only side it has.  `hostileOwner` already read this; the garrison
+    // rule did not, so a declared war target's port was not an enemy port.
+    if (G.war !== null && G.gw?.active !== true) {
+      const minorSide = limitedWarSide(G.war, owner);
+      const mine = limitedWarSide(G.war, power);
+      if (minorSide !== null && mine !== null) return minorSide !== mine;
+    }
+    return false;
   }
   // The US and Italy are written both ways in state ("US"/"United States",
   // "IT"/"Italy").  The printed US home key ("the-south") carries the long form,
@@ -1529,6 +1538,72 @@ export const hostileGarrisonFor = (
   // Anything else is a label this model does not place on a side (a minor's
   // printed name without a chart row, say): not an enemy garrison.
   return false;
+};
+
+/**
+ * 4.9.4 / 15.4: "friendly" in wartime follows the war's own sides, not only the
+ * alliance boxes.  A player ally that joined (14.0), a minor fighting beside me
+ * (15.4), a minor I control, and unified Italy on my side are all friendly even
+ * when their alliance chit never moved (14.2.1 Balance of Power keeps the UK and
+ * everyone who joined it neutral).  `friendlySpace` keeps its alliance-box answer:
+ * movement, LoCs and ports read it, and tests pin that it ignores an ally's marker.
+ * This is the side-aware companion for the gates that must recognise a war ally —
+ * 19.10's assault target, 19.1's interception port and 19.2's Gibraltar crossing.
+ */
+export const warSideFriendlyTo = (
+  G: ImperialElegyState,
+  power: Power,
+  owner: PowerOrMinor,
+): boolean => {
+  if (owner === power) return true;
+  if (isPower(owner)) {
+    if (atWar(G, power, owner)) return false;
+    // 4.9.3: the GW sides live on `G.gw`, not the alliance boxes.
+    if (G.gw?.active === true) {
+      const mine = gwSideOfPower(G, power);
+      return mine !== null && gwSideOfPower(G, owner) === mine;
+    }
+    if (G.war === null) return allied(G, power, owner);
+    const mine = limitedWarSide(G.war, power);
+    return mine !== null && limitedWarSide(G.war, owner) === mine;
+  }
+  if (G.war !== null && G.gw?.active !== true) {
+    const mine = limitedWarSide(G.war, power);
+    if (mine === null) return false;
+    // 15.4.1: unified Italy fights on its ally's side.
+    if (owner === "IT" || owner === "Italy") return limitedWarSide(G.war, "IT") === mine;
+    if (isMinorPowerOwner(owner)) {
+      const side = limitedWarSide(G.war, owner);
+      if (side !== null) return side === mine;
+    }
+  }
+  if (isMinorPowerOwner(owner)) {
+    // 15.4: an allied minor follows its controller.
+    const controller = minorController(G, owner) ?? minorUpkeepPower(G, owner);
+    if (controller !== null) return warSideFriendlyTo(G, power, controller);
+  }
+  if (owner === "US" || owner === "United States" || owner === "IT" || owner === "Italy") {
+    const major = owner === "US" || owner === "United States" ? "US" : "IT";
+    const side = gwMajorSide(G, major);
+    const mine = gwSideOfPower(G, power);
+    return side !== null && mine !== null && side === mine;
+  }
+  return false;
+};
+
+/** The side-aware companion of `friendlySpace` for a whole space (4.9.4). */
+export const warSideFriendlySpace = (
+  G: ImperialElegyState,
+  power: Power,
+  space: SpaceId,
+): boolean => {
+  const state = G.spaces[space];
+  if (!state) return false;
+  if (state.ally === power) return true;
+  for (const owner of [state.occupiedBy, state.control]) {
+    if (owner !== null && owner !== undefined && warSideFriendlyTo(G, power, owner)) return true;
+  }
+  return state.control === null && state.influence === power;
 };
 
 /** A space is enemy controlled/occupied (or garrisoned) for `power`. */
