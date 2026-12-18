@@ -1211,7 +1211,7 @@ const councilOfTroublesTargets = (G: VQGame): string[] =>
         !KEY_SPACES.includes(space.id) &&
         totalLand(G, space.id, ownersWithLand(G, space.id)) === 0).map((space) => space.id);
 
-const councilOfTroublesSpanishUnits = (G: VQGame): number =>
+export const councilOfTroublesSpanishUnits = (G: VQGame): number =>
     SPACES.filter((space) => space.area === "netherlands")
         .reduce((total, space) => total + spanishLandExcludingWalloons(G, space.id), 0);
 
@@ -2894,7 +2894,7 @@ const offerBorderReivers = (G: VQGame, ctx: Ctx, resolveScotlandAfter: boolean):
     return true;
 };
 
-const canPlayDrakeHawkins = (G: VQGame): boolean => {
+export const canPlayDrakeHawkins = (G: VQGame): boolean => {
     if (G.worldCaptains.drake !== undefined || G.worldCaptains.hawkins !== undefined) return false;
     const alive = (id: string): boolean => G.powers.england.seaCaptains.includes(id) ||
         G.seaCaptainReturn?.[id] !== undefined;
@@ -3341,7 +3341,7 @@ const resolveUnionOfArras = (G: VQGame, target?: string): void => {
 const parisMassRegion = (): string[] => ["paris", ...landNeighbors("paris").map((neighbor) => neighbor.id)];
 
 /** #111 pre-check: Huguenot capital condition, 5 regulars and Navarre within 1 of Paris. */
-const canPlayParisMass = (G: VQGame): boolean => {
+export const canPlayParisMass = (G: VQGame): boolean => {
     if (allied(G, "protestant", "france")) return false;
     const neighbors = landNeighbors("paris").map((neighbor) => neighbor.id);
     const adjacent = neighbors.filter((id) => G.spaces[id]?.control === "protestant").length;
@@ -3375,7 +3375,7 @@ const resolveParisMass = (G: VQGame, target?: string): void => {
     pushLog(G, "Paris is Worth a Mass: the Protestant takes Paris and moves the Huguenot capital there.");
 };
 
-const canPlayDayOfBarricades = (G: VQGame): boolean => {
+export const canPlayDayOfBarricades = (G: VQGame): boolean => {
     if (allied(G, "france", "spain")) return false;
     const neighbors = landNeighbors("paris").map((neighbor) => neighbor.id);
     const controlled = neighbors.filter((id) => G.spaces[id]?.control === "spain").length;
@@ -4397,6 +4397,32 @@ const applyGouvernanteConversion = (G: VQGame, spaceIds: string[]): void => {
     pushLog(G, `Gouvernante de France converts ${targets.length} French space(s); Protestant rebellions are blocked this turn.`);
 };
 
+/**
+ * #33 Gouvernante de France has two conditional uses: a French royal betrothal
+ * (Wedding Festivities, optionally recovering Grand Tour) and converting France
+ * while it is at war with the Protestant with a hand of three or fewer cards.
+ * With neither available the Home card may not be played, so the drawer can
+ * disable the button instead of offering a play the engine rejects.
+ */
+export const canPlayGouvernanteDeFrance = (G: VQGame, target?: string): boolean => {
+    const hasFrenchBetrothal = G.betrothals.some((betrothal) => {
+        const male = G.royals.find((royal) => royal.id === betrothal.male);
+        const female = G.royals.find((royal) => royal.id === betrothal.female);
+        return male?.power === "france" || female?.power === "france";
+    });
+    // The drawer sees the card before it leaves the hand, so the printed
+    // "3 or fewer including this card" is 4 before removal (the resolver checks
+    // 2 after removal).
+    const conversionAvailable = atWar(G, "france", "protestant") && G.powers.france.cards.length <= 3;
+    if (target === undefined || target === "convert" || target.startsWith("convert:")) {
+        if (conversionAvailable) return true;
+    }
+    if (target === "festivity" || target === undefined || target === "retrieve" || target.startsWith("retrieve:")) {
+        if (hasFrenchBetrothal) return true;
+    }
+    return false;
+};
+
 const resolveGouvernanteDeFrance = (G: VQGame, ctx: Ctx, target?: string): void => {
     const conversionAvailable = atWar(G, "france", "protestant") && G.powers.france.cards.length <= 2;
     const betrothal = G.betrothals.find((b) => {
@@ -5177,8 +5203,10 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
         });
         const conversionAvailable = atWar(G, "france", "protestant") && G.powers.france.cards.length <= 3;
         const retrievable = G.discard.includes("vq-053") && !(G.playedThisTurn?.france ?? []).includes("vq-053");
-        if (target !== undefined && !conversionBranch && !festivityBranch && !retrieveBranch) return INVALID_MOVE;
-        if (target === undefined && !conversionAvailable && !hasFrenchBetrothal) return INVALID_MOVE;
+        // With neither use available (or a target that is not a use at all)
+        // the Home card must stay in hand.  The drawer button calls the same
+        // helper, so the button and the engine cannot drift apart again.
+        if (!canPlayGouvernanteDeFrance(G, target)) return INVALID_MOVE;
         if (conversionBranch) {
             if (!conversionAvailable) return INVALID_MOVE;
             if (target?.startsWith("convert:")) {

@@ -6,7 +6,7 @@ import i18n from "../../../../constant/i18n";
 import {powerName, landCount, POWERS, Power} from "../../../constant/general";
 import {cardById, cardName} from "../../../constant/cards";
 import {atWar, canPlayHolyRomanIntercession, canPlayOttomanTributeEvent} from "../../../util";
-import {canPlayVirginQueenEvent} from "../../../moves";
+import {canPlayDayOfBarricades, canPlayDrakeHawkins, canPlayGouvernanteDeFrance, canPlayParisMass, canPlayVirginQueenEvent, councilOfTroublesSpanishUnits} from "../../../moves";
 import {isActivatedMajor} from "../../../ownership";
 import {canPlayTutorialEvent} from "../../../tutorialEvents";
 import {canPlayGrandVizier, canPlayUntimelyDeath, isGrandVizier, untimelyDeathTargets} from "../../../cardEvents";
@@ -66,12 +66,19 @@ export const CardDetail = ({id}: {id: string}) => {
     const targetOptions = canPlayAsEvent && branchChoice === undefined && targetMode === "freeText" && me !== undefined
         ? eventTargetOptions(G, id, me) : [];
     const targetChoice = eventTargetValue(targetOptions, eventTarget);
-    // #2 and #34 have one Home-card use each.  With no legal use the engine
-    // rejects the play (the card must stay in hand), so the button is disabled
-    // for exactly the target it would submit, just like the Virgin Queen.
-    const homeCardBlocked = G.scenario === "tutorial" ? false
+    // Cards the engine rejects for this exact play.  The drawer submits the
+    // default branch selection (or the first enumerated option), so the checks
+    // use the same target; with no legal use the card must stay in hand, which
+    // makes a click on an enabled button a silent no-op.
+    const playBlocked = G.scenario === "tutorial" ? false
         : handler === "ottomanTribute" ? !canPlayOttomanTributeEvent(G, targetChoice)
         : handler === "holyRomanIntercession" ? !canPlayHolyRomanIntercession(G, targetChoice)
+        : handler === "gouvernanteDeFrance" ? !canPlayGouvernanteDeFrance(G, branchTarget)
+        : handler === "parisIsWorthAMass" ? !canPlayParisMass(G)
+        : handler === "dayOfTheBarricades" ? !canPlayDayOfBarricades(G)
+        : handler === "councilOfTroubles" ? councilOfTroublesSpanishUnits(G) < 5
+        : handler === "drakeHawkinsExpedition" ? !canPlayDrakeHawkins(G)
+        : handler === "armadaPardon" ? G.armada === undefined
         : false;
     return <div className="vq-card vq-card--pad">
         <VqStack direction="row" spacing="sm" wrap sx={{alignItems: "center", flexWrap: "wrap"}}>
@@ -118,7 +125,7 @@ export const CardDetail = ({id}: {id: string}) => {
             value={targetChoice ?? ""} onChange={setEventTarget}/>}
         <VqStack direction="row" spacing="sm" sx={{mt: 0.5}}>
             {canPlayAsEvent && <VqButton variant="primary" small
-                                              disabled={disabled || virginQueenBlocked || homeCardBlocked || foreignWarBlocked || !branchComplete ||
+                                              disabled={disabled || virginQueenBlocked || playBlocked || foreignWarBlocked || !branchComplete ||
                                                   (branchChoice === undefined && isEspionageEvent(handler) && !canPlayEspionageEvent(G, me!, handler, espionageTarget)) ||
                                                   (branchChoice !== undefined && isEspionageEvent(handler) &&
                                                       !canPlayEspionageEvent(G, me!, handler, branchTarget)) ||
