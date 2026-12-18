@@ -160,6 +160,46 @@ test("the map's info button opens the card for the selected space", async ({page
     await expect(button).toHaveAttribute("aria-expanded", "false");
 });
 
+/**
+ * The gestures write the board group's `transform` straight into the DOM and
+ * hand the view to React on a throttle (`GESTURE_COMMIT_MS` in `map.tsx`).  This
+ * pins the user-visible contract: a drag pans the printed sheet and survives the
+ * release (no snap-back), a drag is never a click, and the map keeps reacting
+ * after one.
+ */
+const boardGroupTransform = (page: Page) =>
+    page.evaluate(() => document.querySelector("svg.ie-map > g")?.getAttribute("transform") ?? null);
+
+test("a drag pans the sheet, ends where the hand left it, and selects nothing", async ({page}) => {
+    await page.goto("/localIE");
+    // At fit zoom the view is clamped to the sheet, so a pan needs room first.
+    await page.locator(".ie-map-controls").getByRole("button", {name: "放大", exact: true}).click();
+    const svg = page.getByTestId("ie-map");
+    await expect(svg).toBeVisible();
+    const box = (await svg.boundingBox())!;
+    const start = {x: box.x + box.width * 0.65, y: box.y + box.height * 0.55};
+
+    const before = await boardGroupTransform(page);
+    const zoom = await svg.getAttribute("data-k");
+    expect(before).not.toBeNull();
+
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(start.x - 140, start.y - 90, {steps: 12});
+    await page.mouse.up();
+
+    // The pan reached the DOM (the group's transform is written straight into it).
+    await expect.poll(() => boardGroupTransform(page)).not.toEqual(before);
+    // The release commits the same view: the transform does not move again and
+    // the pointer never zoomed.
+    const settled = await boardGroupTransform(page);
+    await page.waitForTimeout(250);
+    expect(await boardGroupTransform(page)).toEqual(settled);
+    expect(await svg.getAttribute("data-k")).toEqual(zoom);
+    // A drag is not a click: nothing got selected.
+    await expect(page.locator('[data-testid="ie-space-card"] .ie-space-card-title')).toHaveCount(0);
+});
+
 test.describe("on a phone", () => {
     test.use({isMobile: true, hasTouch: true, viewport: {width: 390, height: 844}});
 

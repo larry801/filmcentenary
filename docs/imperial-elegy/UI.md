@@ -61,6 +61,7 @@ yarn ie:table:check   # 3D 派生纹理校验和
 - 地形由脚本描摹，替换扫描图后运行 `python3 scripts/generate-ie-map.py --preview /tmp/board.png`（需要 numpy 与 pillow）；`map-background.test.ts` 校验提交的 JSON 与扫描图 SHA-256 一致、每条子路径闭合、每个空间落在印刷纸面内。
 - 连接线全部来自 `CONNECTIONS`，样式在 `components/connectionStyle.ts`：深色实线为陆地边界、深色虚线为困难边界、粗虚线为严酷边界、点划线为西伯利亚大铁路、红色水上实线为海路。海路静止时由港口锚标表达，选中空间时显示航线。
 - 交互规则在 `components/map-geometry.ts`：点击半径按屏幕像素（鼠标 14 px、触摸 22 px）并钳制；最近标记获胜，合法目标有优先权重；滚轮与双指围绕指针缩放，双指缩放抬起一指后不弹回；地名按重要性贪心布置且不重叠。
+- 拖动与缩放的手势不经过逐帧 React 渲染：手势把 `view` 写进 `viewRef`，按帧（rAF 合并）直接改根组的 `transform` 与 `data-k`；平移不改 `view.k`，因此按下到抬起之间不提交任何渲染，抬起时提交一次终态。滚轮/双指会改 `view.k`（标记描边宽度、地名密度、细节层级都依赖它），所以最多每 `GESTURE_COMMIT_MS`（100 ms）提交一次，松手再提交终态，图层最多滞后约 100 ms，不会弹回。按下期间 `pointerenter` 不开悬停卡（拖动会扫过许多地块，旧实现每个地块各触发一次渲染加一次 `elementFromPoint` 强制布局）。事件处理器（命中测试、卡片定位）读 `viewRef`，所以滚轮后立刻点击仍命中所见地块。`perf/ie-map-pan.test.tsx` 固定这一形状（每次平移 0 次渲染），`e2e/ie-map-actions.spec.ts` 的拖动用例固定“拖动即平移、松手不弹回、不误选”。
 - 悬停空间打开同一张卡（`components/StackPopover.tsx`）：名称/类型/关键区、控制与外交/同盟、要塞/绥靖/叛乱、壕沟、燃点、港口、相邻空间、本席位补给线（观战者省略）、兵力分组（`spaceFacts` 与 `stackSummary` 共用减员规则）。触屏用 `ie-map-space-info` 为选中空间打开同一张卡。
 - 空间操作弹出层（`components/SpaceActionPopover.tsx`）：右键（未拖动）、长按 500 ms（移动超过 6 px 或第二指取消）或空间卡的 `ie-open-actions`；与 Orders 共用 `spaceActionRowsForSpace` 的标签、费用与拒绝原因。Esc（捕获阶段）或外部点击关闭；观战者、机器人席位与待决棋面只给只读卡。
 - 空间选择器（`components/SpacePicker.tsx`）支持中英两种搜索、按地区过滤、只显示当前决策可用空间；过滤逻辑在 `spaceFilter.ts`。
