@@ -367,6 +367,64 @@
 
 .ie-log-card-note { margin: 0; font-size: var(--ie-font-xs); }
 
+/* Permanent rules still in force, at the head of the Log tab.  A sibling of
+   `.ie-log` (whose `div` rule would restyle this block); it wraps rather than
+   scrolling sideways on a phone. */
+.ie-inforce-events {
+  flex: 0 0 auto;
+  padding: 6px 8px 4px;
+  border-bottom: 1px solid var(--ie-panel-3);
+  font-size: var(--ie-font-xs);
+  line-height: 1.45;
+}
+
+.ie-inforce-events h4 {
+  margin: 0 0 4px;
+  font-size: var(--ie-font-sm);
+  font-weight: 600;
+  color: var(--ie-brass-soft);
+  letter-spacing: .02em;
+}
+
+.ie-inforce-events ul { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+
+.ie-inforce-events li {
+  min-width: 0;
+  padding: 3px 6px 4px;
+  border: 1px solid var(--ie-rule-strong);
+  border-left-width: 3px;
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel);
+}
+
+.ie-inforce-events li[data-provenance="played"] { border-left-color: var(--ie-ok); }
+.ie-inforce-events li[data-provenance="scenario"] { border-left-color: var(--ie-brass); }
+.ie-inforce-events li[data-provenance="active"] { border-left-color: var(--ie-focus-dark); }
+
+.ie-inforce-card {
+  display: inline-block;
+  max-width: 100%;
+  margin-right: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--ie-rule-strong);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel-3);
+  color: var(--ie-on-dark);
+  font: inherit;
+  font-size: var(--ie-font-xs);
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ie-inforce-card:hover,
+.ie-inforce-card:focus-visible { border-color: var(--ie-brass); background: var(--ie-panel-2); }
+
+.ie-inforce-provenance { color: var(--ie-on-dark-muted); font-variant-numeric: tabular-nums; }
+
+.ie-inforce-effect { margin: 2px 0 0; color: var(--ie-on-dark-2); overflow-wrap: anywhere; }
+
 /* ---------------------------------------------------------------- pending + battle */
 .ie-pending { border: 1px solid var(--ie-brass); background: var(--ie-panel-3); padding: 8px; border-radius: var(--ie-radius-md); }
 
