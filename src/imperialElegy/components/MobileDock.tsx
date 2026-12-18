@@ -21,6 +21,7 @@ import {Icon} from "./Icon";
 import {bi} from "./boardHelpers";
 import type {MobileTab} from "./modelValues";
 import {useRovingTabs} from "./useRovingTabs";
+import {sheetPosition, swipeDirection, stepTab, type SheetPosition} from "./sheetGesture";
 
 export interface MobileDockTab {
   key: MobileTab;
@@ -41,10 +42,38 @@ export interface MobileDockProps {
   decision: boolean;
   locale: "en" | "zh_CN";
   children: React.ReactNode;
+  /** The phone layout: enables the drag and swipe gestures (desktop has none). */
+  phone?: boolean;
+  /**
+   * Where a drag on the title bar lands. The host writes the same
+   * `trayOpen`/`trayExpanded` pair the toggle and expand buttons write.
+   */
+  onSheetPosition?: (position: SheetPosition) => void;
 }
+
+/**
+ * Whether a pointer target sits over something the swipe must leave alone: a
+ * text field, a select, its label, or a row that scrolls horizontally.  Buttons
+ * are not excluded — a tap is shorter than the swipe threshold and its click
+ * passes, while a swipe that starts on a card or an action row still turns the
+ * page, which is what makes the hand and orders pages usable.
+ */
+const ownsPointer = (target: EventTarget | null, root: Element | null): boolean => {
+  const node = target as (Element & {closest?: (selector: string) => Element | null}) | null;
+  if (node === null || typeof node.closest !== "function") return false;
+  if (node.closest("input, select, textarea, label, a, summary") !== null) return true;
+  // Deciding by geometry rather than by a class list means a new chip row is
+  // covered without another rule: any ancestor that scrolls sideways keeps its
+  // own horizontal drag.
+  for (let el: Element | null = node; el !== null && el !== root; el = el.parentElement) {
+    if (el.scrollWidth - el.clientWidth > 1) return true;
+  }
+  return false;
+};
 
 export const MobileDock = ({
   open, expanded, tab, tabs, onTab, onToggleOpen, onToggleExpanded, decision, locale, children,
+  phone = false, onSheetPosition,
 }: MobileDockProps) => {
   const canExpand = open && !decision;
   const isExpanded = canExpand && expanded;
@@ -65,6 +94,98 @@ export const MobileDock = ({
     onToggleExpanded();
   };
 
+  /* ------------------------------ gestures ------------------------------ */
+  // A drag on the title bar changes the sheet's position; a horizontal swipe on
+  // the body steps one page. Both are secondary to the buttons above and below
+  // them, which stay in place. The threshold arithmetic lives in
+  // `sheetGesture.ts`; this component only turns pointers into those numbers.
+  const drag = React.useRef<{y: number} | null>(null);
+  const swipe = React.useRef<{x: number; y: number} | null>(null);
+  // One flag for "this gesture already did something", so the click the browser
+  // synthesizes on release cannot also press the control under the finger.
+  const consumed = React.useRef(false);
+  const [dragging, setDragging] = React.useState(false);
+
+  const position: SheetPosition = !open ? "closed" : isExpanded ? "full" : "half";
+  const gestures = phone && onSheetPosition !== undefined;
+
+  /**
+   * The whole bar starts a drag, its buttons included: a press shorter than the
+   * threshold leaves the position alone and lets the button's click through, so
+   * the tabs and the two toggles behave exactly as before; a real drag lands on
+   * the next position and swallows the click it would otherwise have fired.
+   */
+  const onBarDown = (event: React.PointerEvent<HTMLElement>) => {
+    if (!gestures) return;
+    consumed.current = false;
+    drag.current = {y: event.clientY};
+  };
+  /**
+   * The pointer is captured only once the press has become a drag.  Capturing
+   * on `pointerdown` would redirect the release (and the click that follows it)
+   * to the bar, so a plain tap on a tab or a toggle would stop working.
+   */
+  const onBarMove = (event: React.PointerEvent<HTMLElement>) => {
+    if (!gestures) return;
+    const start = drag.current;
+    if (start === null || dragging) return;
+    if (Math.abs(event.clientY - start.y) < 8) return;
+    setDragging(true);
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // No active pointer to capture (a synthetic one).
+    }
+  };
+  const onBarUp = (event: React.PointerEvent<HTMLElement>) => {
+    if (!gestures) return;
+    const start = drag.current;
+    drag.current = null;
+    setDragging(false);
+    if (start === null) return;
+    const dy = event.clientY - start.y;
+    const next = sheetPosition(position, dy, decision);
+    if (next === position) return;
+    consumed.current = Math.abs(dy) >= 8;
+    onSheetPosition?.(next);
+  };
+  const onBarCancel = () => {
+    drag.current = null;
+    setDragging(false);
+  };
+
+  const onBodyDown = (event: React.PointerEvent<HTMLElement>) => {
+    if (!phone) return;
+    // A fresh press clears the previous gesture's click guard before any early
+    // return, so a tap on a control is never mistaken for that stale click.
+    consumed.current = false;
+    if (event.pointerType === "mouse") return;
+    if (ownsPointer(event.target, event.currentTarget)) return;
+    swipe.current = {x: event.clientX, y: event.clientY};
+  };
+  const onBodyUp = (event: React.PointerEvent<HTMLElement>) => {
+    if (!phone) return;
+    const start = swipe.current;
+    swipe.current = null;
+    if (start === null) return;
+    const direction = swipeDirection(event.clientX - start.x, event.clientY - start.y);
+    if (direction === 0) return;
+    const next = stepTab(tabs.map((entry) => entry.key), tab, direction);
+    if (next === tab) return;
+    consumed.current = true;
+    choose(next);
+  };
+  const onBodyCancel = () => { swipe.current = null; };
+
+  // The gesture's own click is dropped at the dock, in the capture phase, so it
+  // never reaches the tab or button the finger released over.
+  const onClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!consumed.current) return;
+    consumed.current = false;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
   return (
     <div
       className="ie-mobile-dock"
@@ -73,8 +194,16 @@ export const MobileDock = ({
       data-expanded={isExpanded ? "true" : "false"}
       data-tab={tab}
       data-decision={decision ? "true" : "false"}
+      data-dragging={dragging ? "true" : undefined}
+      onClickCapture={onClickCapture}
     >
-      <header className="ie-mobile-bar">
+      <header
+        className="ie-mobile-bar"
+        onPointerDown={onBarDown}
+        onPointerMove={onBarMove}
+        onPointerUp={onBarUp}
+        onPointerCancel={onBarCancel}
+      >
         <button
           type="button"
           className="ie-mobile-toggle"
@@ -130,6 +259,9 @@ export const MobileDock = ({
         role="tabpanel"
         aria-labelledby={tabs.some((entry) => entry.key === tab) ? `ie-mobile-tab-${tab}` : undefined}
         tabIndex={-1}
+        onPointerDown={onBodyDown}
+        onPointerUp={onBodyUp}
+        onPointerCancel={onBodyCancel}
       >
         {children}
       </div>

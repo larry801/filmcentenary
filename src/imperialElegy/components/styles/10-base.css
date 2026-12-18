@@ -99,7 +99,9 @@
 
 /* ---------------------------------------------------------------- local hotseat */
 .ie-local {
-  height: calc(100dvh - 48px);
+  /* 48 px is the site bar; with `viewport-fit=cover` the bar also carries the
+     status-bar inset, so the offset does too. */
+  height: calc(100dvh - 48px - env(safe-area-inset-top, 0px));
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -139,7 +141,7 @@
 .ie-local-boards > .ie-seat > *,
 .ie-local-boards > .ie-seat .ie-board { height: 100%; min-height: 0; }
 
-.ie-local-setup { height: auto; min-height: calc(100dvh - 48px); overflow: auto; }
+.ie-local-setup { height: auto; min-height: calc(100dvh - 48px - env(safe-area-inset-top, 0px)); overflow: auto; }
 
 /* The solo page's "a bot can no longer advance the match" alert.  It is the
    only signal a frozen match gives now that the driver stops re-sending a
@@ -172,6 +174,27 @@
 .ie-local-bot-seat[data-bot="true"] .ie-local-bot-seat-role { color: var(--ie-brass-soft); }
 
 .ie-local-bot-seat[data-bot="true"] { border-color: var(--ie-brass-soft); }
+
+/* The scenario picker and the "No GW" modifier had no rules at all, so the two
+   rows fell back to inline layout and a 12 px control.  One row each, the
+   label above the control, a fingertip target from the base control size. */
+.ie-local-scenario,
+.ie-local-no-gw {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px var(--ie-space-2);
+  margin: var(--ie-space-2) 0;
+  color: var(--ie-on-dark);
+  font-size: var(--ie-font-sm);
+}
+
+.ie-local-scenario > span { flex: 0 0 auto; }
+
+.ie-local-scenario .ie-select,
+.ie-local-scenario select { flex: 1 1 200px; min-width: 0; min-height: 32px; }
+
+.ie-local-no-gw input { accent-color: var(--ie-brass); width: 18px; height: 18px; }
 
 .ie-local-start { font-size: var(--ie-font-sm); padding: 8px 20px; }
 

@@ -109,7 +109,16 @@ const DrawerAppBar = () => {
     const drawer = i18n.chain.drawer;
     const navGroups = getNavGroups();
     return <React.Fragment>
-        <AppBar position={"sticky"} sx={isIE ? {height: 48, bgcolor: "#211b16", color: "#ead7af", boxShadow: "none", borderBottom: "1px solid #80633a"} : isVQ ? {height: 48, bgcolor: "#211b16", color: "#ead7af", boxShadow: "none", borderBottom: "1px solid #80633a"} : undefined}>
+        {/* `viewport-fit=cover` makes the status bar part of the page, so the
+            bar pays its own inset back on every route; the IE and VQ boards
+            offset 48 px and stay in step through `--vq-appbar-height` /
+            `.ie-board` / `.ie-local`. */}
+        <AppBar position={"sticky"} sx={{
+            paddingTop: "env(safe-area-inset-top, 0px)",
+            ...(isIE || isVQ
+                ? {height: "calc(48px + env(safe-area-inset-top, 0px))", bgcolor: "#211b16", color: "#ead7af", boxShadow: "none", borderBottom: "1px solid #80633a"}
+                : {}),
+        }}>
         <Toolbar sx={isVQ || isIE ? {minHeight: "47px !important", gap: 1} : undefined}>
             <IconButton
                 color="inherit"
@@ -125,13 +134,17 @@ const DrawerAppBar = () => {
                     <HomeIcon/>
                 </IconButton>
             )}
+            {/* On a phone the two language names and the game mark push the row
+                past 320 px and wrap the fixed-height bar; the switch keeps its
+                accessible name and the mark is decorative. */}
             <Typography component="div">
                 <Grid component="label" container spacing={1} sx={{alignItems: 'center'}}>
-                    <Grid>中文</Grid>
+                    <Grid sx={{display: {xs: 'none', sm: 'block'}}}>中文</Grid>
                     <Grid>
-                        <AntSwitch checked={checked} onChange={handleChange} name="locale-switch" />
+                        <AntSwitch checked={checked} onChange={handleChange} name="locale-switch"
+                            slotProps={{input: {'aria-label': checked ? "Switch to Chinese" : "切换为英文"}}}/>
                     </Grid>
-                    <Grid>English</Grid>
+                    <Grid sx={{display: {xs: 'none', sm: 'block'}}}>English</Grid>
                 </Grid>
             </Typography>
             <TextField
@@ -142,7 +155,7 @@ const DrawerAppBar = () => {
                 placeholder={i18n.chain.drawer.playerNamePlaceholder}
                 size="small"
                 variant="standard"
-                sx={{ml: 'auto', mr: 0.5, maxWidth: 200, minWidth: 0}}
+                sx={{ml: 'auto', mr: 0.5, maxWidth: {xs: 96, sm: 200}, minWidth: 0}}
                 slotProps={{
                     htmlInput: {maxLength: 7},
                     input: {
@@ -156,15 +169,25 @@ const DrawerAppBar = () => {
                     },
                 }}
             />
-            {isVQ && <Typography sx={{fontSize: 11, letterSpacing: ".15em", fontFamily: "Georgia, serif"}}>VIRGIN QUEEN</Typography>}
-            {isIE && <Typography sx={{fontSize: 11, letterSpacing: ".15em", fontFamily: "Georgia, serif"}}>IMPERIAL ELEGY</Typography>}
+            {isVQ && <Typography sx={{display: {xs: 'none', sm: 'block'}, fontSize: 11, letterSpacing: ".15em", fontFamily: "Georgia, serif"}}>VIRGIN QUEEN</Typography>}
+            {isIE && <Typography sx={{display: {xs: 'none', sm: 'block'}, fontSize: 11, letterSpacing: ".15em", fontFamily: "Georgia, serif"}}>IMPERIAL ELEGY</Typography>}
         </Toolbar>
     </AppBar>
         <MUIDrawer open={open} anchor={"left"} onClose={handleClose}>
             <Box
                 component="nav"
                 aria-label={drawer.navigation}
-                sx={{width: 280, height: "100%", display: "flex", flexDirection: "column", overflowY: "auto", bgcolor: "background.paper", pb: 1}}
+                sx={{
+                    width: 280,
+                    height: "100%",
+                    display: "flex",
+                    flexDirection: "column",
+                    overflowY: "auto",
+                    bgcolor: "background.paper",
+                    pt: "env(safe-area-inset-top, 0px)",
+                    pb: "calc(8px + env(safe-area-inset-bottom, 0px))",
+                    pl: "env(safe-area-inset-left, 0px)",
+                }}
             >
                 {navGroups.map((group, index) => (
                     <React.Fragment key={group.key}>
