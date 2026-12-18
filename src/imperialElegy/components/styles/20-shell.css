@@ -6,7 +6,10 @@
   background: var(--ie-table);
   color: var(--ie-on-dark);
   min-height: 100%;
-  padding: 6px var(--ie-space-3);
+  /* `viewport-fit=cover` (index.html) lets the page reach the notch and the
+     home indicator, so the surface pays the notched sides back.  In portrait
+     the insets are 0 and the gutter is unchanged. */
+  padding: 6px calc(var(--ie-space-3) + env(safe-area-inset-right, 0px)) 6px calc(var(--ie-space-3) + env(safe-area-inset-left, 0px));
   font-family: var(--ie-font-ui);
   font-size: var(--ie-font-sm);
   line-height: var(--ie-font-sm-line);
@@ -14,7 +17,7 @@
 }
 
 .ie-board {
-  height: calc(100dvh - 48px);
+  height: calc(100dvh - 48px - env(safe-area-inset-top, 0px));
   min-height: 0;
   display: grid;
   grid-template-rows: 56px minmax(0, 1fr) 48px;
@@ -52,7 +55,9 @@ body.ie-chrome-merged .ie-local-setup { min-height: 100dvh; }
    hide the app bar); the board adds and removes it. */
 body.ie-map-fullscreen .MuiAppBar-root { display: none; }
 
-body.ie-map-fullscreen .ie-surface { padding: 0; }
+body.ie-map-fullscreen .ie-surface {
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+}
 
 body.ie-map-fullscreen .ie-board,
 body.ie-map-fullscreen .ie-local {

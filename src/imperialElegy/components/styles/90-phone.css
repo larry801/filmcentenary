@@ -3,7 +3,7 @@
 @media (max-width: 767px) {
   .ie-surface { padding: 6px; }
   .ie-board {
-    height: calc(100dvh - 48px);
+    height: calc(100dvh - 48px - env(safe-area-inset-top, 0px));
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -36,6 +36,14 @@
      toggle row's shadow, and never wider than the map. */
   .ie-map-picker-slot { top: 56px; left: 6px; right: 6px; max-width: none; max-height: calc(100% - 62px); }
   .ie-picker .ie-picker-search { min-height: 44px; font-size: 16px; }
+  /* iOS Safari zooms the page when a focused field's text is under 16 px.  The
+     board's selects and textareas are 12 px by class (`.ie-select`), and some
+     carry no class at all (the target list, the CP-chain picker, the setup
+     page's scenario list), so the rule is by element, scoped to the board. */
+  .ie-board :is(select, textarea),
+  .ie-board input:not([type="checkbox"]):not([type="radio"]),
+  .ie-local-setup :is(select, textarea),
+  .ie-local-setup input:not([type="checkbox"]):not([type="radio"]) { font-size: 16px; }
   .ie-picker-close, .ie-picker-locate, .ie-picker-item { min-width: 44px; min-height: 44px; }
   .ie-picker-regions .ie-chip { min-height: 36px; min-width: 44px; }
   .ie-picker-item { display: grid; grid-template-columns: 1fr auto; gap: 2px 4px; }
@@ -60,8 +68,17 @@
   .ie-tray-head { flex-basis: 48px; }
   /* The hand is a vertical list at every width now, so a phone gets slightly
      taller rows (a fingertip) rather than narrower fixed-width cards. */
-  .ie-hand .ie-card-open { min-height: 40px; }
-  .ie-hand .ie-card-actions button { min-height: 34px; }
+  .ie-hand .ie-card-open { min-height: 44px; }
+  /* The play buttons are not `.ie-btn`, so the sheet's 44 px hit-area
+     extension does not reach them: give the buttons themselves the height.
+     The `.ie-turn-body` prefix matches the archive's 36 px row rule one
+     selector deeper, so the cascade cannot keep the smaller row. */
+  .ie-hand .ie-card-actions button,
+  .ie-turn-body .ie-hand .ie-card-actions button,
+  .ie-hand .ie-card-more-actions button,
+  .ie-card-inspector-actions button,
+  .ie-inspector-actions button { min-height: 44px; }
+  .ie-hand .ie-card-more[open] > .ie-card-more-actions > button { min-height: 44px; }
   /* An opened hand card leads with what it does, not its ~400 px face: the
      play actions stay in the first screenful and the face becomes reference. */
   .ie-turn-body .ie-hand .ie-card-body-actions { order: -1; }
@@ -69,8 +86,8 @@
   .ie-card-inspector-body { order: 1; }
   /* The Great War card's row is the same ledger row at every width, so a phone
      gets the same fingertip-sized opener and plays the hand's rows do. */
-  .ie-tray-gw .ie-card-open { min-height: 40px; }
-  .ie-tray-gw .ie-card-actions button { min-height: 34px; }
+  .ie-tray-gw .ie-card-open { min-height: 44px; }
+  .ie-tray-gw .ie-card-actions button { min-height: 44px; }
   .ie-mode-pill { top: 56px; max-width: calc(100% - 12px); gap: 4px; padding: 4px 5px 4px 8px; }
   .ie-mode-pill-targets, .ie-mode-pill-cancel { min-height: 44px; }
   .ie-mode-pill-from { max-width: 70px; }
@@ -348,6 +365,67 @@
   .ie-toast { bottom: 104px; font-size: var(--ie-font-xs); }
 }
 
+/* ---- phone: the setup pages (/localIE's new-game screen, /localIE/solo) ----
+   These pages had no phone rules: the bot-seat chips were 30 px rows with an
+   18 px box, the solo power and difficulty lists wrapped wherever they fit,
+   and the start button sat at its desktop size.  Everything below is a
+   fingertip target and a single column; the markup and test ids are unchanged. */
+@media (max-width: 767px) {
+  .ie-local-setup-body {
+    padding: 10px;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+  .ie-local-setup-body .ie-muted { line-height: 1.45; }
+
+  .ie-local-no-gw,
+  .ie-local-scenario {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-height: 44px;
+  }
+  .ie-local-no-gw {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+  .ie-local-no-gw input { width: 20px; height: 20px; }
+  /* The base rule's `flex: 1 1 200px` is a width basis in a row; once the label
+     turns into a column it would become a 200 px *height*, so reset it. */
+  .ie-local-scenario select { flex: 0 0 auto; width: 100%; min-height: 44px; }
+
+  .ie-local-bot-seats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .ie-local-bot-seat {
+    min-height: 44px;
+    min-width: 0;
+    padding: 6px 8px;
+    font-size: var(--ie-font-sm);
+    flex-wrap: wrap;
+  }
+  .ie-local-bot-seat input { width: 20px; height: 20px; }
+  .ie-local-bot-seat-role { flex: 1 1 100%; margin-left: 26px; }
+
+  .ie-solo-powers,
+  .ie-solo-difficulty { grid-template-columns: minmax(0, 1fr); }
+  .ie-solo-difficulty { flex-direction: column; flex-wrap: nowrap; }
+  .ie-solo-power,
+  .ie-solo-difficulty-level { min-height: 44px; min-width: 0; }
+  .ie-solo-power input { width: 20px; height: 20px; }
+  .ie-solo-difficulty-level { flex: 1 1 auto; }
+  .ie-solo-difficulty-level input { width: 20px; height: 20px; }
+
+  .ie-local-start,
+  .ie-local-setup-body .ie-btn { min-height: 44px; }
+  .ie-solo-actions { flex-direction: column; align-items: stretch; }
+  .ie-solo-actions > .ie-btn { width: 100%; justify-content: center; }
+  .ie-local-head > .ie-btn { min-height: 44px; }
+}
+
+@media (max-width: 360px) {
+  .ie-local-bot-seats { grid-template-columns: minmax(0, 1fr); }
+  .ie-local-bot-seat-role { margin-left: 0; }
+}
+
 /* ---- desktop: not a surface, only a wrapper ---- */
 @media (min-width: 768px) {
   .ie-mobile-dock { display: contents; }
@@ -388,7 +466,16 @@
     display: flex;
     min-height: 46px;
     border-top: 2px solid var(--ie-brass);
+    /* The title bar is the drag handle; it has nothing to scroll, and letting
+       the browser claim the vertical pointer would stop the gesture. */
+    touch-action: none;
   }
+  /* The body keeps its own vertical scrolling; only the horizontal travel is
+     the swipe, and `pan-y` is what hands it over without stopping the scroll. */
+  .ie-mobile-body { touch-action: pan-y; }
+  /* While a drag is in flight the sheet must follow the finger's verdict at
+     release, not animate a second time toward it. */
+  .ie-mobile-dock[data-dragging="true"] { transition: none; }
   .ie-mobile-toggle,
   .ie-mobile-expand {
     flex: 0 0 44px;
@@ -696,7 +783,12 @@
 }
 
 @media (max-width: 760px) {
-  .ie-printed-page { padding: 14px 10px 28px; }
+  .ie-printed-page {
+    padding: calc(14px + env(safe-area-inset-top, 0px))
+      calc(10px + env(safe-area-inset-right, 0px))
+      calc(28px + env(safe-area-inset-bottom, 0px))
+      calc(10px + env(safe-area-inset-left, 0px));
+  }
   .ie-printed-toolbar { flex-direction: column; gap: 12px; }
   .ie-printed-actions { width: 100%; }
   .ie-printed-actions .ie-btn { flex: 1 1 auto; text-align: center; }

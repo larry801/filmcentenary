@@ -380,3 +380,124 @@ for (const fullscreen of [false, true]) {
         expect((await dock.boundingBox())!.height).toBeCloseTo(half, 0);
     });
 }
+
+test("the setup pages are fingertip targets at 320 px", async ({page}) => {
+    // `?solo=1` is the seat-setup entrance: the screen is the page, no menu.
+    await page.goto("/localIE?solo=1");
+    const seats = page.getByTestId("ie-local-bot-seats");
+    await expect(seats).toBeVisible();
+    // Each checkbox lives inside its chip label; the label is the target.
+    await expect(seats.locator(".ie-local-bot-seat")).toHaveCount(6);
+
+    for (const power of ["GE", "UK", "FR", "AU", "RU", "OT"]) {
+        const chip = page.getByTestId(`ie-local-bot-${power}`);
+        const box = (await chip.locator("xpath=..").boundingBox())!;
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(320);
+    }
+    const start = page.getByTestId("ie-start-match");
+    expect((await start.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    await page.goto("/localIE/solo");
+    for (const power of ["GE", "UK", "FR", "AU", "RU", "OT"]) {
+        const box = (await page.locator(`.ie-solo-power[data-power="${power}"]`).boundingBox())!;
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.x + box.width).toBeLessThanOrEqual(320);
+    }
+    const solo = page.getByTestId("ie-solo-start");
+    expect((await solo.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("an opened hand card's operations are fingertip targets", async ({page}) => {
+    await page.goto("/localIE");
+    await page.getByTestId("ie-mobile-tab-hand").tap();
+    const card = page.locator(".ie-hand .ie-card").first();
+    await card.locator(".ie-card-open").tap();
+    const buttons = card.locator(".ie-card-body-actions button");
+    await expect(buttons.first()).toBeVisible();
+    expect(await buttons.evaluateAll((nodes) => nodes.every((node) => node.getBoundingClientRect().height >= 44))).toBe(true);
+    // The row rule at 36 px is one selector deeper, so it must not win back.
+    expect(await card.locator(".ie-card-open").evaluate((node) => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+});
+
+/**
+ * A synthetic touch gesture. React's root listeners need `bubbles` and a pointer
+ * id, and `dispatchEvent` never synthesizes the trailing click the browser
+ * makes on release, so a suppression test has to send that click itself.
+ */
+const gesture = (page: import("@playwright/test").Page, selector: string, from: {x: number; y: number}, to: {x: number; y: number}) =>
+    page.locator(selector).first().evaluate((element, {from, to}) => {
+        const init = (x: number, y: number): PointerEventInit => ({
+            bubbles: true, cancelable: true, composed: true, pointerId: 1, pointerType: "touch", isPrimary: true,
+            clientX: x, clientY: y, buttons: 1,
+        });
+        element.dispatchEvent(new PointerEvent("pointerdown", init(from.x, from.y)));
+        element.dispatchEvent(new PointerEvent("pointermove", init(to.x, to.y)));
+        element.dispatchEvent(new PointerEvent("pointerup", {...init(to.x, to.y), buttons: 0}));
+    }, {from, to});
+
+test("dragging the title bar moves the sheet through its three positions", async ({page}) => {
+    await page.goto("/localIE");
+    const dock = page.getByTestId("ie-mobile-dock");
+    await expect(dock).toHaveAttribute("data-open", "false");
+    const bar = await page.getByTestId("ie-mobile-toggle").boundingBox();
+    const x = bar!.x + 2;
+    const y = bar!.y + bar!.height / 2;
+
+    await gesture(page, ".ie-mobile-bar", {x, y: y + 10}, {x, y}); // a short press is not a drag
+    await gesture(page, ".ie-mobile-bar", {x, y: y + 10}, {x, y: y - 60});
+    await expect(dock).toHaveAttribute("data-open", "true");
+    await expect(dock).toHaveAttribute("data-expanded", "false");
+
+    const barNow = await page.getByTestId("ie-mobile-toggle").boundingBox();
+    await gesture(page, ".ie-mobile-bar", {x, y: barNow!.y + 20}, {x, y: barNow!.y - 60});
+    await expect(dock).toHaveAttribute("data-expanded", "true");
+
+    const fullBar = await page.getByTestId("ie-mobile-toggle").boundingBox();
+    await gesture(page, ".ie-mobile-bar", {x, y: fullBar!.y + 10}, {x, y: fullBar!.y + 80});
+    await expect(dock).toHaveAttribute("data-expanded", "false");
+    await expect(dock).toHaveAttribute("data-open", "true");
+});
+
+test("swiping the body steps pages and stops at both ends", async ({page}) => {
+    await page.goto("/localIE");
+    const dock = page.getByTestId("ie-mobile-dock");
+    await page.getByTestId("ie-mobile-tab-orders").tap();
+    await expect(dock).toHaveAttribute("data-tab", "orders");
+
+    const body = (await page.getByTestId("ie-mobile-body").boundingBox())!;
+    const mid = {x: body.x + body.width / 2, y: body.y + body.height / 2};
+    const swipe = (dx: number) => gesture(page, ".ie-mobile-body", mid, {x: mid.x + dx, y: mid.y});
+
+    await swipe(120); // right: already first
+    await expect(dock).toHaveAttribute("data-tab", "orders");
+    await swipe(-120);
+    await expect(dock).toHaveAttribute("data-tab", "hand");
+    await swipe(-120);
+    await expect(dock).toHaveAttribute("data-tab", "panel");
+    await swipe(120);
+    await expect(dock).toHaveAttribute("data-tab", "hand");
+});
+
+test("a swipe's release does not also press the control under the finger", async ({page}) => {
+    await page.goto("/localIE");
+    const dock = page.getByTestId("ie-mobile-dock");
+    await page.getByTestId("ie-mobile-tab-orders").tap();
+    const body = (await page.getByTestId("ie-mobile-body").boundingBox())!;
+    const mid = {x: body.x + body.width / 2, y: body.y + body.height / 2};
+    await gesture(page, ".ie-mobile-body", mid, {x: mid.x - 120, y: mid.y});
+    await expect(dock).toHaveAttribute("data-tab", "hand");
+
+    // The browser would now synthesize a click at the release point: here the
+    // Orders tab, which would step the page back.  The dock must swallow
+    // exactly that one click, not the reader's next tap.
+    await page.getByTestId("ie-mobile-tab-orders").evaluate((element) => {
+        element.dispatchEvent(new MouseEvent("click", {bubbles: true, clientX: 40, clientY: 560}));
+    });
+    await expect(dock).toHaveAttribute("data-tab", "hand");
+    await page.getByTestId("ie-mobile-tab-log").tap();
+    await expect(dock).toHaveAttribute("data-tab", "log");
+});

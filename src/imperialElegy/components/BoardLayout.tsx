@@ -1446,6 +1446,13 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             setTrayExpanded(false);
           }}
           onToggleExpanded={() => setTrayExpanded((value) => !value)}
+          phone={isPhone}
+          // The same two setters the buttons write: a drag is another way to
+          // reach closed / half / full, never a second state.
+          onSheetPosition={(position) => {
+            setTrayOpen(position !== "closed");
+            setTrayExpanded(position === "full");
+          }}
         >
           <div className="ie-turn-slot" data-open={panelOpen || isPhone} inert={!isPhone && !panelOpen}>
             {!isPhone && <>

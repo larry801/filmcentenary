@@ -16,7 +16,8 @@
 .vq-local {
     background: var(--vq-shell);
     --vq-shell-height: 112px;
-    --vq-appbar-height: 48px;
+    /* The site bar plus the status-bar inset `viewport-fit=cover` exposes. */
+    --vq-appbar-height: calc(48px + env(safe-area-inset-top, 0px));
     height: calc(100dvh - var(--vq-appbar-height));
     display: flex;
     flex-direction: column;
