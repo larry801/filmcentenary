@@ -774,6 +774,8 @@ const FORMATTERS: Record<string, Formatter> = {
   eventDiscard: discardText(" to a card event", "（因卡牌事件）"),
   prepStabilityDiscard: discardText(" for +1 stability", "（换取 +1 稳定）"),
   prepIndiaStabilityDiscard: discardText(" to stabilise India (10.4)", "（稳定印度，10.4）"),
+  // The Victoria bot (v2) discards Impulsive Ruler instead of paying its 2 CP.
+  impulsiveRulerDiscard: discardText(" to settle Impulsive Ruler", "（以结算冲动的统治者）"),
 
   // A17/A18/A56: the victim chooses stability -1 or a random discard.
   stabilityOrCard: (entry, locale) => {
@@ -834,6 +836,22 @@ const FORMATTERS: Record<string, Formatter> = {
   },
 
   passed: (entry, locale) => withActor(entry, locale, "passed.", "停牌。"),
+
+  // The Victoria bot (v2) declaration gates: a bot declares only with its home
+  // card or a surprise war, and a human cannot use their final card on a bot.
+  declareWarRefused: (entry, locale) => {
+    const final = str(entry.args?.reason) === "victoria-human-final-card";
+    return withActor(
+      entry,
+      locale,
+      final
+        ? "could not declare war: a Victoria bot may not be attacked with the last card in hand."
+        : "could not declare war: the Victoria bot declares only with its home card or a surprise war.",
+      final
+        ? "无法宣战：不能用手里最后一张牌向维多利亚机器人宣战。"
+        : "无法宣战：维多利亚机器人只能用本土牌或突然战争宣战。",
+    );
+  },
 
   warDeclared: (entry, locale) => {
     const target = powerLabel(entry.args?.target, locale);

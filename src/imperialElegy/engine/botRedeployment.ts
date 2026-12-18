@@ -10,7 +10,7 @@
 import {Ctx} from "boardgame.io";
 import {ImperialElegyState, Power, POWERS, SpaceId} from "../types";
 import {connectionBetween, isNavalBox, neighboursOf} from "../constant/spaces";
-import {botDifficultyOf, isBotPower} from "../configuration";
+import {botDifficultyOf, botProfileOf, isBotPower} from "../configuration";
 import {
   hostileOwner,
   isArmyKind,
@@ -148,11 +148,14 @@ export const botFreeRedeployment = (
   G.flags[`${flag}Done`] = true;
   let moved = 0;
   const difficulty = botDifficultyOf(G);
+  const victoria = botProfileOf(G) === "victoria";
   for (const power of POWERS) {
     if (!powers.includes(power) || G.powers[power]?.eliminated) continue;
     if (!isBotSeat(G, power)) continue;
     const armies = botArmies(G, power);
-    const count = botRedeployCount(difficulty, armies.length);
+    // The Victoria bot (v2) redeploys exactly 1 army at every maneuver step, with
+    // no difficulty split; Rule 34.4.5's counts stand for the printed bot.
+    const count = victoria ? botRedeployCount("easy", armies.length) : botRedeployCount(difficulty, armies.length);
     if (count <= 0) continue;
     const distance = distanceToEnemy(G, power);
     // Closest-first: the armies already nearest the front are the ones a redeployment helps most, and the order keeps the result deterministic.
@@ -190,6 +193,18 @@ export const botFreeRedeployment = (
     }
   }
   return moved;
+};
+
+/**
+ * The Victoria bot (v2, p. 1) end-phase entitlement: "all bots redeploy 1 army for
+ * free, in turn order."  The sheet prints it as a step of the End Phase, not the
+ * maneuver steps 34.4.5 covers, so this runs once per turn from the end phase and
+ * stamps itself the same way.
+ */
+export const botEndPhaseRedeployment = (G: ImperialElegyState): number => {
+  if (botProfileOf(G) !== "victoria") return 0;
+  const living = POWERS.filter((power) => G.powers[power] && !G.powers[power].eliminated && isBotSeat(G, power));
+  return botFreeRedeployment(G, undefined, living, `end:${G.turn}`);
 };
 
 /** Rule 34.4.5's bot participants in a limited war. */

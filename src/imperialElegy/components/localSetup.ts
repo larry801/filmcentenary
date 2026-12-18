@@ -10,7 +10,13 @@
  */
 import {POWERS, Power} from "../types";
 import {ScenarioId, scenarioFromSetupData, SCENARIOS} from "../constant/scenarios";
-import {BotDifficulty, DEFAULT_BOT_DIFFICULTY, IE_NO_GW_LABEL} from "../configuration";
+import {
+  BotDifficulty,
+  BotProfile,
+  DEFAULT_BOT_DIFFICULTY,
+  DEFAULT_BOT_PROFILE,
+  IE_NO_GW_LABEL,
+} from "../configuration";
 import type {IELocale, IEStrings} from "./i18n";
 
 /** Storage key for the bot-seat configuration. */
@@ -28,6 +34,9 @@ export const SOLO_POWER_KEY = "ie_local_solo_power";
 /** Storage key for Rule 34.1's single difficulty level for this match's bots. */
 export const BOT_DIFFICULTY_KEY = "ie_local_bot_difficulty";
 
+/** Storage key for the bot policy (printed Rule 34 or the Victoria bot). */
+export const BOT_PROFILE_KEY = "ie_local_bot_profile";
+
 export const loadScenario = (): ScenarioId => {
   try {
     return scenarioFromSetupData(localStorage.getItem(SCENARIO_KEY));
@@ -42,6 +51,15 @@ export const loadBotDifficulty = (): BotDifficulty => {
     return raw === "easy" || raw === "normal" || raw === "hard" ? raw : DEFAULT_BOT_DIFFICULTY;
   } catch {/* ignore */}
   return DEFAULT_BOT_DIFFICULTY;
+};
+
+/** The saved bot policy, or the printed Rule 34 bot. */
+export const loadBotProfile = (): BotProfile => {
+  try {
+    const raw = localStorage.getItem(BOT_PROFILE_KEY);
+    return raw === "victoria" || raw === "rule34" ? raw : DEFAULT_BOT_PROFILE;
+  } catch {/* ignore */}
+  return DEFAULT_BOT_PROFILE;
 };
 
 export const loadNoGw = (): boolean => {
@@ -98,10 +116,12 @@ export const soloSetupData = (
   scenario: ScenarioId,
   noGw: boolean,
   botDifficulty: BotDifficulty,
-): {scenario: ScenarioId; noGw?: true; botDifficulty: BotDifficulty; bots: Power[]} => ({
+  botProfile: BotProfile = DEFAULT_BOT_PROFILE,
+): {scenario: ScenarioId; noGw?: true; botDifficulty: BotDifficulty; botProfile: BotProfile; bots: Power[]} => ({
   scenario,
   ...(noGw ? {noGw: true as const} : {}),
   botDifficulty,
+  botProfile,
   bots: [...soloBotSeats(power)],
 });
 
@@ -115,6 +135,7 @@ export const saveSoloSetup = (
   scenario: ScenarioId,
   noGw: boolean,
   difficulty: BotDifficulty = DEFAULT_BOT_DIFFICULTY,
+  profile: BotProfile = DEFAULT_BOT_PROFILE,
 ): void => {
   saveBotSeats(soloBotSeats(power));
   try {
@@ -122,6 +143,7 @@ export const saveSoloSetup = (
     localStorage.setItem(SCENARIO_KEY, scenario);
     localStorage.setItem(NO_GW_KEY, noGw ? "1" : "0");
     localStorage.setItem(BOT_DIFFICULTY_KEY, difficulty);
+    localStorage.setItem(BOT_PROFILE_KEY, profile);
   } catch {/* ignore */}
 };
 
@@ -171,6 +193,19 @@ export const botDifficultyLabel = (
 };
 
 /**
+ * The display name of a bot policy, shared by the solo page, the local shell and
+ * the seat badge.  The Victoria bot is a third-party aid, not a Rule 34 variant;
+ * its label says so.
+ */
+export const botProfileLabel = (profile: BotProfile, locale: IELocale): string => {
+  const labels: Record<BotProfile, {en: string; zh_CN: string}> = {
+    rule34: {en: "Rule 34 (printed bot)", zh_CN: "规则 34（印刷机器人）"},
+    victoria: {en: "Victoria bot (v2)", zh_CN: "Victoria 机器人（v2）"},
+  };
+  return labels[profile][locale];
+};
+
+/**
  * The scenario line, Scenario-4 availability, the seat setup and the hand-over
  * stamp are gathered in one `localStorage`/URL read, so the shell's initial state
  * describes one coherent setup instead of lookups that could disagree.
@@ -185,6 +220,8 @@ export interface ILocalSetup {
   noGw: boolean;
   /** 34.1: the match's one bot difficulty level. */
   botDifficulty: BotDifficulty;
+  /** Which bot policy drives the seats: the printed Rule 34 bot or Victoria (v2). */
+  botProfile: BotProfile;
   /** True when `?solo=1` asks for the multi-seat setup screen first. */
   showSetup: boolean;
 }
@@ -214,6 +251,7 @@ export const readLocalSetup = (search: string): ILocalSetup => {
     scenario: loadScenario(),
     noGw: loadNoGw(),
     botDifficulty: loadBotDifficulty(),
+    botProfile: loadBotProfile(),
     showSetup,
   };
 };

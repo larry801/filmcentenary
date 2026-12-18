@@ -85,11 +85,13 @@ const SAMPLES: Record<string, LogTextEntry> = {
   eventDiscard: {key: "eventDiscard", power: "GE", args: {card: CARD_ID}},
   prepStabilityDiscard: {key: "prepStabilityDiscard", power: "GE", args: {card: CARD_ID}},
 prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args: {card: CARD_ID}},
+  impulsiveRulerDiscard: {key: "impulsiveRulerDiscard", power: "GE", args: {card: CARD_ID}},
   atAnyCostDiscard: {key: "atAnyCostDiscard", power: "GE", args: {card: CARD_ID}},
   cardPlayed: {key: "cardPlayed", power: "GE", args: {card: CARD_ID, mode: "cp"}},
   gwCardPlayed: {key: "gwCardPlayed", power: "GE", args: {card: "IE-GW-04", mode: "bonus"}},
   passed: {key: "passed", power: "GE", args: {}},
   warDeclared: {key: "warDeclared", power: "GE", args: {target: "FR", aim: "conquest", objectives: "paris,berlin"}},
+  declareWarRefused: {key: "declareWarRefused", power: "GE", args: {reason: "victoria-bot-home-card-only"}},
   warDefenseSetupFinished: {key: "warDefenseSetupFinished", power: "AU", args: {attacker: "GE"}},
   combatCardPlayed: {key: "combatCardPlayed", power: "GE", args: {card: CARD_ID, space: "paris"}},
   battleRoll: {

@@ -67,8 +67,8 @@ import type {MobileTab} from "./modelValues";
 import {isReferenceShortcut} from "./referenceShortcut";
 import {phaseAnchor} from "./phaseSteps";
 import {useDocumentLocale} from "./useDocumentLocale";
-import {botDifficultyLabel} from "./localSetup";
-import {botDifficultyOf} from "../configuration";
+import {botDifficultyLabel, botProfileLabel} from "./localSetup";
+import {botDifficultyOf, botProfileOf} from "../configuration";
 import {UNDO_MOVE} from "../engine/undo";
 import {auFormedForState, seatPowerName} from "./seatNames";
 import i18n from "../../constant/i18n";
@@ -1126,7 +1126,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       )}
       {viewer !== null && botSeats.has(viewer) && (
         <div className="ie-bot-banner" data-testid="ie-bot-banner" role="status" aria-live="polite">
-          <Icon name="bot" size={14}/> {seatPowerName(t, viewer, locale, auFormedForState(G))} — {t.botSeatBadge} · {t.botDifficultyLabel} {botDifficultyLabel(botDifficultyOf(G), locale)} · {t.seatBotHint}
+          <Icon name="bot" size={14}/> {seatPowerName(t, viewer, locale, auFormedForState(G))} — {t.botSeatBadge} · {t.botProfileLabel} {botProfileLabel(botProfileOf(G), locale)} · {t.botDifficultyLabel} {botDifficultyLabel(botDifficultyOf(G), locale)} · {t.seatBotHint}
           {/* A local hotseat seat can be taken back; the bot keeps it until
               someone claims it, so the control lives on the banner. */}
           {canHandOverSeat && (

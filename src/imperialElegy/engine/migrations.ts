@@ -37,7 +37,7 @@ import {SPACES, createSpaceStates} from "../constant/spaces";
 import {createEmptyPowerState} from "../constant/setup";
 import {initialNonPlayerBuildBox} from "./endPhase";
 import {printedMaxIndustry} from "./greatWarFlow";
-import {botDifficultyOf} from "../configuration";
+import {botDifficultyOf, botProfileOf} from "../configuration";
 
 /** Schema version written by the migration into `ImperialElegyState.version`. */
 export const CURRENT_STATE_VERSION = 2;
@@ -339,6 +339,12 @@ export const ensureStateDefaults = (G: ImperialElegyState): ImperialElegyState =
   // `botDifficultyOf` defaults it.
   if (G.botDifficulty !== undefined && botDifficultyOf(G) !== G.botDifficulty) {
     G.botDifficulty = botDifficultyOf(G);
+  }
+  // The bot policy: a save from before the field plays the printed Rule 34 bot.
+  // Same shape as the difficulty — normalize a present but unusable value, and
+  // leave absent reads to `botProfileOf`.
+  if (G.botProfile !== undefined && botProfileOf(G) !== G.botProfile) {
+    G.botProfile = botProfileOf(G);
   }
   Reflect.deleteProperty(G, "tabletop");
   Reflect.deleteProperty(G, "tabletopHost");
