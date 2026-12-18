@@ -450,12 +450,16 @@ describe("Virgin Queen turn flow", () => {
             phase: "spring",
             currentPlayer: "4",
         } as unknown as Ctx;
-        expect(chooseHomeCard(G, springCtx, {cardId: home[0]})).toBeUndefined();
-        expect(G.powers.hre.homeCardSetAside).toEqual([home[1]]);
+        // #34 needs a war between two other majors; #35 always has a use (it
+        // auto-selects an HRE patron), so keep #35 and set #34 aside.
+        const playedHome = home.find((id) => id === "vq-035")!;
+        const keptAside = home.find((id) => id !== playedHome)!;
+        expect(chooseHomeCard(G, springCtx, {cardId: playedHome})).toBeUndefined();
+        expect(G.powers.hre.homeCardSetAside).toEqual([keptAside]);
 
         const actionCtx = {...fakeCtx(), phase: "action", currentPlayer: "4"} as unknown as Ctx;
-        expect(playCard(G, actionCtx, {cardId: home[0], asEvent: true})).toBeUndefined();
-        expect(G.homeSetAside).toContain(home[0]);
+        expect(playCard(G, actionCtx, {cardId: playedHome, asEvent: true})).toBeUndefined();
+        expect(G.homeSetAside).toContain(playedHome);
 
         G.year += 1;
         dealYear(G, fakeCtx());

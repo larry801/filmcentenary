@@ -2,7 +2,7 @@ import {Ctx} from "boardgame.io";
 import {VQGame} from "./constant/general";
 import {playCard, chooseTribute, tributeOptions} from "./moves";
 import i18n from "../constant/i18n";
-import {atWar, setupGame} from "./util";
+import {atWar, canPlayOttomanTributeEvent, setupGame} from "./util";
 import {eventTargetOptions} from "./eventTargets";
 
 const context = (playerID = "0"): Ctx => ({
@@ -23,6 +23,11 @@ describe("Ottoman Tribute (card #2)", () => {
         if (!G.powers.ottoman.cards.includes("vq-002")) G.powers.ottoman.cards.push("vq-002");
         G.powers.hre.cards = ["vq-020"];
         G.powers.hre.treasures = [3];
+
+        // The drawer's button uses the same helper the engine guard does.
+        expect(canPlayOttomanTributeEvent(G, "hre")).toBe(true);
+        expect(canPlayOttomanTributeEvent(G, "england")).toBe(false);
+        expect(canPlayOttomanTributeEvent(G, undefined)).toBe(false);
 
         expect(playCard(G, context(), {cardId: "vq-002", asEvent: true, target: "hre"})).toBeUndefined();
 
@@ -169,12 +174,27 @@ describe("Ottoman Tribute (card #2)", () => {
         if (!G.powers.ottoman.cards.includes("vq-002")) G.powers.ottoman.cards.push("vq-002");
         G.powers.england.cards = ["vq-021"];
         const cp = G.powers.ottoman.cp;
-        expect(playCard(G, context(), {cardId: "vq-002", asEvent: true, target: "england"})).toBeUndefined();
+        // As with the Virgin Queen (#36), a play the card cannot make leaves it
+        // in hand instead of quietly spending the one-use Home card.
+        expect(playCard(G, context(), {cardId: "vq-002", asEvent: true, target: "england"})).toBe("INVALID_MOVE");
         expect(G.pendingTribute).toBeUndefined();
         expect(atWar(G, "ottoman", "england")).toBe(false);
         expect(G.powers.ottoman.cp).toBe(cp);
-        // The card is still spent; it simply had no legal effect.
-        expect(G.powers.ottoman.cards).not.toContain("vq-002");
+        expect(G.powers.ottoman.cards).toContain("vq-002");
+    });
+
+    it("rejects the play when no power can be threatened", () => {
+        const G = game();
+        G.powers.ottoman.allies = ["spain", "hre"];
+        G.powers.spain.allies = ["ottoman"];
+        G.powers.hre.allies = ["ottoman"];
+        G.powers.ottoman.warsMinors = ["venice"];
+        G.minorDiplomacyResolved.push("venice");
+        G.powers.ottoman.cards = ["vq-002"];
+        expect(eventTargetOptionsValues(G)).toEqual([]);
+        expect(playCard(G, context(), {cardId: "vq-002", asEvent: true})).toBe("INVALID_MOVE");
+        expect(G.powers.ottoman.cards).toContain("vq-002");
+        expect(G.homeSetAside).not.toContain("vq-002");
     });
 
     it("falls back to war when the target seat is not played (unseated HRE)", () => {

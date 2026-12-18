@@ -45,6 +45,30 @@ describe("Holy Roman Intercession (card #34)", () => {
         expect(G.powers.hre.cards).toContain("vq-034");
     });
 
+    it("rejects the play when there is no war to join", () => {
+        const G = game();
+        for (const power of ["ottoman", "spain", "england", "france", "hre", "protestant"] as const) {
+            G.powers[power].wars = [];
+            G.powers[power].allies = [];
+        }
+        G.foreignWars = {};
+        G.powers.hre.cards = ["vq-034"];
+        expect(eventTargetOptions(G, "vq-034", "hre")).toHaveLength(0);
+        // The Home card has no other use, so it stays in hand instead of being
+        // spent setting itself aside with no effect (as with the Virgin Queen).
+        expect(playCard(G, context(), {cardId: "vq-034", asEvent: true})).toBe("INVALID_MOVE");
+        expect(G.powers.hre.cards).toContain("vq-034");
+        expect(G.homeSetAside).not.toContain("vq-034");
+    });
+
+    it("rejects a play with no chosen war", () => {
+        const G = game();
+        setWar(G, "france", "spain");
+        G.powers.hre.cards = ["vq-034"];
+        expect(playCard(G, context(), {cardId: "vq-034", asEvent: true})).toBe("INVALID_MOVE");
+        expect(G.powers.hre.cards).toContain("vq-034");
+    });
+
     it("may not intervene while already at war with either power", () => {
         const G = game();
         setWar(G, "france", "spain");
