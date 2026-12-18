@@ -13,7 +13,7 @@ import {superiorStaffWorkFreeDeploy} from "../engine/characteristics";
 import {gwDraftProblem} from "../engine/greatWarFlow";
 import {gwActionAllowance} from "../engine/gwImpulse";
 import {polishController, polishRecruitDecision} from "../engine/poland";
-import {spaceActions, type SpaceAction} from "./actionAvailability";
+import {spacelessActionRows, spaceActions, type SpaceAction} from "./actionAvailability";
 import {legalLandBattleTargets} from "./landBattleStatus";
 import {legalNavalBattleTargets} from "./navalBattleStatus";
 import {unitIsCommanded} from "./boardHelpers";
@@ -252,4 +252,31 @@ export const useSpaceActions = (input: UseSpaceActionsInput): SpaceAction[] => {
     canGwDraft, canGwDeployHere, polishArmyDecision, polishReserveDecision, polishReserve,
     gwJointNavalAllies, battleFrom, navalFrom, locale,
   ]);
+};
+
+/**
+ * 12.2 / 22.5: the off-map rows (reserve armies), for the Orders page and the
+ * player panel. No selection is needed, so they render on a bare board too.
+ */
+export const useSpacelessActions = (input: {
+  G: ImperialElegyState;
+  viewer: Power | null;
+  phase: string;
+  cp: number;
+  canAct: boolean;
+  me: ImperialElegyState["powers"][Power] | null;
+  moves: Record<string, (...args: any[]) => void>;
+  doAction: (fn: () => void, describe?: {label: string; reason?: string}) => void;
+  polishReserveDecision: {allowed: boolean; cost: number; reasons: string[]} | null;
+  locale: "en" | "zh_CN";
+}): SpaceAction[] => {
+  const {G, viewer, phase, cp, canAct, me, moves, doAction, polishReserveDecision, locale} = input;
+  return React.useMemo(() => (viewer === null || me === null ? [] : spacelessActionRows({
+    G, viewer, phase, cp, canAct, me, moves, doAction, polishReserveDecision,
+    describeRow: (row) => ({label: row.label, reason: row.reason}),
+    locale,
+  // `doAction`, `moves` and the gate helpers are stable; only state that can flip
+  // an enabled row is listed.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  })), [G, viewer, phase, me, cp, canAct, polishReserveDecision, locale]);
 };

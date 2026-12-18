@@ -206,6 +206,8 @@
   letter-spacing: .02em;
 }
 
+.ie-mat-reserve-action { margin: 0 0 4px; }
+
 .ie-mat-overview {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));

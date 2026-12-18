@@ -53,6 +53,12 @@ export interface PlayerMatProps {
    * reserve and projection links fall back to the reference drawer.
    */
   onOpenChart?: (anchor: string) => void;
+  /**
+   * 12.2 / 22.5: the off-map recruit buttons, built by the caller from
+   * `useSpacelessActions` (the mat is presentation only and owns no moves), drawn
+   * beside the reserve figure.
+   */
+  reserveAction?: React.ReactNode;
 }
 
 interface Figure {
@@ -119,7 +125,7 @@ const rangeLabel = (range: TrackRange<unknown>, last: number, openEnded: boolean
   return `${range.from}–${openEnded && range.to === last ? `${range.to}+` : range.to}`;
 };
 
-export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, onOpenDisplay, onOpenChart}: PlayerMatProps) => {
+export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, onOpenDisplay, onOpenChart, reserveAction}: PlayerMatProps) => {
   if (!viewer || !me) return null;
 
   const def = POWER_DEFS[viewer];
@@ -342,6 +348,11 @@ export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, on
           </div>
         ))}
       </dl>
+
+      {/* 12.2 / 22.5: the off-map recruits, beside the figure they feed. */}
+      {reserveAction !== undefined && reserveAction !== null && (
+        <div className="ie-mat-reserve-action" data-testid="ie-mat-reserve-action">{reserveAction}</div>
+      )}
 
       {/* 4. 详细轨道: the printed tracks, folded so the scan layer stays on top.
           The boxes, ranges and notes are the detail; their headline numbers are

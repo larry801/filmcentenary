@@ -10,8 +10,8 @@ import {engineReasonText} from "./reasonText";
 import {gwDraftProblem, gwLandMoveProblem} from "../engine/greatWarFlow";
 import {SPACES, portBoxes, spaceLabel} from "../constant/spaces";
 import {
-  efDestinationAllowed, eliteColonialEfDestinationAllowed, friendlyPort, gwAllyImpulseFor, isArmyKind, isHomeSpace, isPower,
-  isTerritorialKeyForPower, landUnitsIn, ownsKey, unitsIn,
+  efDestinationAllowed, eliteColonialEfDestinationAllowed, freeGrantCp, friendlyPort, gwAllyImpulseFor, isArmyKind,
+  isHomeSpace, isPower, isTerritorialKeyForPower, landUnitsIn, ownsKey, unitsIn,
 } from "../engine/rules";
 import {
   diplomacyPlacementProblem,
@@ -28,7 +28,6 @@ import {
 } from "../engine/foreignAffairs";
 import {gwActionAllowance, type GwActionAllowance} from "../engine/gwImpulse";
 import {planNavalTransport} from "../engine/navalMovement";
-import {reserveRemaining} from "../engine/economy";
 import {
   buildableMinorAllies,
   canRecruitIn,
@@ -457,6 +456,7 @@ export interface SpaceActionsInput {
   canGwDraft: boolean;
   canGwDeployHere: boolean;
   polishArmyDecision: {allowed: boolean; cost: number; reasons: string[]} | null;
+  /** 22.5's Polish reserve army: no space, so `spacelessActionRows` reads it, not the per-space list. */
   polishReserveDecision: {allowed: boolean; cost: number; reasons: string[]} | null;
   /** 22.x: the viewer may decline the optional Polish reserve army. */
   polishReserve: boolean;
@@ -501,7 +501,7 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
     G, viewer, phase, space, selectedUnit, canAct, war, me, moves, doAction,
     myOnMapArmies, myForts, ownLandInSelected, ownNavalInSelected,
     deployLimit, deployFree, canDeployHere,
-    canGwDraft, canGwDeployHere, polishArmyDecision, polishReserveDecision, polishReserve, gwJointNavalAllies,
+    canGwDraft, canGwDeployHere, polishArmyDecision, polishReserve, gwJointNavalAllies,
     gwJointNavalUnitIds, startBattle, startNavalBattle, locale, describeRow,
   } = input;
   const rows: SpaceAction[] = [];
@@ -597,21 +597,8 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
         run: () => doAction(() => moves.recruit(space, "army", 1, {cw: true})),
       });
     }
-    const reserve = canRecruitIn(G, viewer, space, "reserveArmy");
-    // 7.3 / 33.5: the box holds the lower of manpower and industry plus the
-    // printed national bonuses — the same helper the move and the bots read.
-    const reserveRoom = reserveRemaining(G, viewer);
-    const reserveCounter = hasCounterFor(G, viewer, "reserveArmy");
-    const reserveEnabled = reserve.allowed && reserveRoom > 0 && reserveCounter && canSpend(ACTION_COSTS.recruitReserve);
-    push({
-      id: "recruitReserve", group: "recruit", enabled: reserveEnabled,
-      reason: reserveEnabled ? undefined
-        : !reserve.allowed ? recruitReasonText(locale, recruitReason(locale, reserve))
-          : reserveRoom <= 0 ? bi(locale, "No reserve army allowance left (the lower of manpower and industry).", "预备军额度已用尽（人力与工业取低）。")
-            : !reserveCounter ? bi(locale, "No reserve army counter is left.", "已无预备军棋子。")
-              : spendReason(ACTION_COSTS.recruitReserve),
-      run: () => doAction(() => moves.recruit(space, "reserveArmy", 1)),
-    });
+    // 12.2's reserve recruit needs no space (the box is off map), so it is not a
+    // row here: `spacelessActionRows` owns it, printed once above the Orders list.
     const ec = canRecruitIn(G, viewer, space, "eliteCorps");
     const ecEnabled = ec.allowed && canSpend(ACTION_COSTS.recruitEc);
     push({
@@ -628,15 +615,8 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
         run: () => doAction(() => moves.polishRecruit("army", space, 2)),
       });
     }
-    if (polishReserveDecision !== null) {
-      const cost = polishReserveDecision.cost;
-      const enabled = polishReserveDecision.allowed === true && canSpend(cost);
-      push({
-        id: "polishReserve", group: "recruit", cost, enabled,
-        reason: enabled ? undefined : polishReserveDecision.allowed ? spendReason(cost) : recruitReasonText(locale, polishReserveDecision.reasons.join(" · ")),
-        run: () => doAction(() => moves.polishRecruit("reserveArmy", null, 2)),
-      });
-    }
+    // 22.5's Polish reserve army also goes to its holding box, so it lives in
+    // `spacelessActionRows` too; the space's own Polish army row stays here.
     // 12.2 / 12.4 (errata) + 12.8: only the minor whose home this is gets a row.
     const homeMinor = spaceDef?.minorHome ?? null;
     if (
@@ -1115,8 +1095,21 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
   void selectedIsOther;
   void input.canActionCard;
 
-  // 15.2 / 27.5: one phase gate over the whole list, so a forbidden row shows disabled
-  // with the printed reason rather than being refused on click.
+  applyPhaseGate(G, rows, locale);
+
+  return rows;
+};
+
+/**
+ * 15.2 / 27.5: one phase gate over a whole list, so a forbidden row shows disabled
+ * with the printed reason rather than being refused on click. Shared by the space
+ * list and the off-map rows so both answer the same way.
+ */
+const applyPhaseGate = (
+  G: ImperialElegyState,
+  rows: SpaceAction[],
+  locale: "en" | "zh_CN",
+): void => {
   for (const row of rows) {
     const family = ACTION_PHASE_FAMILY[row.id];
     if (family === undefined) continue;
@@ -1126,6 +1119,85 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
     row.enabled = false;
     row.reason = bi(locale, en, zh);
   }
+};
 
+/** The inputs the off-map rows read: no space, no selection, no battle rings. */
+export interface SpacelessActionsInput {
+  G: ImperialElegyState;
+  viewer: Power;
+  phase: string;
+  /** This impulse's wallet (`cpBudget`). */
+  cp: number;
+  canAct: boolean;
+  me: ImperialElegyState["powers"][Power];
+  moves: Record<string, (...args: any[]) => void>;
+  doAction: (fn: () => void, describe?: {label: string; reason?: string}) => void;
+  /** 22.5's Polish reserve: `null` when Poland is not the viewer's to build for. */
+  polishReserveDecision: {allowed: boolean; cost: number; reasons: string[]} | null;
+  describeRow: (row: {id: string; label: string; reason?: string}) => {label: string; reason?: string};
+  locale: "en" | "zh_CN";
+}
+
+/**
+ * 12.2 / 22.5: the two recruits that need no space. A reserve army sits in its
+ * off-map holding box, so `moves.recruit` ignores the space for it; printing the
+ * row inside a space's list made the same button appear in every space and hid it
+ * behind a map click. The gates here mirror that branch of `recruit` (limits,
+ * room, a counter, and — 12.2 — a reduced counter to flip before a new one).
+ */
+export const spacelessActionRows = (input: SpacelessActionsInput): SpaceAction[] => {
+  const {G, viewer, cp, canAct, me, moves, doAction, polishReserveDecision, describeRow, locale} = input;
+  const rows: SpaceAction[] = [];
+  const canSpend = (cost: number): boolean => canAct && cp >= cost;
+  const spendReason = (cost: number): string => !canAct ? REASON.notYourTurn(locale) : REASON.cp(locale, cost);
+  const push = (row: Omit<SpaceAction, "label" | "cost"> & {cost?: number; label?: string}): void => {
+    const cost = row.cost ?? ACTION_COSTS[row.id];
+    const label = row.label ?? actionCostLabel(row.id, locale);
+    rows.push({
+      ...row,
+      cost,
+      label,
+      run: () => doAction(() => row.run(), describeRow({id: row.uid ?? row.id, label, reason: row.reason})),
+    });
+  };
+
+  // --- 12.2 / 33.5: a reserve army step, in the box the printed formula caps.
+  {
+    // The A16/A83 "no new armies this impulse" and 33.2 Professional Army gates
+    // live in `canRecruitIn`; only its at-cap refusal is overridden below, because
+    // 12.2 still flips a reduced counter at the cap.
+    const decision = canRecruitIn(G, viewer, null, "reserveArmy");
+    const reduced = me.reserves
+      .map((id) => G.units[id])
+      .find((unit) => unit !== undefined && unit.kind === "reserveArmy" && unit.steps < 2);
+    const allowedByGates = decision.allowed || (reduced !== undefined
+      && decision.reasons.every((reason) => /^Reserve limit \d+ reached$/.test(reason)));
+    const counter = hasCounterFor(G, viewer, "reserveArmy");
+    // A093's 4 CP is a build grant (`moves.recruit` pays with `freeBuildCp` first).
+    const gift = freeGrantCp(G, viewer, "freeBuildCp");
+    const affordable = canAct && cp + gift >= ACTION_COSTS.recruitReserve;
+    const enabled = allowedByGates && (reduced !== undefined || counter) && affordable;
+    push({
+      id: "recruitReserve", group: "recruit", enabled,
+      reason: enabled ? undefined
+        : !allowedByGates ? recruitReasonText(locale, decision.reasons.join(" · "))
+          : !counter ? bi(locale, "No reserve army counter is left.", "已无预备军棋子。")
+            : spendReason(ACTION_COSTS.recruitReserve),
+      run: () => doAction(() => moves.recruit(null, "reserveArmy", 1)),
+    });
+  }
+
+  // --- 22.5: the Polish reserve army, also built into a holding box.
+  if (polishReserveDecision !== null) {
+    const cost = polishReserveDecision.cost;
+    const enabled = polishReserveDecision.allowed === true && canSpend(cost);
+    push({
+      id: "polishReserve", group: "recruit", cost, enabled,
+      reason: enabled ? undefined : polishReserveDecision.allowed ? spendReason(cost) : recruitReasonText(locale, polishReserveDecision.reasons.join(" · ")),
+      run: () => doAction(() => moves.polishRecruit("reserveArmy", null, 2)),
+    });
+  }
+
+  applyPhaseGate(G, rows, locale);
   return rows;
 };
