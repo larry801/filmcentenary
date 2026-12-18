@@ -1272,6 +1272,12 @@ export interface EndPhaseProgress {
      * shift).  Set once resolved so a resumed step never rolls Italy twice.
      */
     italyDone?: boolean;
+    /**
+     * 8.6: the public settlement accumulated across a tie suspension, so a resumed
+     * step still reports every power (and Italy) in the result dialog.
+     */
+    entries?: AllianceResolutionReportEntry[];
+    italy?: ItalyAllianceResolutionReportEntry | null;
   };
   /**
    * 20.11: the next power to draw NGs.  Set when the Blood and Iron! choice
@@ -1533,6 +1539,12 @@ export interface ImperialElegyState {
    */
   italyTableReport?: ItalyTableReport | null;
   pacificationReport?: PacificationReport | null;
+  /**
+   * Rule 8.6: the last resolved MPIT / Alliance Resolution Step (20.9 or an
+   * action-phase card event), public so every seat sees the influence, the dice
+   * and the shift in a dismissible result dialog.  A newer batch replaces it.
+   */
+  allianceReport?: AllianceResolutionReport | null;
   /** Pending decision that blocks the active action. */
   pending: PendingDecision | null;
   /** Stack of suspended decisions (nested responses). */
@@ -1924,6 +1936,52 @@ export interface ItalyTableReport {
   resultZh: string;
   /** The campaign turn of the roll. */
   turn: number;
+}
+
+/** One power's resolved 8.6 alliance step, kept for the public result dialog. */
+export interface AllianceResolutionReportEntry {
+  power: Power;
+  /** MPIT influence at the moment the power resolved (before the 8.5 reset). */
+  influence: ItalyMpit;
+  /** Raw d6 per track; null when only one marker was in play (automatic shift). */
+  dice: ItalyMpit | null;
+  /** Die + influence results per track (or the influence itself when automatic). */
+  totals: ItalyMpit;
+  direction: "te" | "ta" | "neutral";
+  /** Steps the 8.6.1 differential called for (1 or 2). */
+  plannedSteps: number;
+  /** Steps actually moved (the 8.4 cap or a track end can stop it). */
+  steps: number;
+  blocked: boolean;
+  from: AllianceBox;
+  to: AllianceBox;
+  /** True when several markers tied and the player chose the direction. */
+  tied: boolean;
+  /** The influence total that fixed the resolution order. */
+  orderTotal: number;
+}
+
+/** Unified Italy's own resolved 8.6 step, kept for the public result dialog. */
+export interface ItalyAllianceResolutionReportEntry {
+  influence: ItalyMpit;
+  dice: ItalyMpit | null;
+  totals: ItalyMpit;
+  direction: "te" | "ta" | "neutral";
+  plannedSteps: number;
+  steps: number;
+  blocked: boolean;
+  from: AllianceBox;
+  to: AllianceBox;
+}
+
+export interface AllianceResolutionReport {
+  /** Stable per-batch id; a client dismisses the dialog by this id. */
+  id: string;
+  turn: number;
+  /** 20.9's end-phase step or an action-phase card event. */
+  source: "endPhase" | "card";
+  entries: AllianceResolutionReportEntry[];
+  italy: ItalyAllianceResolutionReportEntry | null;
 }
 
 export interface MoveContext {

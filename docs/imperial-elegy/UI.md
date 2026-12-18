@@ -50,7 +50,7 @@ yarn ie:table:check   # 3D 派生纹理校验和
 - **Orders**：`actions`（`ie-orders-tab-actions`，合法行动按费用排序、每项渲染一次；不可用行动折叠在 `ie-unavailable` 并保留印刷原因，折叠状态记忆在 `ie_show_unavailable`）、`space`（只读控制/标记/要塞/平定/连接/补给与单位片 `ie-space-unit-<id>`）、`influence`（`ie-mpit` 6×3 矩阵与 33.x 国家行动，开战后消失）、`deals`（谈判桌，仅外交阶段）、`naval`（`ie-amphibious`、`ie-naval-transport`、`ie-naval-intercept`）。待决、战斗或结果替换 Orders 正文。
 - **Hand**：仅当前席位可见的手牌与操作；本土牌固定在手中最前（`pinHomeCards`）。**War** 常驻（`ie-turn-tab-war`）：战前显示宣战表单，战时显示 `ie-war`，大战时显示战壕板。**Log**：公开历史，最新在前。
 - 空间行动统一由 `spaceActions`（`actionAvailability.ts`）计算；不可逆与确认行为见上节。行动阶段唯一出口是 `pass`（12.0）：未用行动轮时显示「停牌」，已出牌或存入 CP 后显示「结束行动轮」。
-- 必选卡牌选择是对话框（`CardChoiceModal.tsx`）：本土牌从 `ie-open-home-card` 打开，每个在场席位按 `ie-finish-negotiation` 后才开放；国家目标选择自动弹出。本席位欠下的决定以 `DecisionModal.tsx` 覆盖棋盘；其他席位的决定、战斗与终局比分留在 Orders 正文，并在席位条、面板标题、dock 摘要与 `ie-seat-alert` 中具名。
+- 必选卡牌选择是对话框（`CardChoiceModal.tsx`）：本土牌从 `ie-open-home-card` 打开，每个在场席位按 `ie-finish-negotiation` 后才开放；国家目标选择自动弹出。本席位欠下的决定以 `DecisionModal.tsx` 覆盖棋盘；其他席位的决定、战斗与终局比分留在 Orders 正文，并在席位条、面板标题、dock 摘要与 `ie-seat-alert` 中具名。8.6 同盟结算结果窗（`AllianceResolutionResultModal.tsx`，`ie-alliance-resolution-modal`）在 20.9 与卡牌触发结算后立即弹出，展示影响力、骰点、方向与位移，排在工业化结算窗之后，保留到手动关闭。
 
 ### 6.2 地图
 
@@ -124,7 +124,7 @@ yarn ie:table:check   # 3D 派生纹理校验和
 - [ ] 宣战表单自足：`ie-war-declare-defender`、`ie-war-second-power`、`ie-war-nonplayer-aid`、`ie-war-declare-summary`、`ie-declare-war` 两次点击；本土牌宣战在同一面板完成并锁定字段。
 - [ ] 出 CP、出事件两次点击；强制事件保留印刷类型标签（A105 例外）；`ie-pass` 依偏好一或两次点击；`ie-display-menu` 的 `ie-confirm-actions` 可即时关闭二次确认。
 - [ ] 本土牌与目标选择、11.0 展示（`ie-show-card-<id>`、`ie-show-target-table`/`ie-show-target-<POWER>`）、11.1 协议表单（`ie-deals-direction-give|take`、`ie-deals-count`）均按 §6.4。
-- [ ] 本席位待决弹出 `ie-decision-modal`（`role="dialog"`、`aria-modal="true"`、`ie-decision-modal-backdrop`），战斗结束弹出 `ie-battle-result-modal`，意大利表弹出 `ie-italy-table-modal`。
+- [ ] 本席位待决弹出 `ie-decision-modal`（`role="dialog"`、`aria-modal="true"`、`ie-decision-modal-backdrop`），战斗结束弹出 `ie-battle-result-modal`，意大利表弹出 `ie-italy-table-modal`，同盟结算（8.6）弹出 `ie-alliance-resolution-modal`（任意席位可见，`ie-alliance-resolution-dismiss` 关闭）。
 - [ ] 地图图例 `ie-map-key` 为每种目标样式（`move`/`attack`/`rail`/`choice`/`pending`）给出不同颜色与 `data-*`。
 - [ ] 触发引擎拒绝（不可负担的宣战、窗口不允许的牌）显示 `ie-toast`。
 
