@@ -843,6 +843,51 @@ export interface RecruitContext {
   cw?: boolean;
 }
 
+/** The standing-army family a build in `space` pays for (12.2 / 33.2 / 33.6). */
+export interface ArmyFamily {
+  cw: boolean;
+  indian: boolean;
+  ottoman: OttomanArmyType | null;
+}
+
+/**
+ * UK families never flip each other's counters and a Turkish step never flips an
+ * Arab one, so the move, `canRecruitIn` and the panel must derive the family once.
+ */
+export const armyFamilyFor = (
+  power: Power,
+  space: SpaceId,
+  ctx: RecruitContext = {},
+): ArmyFamily => {
+  const cw = power === "UK" && ctx.cw === true;
+  const indian = power === "UK" && !cw && (ctx.indian ?? isIndianArmySpace(space));
+  const ottoman = power === "OT" ? (ctx.ottoman ?? ottomanArmyTypeFor(space)) : null;
+  return {cw, indian, ottoman};
+};
+
+/**
+ * 12.2: the reduced counters a step would flip in `space` — same owner, same
+ * nationality family. One list for `recruit`'s in-place flip and the panel's
+ * per-unit refill button, so the two cannot pick different counters.
+ */
+export const refitCandidates = (
+  G: ImperialElegyState,
+  power: Power,
+  space: SpaceId,
+  ctx: RecruitContext = {},
+): Unit[] => {
+  const family = armyFamilyFor(power, space, ctx);
+  return landUnitsIn(G, space).filter(
+    (unit) =>
+      unit.owner === power &&
+      unit.kind === "army" &&
+      unit.steps < 2 &&
+      (unit.flags?.cw === true) === family.cw &&
+      (unit.flags?.indian === true) === family.indian &&
+      (unit.flags?.arab === true) === (family.ottoman === "arab"),
+  );
+};
+
 /** Where/which, the companion to `recruitmentLimits`'s how-many. */
 export const canRecruitIn = (
   G: ImperialElegyState,
@@ -927,20 +972,10 @@ export const canRecruitIn = (
     // bot), but is *reported* last: a power-specific limit is the better reason. A
     // reduced same-nationality army still flips, and UK army families never flip each
     // other's counters.
-    const cw = power === "UK" && ctx.cw === true;
-    const indian = power === "UK" && !cw && (ctx.indian ?? isIndianArmySpace(space));
-    const ottoman = power === "OT" ? (ctx.ottoman ?? ottomanArmyTypeFor(space)) : null;
-    const sameKind = landUnitsIn(G, space).filter(
-      (unit) =>
-        unit.owner === power &&
-        unit.kind === "army" &&
-        (unit.flags?.cw === true) === cw &&
-        (unit.flags?.indian === true) === indian &&
-        (unit.flags?.arab === true) === (ottoman === "arab"),
-    );
+    const {cw, indian, ottoman} = armyFamilyFor(power, space, ctx);
     // A reduced army of the same nationality adds no counter, so no ceiling may block
     // its flip — otherwise no starting reduced army could ever be refit.
-    const upgrade = sameKind.some((unit) => unit.steps < 2);
+    const upgrade = refitCandidates(G, power, space, ctx).length > 0;
     const armies = landUnitsIn(G, space).filter((unit) => isArmyKind(unit.kind)).length;
     const stacked = !upgrade && armies >= landStackingLimit(space);
     const reject = (reasons: string[]): RecruitDecision =>

@@ -790,6 +790,12 @@
 .ie-space-units .ie-unit-chip[aria-current="true"],
 .ie-unit-picker .ie-unit-chip.selected { border-color: var(--ie-brass); color: var(--ie-brass-soft); }
 
+/* 12.2: a reduced own army keeps its unit button and gains a refill button (and,
+   when refused, its reason) beside it. The entry wraps so the pair stays together
+   when the chip row wraps. */
+.ie-unit-entry { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.ie-unit-entry > .ie-action-reason { flex-basis: 100%; }
+
 /* The refused rows, folded.  The section keeps every row and every printed
    reason; only its visibility changes, and the reader's choice is remembered. */
 .ie-unavailable {

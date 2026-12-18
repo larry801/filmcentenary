@@ -31,6 +31,7 @@ const EXACT_ZH: Readonly<Record<string, string>> = {
   "An allied minor's army may only rail during wartime (12.8)":
     "盟国小国的军团只能在战时使用铁路移动（12.8）",
   "An army build is one or two steps": "军团建造为 1 或 2 个步骤",
+  "That army cannot be refit here": "该军团不能在此整补",
   "An army needs a Polish space": "军团需要波兰空间",
   "An elite corps needs a Polish army to attach to": "精英军需有波兰军团可编入",
   "An elite corps needs a friendly army to attach to": "精锐军团需有友方军团可编入",
@@ -53,9 +54,9 @@ const EXACT_ZH: Readonly<Record<string, string>> = {
     "欧洲化：掷骰加修正后需 6，且不能使用奥斯曼牌",
   "Exhaustion (GW-10) cannot be passed": "“精疲力竭”（GW-10）不能停牌",
   "Fleets need a home space with a port": "舰队需要带港口的本土空间",
-  "Flip one reduced Polish army to full strength (12.2)": "将 1 支受损的波兰军团翻回满编（12.2）",
+  "Flip one reduced Polish army to full strength (12.2)": "将 1 支减员的波兰军团翻回满编（12.2）",
   "Flip one reduced Polish reserve army to full strength (12.2)":
-    "将 1 支受损的波兰预备军翻回满编（12.2）",
+    "将 1 支减员的波兰预备军翻回满编（12.2）",
   "France does not hold Napoleon's Legacy": "法国未持有“拿破仑的遗产”",
   "France is eliminated": "法国已被消灭",
   "France is not the Second Empire": "法国已不是第二帝国",

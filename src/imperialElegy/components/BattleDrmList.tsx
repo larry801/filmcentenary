@@ -15,7 +15,7 @@ const SOURCE_LABELS: Record<string, {en: string; zh: string}> = {
   amphibious: {en: "Amphibious assault", zh: "两栖登陆"},
   stability: {en: "Stability track", zh: "稳定度轨道"},
   manpowerExhausted: {en: "Manpower exhausted (GW)", zh: "兵员枯竭（大战）"},
-  reducedOnly: {en: "Only reduced units in the force", zh: "部队全部为受损单位"},
+  reducedOnly: {en: "Only reduced units in the force", zh: "部队全部为减员单位"},
   brokenLoc: {en: "Broken line of communication", zh: "补给线中断"},
   difficultTerrain: {en: "Difficult terrain on the approach", zh: "进攻路线地形困难"},
   noFriendlyPorts: {en: "No friendly adjacent port", zh: "相邻区域没有友方港口"},

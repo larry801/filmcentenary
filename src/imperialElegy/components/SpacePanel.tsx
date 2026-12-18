@@ -10,7 +10,7 @@ import {RuleLink} from "./RuleRef";
 import {ieT} from "./i18n";
 import {bi, controlLabel, minorPowerName, spaceTypeLabel, unitIsCommanded, unitLabel} from "./boardHelpers";
 import {spaceFlashpointLines} from "./flashpointHints";
-import {ACTION_GROUP_LABELS, ACTION_GROUP_ORDER, type ActionGroupId, type SpaceAction} from "./actionAvailability";
+import {ACTION_GROUP_LABELS, ACTION_GROUP_ORDER, armyRefillAction, type ActionGroupId, type SpaceAction} from "./actionAvailability";
 import {readShowUnavailable, writeShowUnavailable} from "./preferences";
 import {useSpaceActions} from "./spaceActionModel";
 
@@ -44,6 +44,8 @@ export interface SpaceUnitPickerProps extends SpaceBaseProps {
   /** Runs a move; `describe` lets the board explain a refusal. */
   doAction: (fn: () => void, describe?: {label: string; reason?: string}) => void;
   moves: Record<string, (...args: any[]) => void>;
+  /** This impulse's wallet, for the per-army 12.2 refill button; omitted reads as 0. */
+  cpRemaining?: number;
 }
 
 export interface SpaceDetailPanelProps extends SpaceBaseProps {
@@ -134,6 +136,7 @@ export const SpaceUnitPicker = (props: SpaceUnitPickerProps) => {
     G, selected, viewer, locale, t, phase, canAct,
     selectedUnit, setSelectedUnit, selectedUnitIds = [], toggleUnitSelection, selectUnitGroup,
     pending, canDecide, doAction, moves,
+    cpRemaining = 0,
     testIdPrefix = "ie-",
   } = props;
   /** `ie-unit-…` on the Orders page, `ie-war-unit-…` in the War tab's copy. */
@@ -174,7 +177,36 @@ export const SpaceUnitPicker = (props: SpaceUnitPickerProps) => {
           const onClick = toggleUnitSelection !== undefined
             ? () => (selectedUnit === id && selectedUnitIds.length === 1 ? setSelectedUnit(null) : toggleUnitSelection(id))
             : () => setSelectedUnit(id);
-          return <button key={id} data-testid={tid(`unit-${id}`)} className="ie-btn secondary" aria-pressed={selectedHere} onClick={onClick}>{unitLabel(u, t, locale)}</button>;
+          // 12.2: a reduced standing army of the seat's own flips back to full in
+          // place for 1 CP, and the player picks which counter — the space's
+          // "Recruit army" row would flip the first reduced one instead.
+          const refill = viewer === null ? null : armyRefillAction({
+            G, viewer, space: selected!, unit: u, phase, cp: cpRemaining, canAct, moves, locale,
+          });
+          return (
+            <span key={id} className="ie-unit-entry">
+              <button data-testid={tid(`unit-${id}`)} className="ie-btn secondary" aria-pressed={selectedHere} onClick={onClick}>{unitLabel(u, t, locale)}</button>
+              {refill !== null && (
+                <>
+                  <button
+                    type="button"
+                    data-testid={tid(`unit-refill-${id}`)}
+                    data-enabled={refill.enabled ? "true" : "false"}
+                    className="ie-btn secondary ie-mini"
+                    disabled={!refill.enabled}
+                    title={refill.reason ?? refill.label}
+                    aria-label={`${bi(locale, "Refill", "补满")} ${unitLabel(u, t, locale)}`}
+                    onClick={() => doAction(() => refill.run(), {label: refill.label, reason: refill.reason})}
+                  >
+                    {refill.label}
+                  </button>
+                  {!refill.enabled && refill.reason !== undefined && (
+                    <span className="ie-action-reason">{refill.reason}</span>
+                  )}
+                </>
+              )}
+            </span>
+          );
         })}
       </div>
       {/*
@@ -579,6 +611,7 @@ export const SpacePanel = (props: SpacePanelProps) => {
         selectUnitGroup={props.selectUnitGroup}
         pending={props.pending ?? null} canDecide={props.canDecide ?? false}
         doAction={doAction} moves={moves}
+        cpRemaining={cpRemaining ?? 0}
       />
       <SpaceActionsPanel
         G={G}

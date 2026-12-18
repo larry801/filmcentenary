@@ -136,6 +136,16 @@ describe("the War tab's move console", () => {
     expect(html).not.toContain(`data-testid="ie-unit-${army.id}"`);
   });
 
+  test("the 12.2 refill button keeps the same prefix as its unit button", async () => {
+    const G = fresh();
+    clearSpaces(G, ["berlin"]);
+    const army = placeUnit(G, "GE", "army", "berlin", 1);
+    const html = await render(slice(G, "GE", moveBag("redeploy")) as never);
+
+    expect(html).toContain(`data-testid="ie-war-unit-refill-${army.id}"`);
+    expect(html).not.toContain(`data-testid="ie-unit-refill-${army.id}"`);
+  });
+
   test("an empty map selection explains the two clicks instead of printing an empty list", async () => {
     const G = fresh();
     const html = await render(slice(G, "GE", moveBag("redeploy"), {selected: null}) as never);

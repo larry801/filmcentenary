@@ -255,6 +255,7 @@ import {
   superiorStaffWorkGwFreeDeploy,
   tsrrImpulseKey,
   recruitmentLimits,
+  refitCandidates,
   secondRome,
   thirdRepublicCp,
   tsrrRail,
@@ -1307,6 +1308,12 @@ export interface RecruitOptions {
   indian?: boolean;
 /** UK only, 33.2.1: build the Commonwealth army (colonial manpower, GW only, in Australia/New Zealand or Canada). */
   cw?: boolean;
+  /**
+   * 12.2: which reduced counter the step flips, when several of the family stand
+   * in the space. It must be one of `refitCandidates`; an unknown id is refused
+   * rather than silently building a fresh counter.
+   */
+  unitId?: string;
 }
 
 /**
@@ -1446,18 +1453,19 @@ export const recruit = (
     return undefined;
   }
   // The build was validated via `canRecruitIn`; the 4.2 counter pool is the last guard, and a build only upgrades a counter of the kind it pays for.
-  const existing = landUnitsIn(G, space).filter(
-    (u) =>
-      u.owner === power &&
-      u.kind === "army" &&
-      (u.flags?.cw === true) === cw &&
-      // 33.2: an Indian build flips an Indian counter (and a British one a British counter).
-      (u.flags?.indian === true) === (indian === true) &&
-      // 33.6: a Turkish step must not flip an Arab counter (and vice versa).
-      (u.flags?.arab === true) === (ottoman === "arab"),
-  );
+  // 12.2: a step flips a reduced army of the same nationality (33.2 UK families never
+  // flip each other's counters; 33.6 a Turkish step never flips an Arab one).
+  const candidates = refitCandidates(G, power, space, {cw, indian, ottoman});
+  const requested = options.unitId === undefined
+    ? undefined
+    : candidates.find((unit) => unit.id === options.unitId);
+  // 12.2: a refit is one step, so a named counter is paid for as one.
+  if (options.unitId !== undefined && (requested === undefined || steps !== 1)) {
+    log(G, power, "recruitRejected", {kind, space, reasons: "That army cannot be refit here"});
+    return INVALID_MOVE;
+  }
   // 12.2: a step flips a reduced army, not the first army in the space.
-  const upgrade = existing.find((unit) => unit.steps < 2);
+  const upgrade = requested ?? candidates[0];
   // The stacking gate lives in `canRecruitIn`; the counter check stays as the last guard, asking the family the build pays for.
   const hasArmyCounter = power === "UK"
     ? hasUkArmyCounterFor(G, cw ? "cw" : indian === true ? "indian" : "british")

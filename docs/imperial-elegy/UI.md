@@ -53,6 +53,7 @@ yarn ie:table:check   # 3D 派生纹理校验和
 - **Hand**：仅当前席位可见的手牌与操作；本土牌固定在手中最前（`pinHomeCards`）。**War** 常驻（`ie-turn-tab-war`）：战前显示宣战表单，战时显示 `ie-war`，大战时显示战壕板。**Log**：公开历史，最新在前；其上方是「仍生效的永久事件」块（`components/inForceEvents.ts` / `RulesInForce.tsx`，`ie-inforce-events`），只列 `G.persistent` 仍在生效的永久规则牌（柏林会议、机枪、液压后坐、尼古拉二世、无畏舰、苏伊士、明治维新、双重君主制、美国内战、俄国亚洲预备军、青年土耳其党、海军军备竞赛等），每条给卡名 chip（`ie-inforce-card-<id>` 打开只读检查器）、当前效果与来源：公开日志有该牌事件打出行时为「第 N 回合由某国打出」（`ie-inforce-event-<key>` 的 `data-provenance="played"`），剧本定义能解释时为「剧本开局即生效」（`scenario`），其余（9.1.4 弃牌触发、桌面直写）只写「已生效」（`active`），不编造回合。空列表整块不渲染。
 - 空间行动统一由 `spaceActions`（`actionAvailability.ts`）计算；不可逆与确认行为见上节。行动阶段唯一出口是 `pass`（12.0）：未用行动轮时显示「停牌」，已出牌或存入 CP 后显示「结束行动轮」。
 - 12.2 / 22.5 的征募预备军不需要地点（`moves.recruit` 收到 `null` 空间，放进场外预备军框），因此不再出现在任何空间的行动列表里，改由 `spacelessActionRows`（同一文件）算一次、`SpacelessActions.tsx`（`ie-spaceless`）渲染两处：Orders 行动页顶部（`ie-spaceless-spaceless`、`ie-spaceless-action-<id>`，先于空间列表）与玩家面板 `国家概况` 下方的 `ie-mat-reserve-action`（`ie-mat-action-<id>`，面板只接收现成节点，不含 moves）。额度已满但场上有减员预备军时按 12.2 仍可花 1 CP 翻满；A093 的 `freeBuildCp` 计入可付额；阶段门（15.2 / 27.5）同空间列表。
+- 12.2 单支军团的整补：所选空间里每支本方减员常备军团（`kind === "army"`、`steps < 2`、仅行动阶段）旁有一个「补满 · 1 CP」小按钮 `ie-unit-refill-<unitId>`（War 页副本 `ie-war-unit-refill-<unitId>`，同一前缀），点击即以该军团为 `unitId` 调 `moves.recruit(space, "army", 1, {…族别, unitId})`，不会翻成同格第一支减员军团，也不触发选单位。门禁与「征募军团」行同源（`canRecruitIn`、15.2/27.5 阶段门、钱包；印军计 `freeIndianCp`），不可用时按钮禁用并给出原因；受指挥的盟国小国军团没有此按钮；大战仍用 27.5.1 的「整补」行。单位面状态中文统一写「满编／减员」，与 `unitLabel` 一致。
 - 必选卡牌选择是对话框（`CardChoiceModal.tsx`）：本土牌从 `ie-open-home-card` 打开，每个在场席位按 `ie-finish-negotiation` 后才开放；国家目标选择自动弹出。本席位欠下的决定以 `DecisionModal.tsx` 覆盖棋盘；其他席位的决定、战斗与终局比分留在 Orders 正文，并在席位条、面板标题、dock 摘要与 `ie-seat-alert` 中具名。8.6 同盟结算结果窗（`AllianceResolutionResultModal.tsx`，`ie-alliance-resolution-modal`）在 20.9 与卡牌触发结算后立即弹出，展示影响力、骰点、方向与位移，排在工业化结算窗之后，保留到手动关闭。
 
 ### 6.2 地图
@@ -113,6 +114,7 @@ yarn ie:table:check   # 3D 派生纹理校验和
 - [ ] 点击 `ie-space-berlin` 打开 `ie-space-card`；首次选择自动打开 Orders 并关闭 Hand，之后保持上次状态。
 - [ ] 右键任意空间打开 `ie-space-actions-popover`，合法行 `ie-space-action-<id>` 就地执行并扣 1 CP；Esc 或 `ie-space-actions-close` 关闭且不清除选择。
 - [ ] 选陆军（`ie-unit-<unitId>`）后 `ie-action-selected` 回显、`aria-pressed="true"`，地图为合法目的地加 `ie-target-ring`；环数量等于 `ie-mode-pill`，点合法友方空间移动后 `ie-command-cp` 减 1。
+- [ ] 本国核心领土内的减员本方军团旁有 `ie-unit-refill-<unitId>`，点击只翻这支军团并扣 1 CP；满编军团没有该按钮；非本土时按钮禁用并显示原因；单位状态文案为「减员」。
 - [ ] 视图菜单打开 `ie-direct-move` 后可直接点计数片选择与攻击；拖地图不误选；3D 下点击立牌选中同类单位。
 - [ ] 被拒的陆战/海战在 `ie-unavailable` 中给出真实原因；点击已失效战斗行弹 `ie-toast` 而不武装；同空间战斗有独立行 `ie-action-landBattle@here`。
 - [ ] 两栖/海运/拦截面板的“地图选择”启动同一目标模式；Esc 退出并恢复原选择，第二次清除选择。

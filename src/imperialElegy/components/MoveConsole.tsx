@@ -96,6 +96,7 @@ export const MoveConsole = (props: MoveConsoleProps) => {
               selectUnitGroup={selectUnitGroup}
               pending={pending} canDecide={canDecide}
               doAction={doAction} moves={moves}
+              cpRemaining={cpBudget()}
               testIdPrefix="ie-war-"
             />
             <SpaceActionsPanel

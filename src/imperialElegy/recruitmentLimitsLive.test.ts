@@ -224,6 +224,46 @@ describe("12.2 refit a reduced army at the manpower ceiling", () => {
     expect(G.cpRemaining).toBe(3);
   });
 
+  test("an explicit unitId flips exactly that counter, not the first reduced one", () => {
+    const G = fresh();
+    startAction(G, "GE", 4);
+    const prussian = landUnitsIn(G, "prussia").find((u) => u.owner === "GE" && u.kind === "army")!;
+    G.spaces.prussia.units = G.spaces.prussia.units.filter((id) => id !== prussian.id);
+    G.spaces.berlin.units.push(prussian.id);
+    prussian.space = "berlin";
+    prussian.steps = 1;
+    const berlin = landUnitsIn(G, "berlin").find((u) => u.owner === "GE" && u.kind === "army" && u.id !== prussian.id)!;
+    // Both are reduced, so "first reduced" is no longer the choice the player made.
+    berlin.steps = 1;
+
+    expect(recruit(G, makeCtx([], seat("GE")), "berlin", "army", 1, {unitId: berlin.id})).toBeUndefined();
+    expect(berlin.steps).toBe(2);
+    expect(prussian.steps).toBe(1);
+    expect(G.cpRemaining).toBe(3);
+  });
+
+  test("a unitId outside the space, at full strength, or of another family is refused without building", () => {
+    const G = fresh();
+    startAction(G, "GE", 4);
+    const army = landUnitsIn(G, "berlin").find((u) => u.owner === "GE" && u.kind === "army")!;
+    army.steps = 1;
+    const before = landUnitsIn(G, "berlin").filter((u) => u.owner === "GE" && u.kind === "army").length;
+
+    // A full-strength army is not a refit candidate.
+    const full = placeUnit(G, "GE", "army", "berlin", 2);
+    expect(recruit(G, makeCtx([], seat("GE")), "berlin", "army", 1, {unitId: full.id})).toBe(INVALID_MOVE);
+    expect(lastLog(G, "recruitRejected")?.args?.reasons).toMatch(/cannot be refit/);
+    // A refit is one step: asking for two on a named counter is refused (and uncharged).
+    expect(recruit(G, makeCtx([], seat("GE")), "berlin", "army", 2, {unitId: army.id})).toBe(INVALID_MOVE);
+    // A unit standing elsewhere in the same power is not in this space.
+    const elsewhere = landUnitsIn(G, "prussia").find((u) => u.owner === "GE" && u.kind === "army")!;
+    expect(recruit(G, makeCtx([], seat("GE")), "berlin", "army", 1, {unitId: elsewhere.id})).toBe(INVALID_MOVE);
+    expect(G.cpRemaining).toBe(4);
+    expect(landUnitsIn(G, "berlin").filter((u) => u.owner === "GE" && u.kind === "army")).toHaveLength(before + 1);
+    // The refused calls never built a fresh counter and never flipped the real target.
+    expect(army.steps).toBe(1);
+  });
+
   test("UK Professional Army still allows the 1st Army to be refit before the GW", () => {
     const G = fresh();
     startAction(G, "UK", 4);
