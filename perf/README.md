@@ -35,6 +35,7 @@ npm i --no-save jsdom@24.1.3
 | `final-score-render.test.tsx` | `FinalScoreTable` 服务端渲染成本 + 各更新形态提交次数 |
 | `ie-region-cost.test.tsx` | 一次 IE 棋盘更新中各区域提交成本；用 `NODE_ENV=production`（此时 Profiler 为空操作，测的是 `flushSync` 提交） |
 | `ie-map-cost.test.tsx` | 拆解一次 IE 地图更新：标记循环、`shrinkMarkers`、`placeLabels`；仅生产 React |
+| `ie-map-pan.test.tsx` | IE 地图拖动：按下到抬起之间每次 `pointermove` 的提交渲染次数（当前为 0）、每次移动仍直写 `transform`、按下期间 `pointerenter` 不开卡、松手不弹回 |
 | `slice-stability.test.tsx` | 同一状态两次渲染间哪些 board-model 成员身份变化（`sliceModel` 记忆化目标） |
 | `table3d-browser.test.ts` | 真实 Chromium（SwiftShader）下的结构 `data-*` 与环绕时的 rAF 帧间隔；需 `TABLE3D_BROWSER=1`，缺 Vite 服务会自行启动 |
 | `table3d-shot.mjs` | 确定性毛毡桌面截图 + SHA-256，用于前后像素对比 |
@@ -78,6 +79,7 @@ node perf/profile-summary.js /tmp/prof/*.cpuprofile src/
 - IE 棋盘一次真实更新（生产 React）：整个 `BoardLayout` 约 2.9 ms；`MapPanel` 单独挂载约 7.9 ms；`PlayerMat`/`OrdersRegion`/`TrackStrip` 0.5–1.2 ms；`TurnPanel`、`War`、`Hand`、`Reference`、`LogList` ≤0.7 ms。开发 React 的数字会高 5–10 倍。
 - `FinalScoreTable` 的时钟每状态捕获一次（`src/components/boards/finalClock.ts`），不再在渲染中读 `Date.now()`；`renderToString` 约 5 ms，提交更新约 5.5 ms，棋盘/对话框 HTML 对照逐字节一致（时钟快照来自其他回合时会被忽略）。
 - `shrinkMarkers` 按距离平方排序并对胜者只调用一次 `hypot`，单次 10.0 ms→0.22 ms，输出逐位一致，并按空间成员签名而非 `G.spaces` 引用记忆化；`sliceModel` 每次渲染只构建一次，`choicesProps`/`choiceKinds` 已记忆化。`MemoBoardClient` 是死代码，已删除。
+- IE 平面地图的拖动/缩放不再逐帧提交：手势把视图写进 `viewRef`，按帧（rAF 合并）直写根组 `transform` 与 `data-k`；平移不改 `view.k`，按下到抬起之间 0 次渲染（`ie-map-pan` 实测每步 0，改前每步 1），滚轮/双指每 100 ms 至多一次。浏览器实测对照（Chromium、开发 React、1440×900、50 次 `pointermove`、各两轮）：拖动总时长约 3.9–4.2 s→2.7–2.8 s，长任务（>50 ms）16–17 个 / 1.8–2.1 s→8 个 / 1.0–1.1 s，单个最长任务 0.35–0.36 s→0.35 s（末段提交仍在）；滚轮连续 20 格帧中位数约 52–58 ms→19–21 ms，`data-k` 与 `transform` 终态一致，SSR 输出与改前逐字节相同。
 - `src/reuseStable.ts` 提供 `reuseStable(prev,next)` 与 `StableProjectionCache`（顺序敏感的深相等比较，`JSON.stringify(out)===JSON.stringify(next)`），用于电影 `playerView` 与 IE `redactForView`；增加服务端 CPU，换取下游 React memo 稳定。
 - 电影 `G` 中的 `*Ms` 实际耗时字段（`settlementTimeline.*Ms`、`timeTracking.*Ms`、`serverNowMs`、`currentTurnStartedAtMs` 等）每次 move 都变，导致 `G` 不满足 JSON 相等；`bench` digest 会剔除它们。IE 的 `G` 中没有墙钟字段。
 - 尚未做的优化（收益小于改造成本）：`FinalScoreTable` 与 `BoardLayout`/区域 `React.memo`、`deltaState`/PATCH、`useSyncExternalStoreWithSelector`，以及把 `*Ms` 移出电影 `G`（会改变同步状态与快照/可见性契约，需单独设计）。
