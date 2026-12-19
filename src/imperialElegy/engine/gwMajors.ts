@@ -20,6 +20,7 @@ import {
   removeGwSurrenderMarkers,
   sweepOrphanedMinorUnits,
 } from "./rules";
+import {isItalyUnified} from "./italyEntry";
 
 export type GwMajor = "US" | "IT";
 
@@ -61,7 +62,7 @@ export const hasSurrendered = (G: ImperialElegyState, major: GwMajor): boolean =
 
 /** 25.3 / GW #2: a unified Italy that stayed out can still be brought in; shared with `majorEntryCandidates` so the play gate and resolver agree. */
 export const italyEntryAvailable = (G: ImperialElegyState): boolean =>
-  G.persistent.italyUnified === true &&
+  isItalyUnified(G) &&
   !G.gw?.italyIn &&
   G.persistent.italyIndependent !== true &&
   !hasSurrendered(G, "IT") &&

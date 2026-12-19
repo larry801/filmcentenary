@@ -65,7 +65,7 @@ export const ItalyTableResultModal = ({report, open, locale, t, onClose}: ItalyT
             <dd data-testid="ie-italy-table-turn">T{report.turn}</dd>
           </div>
         </dl>
-        {report.drm === -2 && (
+        {report.drm === -2 && report.engineDefault === true && (
           <p className="ie-hint ie-warn ie-italy-table-note" data-testid="ie-italy-table-engine-default">
             {bi(locale,
               "Engine default: the Italy Flashpoint dominator's −2 DRM was applied automatically (22.1); the printed rule lets that player choose.",

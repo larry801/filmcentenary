@@ -158,6 +158,7 @@ import {
   ALLIANCE_TRACK,
   isAllianceBox,
   isCommittedBox,
+  isItalyUnified,
   italyAllianceBox,
   italyGwCardEntryPlan,
   planItalyOutbreak,
@@ -3979,7 +3980,7 @@ export interface ItalianRedeployResult {
 /** 22.4: one standing army in Rome, two next to player-controlled spaces, the squadron in Naples (else Piedmont).  Idempotent, capped at five armies. */
 export const redeployItaly = (G: ImperialElegyState, ctx?: Ctx): ItalianRedeployResult => {
   const result: ItalianRedeployResult = {placed: [], armies: 0, navalSpace: null};
-  if (G.persistent.italyUnified !== true) return result;
+  if (!isItalyUnified(G)) return result;
   const italianArmies = (): Unit[] =>
     Object.values(G.units).filter((unit) => unit.owner === "IT" && unit.kind === ITALY_ARMY_KIND);
   const hasArmy = (space: SpaceId): boolean => italianArmies().some((unit) => unit.space === space);
@@ -4038,7 +4039,7 @@ export const redeployItaly = (G: ImperialElegyState, ctx?: Ctx): ItalianRedeploy
 
 /** Give unified Italy its 22.4 forces, clear its markers from its home keys and replace its minor units.  Idempotent. */
 export const establishItalianPresence = (G: ImperialElegyState, ctx?: Ctx): number => {
-  if (G.persistent.italyUnified !== true) return 0;
+  if (!isItalyUnified(G)) return 0;
   const homes = italianHomeKeys().filter((id) => {
     const state = G.spaces[id];
     if (!state) return false;

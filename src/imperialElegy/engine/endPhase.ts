@@ -42,6 +42,7 @@ import {
 import {ottomanArmyVariantOf} from "./ottomanArmy";
 import {isIndianArmySpace, ukArmyFlavorOf} from "./ukArmy";
 import {reserveRemaining} from "./economy";
+import {isItalyUnified} from "./italyEntry";
 import {
   POLAND,
   POLISH_STANDING_COUNTERS,
@@ -302,7 +303,7 @@ export const nonPlayerBuildPlan = (G: ImperialElegyState): NonPlayerBuildEntry[]
   for (const minor of box.minors) {
     // 22.2: "All Italian minor powers cease to exist." A unified Italy's spaces get
     // no minor-power build step; the 22.4 rebuild covers them.
-    if (G.persistent.italyUnified === true && ITALIAN_MINOR_POWERS.has(minor)) continue;
+    if (isItalyUnified(G) && ITALIAN_MINOR_POWERS.has(minor)) continue;
     if (G.eliminatedMinors?.includes(minor)) continue;
     const home = homeForMinor(G, minor);
     if (home === null || !G.spaces[home]) continue;
@@ -379,7 +380,7 @@ export interface ItalianRebuildPlan {
  * unplaceable units reported in `heldBack`.
  */
 export const italianRebuildPlan = (G: ImperialElegyState): ItalianRebuildPlan | null => {
-  if (G.persistent.italyUnified !== true) return null;
+  if (!isItalyUnified(G)) return null;
   const promote: string[] = [];
   for (const unit of Object.values(G.units)) {
     if (unit.owner !== "IT") continue;

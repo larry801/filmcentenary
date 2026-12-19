@@ -9,6 +9,7 @@ import {CardId, ImperialElegyState, Power} from "../types";
 import {CARD_BY_ID} from "./deck";
 import {SPACES} from "../constant/spaces";
 import {flashpointController, isPower, reducedRebelSpaces} from "./rules";
+import {isItalyUnified} from "./italyEntry";
 
 export type PlayBlockReason =
   | "unknown-card"
@@ -136,7 +137,7 @@ export const powerListAllows = (G: ImperialElegyState, power: Power, cardId: Car
  * Italy unifies." The unification check comes first for the specific reason.
  */
 const papalInfluenceBlock = (G: ImperialElegyState, power: Power): PlayBlockReason | null => {
-  if (G.persistent.italyUnified === true) return "italy-unified";
+  if (isItalyUnified(G)) return "italy-unified";
   if (power !== "FR" && power !== "AU") return "power-list";
   return null;
 };
@@ -177,7 +178,7 @@ export const youngTurksBlocksFailedReforms = (G: ImperialElegyState, cardId: Car
  * separate from {@link eventPlayability} since the CP path is not an event.
  */
 export const removeAfterCpPlay = (G: ImperialElegyState, cardId: CardId): boolean =>
-  cardId === "IE-A070" && G.persistent.italyUnified === true;
+  cardId === "IE-A070" && isItalyUnified(G);
 
 /**
  * Response/combat cards with a second, normal-event half — A41, A65 (flip a

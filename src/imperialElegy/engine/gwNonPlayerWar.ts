@@ -28,6 +28,7 @@ import {MINOR_POWER_HOMES} from "../constant/setup";
 import {die, isPower, log, minorController, occupyingOwners, POWER_ORDER} from "./rules";
 import {decision, openDecision, option} from "./pending";
 import {gwNonPlayerBelligerents} from "./gwNonPlayer";
+import {isItalyUnified} from "./italyEntry";
 
 export type GwNonPlayerTargetKind = "minor" | "major";
 
@@ -103,7 +104,7 @@ const minorInfo = (G: ImperialElegyState, minor: string): GwNonPlayerTargetInfo 
 
 const majorInfo = (G: ImperialElegyState, target: string): GwNonPlayerTargetInfo | null => {
   if (target !== "IT") return null;
-  if (G.persistent.italyUnified !== true || G.gw?.italyIn === true || G.gw?.italySurrendered === true) {
+  if (!isItalyUnified(G) || G.gw?.italyIn === true || G.gw?.italySurrendered === true) {
     return null;
   }
   return {power: "IT", kind: "major", spaces: italianGwSpaces(G)};

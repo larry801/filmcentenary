@@ -317,7 +317,7 @@ import {
   resolveItalyDominatorDrmChoice,
   setGwOrderChoice,
 } from "./engine/greatWar";
-import {addItalyMpit, setItalyAllianceBox} from "./engine/italyEntry";
+import {addItalyMpit, isItalyUnified, setItalyAllianceBox} from "./engine/italyEntry";
 import {
   checkGwNonPlayerDeclaration,
   chooseOpposingMarkerOwner,
@@ -5272,7 +5272,7 @@ const grantItalianUnificationMpitCp = (
 ): void => {
   if (!isItalianUnificationWar(war) || victor !== "attacker") return;
   // 22.2: the 2 free CP are conditional on the unification roll, not on merely winning.
-  if (!unified && G.persistent.italyUnified !== true) return;
+  if (!unified && !isItalyUnified(G)) return;
   const winner = war.attacker;
   G.flags.italyUnificationMpitCp = 2;
   G.flags.italyUnificationMpitCpTurn = G.turn;
@@ -5288,7 +5288,7 @@ const resolveItalianWarVictory = (
   victor: "attacker" | "defender" | null,
 ): boolean => {
   if (!isItalianUnificationWar(war) || victor !== "attacker") return false;
-  if (G.persistent.italyUnified === true) return true;
+  if (isItalyUnified(G)) return true;
   if (G.flags.italyPetition === true) {
     // 22.1.2: winning takes the "+1 card marker" placed in the Italian unification box by the Petition for Aid result.
     delete G.flags.italyPetition;

@@ -63,7 +63,7 @@ import {
   shiftAlliance,
   type AllianceSide,
 } from "./alliance";
-import {italyAllianceBox, shiftItalyToward} from "./italyEntry";
+import {isItalyUnified, italyAllianceBox, shiftItalyToward} from "./italyEntry";
 
 // --- Shared vocabulary ---
 
@@ -288,8 +288,7 @@ export const validateWarAim = (
       const italianSpecial =
         attacker === "AU" &&
         nationalityOf(G, space, rules).includes("Italians") &&
-        G.persistent.italyUnified !== true &&
-        G.flags.italyUnified !== true;
+        !isItalyUnified(G);
       const balkanSpecial =
         attacker === "RU" &&
         def.flashpoints?.includes("balkans") === true &&
@@ -319,7 +318,7 @@ export const validateWarAim = (
           `${italian} is not Sardinia-Piedmont or the Kingdom of the Two Sicilies`,
         );
       }
-      if (G.persistent.italyUnified === true || G.flags.italyUnified === true) {
+      if (isItalyUnified(G)) {
         add("unification-after-unified", "Italy is already unified");
       }
       // 13.2.1: a player with a diplomacy or ally marker with either state may
@@ -722,7 +721,7 @@ export const applyItalyAidShift = (
   side: AllianceSide,
 ): ItalyAidShiftResult => {
   const from = italyAllianceBox(G);
-  const unified = G.persistent.italyUnified === true || G.flags.italyUnified === true;
+  const unified = isItalyUnified(G);
   if (!unified || from !== "neutral") {
     return {applied: false, from, to: from, side: null, steps: 0};
   }
@@ -1467,7 +1466,7 @@ export const joinWarAsMinor = (
     .some((enemy) => minorTruceRivals(G, enemy).includes("Italy"))) {
     return {ok: false, caller, minor, side, reason: "truce", applied: false};
   }
-  if (isItaly && G.persistent.italyUnified !== true) {
+  if (isItaly && !isItalyUnified(G)) {
     return {ok: false, caller, minor, side, reason: "unknown-minor", applied: false};
   }
   const home = isItaly ? "rome" : MINOR_POWER_HOMES[minor];
@@ -2632,7 +2631,7 @@ export const canApplyTreaty = (
           if (!returnedHome || beneficiary === target) add("not-beneficiary-home", `${space} is not a lost home belonging to ${beneficiary}`);
           if (beneficiary !== null && !isPower(beneficiary) &&
               (G.eliminatedMinors?.includes(beneficiary) ||
-               (G.persistent.italyUnified && ["Sardinia-Piedmont", "Two Sicilies", "Tuscany", "Papal States"].includes(beneficiary)))) {
+               (isItalyUnified(G) && ["Sardinia-Piedmont", "Two Sicilies", "Tuscany", "Papal States"].includes(beneficiary)))) {
             add("permanently-eliminated-minor", "unification permanently removed this minor power");
           }
           // No occupation or LoC requirement is printed for this separate option.

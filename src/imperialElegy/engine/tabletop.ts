@@ -598,6 +598,13 @@ export const applyTabletopMarker = (
   const from = G.persistent[keyRaw] ?? null;
   if (value === null || value === false) delete G.persistent[keyRaw];
   else G.persistent[keyRaw] = value;
+  // 22.2: unification is read through `isItalyUnified`, which ORs the persistent
+  // marker and `flags.italyUnified`; a correction must write (or clear) both or
+  // the table and the war rules would disagree after a flip.
+  if (keyRaw === "italyUnified") {
+    if (value === true) G.flags.italyUnified = true;
+    else delete G.flags.italyUnified;
+  }
   recomputeTracks(G);
   refreshPowerProjection(G);
   note(G, actor, {scope: "marker", marker: keyRaw, from, to: value});
