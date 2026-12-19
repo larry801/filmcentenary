@@ -20,6 +20,7 @@ import {
   sweepOrphanedMinorUnits,
 } from "./rules";
 import {matchedAuCitizenshipCount} from "./nationality";
+import {isItalyUnified} from "./italyEntry";
 import {drawBotGoals} from "./botGoals";
 import {altGwVictoryOnly, campaignWindow, countsVp, isNoGwScenario, noGwVictory, startsInGreatWar} from "./scenario";
 import {GERMAN_CONFEDERATION_MINORS} from "./characteristics";
@@ -214,7 +215,7 @@ export const achievementReached = (G: ImperialElegyState, power: Power, goal: Go
       return 0;
     }
     case "AU_containItaly": {
-      if (!G.persistent.italyUnified && !G.flags.italyUnified) return goal.vp;
+      if (!isItalyUnified(G)) return goal.vp;
       const italian = Object.values(SPACES).filter((s) => s.flashpoints?.includes("italy"));
       const count = italian.filter((s) => (G.spaces[s.id].control === "IT" || G.spaces[s.id].control === "Italy") && controlCountsForScoring(G, s.id)).length;
       return count <= 3 ? goal.vp : 0;

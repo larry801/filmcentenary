@@ -52,10 +52,15 @@ describe("the Italy-table result dialog", () => {
   });
 
   test("marks the dominator's automatic −2 DRM as an engine default", () => {
-    const html = render({roll: 1, drm: -2, total: -1});
+    const html = render({roll: 1, drm: -2, total: -1, engineDefault: true});
     expect(html).toContain('data-testid="ie-italy-table-engine-default"');
     expect(html).toContain("引擎默认");
     expect(html).toContain("22.1");
+  });
+
+  test("a dominator who chose the −2 DRM keeps the note off", () => {
+    const html = render({roll: 1, drm: -2, total: -1, engineDefault: false});
+    expect(html).not.toContain('data-testid="ie-italy-table-engine-default"');
   });
 
   test("does not mark a normal DRM as an engine default", () => {

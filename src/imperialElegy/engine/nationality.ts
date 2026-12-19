@@ -12,6 +12,7 @@
 import {ImperialElegyState, Power, PowerOrMinor, POWERS, SpaceId} from "../types";
 import {SPACES, isNavalBox} from "../constant/spaces";
 import {AU_NATIONALITIES} from "./characteristics";
+import {isItalyUnified} from "./italyEntry";
 
 /**
  * The nationalities each player power treats as its own people: flags that do *not*
@@ -129,7 +130,7 @@ export const liberationNationalities = (G: ImperialElegyState, space: SpaceId, t
     const minor = liberatedPowerFor(space, nationality);
     // 3.2.5.1: unification permanently removes the regional Italian/German minors.
     if (G.eliminatedMinors?.includes(minor)) return false;
-    if (G.persistent.italyUnified && ["Sardinia-Piedmont", "Two Sicilies", "Tuscany", "Papal States"].includes(minor)) return false;
+    if (isItalyUnified(G) && ["Sardinia-Piedmont", "Two Sicilies", "Tuscany", "Papal States"].includes(minor)) return false;
     return true;
   });
 

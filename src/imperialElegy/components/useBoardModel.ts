@@ -24,7 +24,7 @@ import {AU_NATIONALITIES, auIncorporateDecision, auRightsDecision, canGrantCitiz
 import {easternAmbitionsDecision as easternAmbitionsDecisionFn} from "../moves";
 import {polishController, polishRecruitDecision} from "../engine/poland";
 import {deployReserveLimit, joinBreaksTruce, loneMinorDefender, minorTruceRivals, minorWarAlly, rapidMobilizationFreeDeploy, sidePowers} from "../engine/limitedWar";
-import {italyAllianceBox, italyAllianceSide} from "../engine/italyEntry";
+import {isItalyUnified, italyAllianceBox, italyAllianceSide} from "../engine/italyEntry";
 import {gwDraftProblem, isIndependentItaly} from "../engine/greatWarFlow";
 import {currentGwImpulse, gwActionAllowance, gwCanEndTurn, gwFinishImpulseProblem} from "../engine/gwImpulse";
 import {POWER_KEYS, allianceBoxLabel, amphibiousReasonText, bi, gwImpulseReasonText, interceptReasonText, isPowerKey, OPTION_ZH, pickActionTarget, PROMPT_ZH, powerOrMinorLabel, transportReasonText, unitIsCommanded, unitLabel} from "./boardHelpers";
@@ -1626,7 +1626,7 @@ export const useBoardModel = ({
     ? [
       // 14.0: "all minor power allies, and a unified Italy, join the war at the primary
       // belligerent's discretion."  Italy has no `MINOR_POWER_HOMES` row, so it is explicit.
-      ...(G.persistent.italyUnified === true &&
+      ...(isItalyUnified(G) &&
         minorWarAlly(G, "Italy") === viewer &&
         !sidePowers(war, viewer === war.attacker ? "defender" : "attacker").some((enemy) => minorTruceRivals(G, enemy).includes("Italy")) &&
         !war.attackerMinors.includes("Italy") &&
@@ -1688,7 +1688,7 @@ export const useBoardModel = ({
   const italyBoxLabel = italyBox === "neutral"
     ? bi(actualLocale, "neutral box", "中立框")
     : allianceBoxLabel(actualLocale, italyBox);
-  const italyShowing = G.persistent.italyUnified === true && gw !== undefined;
+  const italyShowing = isItalyUnified(G) && gw !== undefined;
   const italyHow = italyBox === "neutral"
     ? bi(actualLocale, "stays out of the war (25.3)", "不参战（25.3）")
     : italyBox.endsWith("Committed")

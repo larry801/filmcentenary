@@ -37,11 +37,20 @@ export const isAllianceBox = (value: unknown): value is AllianceBox =>
   typeof value === "string" && (ALLIANCE_TRACK as readonly string[]).includes(value);
 
 /**
+ * 22.2: whether Italy is the Kingdom.  `unifyItaly`, the scenario setups and the
+ * tabletop correction write both `persistent.italyUnified` and
+ * `flags.italyUnified`; a save may carry only one, so every reader ORs them
+ * instead of trusting a single field.
+ */
+export const isItalyUnified = (G: ImperialElegyState): boolean =>
+  G.persistent?.italyUnified === true || G.flags?.italyUnified === true;
+
+/**
  * 25.3: Italy's Alliance Track box.  Only a unified Italy has one; before
  * unification the rule does not apply and Italy sits in the neutral box.
  */
 export const italyAllianceBox = (G: ImperialElegyState): AllianceBox => {
-  if (G.persistent.italyUnified !== true) return "neutral";
+  if (!isItalyUnified(G)) return "neutral";
   const raw = G.gw?.italyAlliance ?? G.persistent.italyAlliance;
   return isAllianceBox(raw) ? raw : "neutral";
 };
@@ -280,7 +289,7 @@ export const planItalyOutbreak = (
   rolled: number,
 ): ItalyOutbreakPlan => {
   const box = italyAllianceBox(G);
-  if (G.persistent.italyUnified !== true) return {outcome: "notUnified", box, side: null, roll: null};
+  if (!isItalyUnified(G)) return {outcome: "notUnified", box, side: null, roll: null};
   const side = SIDE_BY_BOX[box] ?? null;
   // "It will automatically join the GW" overrides even the neutral box.
   if (blamed) return {outcome: "blamed", box, side, roll: null};

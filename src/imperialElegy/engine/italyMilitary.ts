@@ -7,6 +7,7 @@ import {Ctx} from "boardgame.io";
 import {ImperialElegyState, Power, SpaceId, Unit, WarState} from "../types";
 import {isNavalBox, neighboursOf} from "../constant/spaces";
 import {die, isArmyKind, isPower, landStackingLimit, landUnitsIn, limitedWarSide, log} from "./rules";
+import {isItalyUnified} from "./italyEntry";
 
 /** 22.4: Italy is treated as though it has 1 industry in wartime. */
 export const ITALY_WARTIME_INDUSTRY = 1;
@@ -76,7 +77,7 @@ export const displaceItalyForLoneDefense = (
   war: WarState | null = G.war,
   ctx?: Ctx,
 ): {unitId: string; from: SpaceId; to: SpaceId}[] => {
-  if (!G.persistent.italyUnified || war === null) return [];
+  if (!isItalyUnified(G) || war === null) return [];
   if (war.minorTarget?.minor !== "Italy" || war.minorTarget.ally !== null) return [];
   const goals = italyWarGoals(war).filter((goal) => goal !== "rome");
   if (goals.length === 0) return [];
@@ -111,7 +112,7 @@ export const deployItalianReserveForGoal = (
   war: WarState | null = G.war,
   ctx?: Ctx,
 ): {unitId: string; to: SpaceId} | null => {
-  if (!G.persistent.italyUnified || war === null) return null;
+  if (!isItalyUnified(G) || war === null) return null;
   const side = italyWarSide(war);
   if (side === null) return null;
   const goals = italyWarGoals(war).filter((goal) => goal !== "rome");

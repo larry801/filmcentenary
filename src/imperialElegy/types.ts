@@ -1956,6 +1956,12 @@ export interface ItalyTableReport {
   resultZh: string;
   /** The campaign turn of the roll. */
   turn: number;
+  /**
+   * 22.1: true only when the −2 DRM was applied with nobody asked (a deterministic
+   * caller).  A dominator who answered "apply" chose it, and the result dialog must
+   * not label that a default.
+   */
+  engineDefault?: boolean;
 }
 
 /** One power's resolved 8.6 alliance step, kept for the public result dialog. */

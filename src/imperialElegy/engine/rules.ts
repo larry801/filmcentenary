@@ -17,6 +17,7 @@ import {
 } from "../types";
 import {POWER_DEFS, FLASHPOINTS, StabilityEffect} from "../constant/powers";
 import {auNewWayForwardGranted} from "./nationality";
+import {isItalyUnified} from "./italyEntry";
 import {
   applyGermanConfederationHomeOverrides,
   cardDrawModifier,
@@ -3258,7 +3259,7 @@ export const sweepOrphanedMinorUnits = (
   const permanent = new Set<string>(G.eliminatedMinors ?? []);
   // 22.2: a unified Italy's minor states cease to exist; a save predating the
   // `eliminatedMinors` write still has to sweep their units.
-  if (G.persistent.italyUnified === true) {
+  if (isItalyUnified(G)) {
     for (const minor of ITALIAN_MINOR_POWERS) permanent.add(minor);
   }
   const candidates = new Set<string>(permanent);

@@ -370,6 +370,12 @@ export const ensureStateDefaults = (G: ImperialElegyState): ImperialElegyState =
     // an absent column as zeroes, so restore that encoding.
     else delete G.italyMpit;
   }
+  // 22.2: the table and the war rules read unification through `isItalyUnified`,
+  // which ORs the persistent marker and `flags.italyUnified`.  Mirror a save that
+  // carries only one of them; the pass stays additive, so an un-unified state
+  // (both absent or false) is left exactly as written.
+  if (G.persistent.italyUnified === true) G.flags.italyUnified = true;
+  else if (G.flags.italyUnified === true) G.persistent.italyUnified = true;
   // 3.4.1: Dardanelles permissions for this turn.
   if (G.dardanellesPassage === undefined) G.dardanellesPassage = null;
   if (G.dardanellesPassages === undefined) G.dardanellesPassages = null;

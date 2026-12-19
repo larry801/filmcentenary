@@ -106,6 +106,7 @@ import {
 import {
   applyItalyAllianceResolution,
   isCommittedBox,
+  isItalyUnified,
   italyAllianceBox,
   italyEntryOdds,
   rollItalyAllianceResolution,
@@ -1819,7 +1820,7 @@ export const resolveItalyAllianceStep = (
   G: ImperialElegyState,
   ctx: Ctx,
 ): ItalyAllianceOutcome | null => {
-  if (G.persistent.italyUnified !== true) return null;
+  if (!isItalyUnified(G)) return null;
   const roll = rollItalyAllianceResolution(G, () => die(ctx, 6));
   if (roll === null) return null;
   const shift = applyItalyAllianceResolution(G, roll);
@@ -2255,7 +2256,7 @@ const berlinConferenceOrder = (
   for (const p of ["UK", "FR", "GE"] as Power[]) {
     order.push({seat: p, label: POWER_DEFS[p].name});
   }
-  if (G.persistent.italyUnified === true) {
+  if (isItalyUnified(G)) {
     // "A player allied with Italy places Italy's markers; if Italy has no ally
     // the active player places them." Italy rides on its ally's marker.
     // Unified Italy controls its spaces with the non-player id "IT" (legacy
@@ -4277,7 +4278,7 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       // "event cannot be played after Italy unifies".  The Italy-flashpoint
       // restriction is only on the Special's +1 card marker (see
       // `papalInfluenceCardBonus`), not the alliance/diplomacy event itself.
-      if (G.persistent.italyUnified === true) return true;
+      if (isItalyUnified(G)) return true;
       if (!G.spaces[PAPAL_STATES_SPACE]) return true;
       if (G.spaces[PAPAL_STATES_SPACE].ally === actor) {
         // Already allied: "you can target any Italian minor power with this

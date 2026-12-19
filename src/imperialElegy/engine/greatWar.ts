@@ -44,7 +44,7 @@ import {maxIndustryOf, resolveGwNeutralOption, resolveGwWinter, resolveItalyAtOu
 import {altGwVictoryOnly, isNoGwScenario} from "./scenario";
 import {usNorthAtlanticCheck} from "./gwMajors";
 import {minorTruceRivals, recordWarKnockoutCapture} from "./limitedWar";
-import {addItalyMpit, italyAllianceBox, italyAllianceSide, italyMpitOf, setItalyAllianceBox, shiftItalyToward} from "./italyEntry";
+import {addItalyMpit, isItalyUnified, italyAllianceBox, italyAllianceSide, italyMpitOf, setItalyAllianceBox, shiftItalyToward} from "./italyEntry";
 import {
   BALKAN_MINORS,
   CRISIS_ROWS,
@@ -475,6 +475,7 @@ const recordItalyTableRoll = (
   drm: number,
   resultEn: string,
   resultZh: string,
+  engineDefault = false,
 ): void => {
   G.italyTableReport = {
     id: `${table}:${G.turn}:${G.nextLogId}:${G.log.length}`,
@@ -486,6 +487,7 @@ const recordItalyTableRoll = (
     resultEn,
     resultZh,
     turn: G.turn,
+    engineDefault,
   };
 };
 
@@ -512,7 +514,11 @@ export const italyTable = (
   actor: Power,
   options: ItalyTableOptions = {},
 ): boolean => {
-  if (G.persistent.italyUnified) {
+  // 22.3.1: a unified Italy rolls the Kingdom of Italy table.  `unifyItaly`, the
+  // scenario setups and the tabletop correction write both the persistent flag and
+  // `flags.italyUnified`, so one reader must accept either; a save carrying only
+  // one of them still gets the right table.
+  if (isItalyUnified(G)) {
     const raw = die(ctx, 6);
     const drm = G.turn >= 5 ? 1 : 0;
     const roll = raw + drm;
@@ -593,14 +599,17 @@ export const italyTable = (
     return false;
   }
   const drm = options.dominatorDrm === "apply" || (options.dominatorDrm === undefined && italyDominator !== null) ? -2 : 0;
+  // The report marks the −2 as an engine default only when nobody was asked: a
+  // dominator who answered "apply" chose it, and the dialog must not claim otherwise.
+  const engineDefault = options.dominatorDrm === undefined && drm === -2;
   const raw = die(ctx, 6);
-  if (options.dominatorDrm === undefined && drm === -2) reviewDefault(G, italyDominator ?? actor, "22.1", "italy-drm", `${raw} − 2 = ${raw + drm}`);
+  if (engineDefault) reviewDefault(G, italyDominator ?? actor, "22.1", "italy-drm", `${raw} − 2 = ${raw + drm}`);
   const roll = raw + drm;
   if (roll <= 0) {
     // 22.1: "A Lost Dream" — remove the Italy card from the game.
     recordItalyTableRoll(G, actor, "minor", raw, drm,
       "A Lost Dream — remove the Italy card from the game",
-      "失落的梦想 —— 将意大利牌移出游戏");
+      "失落的梦想 —— 将意大利牌移出游戏", engineDefault);
     removeCard(G, ITALY_TABLE_CARD);
     log(G, actor, "italyLostDream", {card: ITALY_TABLE_CARD});
     return true;
@@ -608,7 +617,7 @@ export const italyTable = (
   if (roll === 1) {
     recordItalyTableRoll(G, actor, "minor", raw, drm,
       "Uprising — Italian Rebels rise, or Italy unifies when no player holds an Italian space",
-      "起义 —— 意大利叛军起事；若没有玩家控制意大利空间则意大利统一");
+      "起义 —— 意大利叛军起事；若没有玩家控制意大利空间则意大利统一", engineDefault);
     // 22.1.1: with no player-controlled Italian space, Uprising unifies Italy
     // immediately; otherwise the Italian Rebels rise in an Italian space.
     if (italianPlayerControlledSpaces(G).length === 0) {
@@ -626,7 +635,7 @@ export const italyTable = (
   if (roll <= 3) {
     recordItalyTableRoll(G, actor, "minor", raw, drm,
       "Italian state petitions a foreign power for aid",
-      "意大利国家向外国求援");
+      "意大利国家向外国求援", engineDefault);
     // 22.1.2 Petition for aid: eligible only for a Sardinia-Piedmont / Two
     // Sicilies ally whose controller holds an Italian unification space; the +1
     // box marker applies even when no ally marker can be removed.
@@ -660,7 +669,7 @@ export const italyTable = (
   if (roll <= 5) {
     recordItalyTableRoll(G, actor, "minor", raw, drm,
       "Internal Italian War — the chosen Italian state gains 1 army, 1 squadron and a free neighbouring key",
-      "意大利内战 —— 被选中的意大利国家获得 1 个军团、1 个分舰队及一个自由邻接关键区");
+      "意大利内战 —— 被选中的意大利国家获得 1 个军团、1 个分舰队及一个自由邻接关键区", engineDefault);
     // 22.1.3 Internal Italian War: when both minors border a free key the active
     // player chooses; the printed-order fallback stays for the one-shot path.
     const choices = italianInternalWarChoices(G);
@@ -693,7 +702,7 @@ export const italyTable = (
   }
   recordItalyTableRoll(G, actor, "minor", raw, drm,
     "Nationalist Wave! — the chosen Italian state takes 2 uncontrolled Italian keys, then roll for unification",
-    "民族主义浪潮！—— 被选中的意大利国家取得 2 个无玩家控制的意大利关键区，随后进行统一掷骰");
+    "民族主义浪潮！—— 被选中的意大利国家取得 2 个无玩家控制的意大利关键区，随后进行统一掷骰", engineDefault);
   // 22.1.4 Nationalist Wave: every table roll of 6 starts a fresh decision;
   // its minor and key stages are tracked by that decision, not a permanent flag.
   if (options.interactive === true) {
@@ -743,7 +752,7 @@ export const resolveItalyDominatorDrmChoice = (
 };
 
 export const italianUnificationRoll = (G: ImperialElegyState, ctx: Ctx, actor: Power): boolean => {
-  if (G.persistent.italyUnified) return false;
+  if (isItalyUnified(G)) return false;
   const italian = Object.values(SPACES).filter((s) => s.flashpoints?.includes("italy"));
   const playerControlled = italian.filter((s) => isPower(G.spaces[s.id].control)).length;
   const minorControls = new Map<string, number>();
@@ -771,7 +780,7 @@ export const italianUnificationRoll = (G: ImperialElegyState, ctx: Ctx, actor: P
  * not repeated at action-impulse ends.
  */
 export const checkItalianUnification = (G: ImperialElegyState, ctx: Ctx, actor?: Power): boolean => {
-  if (G.persistent.italyUnified) return false;
+  if (isItalyUnified(G)) return false;
   const italian = Object.values(SPACES).filter((s) => s.flashpoints?.includes("italy"));
   // 22.1.3: "If Sardinia-Piedmont or the Kingdom of the Two Sicilies now
   // controls 3 or more Italian keys" — one minor alone must hold the three, as
@@ -789,7 +798,7 @@ export const checkItalianUnification = (G: ImperialElegyState, ctx: Ctx, actor?:
 };
 
 export const unifyItaly = (G: ImperialElegyState, ctx: Ctx, actor: Power): void => {
-  if (G.persistent.italyUnified) return;
+  if (isItalyUnified(G)) return;
   G.persistent.italyUnified = true;
   G.flags.italyUnified = true;
   G.persistent.italyUnifiedAt = G.turn;
@@ -2035,7 +2044,7 @@ const borderingCandidates = (G: ImperialElegyState, target: Power): BorderChoice
   }
   // "A unified Italy can only be chosen if there are no other options (but
   // Italy can't be chosen if it is allied to the targeted power)."
-  if (G.persistent.italyUnified === true) {
+  if (isItalyUnified(G)) {
     const italySide = italyAllianceSide(G);
     const italyAlliedToTarget = italySide !== null && allianceOf(G.powers[target].alliance) === italySide;
     const italyHomes = Object.values(SPACES)

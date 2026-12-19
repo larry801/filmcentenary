@@ -13,7 +13,7 @@
  */
 
 import {AllianceBox, ImperialElegyState, Power, POWERS} from "../types";
-import {italyAllianceBox, shiftItalyToward} from "./italyEntry";
+import {isItalyUnified, italyAllianceBox, shiftItalyToward} from "./italyEntry";
 
 /** The five Alliance Track boxes, ordered from the Triple Alliance to the Entente. */
 export const ALLIANCE_TRACK: readonly AllianceBox[] = [
@@ -336,7 +336,7 @@ export const italyDeclarationShift = (
   aided: boolean,
 ): ItalyDeclarationShiftResult => {
   const from = italyAllianceBox(G);
-  const unified = G.persistent.italyUnified === true || G.flags.italyUnified === true;
+  const unified = isItalyUnified(G);
   if (!unified || aided) {
     return {applied: false, random: false, roll: null, side: null, from, to: from, steps: 0};
   }

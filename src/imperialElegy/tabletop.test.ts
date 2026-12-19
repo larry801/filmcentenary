@@ -279,6 +279,19 @@ describe("persistent markers", () => {
     expect(tabletopFlag(G, ctx(), "suezCanal", "on")).toBe(INVALID_MOVE);
     expect(tabletopFlag(G, ctx(), "suezBlockedBy", "Denmark")).toBe(INVALID_MOVE);
   });
+
+  test("a corrected italyUnified keeps the persistent marker and the flag in step", () => {
+    const G = fresh();
+    // 22.2: the Italy table and the war rules both read unification through
+    // `isItalyUnified` (persistent OR flags); a tabletop flip must write both.
+    expect(tabletopFlag(G, ctx(), "italyUnified", true)).toBeUndefined();
+    expect(G.persistent.italyUnified).toBe(true);
+    expect(G.flags.italyUnified).toBe(true);
+
+    expect(tabletopFlag(G, ctx(), "italyUnified", false)).toBeUndefined();
+    expect(G.persistent.italyUnified).toBeUndefined();
+    expect(G.flags.italyUnified).toBeUndefined();
+  });
 });
 
 describe("the audit trail", () => {

@@ -55,4 +55,37 @@ describe("22.1/22.3.1 Italy-table report", () => {
     italyTable(G, makeCtx(1), "GE");
     expect(G.italyTableReport).toMatchObject({roll: 1, drm: 1, total: 2});
   });
+
+  test("a save carrying only flags.italyUnified still rolls the Kingdom table", () => {
+    const G = fresh();
+    // 22.2: `unifyItaly` writes both fields; a hand-corrected or legacy save may
+    // carry only one, and the table must read the same truth as the war rules.
+    G.flags.italyUnified = true;
+    italyTable(G, makeCtx(1), "GE");
+    expect(G.italyTableReport).toMatchObject({table: "kingdom"});
+    // The reverse: only the persistent marker, with no matching flag.
+    const other = fresh();
+    other.persistent.italyUnified = true;
+    italyTable(other, makeCtx(2), "GE");
+    expect(other.italyTableReport).toMatchObject({table: "kingdom"});
+  });
+
+  test("the dominator's automatic −2 marks the report, a chosen one does not", () => {
+    const dominated = (): ImperialElegyState => {
+      const G = fresh();
+      for (const id of ["lombardy", "tuscany", "rome", "naples"] as const) G.spaces[id].control = "GE";
+      return G;
+    };
+    const automatic = dominated();
+    italyTable(automatic, makeCtx(2), "UK");
+    expect(automatic.italyTableReport).toMatchObject({drm: -2, engineDefault: true});
+
+    const chosen = dominated();
+    italyTable(chosen, makeCtx(2), "UK", {interactive: true, dominatorDrm: "apply"});
+    expect(chosen.italyTableReport).toMatchObject({drm: -2, engineDefault: false});
+
+    const declined = dominated();
+    italyTable(declined, makeCtx(2), "UK", {interactive: true, dominatorDrm: "decline"});
+    expect(declined.italyTableReport).toMatchObject({drm: 0, engineDefault: false});
+  });
 });

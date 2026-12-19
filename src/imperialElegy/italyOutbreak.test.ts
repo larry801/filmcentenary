@@ -307,6 +307,8 @@ describe("25.3 with GW #2 Major Power Entry", () => {
     G.gw!.turn = 1;
     expect(majorEntryOptions(G, G.gw!.ta[0])).toContain("IT");
     G.persistent.italyUnified = false;
+    // 22.2: the flag mirrors the marker; an un-unified save carries neither.
+    delete G.flags.italyUnified;
     expect(majorEntryOptions(G, G.gw!.ta[0])).not.toContain("IT");
   });
 
