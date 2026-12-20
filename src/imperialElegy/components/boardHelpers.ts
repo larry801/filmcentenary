@@ -120,6 +120,8 @@ export const PROMPT_ZH: Record<string, string> = {
   "19.8: move any participating units into adjacent friendly port space(s), or stay at sea": "19.8：将任意参战单位移入相邻友方港口空间，或留在海上",
   "Commit an elite unit for its printed +1? (attacker)": "投入精英单位以获得其印制的 +1？（进攻方）",
   "Commit an elite unit for its printed +1? (defender)": "投入精英单位以获得其印制的 +1？（防守方）",
+  "Commit one elite unit for its printed +1? (attacker)": "投入一个精英单位以获得其印制的 +1？（进攻方）",
+  "Commit one elite unit for its printed +1? (defender)": "投入一个精英单位以获得其印制的 +1？（防守方）",
   "Miscommunication: choose a space that cannot provide support": "沟通失误：选择一个无法提供支援的空间",
   "Choose which side rerolls its battle die": "选择哪一方重掷战斗骰",
   "Hydraulic Recoil: inflict +1 loss to both sides?": "液压后坐：双方各承受 +1 损失？",
@@ -127,6 +129,7 @@ export const PROMPT_ZH: Record<string, string> = {
   "Retreat: choose the space(s) the defeated force retreats to": "撤退：选择战败部队撤退的空间",
   "Trench battle: choose the space the defeated force retreats to": "堑壕战：选择战败部队撤退的空间",
   "Naval interception: a port may attempt to intercept the move before the defender decides whether to avoid battle": "海上拦截：港口可在防守方决定是否避战前尝试拦截此次移动",
+  "19.11 displaced naval units: an adjacent port may attempt to intercept the displaced fleet": "19.11 被移防的海军单位：相邻港口可尝试拦截被移防的舰队",
   "Port battle adjacent to two naval boxes: the attacker chooses the box used for the 19.5 port-count DRMs": "邻接两个海军区的港口战斗：进攻方选择用于 19.5 港口计数 DRM 的海军区",
   "Naval battle: attempt to avoid battle (choose the destination before rolling) or fight": "海战：尝试避战（掷骰前选择目的地）或迎战",
   /* --- Card events --------------------------------------------------- */

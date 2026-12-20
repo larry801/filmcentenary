@@ -45,19 +45,43 @@ describe("engine-built English cannot reach the zh_CN board", () => {
     const missing: string[] = [];
     for (const file of engineSources()) {
       const source = parse(file);
-      walk(source, (node) => {
-        if (!ts.isCallExpression(node)) return;
-        if (!/(^|\.)decision$/.test(node.expression.getText())) return;
-        const promptArg = node.arguments[2];
-        if (promptArg === undefined || !ts.isStringLiteral(promptArg)) return;
-        const prompt = promptArg.text;
-        fixed.push({file: path.basename(file), line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1, prompt});
-        // The seventh argument is `promptZh`; `undefined` falls back to PROMPT_ZH.
-        const hasZh = node.arguments.length >= 7 && !undefinedLike(node.arguments[6]);
-        if (hasZh) return;
-        if (PROMPT_ZH[prompt] === undefined) {
-          missing.push(`${path.basename(file)}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1} ${prompt}`);
+      const lineOf = (node: ts.Node): number => source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+      /**
+       * A prompt may be a ternary, a template or a plain literal; only the literal
+       * text matters, so read every sentence it can print rather than its first token.
+       */
+      const checkPrompt = (prompt: ts.Expression, promptZh: ts.Expression | undefined, node: ts.Node): void => {
+        const texts: string[] = [];
+        walk(prompt, (inner) => {
+          if (ts.isStringLiteral(inner) || ts.isNoSubstitutionTemplateLiteral(inner)) texts.push(inner.text);
+          // A template's fixed spans are not string literals of their own.
+          if (ts.isTemplateHead(inner) || ts.isTemplateMiddle(inner) || ts.isTemplateTail(inner)) texts.push(inner.text);
+        });
+        for (const text of texts) {
+          if (!isSentence(text)) continue;
+          fixed.push({file: path.basename(file), line: lineOf(node), prompt: text});
+          // With an inline `promptZh` the table is not consulted; without one it must hold the text.
+          if (!undefinedLike(promptZh) || PROMPT_ZH[text] !== undefined) continue;
+          missing.push(`${path.basename(file)}:${lineOf(node)} ${text}`);
         }
+      };
+      walk(source, (node) => {
+        if (ts.isCallExpression(node) && /(^|\.)decision$/.test(node.expression.getText())) {
+          // The third argument is `prompt`; the seventh is `promptZh`, whose `undefined` falls back to PROMPT_ZH.
+          const prompt = node.arguments[2];
+          if (prompt !== undefined) checkPrompt(prompt, node.arguments[6], node);
+          return;
+        }
+        // An object-literal `openDecision` carries the same fields, so it gets the same check.
+        if (!ts.isCallExpression(node) || !/(^|\.)openDecision$/.test(node.expression.getText())) return;
+        const config = node.arguments[node.arguments.length - 1];
+        if (config === undefined || !ts.isObjectLiteralExpression(config)) return;
+        const field = (name: string): ts.Expression | undefined => {
+          const found = config.properties.find((property) => ts.isPropertyAssignment(property) && property.name.getText() === name);
+          return found === undefined ? undefined : (found as ts.PropertyAssignment).initializer;
+        };
+        const prompt = field("prompt");
+        if (prompt !== undefined) checkPrompt(prompt, field("promptZh"), node);
       });
     }
     expect(fixed.length).toBeGreaterThan(60);
