@@ -83,3 +83,7 @@ export const abjurationOfferMove = (offer: AbjurationOffer): {power: Power} => (
 export const acceptAbjurationOffer = (moves: BoardProps<VQGame>["moves"], offer: AbjurationOffer): void =>
     (moves as unknown as {chooseAbjuration: (args: {power: Power}) => void})
         .chooseAbjuration(abjurationOfferMove(offer));
+
+/** Declines every #103 offer; the card stays in the discard pile. */
+export const declineAbjurationOffers = (moves: BoardProps<VQGame>["moves"]): void =>
+    (moves as unknown as {declineAbjuration: () => void}).declineAbjuration();

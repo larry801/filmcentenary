@@ -56,6 +56,7 @@ import {
     loanNaval,
     dragutFallsRoll,
     chooseAbjuration,
+    declineAbjuration,
     chooseTribute,
     chooseIntercessionUnrest,
     finishIntercessionUnrest,
@@ -291,7 +292,7 @@ const choiceStages = reviewedStages({
     minorWarDeclaration: {moves: {...conversionChoiceMoves, respondMinorWarDeclaration}},
     // Rule 9.4 step 4: the status-check winner chooses Intervention/Isolation.
     minorInterventionChoice: {moves: {...conversionChoiceMoves, chooseMinorIntervention}},
-    abjurationChoice: {moves: {...conversionChoiceMoves, chooseAbjuration}},
+    abjurationChoice: {moves: {...conversionChoiceMoves, chooseAbjuration, declineAbjuration}},
     tributeChoice: {moves: {...conversionChoiceMoves, chooseTribute}},
     // #34: the power at war with the HRE picks the home spaces for its Unrest.
     intercessionChoice: {moves: {...conversionChoiceMoves, chooseIntercessionUnrest}},
@@ -565,6 +566,7 @@ export const VirginQueenGameDef: Game<VQGame> = {
         loanNaval,
         dragutFallsRoll,
     chooseAbjuration,
+    declineAbjuration,
     chooseCityRebelsLoss,
     chooseScienceTreasureBonus,
     chooseGouvernanteSpaces,

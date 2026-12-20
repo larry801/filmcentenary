@@ -1273,6 +1273,7 @@ const en = {
             settle: "; resolves immediately on acceptance.",
             accept: "Accept",
             proposal: "proposal",
+            decline: "Decline all offers",
             waiting: "Waiting for the Protestant player to choose; other powers cannot act now.",
         },
         beacon: {

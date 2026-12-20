@@ -1817,6 +1817,19 @@ export const chooseAbjuration = (G: VQGame, ctx: Ctx, args: {power: Power}): voi
     pushLog(G, `Act of Abjuration: the Protestant accepts ${powerLabel(offer.power)}'s offer.`);
 };
 
+/**
+ * #103: "The Protestant may accept only one public offer."  Accepting is
+ * optional, and the card is removed from play only if an offer is accepted
+ * (removeCondition), so the Protestant may decline every offer.  The card
+ * stays in the discard pile and can return to the deck.
+ */
+export const declineAbjuration = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE => {
+    if (G.pendingAbjuration === undefined || ctx.playerID !== ownerOf(G, "protestant")) return INVALID_MOVE;
+    delete G.pendingAbjuration;
+    eventsOf(ctx).endStage();
+    pushLog(G, "Act of Abjuration: the Protestant declines all offers.");
+};
+
 /** #18 City State Rebels: five dice against an occupying garrison. */
 /** #31 Treachery!: force an immediate assault on a besieged fortress. */
 /** #24 Holy League: influence the Papacy and Venice, then resolve. */

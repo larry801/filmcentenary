@@ -45,6 +45,7 @@ const LINES: string[] = [
     "Spain uses the Spanish Road from Milan to Paris.",
     "Dutch Revolt: 2 Netherlands space(s) under Spanish control.",
     "Act of Abjuration: the Protestant accepts Spain's offer.",
+    "Act of Abjuration: the Protestant declines all offers.",
     "Papal Bull sponsors Titian for Spain.",
     "Grand Tour makes peace between Spain and France.",
     "Grand Tour clears French unrest and reinforces Paris for Spain.",

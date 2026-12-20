@@ -77,7 +77,9 @@ export const pendingActionBlock = (G: VQGame, move = ""): string | undefined => 
         !((move === "endImpulse" || move === "pass") && G.pendingForeignWar.power !== G.activePower)) {
         return "请先完成境外战争的部队选择。";
     }
-    if (G.pendingAbjuration && move !== "chooseAbjuration") return "请先完成誓绝法案的提议选择。";
+    if (G.pendingAbjuration && move !== "chooseAbjuration" && move !== "declineAbjuration") {
+        return "请先完成誓绝法案的提议选择。";
+    }
     if (G.pendingTribute && move !== "chooseTribute") return "请先完成奥斯曼贡金的纳贡选择。";
     if (G.pendingIntercession && move !== "chooseIntercessionUnrest") {
         return "请先由刚与神罗交战的势力选择骚乱地点（#34）。";
