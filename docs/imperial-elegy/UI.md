@@ -32,7 +32,7 @@ yarn ie:table:check   # 3D 派生纹理校验和
 - 只有一个回合引导：桌面在国势摘要下，手机在地图上（`ie-next-bar`）；折叠档案或全景时仍可用，无第二排阶段按钮。
 - 手机：单列布局，44 px 状态行 + 地图 + 唯一底部 dock `ie-mobile-dock`（`data-open`/`data-expanded`/`data-tab`/`data-decision`；关闭 44 px、有待决 56 px、半屏 40 dvh、全屏 `calc(100dvh - 140px)`，短屏 ≤699 px 高为 44 dvh / `100dvh - 120px`）。dock 页签 `orders|hand|panel|log`（战时加 `war`），各页保持挂载。拖拽 dock 顶栏上下各 40 px 落一档（关→半屏→全屏，反之亦然；有待决时封顶半屏，`data-dragging` 期间取消高度过渡），抽屉正文左右滑 56 px 且水平位移大于垂直两倍时前后翻一页，首尾不循环；两者都只是按钮（收起/全屏、页签）之外的附加通道，手势落点若落在表单控件、按钮或可横向滚动的行上则不启动。
 - 开局设置页（`/localIE` 的新游戏屏与 `/localIE/solo`）同属手机布局：机器人席位两列（≤360 px 单列）、列强与难度各一整行、剧本与 “No GW” 整行，条目与开始按钮均 ≥44 px；320 px 无横向滚动。
-- 手机弹窗（`Modal` 的 `ie-choice-modal`、`ie-decision-modal`、`ie-battle-result-modal`、意大利表与结果弹窗）是贴底全宽抽屉：顶栏、底栏按钮至少 44 px，必选提示文案视觉隐藏但保留无障碍文本，正文是唯一滚动区。参考抽屉关闭按钮与 6 个页签（3 列 × 2 行）同为 44 px；图表灯箱顶栏折成两行，印刷原图可 1× / 2× / 3× 缩放并在灯箱内原生滚动平移。
+- 手机弹窗（`Modal` 的 `ie-choice-modal`、`ie-decision-modal`、`ie-battle-result-modal`、意大利表与结果弹窗）是贴底全宽抽屉：顶栏、底栏按钮至少 44 px，必选提示文案视觉隐藏但保留无障碍文本，正文是唯一滚动区。卡牌检查器（`ie-card-inspector`）同样是贴底抽屉，但限高约 60 dvh 且自身是唯一滚动区：标题与关闭按钮、操作按钮在首屏，卡面滚动可达，上方保留地图；桌面仍是右侧整高抽屉。参考抽屉关闭按钮与 6 个页签（3 列 × 2 行）同为 44 px；图表灯箱顶栏折成两行，印刷原图可 1× / 2× / 3× 缩放并在灯箱内原生滚动平移。
 - 页面切换由共享 `mobileTab` 状态驱动；地图保持挂载，各页保留自己的滚动容器。隐藏的热座客户端继续驱动机器人，但不渲染私有页面。最小字号、圆角、阴影、动效与焦点样式以 `tokens.json` 及其检查脚本为准；`prefers-reduced-motion` 下禁用过渡、悬停上浮与欠决脉冲。
 - 安全区：`index.html` 的 viewport 带 `viewport-fit=cover`，`.ie-surface`、全屏地图、印刷版图页与站内顶栏/抽屉按 `env(safe-area-inset-*)` 让位；`calc(100dvh - 48px)` 的偏移把状态栏 inset 一并减掉（顶栏含该 inset），VQ 的 `--vq-appbar-height` 同步。手机上棋盘内所有 `select`、`textarea` 与非勾选类输入框为 16 px，避免 iOS 聚焦时放大整页。
 - 打开棋盘时 `body` 带 `ie-chrome-merged`，`.MuiAppBar-root` 不可见，`.ie-local` 为 `100dvh`；站内导航在 ☰ 菜单（`ie-site-menu`、`ie-site-home`、`ie-site-locale`）。
@@ -165,6 +165,7 @@ yarn ie:table:check   # 3D 派生纹理校验和
 - [ ] 图表灯箱手机顶栏两行，关闭/模式/缩放 ≥44 px；文字模式无缩放控件；印刷原图可 1×/2×/3× 缩放并拖动平移。
 - [ ] 开局设置屏（`ie-seat-setup` → `ie-new-game-confirm`）与 `/localIE/solo` 在 320 px 下：六席勾选项、列强、难度、剧本、`ie-start-match`/`ie-solo-start` 全部 ≥44 px，页面无横向滚动。
 - [ ] 展开的手牌行里每个操作按钮与检查器操作 ≥44 px。
+- [ ] 点卡面打开卡牌检查器时是贴底抽屉：高度约 60 dvh、底边贴住视口，上方仍可见地图；标题与关闭按钮、操作按钮在首屏，卡面在抽屉内滚动可达，320 px 无横向溢出。
 - [ ] 拖 `ie-mobile-bar` 上/下各落一档，有待决时上拖不再升高；抽屉正文左右滑翻页，`orders` 与 `war` 两端不循环；滑动松手不会顺便按下落点处的页签或按钮。
 
 ### 7.7 仅键盘

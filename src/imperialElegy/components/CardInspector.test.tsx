@@ -260,4 +260,27 @@ describe("CardInspector", () => {
     expect(source).toMatch(/useFocusTrap<[^(]+>\(\{[^}]*active: open[^}]*onEscape: handleEscape[^}]*\}\)/);
     expect(source).toContain("ref={dialogRef}");
   });
+
+  // The phone layout is CSS-only (UI.md §4): a whole-screen drawer covered the
+  // map and the hand row, so the media query must keep the sheet capped and
+  // scrollable instead of `height: 100%`. The style layer is read here because
+  // Jest runs without a DOM.
+  test("a phone shows the inspector as a bottom sheet, not a full-screen drawer", () => {
+    const readStyle = (file: string): string =>
+      readFileSync(join(__dirname, "styles", file), "utf8");
+    const phone = readStyle("90-phone.css");
+    const start = phone.indexOf(".ie-inspector {");
+    expect(start).toBeGreaterThan(-1);
+    const block = phone.slice(start, phone.indexOf("}", start));
+
+    expect(block).toContain("max-height: 60dvh");
+    expect(block).toContain("height: auto");
+    expect(block).not.toContain("height: 100%");
+    expect(block).toContain("border-radius: var(--ie-radius-md) var(--ie-radius-md) 0 0");
+    expect(block).toContain("env(safe-area-inset-bottom");
+    expect(block).toContain("overscroll-behavior: contain");
+    // The sheet slides up from the bottom edge, which needs its own keyframes.
+    expect(block).toContain("animation: ie-inspector-up");
+    expect(readStyle("10-base.css")).toContain("@keyframes ie-inspector-up");
+  });
 });
