@@ -39,8 +39,14 @@ test("taking colonial transfers reaches the Great War turn limit", () => {
   expect(conquest.gw).toBe(true);
   // Holding one BMPIT target per impulse (34.3) shifts this fixed seed's
   // deterministic campaign path; at the Great War turn-5 stability tally the UK
-  // stands on the top step.
-  expect(conquest.result).toMatchObject({reason: "gwTurnLimit:stability", winners: ["UK"]});
+  // and OT share the top step.
+  //
+  // The bots now fight for their war aims in a limited war (34.1, B2's wartime
+  // priority 2), so the campaign's finite wars resolve differently and this seed's
+  // deterministic path moves: the WTT crisis now breaks out on campaign turn 5 and
+  // the GW turn-5 tally is a UK/OT tie instead of a lone UK win.  Those are path
+  // facts, not assertions about the rules — the contract is the milestones below.
+  expect(conquest.result).toMatchObject({reason: "gwTurnLimit:stability", winners: ["UK", "OT"]});
 });
 
 test("declining colonial transfers reaches the Great War turn limit without a refused move", () => {
@@ -55,9 +61,9 @@ test("declining colonial transfers reaches the Great War turn limit without a re
   // The WTT crisis breaks out inside the campaign, GW turns 0–5 are played, and the
   // winter after turn 5 ends the match (GW winters advance `gw.turn`). The
   // milestones below are the contract, not the season.
-  // This fixed seed reaches the outbreak on campaign turn 3; the GW duration is
-  // asserted below.
-  expect(game.turn).toBe(3);
+  // This fixed seed reaches the outbreak on campaign turn 5 (turn 3 before the bots
+  // learned to fight for a limited war's aims); the GW duration is asserted below.
+  expect(game.turn).toBe(5);
   expect(game.finalState.gw?.budgetTurn).toBe(5);
   expect(game.finalState.gw?.turn).toBe(6);
 });

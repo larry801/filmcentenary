@@ -201,6 +201,12 @@ describe("18.7 ordinary land retreat choice", () => {
     expect(G.battle).toBeNull();
     expect(G.units[fr].space).toBe("bavaria");
     expect(G.units[uk]).toBeUndefined();
+    // 18.7: the elimination is part of the battle's public report, not a silent
+    // removal — it costs no CRT step (`defenderLosses` stays 0), like 19.7's ship.
+    expect(G.battleReport?.defenderUnits).toContainEqual(
+      expect.objectContaining({unitId: uk, steps: 2, eliminated: true}),
+    );
+    expect(G.battleReport?.defenderLosses).toBe(0);
   });
 
   test("a single unit with several legal spaces chooses its retreat", () => {
