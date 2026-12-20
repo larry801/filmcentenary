@@ -533,6 +533,8 @@ const RULES: Rule[] = [
     [/^(.+) pays tribute: (?:the )?(.+) takes a treasure\.$/, (_m, p, ottoman) => `${p} 纳贡：${ottoman} 取得一个宝藏。`],
     [/^(.+) pays tribute: (?:the )?(.+) takes a card\.$/, (_m, p, ottoman) => `${p} 纳贡：${ottoman} 取得一张牌。`],
     [/^(.+) refuses tribute; (?:the )?(.+) declares war and gains 2 CP\.$/, (_m, p, ottoman) => `${p} 拒绝纳贡；${ottoman} 宣战并获得 2 CP。`],
+    [/^The Ottoman declines (.+)'s tribute; war is declared and the Ottoman gains 2 CP\.$/,
+        (_m, p) => `奥斯曼拒绝 ${p} 的贡金；宣战并获得 2 CP。`],
     [/^(.+) has nothing to pay; (?:the )?(.+) declares war and gains 2 CP\.$/, (_m, p, ottoman) => `${p} 无物可纳；${ottoman} 宣战并获得 2 CP。`],
     [/^(.+) gains 2 CP for the tribute threat\.$/, (_m, p) => `${p} 因贡金威胁获得 2 CP。`],
     [/^(.+) plays (.+) for (\d+) CP\.$/, (_m, p, card, cp) => `${p} 将 ${card} 作为 ${cp} CP 打出。`],

@@ -333,7 +333,7 @@ describe("Virgin Queen board", () => {
     it("blocks the Ottoman's other moves while tribute is pending", () => {
         const G = setupGame({...fakeCtx(), numPlayers: 6});
         G.activePower = "ottoman";
-        G.pendingTribute = {target: "spain", choices: ["refuse"]};
+        G.pendingTribute = {target: "spain", responding: "spain", step: "offer", choices: ["offer", "refuse"]};
         expect(moveError(G, "moveLand", {from: "istanbul", to: "nicopolis"})).toContain("奥斯曼贡金");
         expect(moveError(G, "chooseTribute", {choice: "refuse"})).toBeUndefined();
     });
@@ -637,16 +637,23 @@ describe("Virgin Queen board", () => {
     it("offers tribute choices only to the Ottoman's target", () => {
         const G = setupGame(fakeCtx(), {numPlayers: 6});
         G.activePower = "ottoman";
-        G.pendingTribute = {target: "spain", choices: ["pay_card", "refuse"]};
+        G.pendingTribute = {target: "spain", responding: "spain", step: "offer", choices: ["offer", "refuse"]};
         const render = (playerID: string): string => renderToStaticMarkup(<VirginQueenBoard {...{
             G, ctx: {phase: "action", currentPlayer: playerID}, moves: {}, playerID, isActive: true,
         } as any}/>);
         const spain = render(ownerOf(G, "spain") ?? "1");
         expect(spain).toContain("需要响应 · 西班牙");
         expect(spain).toContain("拒绝纳贡（宣战）");
-        expect(spain).toContain("缴纳 1 张手牌");
+        expect(spain).toContain("提出缴纳贡金");
         const ottoman = render(ownerOf(G, "ottoman") ?? "0");
         expect(ottoman).not.toContain("拒绝纳贡（宣战）");
+        // The second step belongs to the Ottoman: accept or decline the offer.
+        G.pendingTribute = {target: "spain", responding: "ottoman", step: "accept", choices: ["take_card", "decline"]};
+        const ottomanAccept = render(ownerOf(G, "ottoman") ?? "0");
+        expect(ottomanAccept).toContain("拒绝贡金（宣战）");
+        expect(ottomanAccept).toContain("接受贡金：抽取 1 张手牌");
+        const spainAccept = render(ownerOf(G, "spain") ?? "1");
+        expect(spainAccept).not.toContain("拒绝贡金（宣战）");
     });
 
     it("offers the #34 unrest spaces only to the power at war with the HRE", () => {

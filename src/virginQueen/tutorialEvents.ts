@@ -189,7 +189,7 @@ export const tutorialEventOptions = (G: VQGame): TutorialEventOption[] => {
     if (pending.step === "rebelRegular") return [option("regular", i18n.chain.vq.engine.addHomeRegular), option("none", i18n.chain.vq.engine.noRegular)];
     if (pending.step === "cancel") return [option("continue", i18n.chain.vq.engine.allowEventResolution), option("cancel", i18n.chain.vq.engine.playGrandVizierCancel)];
     if (pending.step === "tribute") return [option("refuse", i18n.chain.vq.tribute.refuse),
-        ...(pending.space !== undefined && isPower(pending.space) && drawableCards(G, pending.space).length > 0 ? [option("offer", i18n.chain.vq.tribute.payCard)] : [])];
+        ...(pending.space !== undefined && isPower(pending.space) && drawableCards(G, pending.space).length > 0 ? [option("offer", i18n.chain.vq.tribute.offer)] : [])];
     if (pending.step === "acceptTribute") return [option("accept", i18n.chain.vq.engine.acceptTribute), option("reject", i18n.chain.vq.engine.rejectTribute)];
     if (pending.step === "payment") return [option("none", i18n.chain.vq.engine.noPayment), ...G.powers[pending.responding].cards.filter((id) => cardById(id).officialKind !== "mandatory")
         .map((id) => option(`card:${id}`, i18n.chain.vq.engine.payCard.replace("{card}", cardName(id, locale())).replace("{count}", String(cardById(id).cp * 2))))];

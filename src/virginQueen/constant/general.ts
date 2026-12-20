@@ -1072,7 +1072,13 @@ export interface VQGame {
         tracks: string[];
         roadFormation?: {units: Partial<Record<Controller, LandStack>>; leaders: string[]};
     };
-    pendingTribute?: {target: Power; choices: string[]};
+    pendingTribute?: {
+        target: Power;
+        /** The power answering now: the target offers tribute, then the Ottoman accepts or declines. */
+        responding: Power;
+        step: "offer" | "accept";
+        choices: string[];
+    };
     /**
      * #65 Puritans: "Have the England player choose one of the following for
      * you to perform".  England picks the branch (and, after a random draw,

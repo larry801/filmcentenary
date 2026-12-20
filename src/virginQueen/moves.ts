@@ -1316,7 +1316,7 @@ const resolveSirEdwardStafford = (G: VQGame, ctx: Ctx, target?: string): void =>
 /** #48 Italian Expert: sponsor an Italian patron for 3 CP without paying. */
 /** #35 Patron of Arts, option 2: draw two cards and give one to another power. */
 /** #34 Holy Roman Intercession: join one side of a war and punish the other. */
-/** #2 Ottoman Tribute: the Ottoman picks a target; the target then chooses. */
+/** #2 Ottoman Tribute: the Ottoman threatens a target, who may offer tribute. */
 const resolveOttomanTribute = (G: VQGame, ctx: Ctx, p: Power, target?: string): void => {
     const declared = ottomanTributeTargets(G);
     const chosen = target === undefined ? undefined : target.split(":")[0];
@@ -1343,65 +1343,100 @@ const resolveOttomanTribute = (G: VQGame, ctx: Ctx, p: Power, target?: string): 
         pushLog(G, `${powerLabel(targetPower)} has nothing to pay; the Ottoman declares war and gains 2 CP.`);
         return;
     }
-    // Build the set of choices the target power may pick from.
-    const choices: string[] = [];
-    if (treasures.length > 0) choices.push("pay_treasure");
-    if (cards.length > 0) choices.push("pay_card");
-    choices.push("refuse");
-    // The target answers, not the Ottoman: hand it the tributeChoice stage.
+    // The target decides whether to offer tribute; if it does, the Ottoman
+    // then decides whether to accept and which payment to take.
     const targetOwner = ownerOf(G, targetPower);
     if (targetOwner === undefined) {
-        // No seat controls the target (2-/3-/4-player HRE): resolve the
-        // printed fallback so the event does not stall.
-        resolveOttomanTributeChoice(G, ctx, targetPower, "refuse");
+        // No seat controls the target (2-/3-/4-player HRE): the target cannot
+        // offer tribute, so the threat resolves as an immediate declaration.
+        declareOttomanTributeWar(G, ctx, targetPower);
+        G.powers.ottoman.cp += 2;
+        pushLog(G, `${powerLabel(targetPower)} refuses tribute; the Ottoman declares war and gains 2 CP.`);
         return;
     }
-    G.pendingTribute = {target: targetPower, choices};
+    G.pendingTribute = {target: targetPower, responding: targetPower, step: "offer", choices: ["offer", "refuse"]};
     eventsOf(ctx).setActivePlayers({value: {[targetOwner]: "tributeChoice"}});
     void p;
 };
 
-/** Resolve the target's answer to Ottoman Tribute (#2). */
-const resolveOttomanTributeChoice = (G: VQGame, ctx: Ctx, power: Power, choice: string): void => {
-    if (choice === "pay_treasure") {
-        const treasures = G.powers[power].treasures;
-        const value = treasures.splice(Math.max(0, randomSelection(ctx, treasures.length) - 1), 1)[0];
-        G.powers.ottoman.treasures.push(value);
-        pushLog(G, `${powerLabel(power)} pays tribute: the Ottoman takes a treasure.`);
-        drawCards(G, ctx, "ottoman", 1);
-    } else if (choice === "pay_card") {
-        const {cards} = tributeAssets(G, power);
-        const card = cards[Math.max(0, randomSelection(ctx, cards.length) - 1)];
-        G.powers[power].cards = G.powers[power].cards.filter((id) => id !== card);
-        G.powers.ottoman.cards.push(card);
-        pushLog(G, `${powerLabel(power)} pays tribute: the Ottoman takes a card.`);
-        drawCards(G, ctx, "ottoman", 1);
-    } else {
-        declareOttomanTributeWar(G, ctx, power);
-        G.powers.ottoman.cp += 2;
-        pushLog(G, `${powerLabel(power)} refuses tribute; the Ottoman declares war and gains 2 CP.`);
-    }
+const declareTributeWar = (G: VQGame, ctx: Ctx, target: Power, declinedByOttoman: boolean): void => {
+    declareOttomanTributeWar(G, ctx, target);
+    G.powers.ottoman.cp += 2;
+    pushLog(G, declinedByOttoman
+        ? `The Ottoman declines ${powerLabel(target)}'s tribute; war is declared and the Ottoman gains 2 CP.`
+        : `${powerLabel(target)} refuses tribute; the Ottoman declares war and gains 2 CP.`);
 };
 
-/** Choices offered to the tribute target; the engine ids stay stable. */
+const acceptTribute = (G: VQGame, ctx: Ctx, target: Power, choice: "take_treasure" | "take_card"): void => {
+    if (choice === "take_treasure") {
+        const treasures = G.powers[target].treasures;
+        const value = treasures.splice(Math.max(0, randomSelection(ctx, treasures.length) - 1), 1)[0];
+        G.powers.ottoman.treasures.push(value);
+        pushLog(G, `${powerLabel(target)} pays tribute: the Ottoman takes a treasure.`);
+    } else {
+        const {cards} = tributeAssets(G, target);
+        const card = cards[Math.max(0, randomSelection(ctx, cards.length) - 1)];
+        G.powers[target].cards = G.powers[target].cards.filter((id) => id !== card);
+        G.powers.ottoman.cards.push(card);
+        pushLog(G, `${powerLabel(target)} pays tribute: the Ottoman takes a card.`);
+    }
+    drawCards(G, ctx, "ottoman", 1);
+};
+
+/** Choices offered in the current tribute window; the engine ids stay stable. */
 export const tributeOptions = (G: VQGame): {id: string; label: string}[] => {
     const pending = G.pendingTribute;
     if (pending === undefined) return [];
     const t = i18n.chain.vq.tribute;
     return pending.choices.map((id) => ({
         id,
-        label: id === "pay_treasure" ? t.payTreasure : id === "pay_card" ? t.payCard : t.refuse,
+        label: id === "offer" ? t.offer
+            : id === "refuse" ? t.refuse
+            : id === "take_treasure" ? t.takeTreasure
+            : id === "take_card" ? t.takeCard
+            : t.decline,
     }));
 };
 
 export const chooseTribute = (G: VQGame, ctx: Ctx, args: {choice: string}): void | typeof INVALID_MOVE => {
     const pending = G.pendingTribute;
     if (pending === undefined || !pending.choices.includes(args.choice)) return INVALID_MOVE;
-    if (ctx.playerID !== ownerOf(G, pending.target)) return INVALID_MOVE;
+    if (ctx.playerID !== ownerOf(G, pending.responding)) return INVALID_MOVE;
     const {target} = pending;
+    if (pending.step === "offer") {
+        if (args.choice === "refuse") {
+            delete G.pendingTribute;
+            eventsOf(ctx).endStage();
+            declareTributeWar(G, ctx, target, false);
+            return;
+        }
+        // The target has offered tribute; the Ottoman now decides whether to
+        // accept (taking a card or treasure and drawing one card) or decline.
+        const {cards, treasures} = tributeAssets(G, target);
+        const choices = [
+            ...(treasures.length > 0 ? ["take_treasure"] : []),
+            ...(cards.length > 0 ? ["take_card"] : []),
+            "decline",
+        ];
+        const ottomanOwner = ownerOf(G, "ottoman");
+        if (ottomanOwner === undefined) {
+            delete G.pendingTribute;
+            eventsOf(ctx).endStage();
+            declareTributeWar(G, ctx, target, true);
+            return;
+        }
+        G.pendingTribute = {target, responding: "ottoman", step: "accept", choices};
+        eventsOf(ctx).setActivePlayers({value: {[ottomanOwner]: "tributeChoice"}});
+        return;
+    }
+    if (args.choice === "take_treasure" && G.powers[target].treasures.length === 0) return INVALID_MOVE;
+    if (args.choice === "take_card" && tributeAssets(G, target).cards.length === 0) return INVALID_MOVE;
     delete G.pendingTribute;
     eventsOf(ctx).endStage();
-    resolveOttomanTributeChoice(G, ctx, target, args.choice);
+    if (args.choice === "decline") declareTributeWar(G, ctx, target, true);
+    else if (args.choice === "take_treasure" || args.choice === "take_card") {
+        acceptTribute(G, ctx, target, args.choice);
+    }
 };
 
 /**

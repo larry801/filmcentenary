@@ -17,8 +17,13 @@ const game = (): VQGame => setupGame({...context(), phase: "action"} as Ctx);
 const eventTargetOptionsValues = (G: VQGame): string[] =>
     eventTargetOptions(G, "vq-002", "ottoman").map((option) => option.value);
 
+const playTribute = (G: VQGame): void => {
+    if (!G.powers.ottoman.cards.includes("vq-002")) G.powers.ottoman.cards.push("vq-002");
+    expect(playCard(G, context(), {cardId: "vq-002", asEvent: true, target: "hre"})).toBeUndefined();
+};
+
 describe("Ottoman Tribute (card #2)", () => {
-    it("sets pendingTribute for the target to choose", () => {
+    it("sets pendingTribute for the target to offer or refuse", () => {
         const G = game();
         if (!G.powers.ottoman.cards.includes("vq-002")) G.powers.ottoman.cards.push("vq-002");
         G.powers.hre.cards = ["vq-020"];
@@ -31,46 +36,68 @@ describe("Ottoman Tribute (card #2)", () => {
 
         expect(playCard(G, context(), {cardId: "vq-002", asEvent: true, target: "hre"})).toBeUndefined();
 
-        expect(G.pendingTribute).toBeDefined();
-        expect(G.pendingTribute!.target).toBe("hre");
-        expect(G.pendingTribute!.choices).toContain("pay_treasure");
-        expect(G.pendingTribute!.choices).toContain("pay_card");
-        expect(G.pendingTribute!.choices).toContain("refuse");
+        expect(G.pendingTribute).toMatchObject({target: "hre", responding: "hre", step: "offer"});
+        expect(G.pendingTribute!.choices).toEqual(["offer", "refuse"]);
         // Nothing resolved yet.
         expect(G.powers.hre.cards).toContain("vq-020");
         expect(atWar(G, "ottoman", "hre")).toBe(false);
     });
 
-    it("target chooses to pay a card", () => {
+    it("target offers tribute and the Ottoman takes a card and draws one", () => {
         const G = game();
         if (!G.powers.ottoman.cards.includes("vq-002")) G.powers.ottoman.cards.push("vq-002");
         G.powers.hre.cards = ["vq-020"];
         G.powers.hre.treasures = [];
-
         playCard(G, context(), {cardId: "vq-002", asEvent: true, target: "hre"});
-        expect(G.pendingTribute).toBeDefined();
 
-        chooseTribute(G, context("4"), {choice: "pay_card"});
+        expect(chooseTribute(G, context("4"), {choice: "offer"})).toBeUndefined();
+        expect(G.pendingTribute).toMatchObject({target: "hre", responding: "ottoman", step: "accept"});
+        expect(G.pendingTribute!.choices).toEqual(["take_card", "decline"]);
+        const hand = G.powers.ottoman.cards.length;
+        const deck = G.deck.length;
+
+        expect(chooseTribute(G, context("0"), {choice: "take_card"})).toBeUndefined();
 
         expect(G.pendingTribute).toBeUndefined();
         expect(G.powers.hre.cards).not.toContain("vq-020");
         expect(G.powers.ottoman.cards).toContain("vq-020");
+        expect(G.powers.ottoman.cards).toHaveLength(hand + 2);
+        expect(G.deck).toHaveLength(deck - 1);
         expect(atWar(G, "ottoman", "hre")).toBe(false);
     });
 
-    it("target chooses to pay a treasure", () => {
+    it("target offers tribute and the Ottoman takes a treasure", () => {
         const G = game();
         if (!G.powers.ottoman.cards.includes("vq-002")) G.powers.ottoman.cards.push("vq-002");
         G.powers.hre.cards = ["vq-020"];
         G.powers.hre.treasures = [3];
-
         playCard(G, context(), {cardId: "vq-002", asEvent: true, target: "hre"});
-        chooseTribute(G, context("4"), {choice: "pay_treasure"});
+
+        expect(chooseTribute(G, context("4"), {choice: "offer"})).toBeUndefined();
+        expect(G.pendingTribute!.choices).toEqual(["take_treasure", "take_card", "decline"]);
+        expect(chooseTribute(G, context("0"), {choice: "take_treasure"})).toBeUndefined();
 
         expect(G.pendingTribute).toBeUndefined();
         expect(G.powers.hre.cards).toContain("vq-020");
         expect(G.powers.ottoman.treasures).toContain(3);
         expect(atWar(G, "ottoman", "hre")).toBe(false);
+    });
+
+    it("Ottoman declines the offered tribute (war and 2 CP)", () => {
+        const G = game();
+        G.powers.hre.cards = ["vq-020"];
+        G.powers.hre.treasures = [3];
+        playTribute(G);
+        const cp = G.powers.ottoman.cp;
+
+        expect(chooseTribute(G, context("4"), {choice: "offer"})).toBeUndefined();
+        expect(chooseTribute(G, context("0"), {choice: "decline"})).toBeUndefined();
+
+        expect(G.pendingTribute).toBeUndefined();
+        expect(atWar(G, "ottoman", "hre")).toBe(true);
+        expect(G.powers.ottoman.cp).toBe(cp + 2);
+        expect(G.powers.hre.cards).toContain("vq-020");
+        expect(G.powers.hre.treasures).toContain(3);
     });
 
     it("target chooses to refuse (war)", () => {
@@ -102,30 +129,36 @@ describe("Ottoman Tribute (card #2)", () => {
         expect(G.powers.ottoman.cp).toBe(cp + 2);
     });
 
-    it("only offers available payment methods", () => {
+    it("only offers available payment methods to the Ottoman", () => {
         const G = game();
-        if (!G.powers.ottoman.cards.includes("vq-002")) G.powers.ottoman.cards.push("vq-002");
         G.powers.hre.cards = ["vq-020"];
         G.powers.hre.treasures = [];
+        playTribute(G);
 
-        playCard(G, context(), {cardId: "vq-002", asEvent: true, target: "hre"});
+        expect(G.pendingTribute!.choices).toEqual(["offer", "refuse"]);
+        chooseTribute(G, context("4"), {choice: "offer"});
 
-        expect(G.pendingTribute!.choices).not.toContain("pay_treasure");
-        expect(G.pendingTribute!.choices).toContain("pay_card");
-        expect(G.pendingTribute!.choices).toContain("refuse");
+        expect(G.pendingTribute!.choices).not.toContain("take_treasure");
+        expect(G.pendingTribute!.choices).toContain("take_card");
+        expect(G.pendingTribute!.choices).toContain("decline");
     });
 
-    it("rejects choice from wrong player", () => {
+    it("rejects choices from the wrong player in each step", () => {
         const G = game();
-        if (!G.powers.ottoman.cards.includes("vq-002")) G.powers.ottoman.cards.push("vq-002");
         G.powers.hre.cards = ["vq-020"];
         G.powers.hre.treasures = [];
 
-        playCard(G, context(), {cardId: "vq-002", asEvent: true, target: "hre"});
-
-        // Ottoman player ("0") tries to answer — should be rejected.
-        expect(chooseTribute(G, context("0"), {choice: "pay_card"})).toBe("INVALID_MOVE");
+        playTribute(G);
+        // Ottoman player ("0") tries to answer the offer step — rejected.
+        expect(chooseTribute(G, context("0"), {choice: "offer"})).toBe("INVALID_MOVE");
         expect(G.pendingTribute).toBeDefined();
+
+        expect(chooseTribute(G, context("4"), {choice: "offer"})).toBeUndefined();
+
+        // The target cannot answer the Ottoman's accept step.
+        expect(chooseTribute(G, context("4"), {choice: "take_card"})).toBe("INVALID_MOVE");
+        expect(G.pendingTribute).toBeDefined();
+        expect(chooseTribute(G, context("0"), {choice: "take_card"})).toBeUndefined();
     });
 
     it("routes the choice to the target seat, not the Ottoman", () => {
@@ -142,18 +175,20 @@ describe("Ottoman Tribute (card #2)", () => {
 
     it("labels every choice through i18n", () => {
         const G = game();
-        if (!G.powers.ottoman.cards.includes("vq-002")) G.powers.ottoman.cards.push("vq-002");
         G.powers.hre.cards = ["vq-020"];
         G.powers.hre.treasures = [3];
-
-        playCard(G, context(), {cardId: "vq-002", asEvent: true, target: "hre"});
+        playTribute(G);
 
         const labels = Object.fromEntries(tributeOptions(G).map((option) => [option.id, option.label]));
+        expect(labels.offer).toBe(i18n.chain.vq.tribute.offer);
         expect(labels.refuse).toBe(i18n.chain.vq.tribute.refuse);
-        expect(labels.pay_card).toBe(i18n.chain.vq.tribute.payCard);
-        expect(labels.pay_treasure).toBe(i18n.chain.vq.tribute.payTreasure);
-        // No hard-coded English left over.
         expect(Object.values(labels)).not.toContain("Refuse (war)");
+
+        chooseTribute(G, context("4"), {choice: "offer"});
+        const ottomanLabels = Object.fromEntries(tributeOptions(G).map((option) => [option.id, option.label]));
+        expect(ottomanLabels.take_card).toBe(i18n.chain.vq.tribute.takeCard);
+        expect(ottomanLabels.take_treasure).toBe(i18n.chain.vq.tribute.takeTreasure);
+        expect(ottomanLabels.decline).toBe(i18n.chain.vq.tribute.decline);
     });
 
     it("stops offering Venice once its diplomacy has been resolved", () => {
@@ -209,5 +244,4 @@ describe("Ottoman Tribute (card #2)", () => {
         expect(atWar(G, "ottoman", "hre")).toBe(true);
         expect(G.powers.ottoman.cp).toBe(cp + 2);
     });
-
 });
