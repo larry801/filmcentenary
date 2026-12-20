@@ -2,7 +2,7 @@ import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {eventsOf} from "../pluginApi";
 import {CardDef, POWERS, Power, Treasure, VQGame, landCount, powerName, spaceHomes, treasureName} from "./constant/general";
-import {cardById} from "./constant/cards";
+import {cardById, cardName} from "./constant/cards";
 import {LEADER_BY_ID, leaderIsArmy} from "./constant/leaders";
 import {SPACE_BY_ID, SPACES, mapName} from "./mapData";
 import i18n from "../constant/i18n";
@@ -184,6 +184,27 @@ export const cardEventOptions = (G: VQGame, numPlayers: number): CardEventOption
             {id: "play", label: loc("打出 Mary Queen of Scots（苏格兰 +4）", "Play Mary Queen of Scots (+4 in Scotland)")},
             {id: "decline", label: loc("不打出", "Do not play")},
         ];
+    }
+    if (pending.kind === "puritans") {
+        // #65: England chooses the option, then chooses whether the revealed
+        // card is discarded or given to the Protestant.
+        if (pending.step === "card") {
+            const drawn = pending.drawn;
+            return [
+                {id: "discard", label: drawn !== undefined
+                    ? loc(`由英格兰弃置 ${cardName(drawn, "zh_CN")}`, `Have England discard ${cardName(drawn, "en")}`)
+                    : loc("由英格兰弃置抽到的牌", "Have England discard the drawn card")},
+                {id: "give", label: drawn !== undefined
+                    ? loc(`将 ${cardName(drawn, "zh_CN")} 交给新教`, `Give ${cardName(drawn, "en")} to the Protestant`)
+                    : loc("将抽到的牌交给新教", "Give the drawn card to the Protestant")},
+            ];
+        }
+        const options: CardEventOption[] = [];
+        if (G.powers.england.cards.some((id) => cardById(id).kind !== "home")) {
+            options.push({id: "draw", label: loc("从英格兰手中随机抽 1 张牌", "Draw 1 card at random from England's hand")});
+        }
+        options.push({id: "unrest", label: loc("在英格兰放置 3 个骚乱", "Place 3 Unrest in England")});
+        return options;
     }
     return pending.step === "effect" ? effectOptions(G, numPlayers) : recruitmentOptions(G);
 };

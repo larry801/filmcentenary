@@ -654,15 +654,6 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
             }
             break;
         }
-        case "vq-065": {
-            const cards = nonHomeCards(G, "england");
-            if (cards.length > 0) {
-                branches.push(branch("give", text("抽一张牌交给新教", "Draw a card and give it to the Protestant"), () => "give"));
-                branches.push(branch("discard", text("抽一张牌并由英格兰弃置", "Draw a card and have England discard it"), () => "discard"));
-            }
-            branches.push(branch("unrest", text("在英格兰放置 3 个动荡", "Place 3 unrest in England"), () => "unrest"));
-            break;
-        }
         case "vq-067": {
             branches.push(branch("regulars", text("优先移除正规军", "Remove regulars first"), () => "regulars"));
             branches.push(branch("mercs", text("优先用 2 个雇佣兵代替 1 个正规军", "Use 2 mercenaries per regular first"), () => "mercs"));
@@ -676,6 +667,27 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
                     [param("power", text("目标势力", "Target power"), options)]));
                 branches.push(branch("discard", text("检视手牌并弃置一张", "Inspect the hand and discard a card"), (values) => `${values.power}:discard`,
                     [param("power", text("目标势力", "Target power"), options)]));
+            }
+            break;
+        }
+        case "vq-079": {
+            // Printed text: "Convert any 3 Netherlands spaces to Protestant."
+            // The converter chooses which spaces; the last Catholic space in
+            // the area may never be flipped (rule 18.1).
+            const netherlands = SPACES.filter((space) => space.area === "netherlands");
+            const catholics = netherlands.filter((space) => G.spaces[space.id].religion === "catholic").length;
+            const limit = Math.max(0, Math.min(3, catholics - 1));
+            const eligible = netherlands.filter((space) => G.spaces[space.id].religion !== "protestant").map((space) => space.id);
+            const count = Math.min(limit, eligible.length);
+            if (count > 0) {
+                const chosen = (values: Record<string, string>): string[] =>
+                    [values.space1, values.space2, values.space3].filter((id): id is string => id !== undefined && id !== "");
+                const pickParam = (index: number): EventBranchParam => param(`space${index}`,
+                    text(`转为新教的地区 ${index}`, `Space ${index} to convert to Protestant`),
+                    (values) => spaceOptions(eligible.filter((id) => !chosen(values).includes(id))));
+                branches.push(branch("convert", text("选择要转为新教的尼德兰地区", "Choose Netherlands spaces to convert to Protestant"),
+                    (values) => chosen(values).slice(0, count).join(":"),
+                    Array.from({length: count}, (_, index) => pickParam(index + 1))));
             }
             break;
         }

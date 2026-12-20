@@ -22,6 +22,7 @@ describe("Army Mutiny (card #17) home cards", () => {
         // Spanish Road is a Spanish Home card worth 5 CP: the printed event
         // allows discarding a Home card, so it is the automatic discard.
         G.powers.spain.cards = ["vq-003"];
+        G.powers.spain.treasures = [];
         G.spaces.brussels.unrest = false;
 
         expect(playCard(G, context(), {cardId: "vq-017", asEvent: true, target: "brussels"})).toBeUndefined();
@@ -39,6 +40,7 @@ describe("Army Mutiny (card #17) home cards", () => {
         G.spaces.brussels.control = "spain";
         G.spaces.brussels.land.spain = {regular: 5, merc: 2, cav: 0};
         G.powers.spain.cards = ["vq-004"];
+        G.powers.spain.treasures = [];
         G.spaces.brussels.unrest = false;
 
         expect(playCard(G, context(), {cardId: "vq-017", asEvent: true, target: "brussels"})).toBeUndefined();

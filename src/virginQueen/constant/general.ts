@@ -1052,6 +1052,14 @@ export interface VQGame {
         step: "effect";
         resolveScotlandAfter?: boolean;
     } | {
+        kind: "puritans";
+        cardId: string;
+        power: Power;
+        responding: "england";
+        step: "choice" | "card";
+        /** Card drawn from England's hand and revealed, waiting for its fate. */
+        drawn?: string;
+    } | {
         kind: "maryResponse";
         cardId: string;
         power: Power;

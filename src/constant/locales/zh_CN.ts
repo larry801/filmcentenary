@@ -1442,8 +1442,9 @@ const zh_CN: Locale = {
         mutiny: {
             title: "军队哗变（#17）",
             waiting: "等待",
-            choose: "选择弃置哪张手牌，由其战力决定保留的正规军。",
+            choose: "选择弃置哪张手牌或哪个宝藏，由其战力决定保留的正规军。",
             discard: "弃置 {card}，保留最多 {count} 正规军",
+            discardTreasure: "弃置 {treasure} 宝藏，保留最多 {count} 正规军",
         },
         intercept: {
             title: "拦截",
