@@ -72,7 +72,7 @@ const categories: Record<string, SettlementKind> = {
     scurvyNavigation: "voyage", stormNavigation: "voyage", chooseCatholicLeagueSpace: "league", chooseHreReplacement: "replacements",
     acceptBetroth: "marriages", chooseScienceTreasureBonus: "patronage", chooseMoriscoUnrest: "cleanup", chooseDonJohnReturn: "ports",
     chooseTutorialEvent: "event", chooseAbjuration: "event", chooseCardEvent: "event", chooseCityRebelsLoss: "event",
-    chooseTribute: "event", choosePolishBid: "event", chooseMutinyDiscard: "event", chooseRebelMove: "event",
+    chooseTribute: "event", chooseIntercessionUnrest: "event", choosePolishBid: "event", chooseMutinyDiscard: "event", chooseRebelMove: "event",
     dragutFallsRoll: "event", maryInfluence: "event", cancelWalsingham: "event", playVirginQueenCombat: "event",
     respondTreasureFleetReroll: "event", chooseTreasureFleetReroll: "event", resolveTreasureFleetReroll: "event",
     declineTreasureFleetReroll: "event", keepTreasureFleetReroll: "event",
@@ -97,6 +97,9 @@ const classify = (before: VQGame, state: VQGame, name: string, trace: StepTrace,
     if (before.pendingWithdraw) trace.involved.push(before.pendingWithdraw.defender);
     if (before.pendingIntercept) trace.involved.push(before.pendingIntercept.defender);
     if (before.pendingTutorialEvent) trace.involved.push(before.pendingTutorialEvent.responding);
+    // #34: the enemy that places the Unrest is an involved power.
+    const intercession = before.pendingIntercession ?? state.pendingIntercession;
+    if (intercession) trace.involved.push(intercession.power, intercession.responding);
     if (name === "chooseTutorialEvent" && state.pendingTutorialEvent && !trace.dice.length &&
         before.pendingTutorialEvent?.remaining === state.pendingTutorialEvent.remaining &&
         before.pendingTutorialEvent?.step !== state.pendingTutorialEvent.step && lines.length === 1) lines.length = 0;
@@ -108,6 +111,9 @@ const classify = (before: VQGame, state: VQGame, name: string, trace: StepTrace,
         return trace.battle;
     }
     if (name === "choosePolishBid" && state.pendingPolishElection) return;
+    // Each #34 placement click is part of one window; only the last one
+    // (which closes `pendingIntercession`) opens the settlement review.
+    if (name === "chooseIntercessionUnrest" && state.pendingIntercession) return;
     if (name === "playCard") {
         if (!args.asEvent || state.pendingCardEvent?.kind === "cancelEvent") return;
         if (before.gregorianResponse) trace.involved.push(before.gregorianResponse.responder, before.gregorianResponse.after);

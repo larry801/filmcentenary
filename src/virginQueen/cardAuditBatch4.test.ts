@@ -1,12 +1,13 @@
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
-import {VQGame} from "./constant/general";
+import {SPACE_BY_ID, SPACES} from "./mapData";
+import {spaceHomes, VQGame} from "./constant/general";
 import {cardById} from "./constant/cards";
 import {cancelEventResponder, canCancelCardEvent, cardEventOptions} from "./cardEvents";
 import {chooseBattle, startBattle} from "./combat";
 import {eventBranchChoice} from "./eventBranches";
 import {eventTargetOptions} from "./eventTargets";
-import {canPlayDayOfBarricades, playCard} from "./moves";
+import {chooseIntercessionUnrest, canPlayDayOfBarricades, finishIntercessionUnrest, playCard} from "./moves";
 import {ownerOf} from "./ownership";
 import {patronById} from "./scenario";
 import {setWar, setupGame} from "./util";
@@ -168,27 +169,37 @@ describe("#2 Ottoman Tribute drops a Holy Roman Empire already resolved this tur
     });
 });
 
-describe("#34 Holy Roman Intercession unrest picks stay deterministic", () => {
-    it("spends one random number per candidate instead of one per sort comparison", () => {
-        const sides: number[] = [];
-        const ctx = {
-            ...context("4"),
-            random: {Die: (value: number) => { sides.push(value); return 1; }, Shuffle: (cards: unknown[]) => cards},
-        } as unknown as Ctx;
+describe("#34 Holy Roman Intercession unrest is placed by the enemy, not the HRE", () => {
+    it("opens the enemy's stage and accepts only its choice", () => {
+        const events = {setActivePlayers: jest.fn(), endStage: jest.fn(), endTurn: jest.fn()};
+        const ctx = {...context("4", [1, 1, 2, 3, 4]), events} as unknown as Ctx;
         const G = setupGame({...context("4"), numPlayers: 6} as Ctx, {scenario: "campaign"});
         setWar(G, "france", "spain");
         G.powers.hre.cards = ["vq-034"];
-        expect(playCard(G, ctx, {cardId: "vq-034", asEvent: true, target: "france:spain"})).toBeUndefined();
 
-        // roll(ctx, 5) uses five six-sided dice; the shuffle then draws once
-        // per step with a smaller "sides" value each time.  A sort comparator
-        // that rolls would instead draw n log n times, all six-sided.
-        expect(sides.slice(0, 5)).toEqual([6, 6, 6, 6, 6]);
-        const n = sides[5];
-        expect(sides).toHaveLength(5 + (n - 1));
-        expect(sides.slice(5)).toEqual(Array.from({length: n - 1}, (_, index) => n - index));
+        // The enemy of #34 is Spain (the declared-on power), so Spain's seat
+        // gets the window, not the HRE that played the card.
+        expect(playCard(G, ctx, {cardId: "vq-034", asEvent: true, target: "france:spain"})).toBeUndefined();
+        expect(G.pendingIntercession?.responding).toBe("spain");
+        expect(events.setActivePlayers).toHaveBeenCalledWith({value: {[ownerOf(G, "spain")!]: "intercessionChoice"}});
+
+        // The HRE's and France's clients cannot place the markers.
+        expect(chooseIntercessionUnrest(G, context("4"), {space: "vienna"})).toBe(INVALID_MOVE);
+        expect(chooseIntercessionUnrest(G, context(ownerOf(G, "france")!), {space: "vienna"})).toBe(INVALID_MOVE);
+
+        expect(chooseIntercessionUnrest(G, context(ownerOf(G, "spain")!), {space: "vienna"})).toBeUndefined();
+        expect(G.spaces.vienna.unrest).toBe(true);
+        expect(G.pendingIntercession?.remaining).toBe(1);
+    });
+
+    it("auto-completes an abandoned window with the printed placement", () => {
+        const G = game();
+        G.pendingIntercession = {power: "hre", responding: "spain", ally: "france", enemy: "spain", dice: [1, 1, 2, 3, 4], remaining: 2};
+        // Phase change / next turn uses the safety net instead of stalling.
+        finishIntercessionUnrest(G, 0, context("4"));
+        expect(G.pendingIntercession).toBeUndefined();
         const unrest = Object.keys(G.spaces).filter((id) => G.spaces[id].unrest);
-        // All five unrest dice were 1s, so five HRE home spaces get a marker.
-        expect(unrest).toHaveLength(5);
+        expect(unrest).toHaveLength(2);
+        for (const id of unrest) expect(spaceHomes(SPACE_BY_ID[id])).toContain("hre");
     });
 });

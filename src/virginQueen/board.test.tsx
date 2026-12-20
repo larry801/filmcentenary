@@ -338,6 +338,14 @@ describe("Virgin Queen board", () => {
         expect(moveError(G, "chooseTribute", {choice: "refuse"})).toBeUndefined();
     });
 
+    it("blocks other moves while the #34 unrest placement is pending", () => {
+        const G = setupGame({...fakeCtx(), numPlayers: 6});
+        G.activePower = "hre";
+        G.pendingIntercession = {power: "hre", responding: "spain", ally: "france", enemy: "spain", dice: [1, 2, 3, 4, 5], remaining: 1};
+        expect(moveError(G, "moveLand", {from: "vienna", to: "prague"})).toContain("#34");
+        expect(moveError(G, "chooseIntercessionUnrest", {space: "vienna"})).toBeUndefined();
+    });
+
     it("points hotseat users at the HRE tab while the winter choice is pending", () => {
         const G = setupGame({...fakeCtx()});
         G.activePower = "hre";
@@ -639,6 +647,22 @@ describe("Virgin Queen board", () => {
         expect(spain).toContain("缴纳 1 张手牌");
         const ottoman = render(ownerOf(G, "ottoman") ?? "0");
         expect(ottoman).not.toContain("拒绝纳贡（宣战）");
+    });
+
+    it("offers the #34 unrest spaces only to the power at war with the HRE", () => {
+        const G = setupGame(fakeCtx(), {numPlayers: 6});
+        G.pendingIntercession = {power: "hre", responding: "spain", ally: "france", enemy: "spain", dice: [1, 2, 1, 3, 4], remaining: 2};
+        G.lastRolls = "Holy Roman Intercession: [1,2,1,3,4] = 2 unrest";
+        const render = (playerID: string): string => renderToStaticMarkup(<VirginQueenBoard {...{
+            G, ctx: {phase: "action", currentPlayer: playerID}, moves: {}, playerID, isActive: true,
+        } as any}/>);
+        const spain = render(ownerOf(G, "spain") ?? "1");
+        expect(spain).toContain("神圣罗马的调解（#34）");
+        expect(spain).toContain("选择 2 个骚乱标记的放置地区");
+        const france = render(ownerOf(G, "france") ?? "3");
+        // France only sees the waiting line, not the placement choices.
+        expect(france).toContain("神圣罗马的调解（#34）");
+        expect(france).not.toContain("选择 2 个骚乱标记的放置地区");
     });
 
     it("offers mutiny discard choices only to the mutinied power", () => {

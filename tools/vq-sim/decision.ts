@@ -229,6 +229,12 @@ const stageDecision = (
             const options = M.tributeOptions(G);
             return choose("chooseTribute", "choice", options.map((option) => option.id), chaos, rng);
         }
+        case "intercessionChoice": {
+            // #34: the enemy places one Unrest per 1 it rolled, one home space
+            // at a time; the engine accepts any space without Unrest yet.
+            const options = M.intercessionChoiceOptions(G);
+            return choose("chooseIntercessionUnrest", "space", options.map((option) => option.id), chaos, rng);
+        }
         case "rebelMoveChoice": {
             const pending = G.pendingRebelMove;
             if (pending === undefined) return undefined;

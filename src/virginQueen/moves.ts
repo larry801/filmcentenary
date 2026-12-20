@@ -67,6 +67,7 @@ import {
     SPACES,
     inlandPortLink,
     isInlandPort,
+    spaceName,
 } from "./mapData";
 import {
     addBesieger,
@@ -1591,22 +1592,85 @@ const resolveHolyRomanIntercession = (G: VQGame, ctx: Ctx, target?: string): voi
     }
     const dice = roll(ctx, 5);
     const ones = dice.filter((die) => die === 1).length;
-    const unrestCandidates = SPACES.filter((space) => spaceHomes(space).includes("hre") && !G.spaces[space.id].unrest);
-    // The enemy power "may place Unrest in any HRE home space", so pick the
-    // spaces at random.  A sort() comparator that rolls dice is invalid (it
-    // depends on engine sort internals and can consume a random number per
-    // comparison), which broke replay determinism; Fisher-Yates always draws
-    // exactly n-1 times.
-    const shuffled = [...unrestCandidates];
-    for (let index = shuffled.length - 1; index > 0; index -= 1) {
-        const swap = Math.min(index, Math.max(0, randomSelection(ctx, index + 1) - 1));
-        [shuffled[index], shuffled[swap]] = [shuffled[swap], shuffled[index]];
-    }
-    const unrestTargets = shuffled.slice(0, ones);
-    for (const space of unrestTargets) G.spaces[space.id].unrest = true;
+    // Printed text: "The power that has just gone to war with the Holy Roman
+    // Empire may then roll 5 dice; ... place 1 Unrest marker in any 1 Holy
+    // Roman Empire home space."  The enemy (not the HRE that played the card)
+    // picks the spaces, so open its own stage.  When it has no seat (or the
+    // roll produced no 1s) there is nothing to choose and the automatic
+    // placement in `finishIntercessionUnrest` still runs.
     G.lastRolls = `Holy Roman Intercession: [${dice.join(",")}] = ${ones} unrest`;
     pushLog(G, `${powerLabel("hre")} allies with ${powerLabel(ally)}, declares war on ${powerLabel(enemy)}, and places ${ones} unrest (${G.lastRolls}).`);
+    if (ones > 0 && intercessionCandidates(G).length > 0 && ownerOf(G, enemy) !== undefined) {
+        G.pendingIntercession = {power: "hre", responding: enemy, ally, enemy, dice, remaining: ones};
+        pushLog(G, `${powerLabel(enemy)} must place ${ones} Unrest marker(s) in Holy Roman home spaces.`);
+        eventsOf(ctx).setActivePlayers({value: {[ownerOf(G, enemy)!]: "intercessionChoice"}});
+        return;
+    }
+    finishIntercessionUnrest(G, ones, ctx);
 };
+
+/** HRE home spaces that may still take an Unrest marker (FAQ: occupied ones count). */
+export const intercessionCandidates = (G: VQGame): string[] =>
+    SPACES.filter((space) => spaceHomes(space).includes("hre") && !G.spaces[space.id].unrest).map((space) => space.id);
+
+export const intercessionChoiceOptions = (G: VQGame): {id: string; label: string}[] => {
+    const pending = G.pendingIntercession;
+    if (pending === undefined) return [];
+    const locale: "en" | "zh_CN" = i18n.getLocaleName() === "en" ? "en" : "zh_CN";
+    return intercessionCandidates(G).map((id) => ({id, label: spaceName(id, locale)}));
+};
+
+/**
+ * Complete the #34 Unrest placement without a chooser (no enemy seat, an
+ * abandoned window, or a roll with no 1s).  The enemy "may place" the markers
+ * in any home space, so an automatic completion draws them at random; a
+ * Fisher-Yates shuffle draws exactly n-1 numbers instead of one per comparison
+ * (its predecessor used a sort() comparator that rolled dice, which made the
+ * random stream depend on engine sort internals and broke replay).
+ */
+export const finishIntercessionUnrest = (G: VQGame, count: number, ctx?: Ctx): void => {
+    const pending = G.pendingIntercession;
+    delete G.pendingIntercession;
+    const remaining = Math.max(0, pending?.remaining ?? count);
+    const spaces = intercessionCandidates(G);
+    if (remaining === 0) return;
+    if (spaces.length === 0) {
+        pushLog(G, "No Holy Roman home space can take Unrest.");
+        return;
+    }
+    // With no chooser the mix is random; with one, `chooseIntercessionUnrest`
+    // collects the selected spaces and calls this only for any leftovers.
+    const ordered = ctx === undefined ? spaces : shuffle(ctx, spaces);
+    const picked = ordered.slice(0, remaining);
+    for (const id of picked) G.spaces[id].unrest = true;
+    pushLog(G, `Unrest is placed in ${picked.map((id) => SPACE_BY_ID[id].name).join(", ")}.`);
+};
+
+export const chooseIntercessionUnrest = (
+    G: VQGame,
+    ctx: Ctx,
+    args: {space: string},
+): void | typeof INVALID_MOVE => {
+    const pending = G.pendingIntercession;
+    if (pending === undefined) return INVALID_MOVE;
+    if (ctx.playerID !== ownerOf(G, pending.responding)) return INVALID_MOVE;
+    if (!intercessionCandidates(G).includes(args.space)) return INVALID_MOVE;
+    G.spaces[args.space].unrest = true;
+    pushLog(G, `Unrest in ${SPACE_BY_ID[args.space].name}.`);
+    pending.remaining -= 1;
+    if (pending.remaining <= 0) {
+        delete G.pendingIntercession;
+        eventsOf(ctx).endStage();
+        return;
+    }
+    if (intercessionCandidates(G).length === 0) {
+        // Every home space already has Unrest; the remaining markers are lost.
+        delete G.pendingIntercession;
+        eventsOf(ctx).endStage();
+        pushLog(G, "No Holy Roman home space can take Unrest.");
+    }
+};
+
 
 /** #56 Index of Prohibited Books, option 1: six Catholic attempts. */
 /** #83 Dutch Revolt mandatory VP table. */

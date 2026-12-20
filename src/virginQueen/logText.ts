@@ -671,6 +671,7 @@ const RULES: Rule[] = [
     [/^(.+) places (\d+) unrest in (.+) home spaces\.$/, (_m, p, n, target) => `${p} 在 ${target} 的本土地区放置 ${n} 个动荡。`],
     [/^Unrest in (.+)\.$/, (_m, place) => `${place} 出现动荡。`],
     [/^Unrest is placed in (.+)\.$/, (_m, places) => `在 ${places} 放置动荡。`],
+    [/^(.+) must place (\d+) Unrest marker\(s\) in Holy Roman home spaces\.$/, (_m, p, n) => `${p} 必须在神圣罗马帝国的本土地区放置 ${n} 个动荡标记。`],
     [/^Converted: (.+?); unrest in (\d+) space\(s\)\.$/, (_m, places, n) => `已转化：${places}；${n} 个地区出现动荡。`],
     [/^Converted: (.+)$/, (_m, places) => `已转化：${places}`],
     [/^Converted off-map: (\d+) Protestant space\(s\)\.$/, (_m, n) => `已转化 ${n} 个未绘制的新教地区。`],
@@ -1008,6 +1009,7 @@ const STATIC: Record<string, string> = {
     "Sultan's Harem grants the Ottoman 5 CP for corsairs, naval movement, or piracy.": "苏丹后宫给予奥斯曼 5 CP，用于海盗船、海军移动或海盗行动。",
     "The Suez Canal is completed! Ottoman gains 2 VP and +1 card.": "苏伊士运河完工！奥斯曼获得 2 分和 +1 张牌。",
     "Spain gains 7 CP for the Armada.": "西班牙为无敌舰队获得 7 CP。",
+    "No Holy Roman home space can take Unrest.": "没有可接收骚乱的神圣罗马本土地区。",
     "The Armada has no port to return to and is eliminated.": "无敌舰队无港口可返，被消灭。",
     "Hawkins fails to roll 4-6; England takes a -1 Slave Trader VP marker.": "霍金斯未能掷出 4–6；英格兰获得 −1 奴隶贩子分标记。",
 };

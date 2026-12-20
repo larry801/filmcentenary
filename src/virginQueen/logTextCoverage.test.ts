@@ -65,6 +65,8 @@ const LINES: string[] = [
     "Diplomatic Faux Pas removes 2 influence from Spain.",
     "German Recruitment Curtailed removes regular; merc.",
     "Unrest in the Realm places 2 unrest in Spain home spaces.",
+    "Spain must place 2 Unrest marker(s) in Holy Roman home spaces.",
+    "No Holy Roman home space can take Unrest.",
     "Sea Beggars seize Paris for the Protestant.",
     "Border Reivers take the Black Queen from Spain.",
     "Border Reivers add 4 Spain influence in Scotland.",

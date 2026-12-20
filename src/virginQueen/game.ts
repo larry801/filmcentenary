@@ -57,6 +57,8 @@ import {
     dragutFallsRoll,
     chooseAbjuration,
     chooseTribute,
+    chooseIntercessionUnrest,
+    finishIntercessionUnrest,
     chooseMutinyDiscard,
     choosePolishBid,
     chooseRebelMove,
@@ -149,6 +151,7 @@ const beginPowerTurn = (G: VQGame, ctx: Ctx): void => {
     if (G.pendingCityRebels !== undefined) autoResolveCityRebelsLosses(G);
     autoResolvePendingConversion(G, ctx);
     autoResolvePendingScienceTreasure(G);
+    if (G.pendingIntercession !== undefined) finishIntercessionUnrest(G, 0, ctx);
     if (ctx.phase === "cardDraw" &&
         ((G.winterLossChoices?.some((entry) => entry.power === G.activePower) ||
             G.winterNavalLossChoices?.some((entry) => entry.power === G.activePower)) ||
@@ -215,6 +218,9 @@ const phaseBegin = (G: VQGame, ctx?: Ctx): void => {
         autoResolvePendingConversion(G, ctx);
         autoResolvePendingScienceTreasure(G);
     }
+    // An abandoned #34 Unrest window keeps the printed placement; the enemy
+    // has no seat waiting for it once the phase moves on.
+    if (G.pendingIntercession !== undefined) finishIntercessionUnrest(G, 0, ctx);
     // #95 is only attached for the Diplomacy Phase in which it was played.
     delete G.louiseAttachment;
     restorePatrons(G);
@@ -281,6 +287,8 @@ const choiceStages = reviewedStages({
     minorInterventionChoice: {moves: {...conversionChoiceMoves, chooseMinorIntervention}},
     abjurationChoice: {moves: {...conversionChoiceMoves, chooseAbjuration}},
     tributeChoice: {moves: {...conversionChoiceMoves, chooseTribute}},
+    // #34: the power at war with the HRE picks the home spaces for its Unrest.
+    intercessionChoice: {moves: {...conversionChoiceMoves, chooseIntercessionUnrest}},
     rebelMoveChoice: {moves: {...conversionChoiceMoves, chooseRebelMove}},
     irishLossChoice: {moves: {...conversionChoiceMoves, chooseIrishLoss}},
     mutinyChoice: {moves: {...conversionChoiceMoves, chooseMutinyDiscard}},

@@ -1346,6 +1346,11 @@ const en = {
             payCard: "Pay 1 hand card",
             refuse: "Refuse tribute (war)",
         },
+        intercession: {
+            title: "Holy Roman Intercession (#34)",
+            waiting: "waiting for",
+            choose: "to place {count} Unrest marker(s): one in any Holy Roman home space each",
+        },
         mutiny: {
             title: "Army Mutiny (#17)",
             waiting: "waiting for",
@@ -1878,6 +1883,7 @@ const en = {
                 election: "Polish election",
                 rebels: "rebels",
                 tribute: "Ottoman tribute",
+                intercession: "#34 Holy Roman unrest",
                 mutiny: "army mutiny",
                 foreignWar: "foreign war",
                 activation: "activation",
