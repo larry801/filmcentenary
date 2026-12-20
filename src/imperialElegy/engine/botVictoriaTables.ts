@@ -98,7 +98,7 @@ export const VICTORIA_HOME_CARD: Record<Power, readonly CardId[]> = {
   UK: ["IE-H-UK-3", "IE-H-UK-4"],
   // "Roll a die; on 1 play Aux Armes, Citoyens!, otherwise City of Light."
   FR: ["IE-H-FR-5", "IE-H-FR-6"],
-  // "Play Habsburg Dynasty on turn 1; later, 1-2 Habsburg otherwise Kaiserreich."
+  // "Play Habsburg Dynasty on turn 1; later, 1-4 Kaiserreich otherwise Habsburg."
   AU: ["IE-H-AU-7", "IE-H-AU-8"],
   // "1-3 Russо-Turkish Wars (unless a truce with OT), otherwise God Save the Tsar."
   RU: ["IE-H-RU-9", "IE-H-RU-10"],
@@ -129,8 +129,8 @@ export const victoriaPrintedAim = (
 export const VICTORIA_HOME_ROLLS = {
   /** FR: Aux Armes on 1. */
   frAuxArmes: 1,
-  /** AU later turns: Habsburg on 1-2. */
-  auHabsburgMax: 2,
+  /** AU later turns: Kaiserreich on 1-4 (Habsburg on 5-6). */
+  auKaiserreichMax: 4,
   /** AU after Habsburg: declare a unification war on 1-2. */
   auDeclareMax: 2,
   /** RU: Russo-Turkish Wars on 1-3. */
