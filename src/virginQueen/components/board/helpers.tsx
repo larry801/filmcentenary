@@ -171,6 +171,7 @@ export const blockingPendingReason = (G: VQGame): string | undefined => {
         : G.pendingConversion ? b.conversion
         : G.pendingScienceTreasure ? b.scienceTreasure
         : G.pendingTribute ? b.tribute
+        : G.pendingIntercession ? b.intercession
         : G.pendingMutiny ? b.mutiny
         : G.pendingForeignWar ? b.foreignWar
         : G.pendingActivation || G.pendingMinorWarDeclarations || G.pendingMinorIntervention ? b.activation

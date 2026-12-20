@@ -1073,6 +1073,13 @@ export interface VQGame {
         roadFormation?: {units: Partial<Record<Controller, LandStack>>; leaders: string[]};
     };
     pendingTribute?: {target: Power; choices: string[]};
+    /**
+     * #34 Holy Roman Intercession: the power just at war with the HRE rolls
+     * five dice and may place one Unrest per 1 in any HRE home space.
+     * `remaining` counts the dice still to place; the chooser is the
+     * `responding` power (the enemy, not the HRE that played the card).
+     */
+    pendingIntercession?: {power: Power; responding: Power; ally: Power; enemy: Power; dice: number[]; remaining: number};
     pendingMutiny?: {space: string; owner: Power};
     pendingPolishElection?: {bids: Partial<Record<Power, string>>; remaining: Power[]};
     pendingPiracy?: {power: Power; target: Power; zone: SeaZoneID; step: "losses" | "rewards"; remaining: number; rewards: Record<string, number>};

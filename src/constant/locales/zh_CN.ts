@@ -1433,6 +1433,11 @@ const zh_CN: Locale = {
             payCard: "缴纳 1 张手牌",
             refuse: "拒绝纳贡（宣战）",
         },
+        intercession: {
+            title: "神圣罗马的调解（#34）",
+            waiting: "等待",
+            choose: "选择 {count} 个骚乱标记的放置地区：每个可放在任意神罗本土地区",
+        },
         mutiny: {
             title: "军队哗变（#17）",
             waiting: "等待",
@@ -1965,6 +1970,7 @@ const zh_CN: Locale = {
                 election: "波兰选举",
                 rebels: "叛军",
                 tribute: "奥斯曼贡金",
+                intercession: "#34 神罗骚乱",
                 mutiny: "军队哗变",
                 foreignWar: "外国战争",
                 activation: "激活",

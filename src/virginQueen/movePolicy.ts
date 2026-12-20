@@ -79,6 +79,9 @@ export const pendingActionBlock = (G: VQGame, move = ""): string | undefined => 
     }
     if (G.pendingAbjuration && move !== "chooseAbjuration") return "请先完成誓绝法案的提议选择。";
     if (G.pendingTribute && move !== "chooseTribute") return "请先完成奥斯曼贡金的纳贡选择。";
+    if (G.pendingIntercession && move !== "chooseIntercessionUnrest") {
+        return "请先由刚与神罗交战的势力选择骚乱地点（#34）。";
+    }
     if (G.pendingMutiny && move !== "chooseMutinyDiscard") return "请先完成兵变弃牌。";
     if (G.pendingPolishElection && move !== "choosePolishBid") return "请先完成波兰选举竞标。";
     if (G.pendingCityRebels && move !== "chooseCityRebelsLoss") return "请先完成城邦起义的损失选择。";
