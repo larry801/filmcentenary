@@ -155,20 +155,44 @@ export const CardFace = React.memo((props: CardFaceProps) => {
   const translation = locale === "zh_CN" ? data.text : data.textZh;
   const translatedTitle = cardDisplayName(data, locale === "zh_CN" ? "en" : "zh_CN");
   const titleLines = wrapText(title, 23, TEXT_WIDTH);
-  const bodyLines = wrapText(text, BODY_SIZE, TEXT_WIDTH);
   const titleBottom = 112 + titleLines.length * 28;
   const bodyY = titleBottom + 28;
+  // The printed rule paragraphs: shaded grey bands (a second OR branch, a
+  // Special clause) alternate with parchment ones.  Without `clauses` the
+  // whole text stays one parchment paragraph, as it was before the bands.
+  const clauses = goal !== undefined
+    ? [{text: goal.text, textZh: goal.textZh}]
+    : card!.clauses ?? [{text: card!.text, textZh: card!.textZh}];
+  // Layout is computed once so the SVG is deterministic during SSR: each
+  // paragraph advances a baseline cursor, and a grey one owns a shaded box
+  // that starts below the previous text and ends below its own last line.
+  let previousBottom = bodyY - 26;
+  const clauseBlocks = clauses.map((entry) => {
+    const grey = entry.shade === "grey";
+    const lines = wrapText(locale === "zh_CN" ? entry.textZh : entry.text, BODY_SIZE, TEXT_WIDTH);
+    const boxTop = grey ? previousBottom + 10 : previousBottom + 24;
+    const baseline = grey ? boxTop + 20 : boxTop;
+    const bottom = baseline + (lines.length - 1) * LINE_HEIGHT;
+    const boxBottom = grey ? bottom + 9 : bottom;
+    previousBottom = boxBottom;
+    return {grey, lines, baseline, boxTop, boxBottom};
+  });
+  const bodyBottom = clauseBlocks.reduce((bottom, block) => Math.max(bottom, block.boxBottom), bodyY);
   // Rule 9.2 / 34.3.4: the BOT BOX sits under the CP value above the footer rule,
   // and the card grows to hold it so no printed marker is hidden.
   const botBox = goal ? undefined : card!.botBox;
   const BOT_CELL_W = 34;
   const BOT_CELL_H = 13;
-  const botBoxY = bodyY + (bodyLines.length - 1) * LINE_HEIGHT + 26;
+  const botBoxY = bodyBottom + 26;
   const botBoxHeight = botBox === undefined ? 0 : 16 + BOT_CELL_H * 3 + 14;
-  const height = Math.max(
-    380,
-    bodyY + (bodyLines.length - 1) * LINE_HEIGHT + 58 + botBoxHeight,
-  );
+  const hasBotBox = botBox !== undefined && botBox.length > 0;
+  // The printed dark condition band ("Play at the start of…", "Playable by…"),
+  // with the number reprinted in its corner.
+  const playNote = goal ? undefined : card!.playNote;
+  const noteLines = playNote === undefined
+    ? []
+    : wrapText(locale === "zh_CN" ? playNote.textZh : playNote.text, 12, TEXT_WIDTH);
+  const contentBottom = bodyBottom + (hasBotBox ? 26 + botBoxHeight : 0);
   const accent = kind === "goal" ? "#727b4b" : kind === "home" ? "#615942" : kind === "greatWar" ? "#8a4d3f" : "#397f76";
   const power = data.power;
   const category = goal ? t.goals : kind === "home" ? t.homeCard : kind === "greatWar" ? t.greatWarMap : t.cardType[card!.type];
@@ -186,6 +210,14 @@ export const CardFace = React.memo((props: CardFaceProps) => {
           : "",
         card!.draw ? (locale === "zh_CN" ? "抽牌" : "Draw card") : "",
       ].filter(Boolean).join(" · ");
+  const markersClearance = markers === "" ? 0 : 18;
+  const height = Math.max(
+    380,
+    playNote === undefined
+      ? contentBottom + (hasBotBox ? 32 : 58)
+      : contentBottom + 20 + markersClearance + noteLines.length * 16 + 30,
+  );
+  const noteTop = height - (noteLines.length * 16 + 30);
 
   return (
     <>
@@ -203,7 +235,7 @@ export const CardFace = React.memo((props: CardFaceProps) => {
         data-card-id={data.id}
       >
         <title id={`${uid}-title`}>{title}</title>
-        <desc id={`${uid}-description`}>{`${category} · ${goal ? `${goal.vp} VP` : `${card!.cp} CP · ${t.cardType[card!.type]}`} · ${footer}. ${text}`}</desc>
+        <desc id={`${uid}-description`}>{`${category} · ${goal ? `${goal.vp} VP` : `${card!.cp} CP · ${t.cardType[card!.type]}`} · ${footer}. ${text}${playNote === undefined ? "" : ` ${locale === "zh_CN" ? playNote.textZh : playNote.text}`}`}</desc>
         <defs>
           <linearGradient id={`${uid}-paper`} x2=".8" y2="1">
             <stop stopColor="#f8f3e6"/><stop offset="1" stopColor="#e9e2cc"/>
@@ -229,11 +261,38 @@ export const CardFace = React.memo((props: CardFaceProps) => {
           <TextLines lines={titleLines} y={123} size={23} lineHeight={28} className="ie-card-title"/>
         </g>
         <path d={`M0 ${titleBottom}H${WIDTH}`} stroke={accent} strokeWidth="1"/>
-        <TextLines lines={bodyLines} y={bodyY} size={BODY_SIZE} lineHeight={LINE_HEIGHT} className={`ie-card-rules${locale === "zh_CN" ? " ie-card-zh" : ""}`}/>
-        {botBox !== undefined && botBox.length > 0 && <BotBoxGrid y={botBoxY} powers={botBox} label={t.botBox}/>}
-        <path d={`M18 ${height - 34}H282`} stroke={accent} strokeWidth=".7" opacity=".6"/>
-        <text x={INSET} y={height - 15} fontSize="12" fill={accent}>{footer}</text>
-        <text x="282" y={height - 15} fontSize="12" textAnchor="end" fill={accent}>{markers ? `${markers} · ` : ""}{data.number}</text>
+        {clauseBlocks.map((block, index) => (
+          <g key={index} className={`ie-card-clause${block.grey ? " ie-card-clause-grey" : ""}`}>
+            {block.grey && <rect x="8" y={block.boxTop} width={WIDTH - 16} height={block.boxBottom - block.boxTop} fill="#dcd8cc"/>}
+            <TextLines
+              lines={block.lines}
+              y={block.baseline}
+              size={BODY_SIZE}
+              lineHeight={LINE_HEIGHT}
+              className={`ie-card-rules${locale === "zh_CN" ? " ie-card-zh" : ""}`}
+            />
+          </g>
+        ))}
+        {hasBotBox && <BotBoxGrid y={botBoxY} powers={botBox!} label={t.botBox}/>}
+        {playNote !== undefined ? (
+          <g className="ie-card-play-note" aria-label={locale === "zh_CN" ? "打出条件" : "Play condition"}>
+            <rect x="0" y={noteTop} width={WIDTH} height={height - noteTop} fill="#4b3f2c"/>
+            <text x={INSET} y={noteTop + 18} fontSize="12" fill="#f5ead2">
+              {noteLines.map((line, index) => <tspan key={index} x={INSET} dy={index === 0 ? 0 : 16}>{line}</tspan>)}
+            </text>
+            <text x="282" y={height - 10} fontSize="11" textAnchor="end" fill="#e4d6b4">{data.number}</text>
+            <text x={INSET} y={height - 10} fontSize="10" fill="#e4d6b4">{footer}</text>
+            {/* Removal/draw markers are our own addition, so they sit just
+                above the printed band rather than inside it. */}
+            {markers !== "" && <text x="282" y={noteTop - 9} fontSize="11" textAnchor="end" fill={accent}>{markers}</text>}
+          </g>
+        ) : (
+          <>
+            <path d={`M18 ${height - 34}H282`} stroke={accent} strokeWidth=".7" opacity=".6"/>
+            <text x={INSET} y={height - 15} fontSize="12" fill={accent}>{footer}</text>
+            <text x="282" y={height - 15} fontSize="12" textAnchor="end" fill={accent}>{markers ? `${markers} · ` : ""}{data.number}</text>
+          </>
+        )}
       </svg>
       {showTranslation && (
         <details className="ie-card-translation">

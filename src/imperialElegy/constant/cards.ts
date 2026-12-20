@@ -105,6 +105,18 @@ export interface CardOption {
   effects: Effect[];
 }
 
+/**
+ * One printed paragraph of a card's rule text. The printed faces alternate
+ * parchment paragraphs with shaded grey ones (the second branch of an OR, a
+ * Special clause, an alternate play); `shade` is purely presentational.
+ */
+export interface CardClause {
+  text: string;
+  textZh: string;
+  /** `grey` draws the printed shaded band behind this paragraph. */
+  shade?: "plain" | "grey";
+}
+
 export interface CardDef {
   id: CardId;
   number?: number;
@@ -133,6 +145,20 @@ export interface CardDef {
   draw?: boolean;
   effects: Effect[];
   options?: CardOption[];
+  /**
+   * The printed rule paragraphs. Absent, the whole `text` is one plain
+   * paragraph; entries with `shade: "grey"` reproduce the printed grey band.
+   * Content follows the printed face as corrected by the 2026-03-20 errata
+   * (A053's superseded minor-power OR is not drawn; A100 keeps its printed
+   * second half, which the engine still resolves).
+   */
+  clauses?: CardClause[];
+  /**
+   * The printed dark band along the bottom of the card ("Play at the start
+   * of…", "Playable by…", "Cannot be played by…"). Absent, the face keeps its
+   * thin footer rule.
+   */
+  playNote?: {text: string; textZh: string};
   /** Module image, relative to public/imperial-elegy. */
   image?: string;
   /** Source note when the transcription or art differs from the module. */
