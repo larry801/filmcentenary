@@ -173,7 +173,7 @@ export const attemptPacification = (
   G.pacificationReport = {
     id: reportId,
     power, space, cost, dice, markerBefore: value, navalBonus, unitReasons: modifier.reasons,
-    total: roll, target, success, gainedControl,
+    total: roll, target, success, gainedControl, automatic: autoSuccess,
     markerAfter: state.pacificationMarker ? state.pacification : null,
     keyChanges: keysBefore.map(({track, before}) => ({track, before, after: G.powers[power][track] ?? 0}))
       .filter(({before, after}) => before !== after),

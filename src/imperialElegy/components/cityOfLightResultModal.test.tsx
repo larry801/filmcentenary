@@ -46,7 +46,7 @@ describe("the City of Light result dialog", () => {
   test("states the reported roll: raw die, CP forgone, modified result and turn", () => {
     const html = render();
     expect(html).toMatch(/ie-city-of-light-roll[^>]*>6</);
-    expect(html).toMatch(/ie-city-of-light-drm[^>]*>-3</);
+    expect(html).toMatch(/ie-city-of-light-drm[^>]*>3</);
     expect(html).toMatch(/ie-city-of-light-total[^>]*>3</);
     expect(html).toMatch(/ie-city-of-light-turn[^>]*>T3</);
     expect(html).toMatch(/ie-city-of-light-points[^>]*>3 \/ 6</);

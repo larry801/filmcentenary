@@ -19,8 +19,6 @@ export interface CityOfLightResultModalProps {
   onClose: () => void;
 }
 
-const signed = (value: number): string => (value > 0 ? `-${value}` : "0");
-
 export const CityOfLightResultModal = ({report, open, locale, t, onClose}: CityOfLightResultModalProps) => (
   <Modal
     open={open && report !== null}
@@ -77,7 +75,7 @@ const CityOfLightResultBody = ({report, locale, t}: {
         <div>
           <dt>{bi(locale, "CP forgone", "放弃 CP")}</dt>
           <dd data-testid="ie-city-of-light-drm">
-            {report.drm === 0 ? bi(locale, "none", "无") : signed(report.drm)}
+            {report.drm === 0 ? bi(locale, "none", "无") : report.drm}
           </dd>
         </div>
         <div>

@@ -1920,6 +1920,8 @@ export interface PacificationReport {
   gainedControl: boolean;
   markerAfter: number | null;
   keyChanges: {track: "territorialKeys" | "colonialKeys" | "arabKeys"; before: number; after: number}[];
+  /** True when a bot seat's automatic success skipped the roll (B1); `dice` is then only a placeholder. */
+  automatic?: boolean;
 }
 
 /**
