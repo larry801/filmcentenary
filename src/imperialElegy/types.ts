@@ -1998,6 +1998,12 @@ export interface AllianceResolutionReport {
   turn: number;
   /** 20.9's end-phase step or an action-phase card event. */
   source: "endPhase" | "card";
+  /**
+   * The card whose event ran this step, so the dialog names it instead of the
+   * turn.  Only a card-sourced batch sets it; an end-phase step and a save that
+   * predates the field leave it undefined.
+   */
+  card?: CardId | null;
   entries: AllianceResolutionReportEntry[];
   italy: ItalyAllianceResolutionReportEntry | null;
 }

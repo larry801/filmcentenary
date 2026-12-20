@@ -72,6 +72,8 @@ describe("8.6 public alliance resolution report", () => {
       turn: G.turn - 1,
       source: "endPhase",
       italy: null,
+      // 20.9 names the turn, so it records no card.
+      card: null,
     });
     expect(G.allianceReport?.entries).toHaveLength(1);
     expect(G.allianceReport?.entries[0]).toMatchObject({
@@ -201,7 +203,7 @@ describe("8.6 public alliance resolution report", () => {
     expect(resolvePending(G, ctx, "te")).toBeUndefined();
 
     expect(G.pending).toBeNull();
-    expect(G.allianceReport).toMatchObject({source: "card", turn: G.turn, italy: null});
+    expect(G.allianceReport).toMatchObject({source: "card", turn: G.turn, italy: null, card: "IE-A015"});
     expect(G.allianceReport?.entries).toHaveLength(1);
     expect(G.allianceReport?.entries[0]).toMatchObject({
       power: "GE",
@@ -214,5 +216,26 @@ describe("8.6 public alliance resolution report", () => {
       steps: 1,
       blocked: false,
     });
+  });
+
+  test("a card event with no tie also names its card", () => {
+    const G = fresh();
+    G.phase = "action";
+    G.activePower = "GE";
+    G.cpRemaining = 0;
+    G.pending = null;
+    G.war = null;
+    G.powers.GE.hand = ["IE-A111"];
+    clearMpit(G);
+    G.powers.GE.mpit = {te: 1, ta: 1, neutral: 0};
+    const ctx = makeCtx([1, 6], seat("GE"));
+
+    expect(playCard(G, ctx, "IE-A111", "event")).toBeUndefined();
+    expect(G.pending?.kind).toBe("eventChoice");
+    expect(resolvePending(G, ctx, "te")).toBeUndefined();
+
+    expect(G.pending).toBeNull();
+    expect(G.allianceReport).toMatchObject({source: "card", card: "IE-A111"});
+    expect(G.allianceReport?.entries[0]).toMatchObject({power: "GE", direction: "ta", tied: false});
   });
 });

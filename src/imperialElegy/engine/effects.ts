@@ -1677,10 +1677,16 @@ export const recordAllianceReport = (
   italy: ItalyAllianceResolutionReportEntry | null,
 ): void => {
   if (entries.length === 0 && italy === null) return;
+  // A card event's dialog names the card that ran it.  `resolvingCard` is still
+  // this card here: the synchronous chain never cleared it, and the suspended-tie
+  // path finalizes the pending card only after the resumed chain records the
+  // batch.  The end-phase step names the turn instead, so it records no card.
+  const card = source === "card" && isCardId(G.resolvingCard) ? G.resolvingCard : null;
   G.allianceReport = {
     id: `alliance-${G.turn}-${G.nextLogId}`,
     turn: G.turn,
     source,
+    card,
     entries: entries.map((entry) => ({...entry, influence: {...entry.influence}, dice: entry.dice === null ? null : {...entry.dice}, totals: {...entry.totals}})),
     italy,
   };
