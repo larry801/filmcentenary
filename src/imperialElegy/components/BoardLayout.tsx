@@ -1571,6 +1571,12 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                       {...orders}
                       showUnavailable={showUnavailableMenu}
                       setShowUnavailable={setUnavailablePreference}
+                      // The War page's own force and destination pickers: the same map
+                      // interaction state, so a march or a battle is two clicks here.
+                      targeting={interaction.targeting}
+                      submitTargeting={interaction.submitTargeting}
+                      onSelect={interaction.onSelect}
+                      selectToken={interaction.selectToken}
                     />
                   }
                 />
