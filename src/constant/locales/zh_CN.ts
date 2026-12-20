@@ -1437,6 +1437,7 @@ const zh_CN: Locale = {
             title: "神圣罗马的调解（#34）",
             waiting: "等待",
             choose: "选择 {count} 个骚乱标记的放置地区：每个可放在任意神罗本土地区",
+            auto: "自动放置剩余",
         },
         mutiny: {
             title: "军队哗变（#17）",

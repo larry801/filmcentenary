@@ -1654,6 +1654,13 @@ export const chooseIntercessionUnrest = (
     const pending = G.pendingIntercession;
     if (pending === undefined) return INVALID_MOVE;
     if (ctx.playerID !== ownerOf(G, pending.responding)) return INVALID_MOVE;
+    if (args.space === "auto") {
+        // The printed "may place" is optional; an enemy that does not want to
+        // pick every space by hand can let the engine choose the rest.
+        finishIntercessionUnrest(G, 0, ctx);
+        eventsOf(ctx).endStage();
+        return;
+    }
     if (!intercessionCandidates(G).includes(args.space)) return INVALID_MOVE;
     G.spaces[args.space].unrest = true;
     pushLog(G, `Unrest in ${SPACE_BY_ID[args.space].name}.`);

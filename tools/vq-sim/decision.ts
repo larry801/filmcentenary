@@ -231,9 +231,10 @@ const stageDecision = (
         }
         case "intercessionChoice": {
             // #34: the enemy places one Unrest per 1 it rolled, one home space
-            // at a time; the engine accepts any space without Unrest yet.
+            // at a time; "auto" lets the engine finish the rest at once.
             const options = M.intercessionChoiceOptions(G);
-            return choose("chooseIntercessionUnrest", "space", options.map((option) => option.id), chaos, rng);
+            const candidates = [...options.map((option) => option.id), "auto"];
+            return choose("chooseIntercessionUnrest", "space", candidates, chaos, rng);
         }
         case "rebelMoveChoice": {
             const pending = G.pendingRebelMove;

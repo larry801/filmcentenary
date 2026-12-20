@@ -192,6 +192,25 @@ describe("#34 Holy Roman Intercession unrest is placed by the enemy, not the HRE
         expect(G.pendingIntercession?.remaining).toBe(1);
     });
 
+    it("lets the enemy hand the rest of the placement to the engine", () => {
+        const G = game();
+        G.pendingIntercession = {power: "hre", responding: "spain", ally: "france", enemy: "spain", dice: [1, 1, 2, 3, 4], remaining: 2};
+        G.spaces.vienna.unrest = true;
+        const endStage = jest.fn();
+        const spain = {...context(ownerOf(G, "spain")!), events: {endStage}} as unknown as Ctx;
+
+        // Only the responding power may take the automatic path.
+        expect(chooseIntercessionUnrest(G, context(ownerOf(G, "france")!), {space: "auto"})).toBe(INVALID_MOVE);
+        expect(chooseIntercessionUnrest(G, spain, {space: "auto"})).toBeUndefined();
+
+        expect(G.pendingIntercession).toBeUndefined();
+        expect(endStage).toHaveBeenCalled();
+        const unrest = Object.keys(G.spaces).filter((id) => G.spaces[id].unrest);
+        // Vienna was already marked, so the two automatic markers land elsewhere.
+        expect(unrest).toHaveLength(3);
+        for (const id of unrest) expect(spaceHomes(SPACE_BY_ID[id])).toContain("hre");
+    });
+
     it("auto-completes an abandoned window with the printed placement", () => {
         const G = game();
         G.pendingIntercession = {power: "hre", responding: "spain", ally: "france", enemy: "spain", dice: [1, 1, 2, 3, 4], remaining: 2};

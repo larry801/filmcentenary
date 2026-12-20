@@ -659,6 +659,7 @@ describe("Virgin Queen board", () => {
         const spain = render(ownerOf(G, "spain") ?? "1");
         expect(spain).toContain("神圣罗马的调解（#34）");
         expect(spain).toContain("选择 2 个骚乱标记的放置地区");
+        expect(spain).toContain("自动放置剩余");
         const france = render(ownerOf(G, "france") ?? "3");
         // France only sees the waiting line, not the placement choices.
         expect(france).toContain("神圣罗马的调解（#34）");
