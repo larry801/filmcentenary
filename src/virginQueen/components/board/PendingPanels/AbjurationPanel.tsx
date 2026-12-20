@@ -2,7 +2,7 @@ import React from "react";
 import i18n from "../../../../constant/i18n";
 import {Power} from "../../../constant/general";
 import {ownerOf} from "../../../ownership";
-import {abjurationOffers, abjurationSelection, acceptAbjurationOffer} from "../../../abjuration";
+import {abjurationOffers, abjurationSelection, acceptAbjurationOffer, declineAbjurationOffers} from "../../../abjuration";
 import {PendingPanelProps} from "./types";
 import {VqButton, VqText, VqStack} from "../../../ui";
 
@@ -40,6 +40,10 @@ export const PendingAbjurationPanel = ({G, moves, playerID, selectedPower, onSel
                 onSelect(undefined);
             }}>{i18n.chain.vq.abjuration.accept} {selected.powerName} {i18n.chain.vq.abjuration.proposal}</VqButton>
         </>}
+        {ownedOffer && <VqButton variant="outlined" onClick={() => {
+            declineAbjurationOffers(moves);
+            onSelect(undefined);
+        }}>{i18n.chain.vq.abjuration.decline}</VqButton>}
         {!ownedOffer && <VqText variant="body">{i18n.chain.vq.abjuration.waiting}</VqText>}
     </VqStack>;
 };
