@@ -34,6 +34,7 @@ import {
   hostileOwner,
   landStackingLimit,
   landUnitsIn,
+  limitedWarSide,
   maneuverDestinationProblem,
   movementEndProblem,
   fleetPlacementProblem,
@@ -55,10 +56,10 @@ import {currentGwImpulse, gwActionAllowance, gwCardProblem, gwFinishImpulseProbl
 import {declarationTargetCandidates} from "./declarationTargets";
 import {warDeclarationEntitlement, warDeclarationPolicy} from "./rules";
 import {reserveRemaining} from "./economy";
-import {planWartimeLandMove} from "./wartimeMovement";
+import {commandsLandUnit, planWartimeLandMove} from "./wartimeMovement";
 import {ctxWithBotRandom} from "./botRandom";
 import {hasCounterFor} from "./counters";
-import {allyCallEligibility, canPassWarImpulse, hasTruce, holdsWarImpulse, truceRivals, validateWarAim, warBudgetCardIds, warCapitalFallen, warTargetKey} from "./limitedWar";
+import {allyCallEligibility, canPassWarImpulse, hasTruce, holdsWarImpulse, spaceHeldBySide, truceRivals, validateWarAim, warBudgetCardIds, warCapitalFallen, warTargetKey} from "./limitedWar";
 import {pacificationProblem} from "./pacification";
 // A static import, not `require`: `botDecision` runs in the Vite-bundled board as
 // well as the server, and `require` is undefined there.  Neither module calls the
@@ -781,16 +782,11 @@ export const declarationTargetArmySteps = (G: ImperialElegyState, defender: Powe
     return sum;
   }, 0);
 
-/** Land-hop distance from the bot's nearest army space to every space. */
-export const objectiveDistances = (G: ImperialElegyState, power: Power): Map<SpaceId, number> => {
+/** Land-hop distance from `sources` to every space (BFS over `neighboursOf`, sources at 0). */
+export const landDistancesFrom = (G: ImperialElegyState, sources: readonly SpaceId[]): Map<SpaceId, number> => {
   const distances = new Map<SpaceId, number>();
-  const sources = new Set<SpaceId>(
-    Object.values(G.units)
-      .filter((unit) => unit.owner === power && !unit.naval && unit.space)
-      .map((unit) => unit.space as SpaceId),
-  );
-  const queue: SpaceId[] = [...sources];
-  for (const source of sources) distances.set(source, 0);
+  const queue: SpaceId[] = [...new Set(sources)];
+  for (const source of queue) distances.set(source, 0);
   while (queue.length > 0) {
     const current = queue.shift()!;
     const nextDistance = (distances.get(current) ?? 0) + 1;
@@ -802,6 +798,15 @@ export const objectiveDistances = (G: ImperialElegyState, power: Power): Map<Spa
   }
   return distances;
 };
+
+/** Land-hop distance from the bot's nearest army space to every space. */
+export const objectiveDistances = (G: ImperialElegyState, power: Power): Map<SpaceId, number> =>
+  landDistancesFrom(
+    G,
+    Object.values(G.units)
+      .filter((unit) => unit.owner === power && !unit.naval && unit.space)
+      .map((unit) => unit.space as SpaceId),
+  );
 
 /** 34.4.1: "Bots will not declare war on a power that has ≥4 more army steps than them (including minor power allies)." */
 export const withinDeclarationStrength = (G: ImperialElegyState, power: Power, defender: PowerOrMinor): boolean =>
@@ -1452,6 +1457,124 @@ export const wartimePriorityOne = (G: ImperialElegyState, power: Power): BotMove
   return null;
 };
 
+/**
+ * B2 wartime Priority 2 — "Attack/defend war goals" (the chart's "Attack*"
+ * footnote is a marker, not part of the name).
+ *
+ * The printed row lives under the wartime/great-war priorities: a bot fights for
+ * the spaces the war aims named.  Here that means every land battle the bot may
+ * begin next to a still-unwon aim (within B2's army-step guard), else a march or
+ * rail that brings a commanded army one hop closer to the nearest one.  A
+ * defender also protects its capital when enemy land stands next to it.
+ *
+ * Without this row the printed bot only attacked an adjacent enemy capital and
+ * otherwise passed as soon as its budget allowed, so a bot-vs-bot war almost
+ * always settled as a white peace at the all-passed boundary (16.1.5).
+ */
+export const wartimePriorityTwo = (G: ImperialElegyState, power: Power): BotMove | null => {
+  const war = G.war;
+  if (!war || war.status !== "maneuver" || G.gw?.active) return null;
+  // 15.4.1: an Italian wartime impulse moves Italian units only; its commander's other rows wait.
+  if (G.flags.italyImpulse === true) return null;
+  if (!holdsWarImpulse(G, power)) return null;
+  if (G.powers[power].flags.warCpSpentThisImpulse === true) return null;
+  if (cpBudgetFor(G, power) < 1) return null;
+  const side = limitedWarSide(war, power);
+  if (side === null) return null;
+
+  // The aims this side still owes: the attacker takes objectives it does not hold,
+  // and the defender answers where the attacker has not yet taken them (15.3 keeps
+  // the defender's control marker, so "held by the defender" alone is the whole war).
+  const targets: SpaceId[] = [];
+  for (const space of war.objectives) {
+    if (!spaceHeldBySide(G, war, space, "attacker")) targets.push(space);
+  }
+  // B2 "protect threatened capital": enemy land next to the defender's capital makes it an aim too.
+  if (side === "defender" && isPower(war.defender)) {
+    const capital = capitalOf(G, war.defender);
+    const threatened = neighboursOf(capital).some((space) =>
+      landUnitsIn(G, space).some((unit) => hostileOwner(G, power, unit.owner)));
+    if (threatened && !targets.includes(capital)) targets.push(capital);
+  }
+  if (targets.length === 0) return null;
+  const distances = landDistancesFrom(G, targets);
+
+  const battle = wartimeObjectiveBattle(G, power, side, targets, distances);
+  if (battle !== null) return battle;
+  return wartimeObjectiveMarch(G, power, distances);
+};
+
+/** The land battle B2's war-goals row picks: adjacent to an aim, inside the 4-step guard, nearest first. */
+const wartimeObjectiveBattle = (
+  G: ImperialElegyState,
+  power: Power,
+  side: "attacker" | "defender",
+  targets: readonly SpaceId[],
+  distances: Map<SpaceId, number>,
+): BotMove | null => {
+  const candidates: {from: SpaceId; to: SpaceId; rank: number}[] = [];
+  for (const unit of Object.values(G.units)) {
+    if (!unit.space || unit.naval || unit.steps <= 0) continue;
+    if (!commandsLandUnit(G, power, unit)) continue;
+    const from = unit.space as SpaceId;
+    for (const to of neighboursOf(from)) {
+      if (isNavalBox(to)) continue;
+      if (!legalLandBattle(G, power, from, to)) continue;
+      // B2: "Bots will never attack an enemy that has ≥4 army steps more than them."
+      if (!attackWithinStrength(G, power, to)) continue;
+      // The defender fights only where its aims are at stake, not every border skirmish.
+      if (side === "defender" && !targets.includes(to) &&
+          !neighboursOf(to).some((space) => targets.includes(space))) continue;
+      candidates.push({from, to, rank: targets.includes(to) ? 0 : (distances.get(to) ?? Infinity)});
+    }
+  }
+  candidates.sort((a, b) =>
+    a.rank - b.rank || a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
+  const pick = candidates[0];
+  return pick === undefined ? null : {move: "landBattle", args: [pick.from, pick.to]};
+};
+
+/** One commanded army's step toward the nearest aim: march or rail onto a closer space. */
+const wartimeObjectiveMarch = (
+  G: ImperialElegyState,
+  power: Power,
+  distances: Map<SpaceId, number>,
+): BotMove | null => {
+  let best: {unitId: string; to: SpaceId; improvement: number} | null = null;
+  // Rail probes walk the friendly network, so each unit tests only its nearest few destinations.
+  const PROBES_PER_UNIT = 12;
+  for (const unit of Object.values(G.units)) {
+    if (!unit.space || unit.naval || unit.steps <= 0) continue;
+    if (!commandsLandUnit(G, power, unit)) continue;
+    if (unit.flags?.deployedThisImpulse === true) continue;
+    if (typeof unit.flags?.gwEntryLockPower === "string") continue;
+    if (G.war?.movement?.unitIds.includes(unit.id)) continue;
+    const from = unit.space as SpaceId;
+    const here = distances.get(from) ?? Infinity;
+    // A unit already standing on an aim has nothing closer to walk to.
+    if (here === 0) continue;
+    const next = neighboursOf(from)
+      .filter((to) => {
+        if (isNavalBox(to) || !G.spaces[to]) return false;
+        if ((distances.get(to) ?? Infinity) >= here) return false;
+        // 5.5.3: the move refuses an overstacked destination and `planWartimeLandMove` only knows distance and network.
+        return movementEndProblem(G, to, [unit]) === null;
+      })
+      .sort((a, b) => (distances.get(a) ?? Infinity) - (distances.get(b) ?? Infinity) || a.localeCompare(b))
+      .slice(0, PROBES_PER_UNIT);
+    for (const to of next) {
+      if (!planWartimeLandMove(G, power, unit.id, to).ok) continue;
+      const improvement = here - (distances.get(to) ?? Infinity);
+      if (best === null || improvement > best.improvement
+        || (improvement === best.improvement && unit.id.localeCompare(best.unitId) < 0)) {
+        best = {unitId: unit.id, to, improvement};
+      }
+      break;
+    }
+  }
+  return best === null ? null : {move: "redeploy", args: [best.unitId, best.to]};
+};
+
 /** 15.0: passing needs budget ≤ 2, so a bot with no Priority action must spend it: reserves, then a march/rail. */
 export const wartimeRequiredAction = (G: ImperialElegyState, ctx: Ctx, power: Power): BotMove | null => {
   if (G.war?.status !== "maneuver" || !holdsWarImpulse(G, power)) return null;
@@ -1776,6 +1899,8 @@ const botDecisionInPhase = (G: ImperialElegyState, ctx: Ctx, power: Power, shoul
   if (phase === "wartime") {
     const p1 = wartimePriorityOne(G, power);
     if (p1 !== null) return p1;
+    const p2 = wartimePriorityTwo(G, power);
+    if (p2 !== null) return p2;
     const required = wartimeRequiredAction(G, ctx, power);
     if (required !== null) return required;
     return {move: "passWarMove"};

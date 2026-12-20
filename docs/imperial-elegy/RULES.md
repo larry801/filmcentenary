@@ -163,7 +163,8 @@ A026 中国干预在 20.12 顶部、`G.turn` 仍为当前回合时结算（`qing
 
 - 机器人（`engine/bot.ts`）：Priority 1/2 表、BDIT 目标、BMPIT 影响力、战时/GW 优先级、结束阶段偏好、待决自动应答；印刷 BOT BOX 转录 33 张牌，驱动 B1 Priority 1 第 3 步与 34.3.4；`engine/botRandom.ts` 提供骰子；未列出待决（含 `warPeace` 和谈与 `francoPrussianConcession` 等）按 34.3 掷骰；任意席位可设机器人并中途交出/收回（`setSeatBot`、`ieBotDriver.ts`）。
 - 机器人 PAC（A12）：模块 `images/Chart Bot 1.png` / `2.png` 已发布为 `charts/bot-pac-1.png` / `bot-pac-2.png`，并在 `referenceCharts/botPlayerAid1.ts` / `botPlayerAid2.ts` 双语转录。已按 B1/B2 交叉核对并测试：`botReferenceCharts.test.ts` 固定 BDIT 主/子地图逐骰对应，`botBdit.test.ts` 覆盖 BDIT 决策。已实现：小国同盟 2 CP；自动绥靖必成且预留实际费用；Priority 2 roll 1 的 BDIT 子地图影响力与 EF 建造/移动后尝试绥靖；roll 2 的 2 CP 同盟、OT 的 B2 脚注（优先在埃及放外交/结盟）、主地图 BDIT 外交与随后“放置并移除”；同一区域内多个合法目标按 34.3 掷骰；Priority 2 印刷 DRM；BMPIT 单次行动轮单一目标、双骰投意大利；各强国本土牌选择（`botPreferredHomeCard`，含 GE 宣战兵力门槛）与 B2 战争目标；B2“守方陆军步数领先 ≥4 不进攻”硬门禁；roll 3-4 的子骰；roll 5-6 与 BOT BOX 排除 34.5 的响应/战斗牌和 A105；自动工业化仅用 1/2 CP 牌。
-- 仍为近似：roll 2 的“放置并移除”只按本次行动轮最后一次外交放置移除；B2 的战时/GW 优先级细化（保护受威胁首都、绕行攻防战争目标排序、GW 每减员军团 +1 DRM）按通用距离排序近似；“仅当有 +1 DRM 或更好才进攻”只落地了“守方陆军领先 4 步以上不进攻”（预算 >2 必须行动时仍会进攻，27.1 禁止 pass）。
+- 战时优先级 2（`bot.ts#wartimePriorityTwo`，2026-12）：B2 的“Attack/defend war goals”在有限战争机动步生效——对本方尚未拿下的战争目标（攻方：未被己方持有；守方：未被攻方持有）在 34.4.1 的 4 步强度门禁内发起相邻陆战；无可战时朝最近目标走一步行军/铁路；守方另把受威胁首都并入目标。不主动提议和谈、不投降（16.1.4/16.1.5 仍只由真人提议）。接入 `botDecisionInPhase` 与 `victoriaWartime`；回归见 `wartimeWarGoals.test.ts`。此前缺少该行时，机器人只会攻相邻敌都，随后预算花完即停牌，机器人对局几乎必然在全员停牌边界判白和。
+- 仍为近似：roll 2 的“放置并移除”只按本次行动轮最后一次外交放置移除；GW 的战争目标排序与“每减员军团 +1 DRM”仍按通用距离排序近似；“仅当有 +1 DRM 或更好才进攻”只落地了“守方陆军领先 4 步以上不进攻”（预算 >2 必须行动时仍会进攻，27.1 禁止 pass）。
 
 ### Victoria 机器人（v2，可选策略）
 
