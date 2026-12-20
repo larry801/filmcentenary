@@ -83,4 +83,26 @@ describe("Black Magic / Armada Pardon", () => {
         expect(G.powers.spain.cp).toBe(6);
         expect(G.powers.england.cp).toBe(0);
     });
+
+    it("never discards or takes Selim II from the target's hand", () => {
+        const G = game();
+        G.powers.england.cards = ["vq-071"];
+        G.powers.ottoman.cards = ["vq-006", "vq-020"];
+
+        expect(playCard(G, context("2"), {cardId: "vq-071", asEvent: true, target: "ottoman:discard:vq-006"})).toBeUndefined();
+
+        expect(G.powers.ottoman.cards).toEqual(["vq-006"]);
+        expect(G.discard).toContain("vq-020");
+        expect(G.discard).not.toContain("vq-006");
+
+        const G2 = game();
+        G2.powers.england.cards = ["vq-071"];
+        G2.powers.ottoman.cards = ["vq-006"];
+
+        expect(playCard(G2, context("2"), {cardId: "vq-071", asEvent: true, target: "ottoman"})).toBeUndefined();
+
+        expect(G2.powers.ottoman.cards).toEqual(["vq-006"]);
+        expect(G2.powers.england.cards).not.toContain("vq-006");
+        expect(G2.log.join("\n")).toContain("no eligible card");
+    });
 });

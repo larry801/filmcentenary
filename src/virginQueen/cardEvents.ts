@@ -8,7 +8,7 @@ import {SPACE_BY_ID, SPACES, mapName} from "./mapData";
 import i18n from "../constant/i18n";
 import {ownerOf} from "./ownership";
 import {tutorialSpaceAllowed} from "./tutorial";
-import {addForeignWarLandFromPool, addLandFromPool, addNavalFromPool, ensureDefaultLeader, inFrenchReligiousArea, landPoolRoom, navalPoolRoom, pushLog, removeCardFromGame, resolveEvent, spaceHasEnemyLand, spaceHasEnemyNaval} from "./util";
+import {addForeignWarLandFromPool, addLandFromPool, addNavalFromPool, ensureDefaultLeader, inFrenchReligiousArea, landPoolRoom, losableHandCards, navalPoolRoom, pushLog, removeCardFromGame, resolveEvent, spaceHasEnemyLand, spaceHasEnemyNaval} from "./util";
 import {canPlayHolyLeague} from "./holyLeague";
 import {patronById} from "./scenario";
 
@@ -169,7 +169,7 @@ export const cardEventOptions = (G: VQGame, numPlayers: number): CardEventOption
         if (border(holder)) {
             for (const target of POWERS) {
                 if (target === holder || !border(target) ||
-                    !G.powers[target].cards.some((id) => cardById(id).kind !== "home")) continue;
+                    losableHandCards(G, target).length === 0) continue;
                 options.push({id: `target:${target}`, label: loc(`从${powerName(target, "zh_CN")}随机抽一张牌`, `Take a random card from ${powerName(target, "en")}`)});
             }
         }

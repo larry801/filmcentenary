@@ -244,4 +244,36 @@ describe("Ottoman Tribute (card #2)", () => {
         expect(atWar(G, "ottoman", "hre")).toBe(true);
         expect(G.powers.ottoman.cp).toBe(cp + 2);
     });
+
+    it("does not count Selim II as tribute and declares war when it is the only card", () => {
+        const G = game();
+        G.powers.ottoman.cards = ["vq-002"];
+        G.powers.hre.cards = ["vq-006"];
+        G.powers.hre.treasures = [];
+        const cp = G.powers.ottoman.cp;
+
+        expect(playCard(G, context(), {cardId: "vq-002", asEvent: true, target: "hre"})).toBeUndefined();
+
+        expect(G.pendingTribute).toBeUndefined();
+        expect(atWar(G, "ottoman", "hre")).toBe(true);
+        expect(G.powers.ottoman.cp).toBe(cp + 2);
+        expect(G.powers.hre.cards).toEqual(["vq-006"]);
+    });
+
+    it("never takes Selim II when accepting a tribute card", () => {
+        const G = game();
+        G.powers.ottoman.cards = ["vq-002"];
+        G.powers.hre.cards = ["vq-006", "vq-020"];
+        G.powers.hre.treasures = [];
+
+        playCard(G, context(), {cardId: "vq-002", asEvent: true, target: "hre"});
+        expect(chooseTribute(G, context("4"), {choice: "offer"})).toBeUndefined();
+        expect(G.pendingTribute!.choices).toEqual(["take_card", "decline"]);
+
+        expect(chooseTribute(G, context("0"), {choice: "take_card"})).toBeUndefined();
+
+        expect(G.powers.hre.cards).toEqual(["vq-006"]);
+        expect(G.powers.ottoman.cards).toContain("vq-020");
+        expect(G.powers.ottoman.cards).not.toContain("vq-006");
+    });
 });

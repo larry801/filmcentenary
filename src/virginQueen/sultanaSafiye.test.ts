@@ -84,4 +84,23 @@ describe("Sultana Safiye, option 1 (card #98)", () => {
         expect(playCard(G2, franceContext, {cardId: "vq-098", asEvent: true, target: "venice"})).toBe("INVALID_MOVE");
         expect(G2.powers.ottoman.cards).toContain("vq-098");
     });
+
+    it("never exchanges Selim II away or takes it from the target", () => {
+        const G = game();
+        G.powers.ottoman.ruler = "muradIII";
+        G.powers.ottoman.cards = ["vq-098", "vq-006", "vq-020"];
+        G.powers.england.cards = ["vq-022"];
+
+        // Trying to hand over Selim II is rejected.
+        expect(playCard(G, context(), {cardId: "vq-098", asEvent: true, target: "england:vq-022:vq-006"})).toBe("INVALID_MOVE");
+        expect(G.powers.ottoman.cards).toContain("vq-006");
+        expect(G.powers.england.cards).toEqual(["vq-022"]);
+
+        // The automatic exchange skips Selim II on both sides.
+        expect(playCard(G, context(), {cardId: "vq-098", asEvent: true, target: "england"})).toBeUndefined();
+        expect(G.powers.ottoman.cards).toContain("vq-006");
+        expect(G.powers.ottoman.cards).toContain("vq-022");
+        expect(G.powers.england.cards).toContain("vq-020");
+        expect(G.powers.england.cards).not.toContain("vq-006");
+    });
 });

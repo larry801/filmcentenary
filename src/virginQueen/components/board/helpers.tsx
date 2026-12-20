@@ -21,7 +21,7 @@ import {royalAvailable} from "../../scenario";
 import {SPACE_BY_ID, SPACES, seaZoneName, spaceName} from "../../mapData";
 import {WORLD_SETTLEMENTS} from "../../data/world";
 import {PatronageVpAward} from "../../data/types";
-import {atWar, retrievableFromDiscard, victoryStandings, vpTieBreak, type VpTieBreak} from "../../util";
+import {atWar, losableHandCards, retrievableFromDiscard, victoryStandings, vpTieBreak, type VpTieBreak} from "../../util";
 import {ownerOf} from "../../ownership";
 import {canPlayBattleCard} from "../../combat";
 import {actionResponseOptions} from "../../moves";
@@ -959,9 +959,9 @@ export const eventSelectionReducer = (state: EventSelectionState, action: EventS
     }
 };
 
-/** Non-home cards in a power's hand, in the order the engine would inspect them. */
+/** Non-home, discardable cards in a power's hand, in engine inspection order. */
 export const staffordCards = (G: VQGame, power: Power): string[] =>
-    G.powers[power].cards.filter((id) => cardById(id).kind !== "home");
+    losableHandCards(G, power);
 
 /** Target powers that have at least one discardable card or treasure. */
 export const staffordPowerOptions = (G: VQGame): StaffordPowerOption[] =>

@@ -620,6 +620,15 @@ export const drawCards = (G: VQGame, ctx: Ctx, p: Power, n: number): string[] =>
 export const handCount = (G: VQGame, p: Power): number => G.powers[p].cards.length;
 
 /**
+ * Cards in a power's hand that may be randomly drawn, seized, exchanged,
+ * gifted or discarded.  Rule 6.1 makes Home Cards immune; Scenario Book
+ * card FAQ #6 says Selim II (#6) can never be chosen when a player is forced
+ * to discard.  It must also stay with the Ottoman so it can take the throne.
+ */
+export const losableHandCards = (G: VQGame, p: Power): string[] =>
+    G.powers[p].cards.filter((id) => cardById(id).kind !== "home" && id !== "vq-006");
+
+/**
  * Rule 6.3 "Mixed Hand of Cards and Treasures": events, ransom, Europe-map
  * piracy hits and espionage results all draw a "card" at random, but when the
  * hand mixes cards and treasures the draw may take either kind:
@@ -634,9 +643,7 @@ export const drawRandomMixedFromHand = (
     ctx: Ctx,
     p: Power,
 ): {kind: "card"; cardId: string} | {kind: "treasure"; value: Treasure} | undefined => {
-    // Scenario Book FAQ #6: Selim II can never be taken when a player is
-    // forced to discard.  Home cards are likewise immune (rule 6.1).
-    const cards = G.powers[p].cards.filter((id) => cardById(id).kind !== "home" && id !== "vq-006");
+    const cards = losableHandCards(G, p);
     const treasures = G.powers[p].treasures;
     const treasureFirst = treasures.length > 0 && treasures.length >= cards.length;
     if (treasureFirst) {
@@ -1308,10 +1315,13 @@ export const dealYear = (G: VQGame, ctx: Ctx, deferColonies = false): void => {
         }
         ps.homeCardSetAside = [];
         ps.homeCardChoiceDone = false;
-        // Keep at most the ruler's admin rating of non-home cards.
+        // Keep at most the ruler's admin rating of non-home cards.  Scenario
+        // Book card FAQ #6: Selim II (#6) can never be forced to be discarded,
+        // so keep it ahead of ordinary cards even when the hand is full.
         const nonHome = ps.cards.filter((c) => cardById(c).kind !== "home");
         const keep = Math.min(nonHome.length, G.scenario === "tutorial" ? 2 : rulerStats(G, p).admin);
-        const dropped = nonHome.slice(keep);
+        const ordered = [...nonHome.filter((c) => c === "vq-006"), ...nonHome.filter((c) => c !== "vq-006")];
+        const dropped = ordered.slice(keep);
         for (const d of dropped) {
             ps.cards = ps.cards.filter((c) => c !== d);
             G.discard.push(d);
@@ -1858,7 +1868,7 @@ export const canPayOttomanTribute = (target: OttomanTributeTarget): target is Po
 
 /** The non-Home cards and treasures a power could hand over as tribute. */
 export const tributeAssets = (G: VQGame, power: Power): {cards: string[]; treasures: Treasure[]} => ({
-    cards: G.powers[power].cards.filter((id) => cardById(id).kind !== "home"),
+    cards: losableHandCards(G, power),
     treasures: G.powers[power].treasures,
 });
 
@@ -9275,7 +9285,7 @@ const resolveOneEvent = (G: VQGame, ctx: Ctx, p: Power, e: EventEffect): void =>
             break;
         }
         case "discard": {
-            const hand = G.powers[p].cards.filter((id) => cardById(id).kind !== "home");
+            const hand = losableHandCards(G, p);
             const picked = shuffle(ctx, hand).slice(0, e.count);
             for (const id of picked) {
                 removeCardFromHand(G, p, id);

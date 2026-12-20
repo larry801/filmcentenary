@@ -6,7 +6,7 @@ import {WORLD_SETTLEMENT_BY_ID} from "./data/world";
 import {KEY_SPACES, SPACES, SPACE_BY_ID, spaceName} from "./mapData";
 import {ownerOf} from "./ownership";
 import {patronById, seaCaptainById, seaCaptainName, patronName} from "./scenario";
-import {atWar, allied, defenderLandCount, friendlyControlled, isCityRebelsTarget, isFortifiedSpace, knightsOfStJohnCanStrikeOttoman, knightsOfStJohnOnMap, landNeighbors, minorAvailable, ottomanTributeTargets, ownersWithLand, ownersWithNaval, rebellionTargets, totalLand, totalNaval, zonePorts} from "./util";
+import {atWar, allied, defenderLandCount, friendlyControlled, isCityRebelsTarget, isFortifiedSpace, knightsOfStJohnCanStrikeOttoman, knightsOfStJohnOnMap, landNeighbors, losableHandCards, minorAvailable, ottomanTributeTargets, ownersWithLand, ownersWithNaval, rebellionTargets, totalLand, totalNaval, zonePorts} from "./util";
 import {inlandPortLink} from "./mapData";
 import i18n from "../constant/i18n";
 import {spanishRoadLeaderTargets, spanishRoadMilanIssue} from "./spanishRoad";
@@ -122,7 +122,7 @@ export const eventTargetOptions = (G: VQGame, cardId: string, power: Power): Eve
             // the piracy-VP reduction.  Knights absent: choose the Spanish port.
             if (knightsOfStJohnOnMap(G)) {
                 if (!knightsOfStJohnCanStrikeOttoman(G)) return [];
-                const hasCard = G.powers.ottoman.cards.some((id) => cardById(id).kind !== "home");
+                const hasCard = losableHandCards(G, "ottoman").length > 0;
                 return [
                     ...(hasCard ? [{value: "cards", label: text("从奥斯曼手中随机抽牌", "Draw a random Ottoman card")}] : []),
                     {value: "piracyVp", label: text("奥斯曼海盗 VP −1", "Reduce Ottoman piracy VP by 1")},
@@ -275,7 +275,7 @@ export const eventTargetOptions = (G: VQGame, cardId: string, power: Power): Eve
         }
         case "vq-071": {
             return POWERS
-                .filter((target) => target !== power && G.powers[target].cards.some((id) => cardById(id).kind !== "home"))
+                .filter((target) => target !== power && losableHandCards(G, target).length > 0)
                 .flatMap((target) => [
                     {value: target, label: `${powerName(target, locale())} · ${text("随机抽取一张", "Take a random card")}`},
                     {value: `${target}:discard`, label: `${powerName(target, locale())} · ${text("弃置一张", "Discard a card")}`},

@@ -1,4 +1,5 @@
 import {Ctx} from "boardgame.io";
+import {cardById} from "./constant/cards";
 import {VQGame} from "./constant/general";
 import {playCard} from "./moves";
 import {dealYear, deactivateMajor, drawRandomMixedFromHand, setupGame, winter} from "./util";
@@ -84,5 +85,24 @@ describe("Selim II (card #6)", () => {
         G.powers.ottoman.cards = ["vq-006"];
         G.powers.ottoman.treasures = [];
         expect(drawRandomMixedFromHand(G, context(), "ottoman")).toBeUndefined();
+    });
+
+    it("is never discarded when the hand is trimmed to the ruler's Admin rating", () => {
+        const G = game();
+        G.year = 2;
+        G.powers.ottoman.ruler = "suleiman";
+        G.powers.ottoman.cards = ["vq-020", "vq-021"];
+        G.powers.ottoman.cardModifier = -10;
+        G.deck = ["vq-006", ...Array(100).fill("vq-049")];
+        G.discard = [];
+        G.futureDeck = [];
+
+        dealYear(G, {...context(), phase: "cardDraw"} as Ctx);
+
+        const nonHome = G.powers.ottoman.cards.filter((id) => cardById(id).kind !== "home");
+        expect(nonHome).toEqual(expect.arrayContaining(["vq-006", "vq-020", "vq-049"]));
+        expect(nonHome).not.toContain("vq-021");
+        expect(G.discard).toContain("vq-021");
+        expect(G.discard).not.toContain("vq-006");
     });
 });
