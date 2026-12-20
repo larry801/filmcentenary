@@ -32,6 +32,7 @@ import {PendingNavalCombatCardsPanel} from "./board/PendingPanels/NavalCombatCar
 import {PendingTutorialEventPanel} from "./board/PendingPanels/TutorialEventPanel";
 import {PendingTributePanel} from "./board/PendingPanels/TributePanel";
 import {PendingIntercessionPanel} from "./board/PendingPanels/IntercessionPanel";
+import {PendingPuritansPanel} from "./board/PendingPanels/PuritansPanel";
 import {PendingMutinyPanel} from "./board/PendingPanels/MutinyPanel";
 import {PendingBattlePanel} from "./board/PendingPanels/BattlePanel";
 import {PendingActivationPanel} from "./board/PendingPanels/ActivationPanel";
@@ -166,6 +167,7 @@ export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
         if (G.pendingEspionage) return <PendingEspionagePanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingTribute) return <PendingTributePanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingIntercession) return <PendingIntercessionPanel G={G} moves={moves} playerID={playerID}/>;
+        if (G.pendingPuritans) return <PendingPuritansPanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingAbjuration) return <PendingAbjurationPanel G={G} moves={moves} playerID={playerID}
             selectedPower={selectedAbjurationPower} onSelect={setSelectedAbjurationPower}/>;
         if (G.pendingCityRebels) return <PendingCityRebelsPanel G={G} moves={moves} playerID={playerID}/>;

@@ -655,12 +655,11 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
             break;
         }
         case "vq-065": {
-            const cards = nonHomeCards(G, "england");
-            if (cards.length > 0) {
-                branches.push(branch("give", text("抽一张牌交给新教", "Draw a card and give it to the Protestant"), () => "give"));
-                branches.push(branch("discard", text("抽一张牌并由英格兰弃置", "Draw a card and have England discard it"), () => "discard"));
-            }
-            branches.push(branch("unrest", text("在英格兰放置 3 个动荡", "Place 3 unrest in England"), () => "unrest"));
+            // Printed text: "Have the England player choose one of the
+            // following for you to perform."  The choice belongs to England,
+            // so the card drawer gets a single branch and England's seat picks
+            // the effect in its own window (`pendingPuritans`).
+            branches.push(branch("england", text("由英格兰选择执行方式", "England chooses the effect"), () => undefined));
             break;
         }
         case "vq-067": {

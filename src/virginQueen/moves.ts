@@ -3993,24 +3993,114 @@ const resolveConventionOfEstates = (G: VQGame): void => {
     pushLog(G, `Convention of Estates converts ${targets.length} Netherlands space(s) to Protestant.`);
 };
 
-const resolvePuritans = (G: VQGame, ctx: Ctx, p: Power, target?: string): void => {
-    const cards = G.powers.england.cards.filter((id) => cardById(id).kind !== "home");
-    if (cards.length > 0 && target !== "unrest") {
-        const card = cards[Math.min(cards.length - 1, Math.max(0, randomSelection(ctx, cards.length) - 1))];
-        G.powers.england.cards = G.powers.england.cards.filter((id) => id !== card);
-        if (target === "discard") {
-            discardCard(G, "england", card, false);
-            pushLog(G, `Puritans draw ${cardById(card).name} from England; England discards it.`);
-        } else {
-            G.powers.protestant.cards.push(card);
-            pushLog(G, `Puritans draw a card from England; England gives it to ${powerLabel("protestant")}.`);
-        }
+/** English home spaces that may take one of the Puritans' three Unrest markers. */
+const puritansUnrestTargets = (G: VQGame): string[] =>
+    SPACES.filter((space) => spaceHomes(space).includes("england") && !G.spaces[space.id].unrest &&
+        spaceUnoccupied(G, space.id)).map((space) => space.id);
+
+const applyPuritansUnrest = (G: VQGame): void => {
+    const targets = puritansUnrestTargets(G).slice(0, 3);
+    for (const id of targets) G.spaces[id].unrest = true;
+    pushLog(G, `Puritans place unrest in ${targets.length} English space(s).`);
+};
+
+/** Apply England's "discard or give" answer to the card it revealed. */
+const applyPuritansCardResult = (G: VQGame, card: string, choice: "give" | "discard"): void => {
+    G.powers.england.cards = G.powers.england.cards.filter((id) => id !== card);
+    if (choice === "discard") {
+        discardCard(G, "england", card, false);
+        pushLog(G, `Puritans draw ${cardById(card).name} from England; England discards it.`);
+    } else {
+        // Printed text: the revealed card is "give[n] ... to the Protestant
+        // player" — never to whoever played the card.
+        G.powers.protestant.cards.push(card);
+        pushLog(G, `Puritans draw a card from England; England gives it to ${powerLabel("protestant")}.`);
+    }
+};
+
+/**
+ * #65 Puritans: "Have the England player choose one of the following for you
+ * to perform."  The card player does not pick the branch — England does — so
+ * open a window on England's seat with its own stage.  Without a seat the
+ * engine falls back to the printed draw-and-give result.
+ */
+const resolvePuritans = (G: VQGame, ctx: Ctx, p: Power): void => {
+    const englandOwner = ownerOf(G, "england");
+    if (englandOwner === undefined) {
+        finishPuritans(G, ctx);
         return;
     }
-    const targets = SPACES.filter((space) => spaceHomes(space).includes("england") && !G.spaces[space.id].unrest &&
-        spaceUnoccupied(G, space.id)).slice(0, 3);
-    for (const space of targets) G.spaces[space.id].unrest = true;
-    pushLog(G, `Puritans place unrest in ${targets.length} English space(s).`);
+    // If England can neither lend a card nor take Unrest there is nothing for
+    // it to choose, so the event resolves with no effect.
+    const hasCard = G.powers.england.cards.some((id) => cardById(id).kind !== "home");
+    if (!hasCard && puritansUnrestTargets(G).length === 0) {
+        pushLog(G, "Puritans have no effect: England has no card to give and no home space can take Unrest.");
+        return;
+    }
+    G.pendingPuritans = {power: p, responding: "england", step: "choice"};
+    pushLog(G, "England must choose the Puritans' effect.");
+    eventsOf(ctx).setActivePlayers({value: {[englandOwner]: "puritansChoice"}});
+};
+
+/**
+ * Complete the #65 window without a chooser (England has no seat, or the
+ * window was abandoned): England's printed choice falls back to drawing a
+ * random card and giving it to the Protestant, or the Unrest placement when
+ * its hand holds no playable card.  A revealed card is always given.
+ */
+export const finishPuritans = (G: VQGame, ctx?: Ctx): void => {
+    const pending = G.pendingPuritans;
+    delete G.pendingPuritans;
+    if (pending?.card !== undefined) {
+        applyPuritansCardResult(G, pending.card, "give");
+        return;
+    }
+    const cards = G.powers.england.cards.filter((id) => cardById(id).kind !== "home");
+    if (cards.length === 0) {
+        applyPuritansUnrest(G);
+        return;
+    }
+    const card = ctx === undefined ? cards[cards.length - 1]
+        : cards[Math.max(0, randomSelection(ctx, cards.length) - 1)];
+    applyPuritansCardResult(G, card, "give");
+};
+
+export const puritansOptions = (G: VQGame): {id: string; label: string}[] => {
+    const pending = G.pendingPuritans;
+    if (pending === undefined) return [];
+    const t = i18n.chain.vq.puritans;
+    if (pending.step === "result") return [{id: "give", label: t.give}, {id: "discard", label: t.discard}];
+    const hasCard = G.powers.england.cards.some((id) => cardById(id).kind !== "home");
+    return [...(hasCard ? [{id: "draw", label: t.draw}] : []), {id: "unrest", label: t.unrest}];
+};
+
+export const choosePuritans = (G: VQGame, ctx: Ctx, args: {choice: string}): void | typeof INVALID_MOVE => {
+    const pending = G.pendingPuritans;
+    if (pending === undefined) return INVALID_MOVE;
+    if (ctx.playerID !== ownerOf(G, pending.responding)) return INVALID_MOVE;
+    if (!puritansOptions(G).some((option) => option.id === args.choice)) return INVALID_MOVE;
+    if (pending.step === "result") {
+        const card = pending.card;
+        delete G.pendingPuritans;
+        eventsOf(ctx).endStage();
+        applyPuritansCardResult(G, card!, args.choice as "give" | "discard");
+        return;
+    }
+    if (args.choice === "unrest") {
+        delete G.pendingPuritans;
+        eventsOf(ctx).endStage();
+        applyPuritansUnrest(G);
+        return;
+    }
+    // "Draw 1 card at random from his hand": take it now, reveal it to the
+    // table (the printed text requires the card be shown), and let England
+    // decide whether to discard it or give it to the Protestant.
+    const cards = G.powers.england.cards.filter((id) => cardById(id).kind !== "home");
+    if (cards.length === 0) return INVALID_MOVE;
+    const card = cards[Math.max(0, randomSelection(ctx, cards.length) - 1)];
+    pending.card = card;
+    pending.step = "result";
+    pushLog(G, `Puritans reveal ${cardById(card).name}, drawn from England's hand.`);
 };
 
 const resolveNorthwestPassage = (G: VQGame, ctx: Ctx, target?: string): void => {
@@ -4915,7 +5005,7 @@ const resolvePlayedCardEvent = (G: VQGame, ctx: Ctx, p: Power, cardId: string, t
     } else if (handler === "northwestPassage") {
         resolveNorthwestPassage(G, ctx, target);
     } else if (handler === "puritans") {
-        resolvePuritans(G, ctx, p, target);
+        resolvePuritans(G, ctx, p);
     } else if (handler === "conventionOfEstates") {
         resolveConventionOfEstates(G);
     } else if (handler === "spanishPayShipsSeized") {

@@ -229,6 +229,11 @@ const stageDecision = (
             const options = M.tributeOptions(G);
             return choose("chooseTribute", "choice", options.map((option) => option.id), chaos, rng);
         }
+        case "puritansChoice": {
+            // #65: England picks the effect; after a draw it discards or gives.
+            const options = M.puritansOptions(G);
+            return choose("choosePuritans", "choice", options.map((option) => option.id), chaos, rng);
+        }
         case "intercessionChoice": {
             // #34: the enemy places one Unrest per 1 it rolled, one home space
             // at a time; "auto" lets the engine finish the rest at once.
