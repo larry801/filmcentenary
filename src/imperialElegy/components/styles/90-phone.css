@@ -717,6 +717,7 @@
      optional-choice blocks and the stability preview tighten up so the
      title, the button and the first card fit the half-height body together. */
   .ie-mobile-dock .ie-orders-nav { padding: 0; gap: 4px; }
+  .ie-mobile-dock .ie-space-actions .ie-action > .ie-btn { min-height: 44px; }
   .ie-mobile-dock .ie-dock-choice { padding: 4px 8px; }
   .ie-mobile-dock .ie-stability-hand { padding: 4px 6px; margin-top: 4px; }
   .ie-mobile-dock .ie-stability-hand-list { max-height: 88px; gap: 3px; }
