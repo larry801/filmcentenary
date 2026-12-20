@@ -3020,15 +3020,23 @@ const resolveLouise = (G: VQGame, p: Power): void => {
 };
 
 const resolveDunkirkPrivateers = (G: VQGame, ctx: Ctx, target?: string): void => {
-    if (!SPACES.some((space) => space.area === "netherlands" && space.ports?.includes("northSea") &&
+    // Printed text: Spain needs any Netherlands port that is not in Unrest.
+    // It need not be a North Sea port (Dunkirk itself opens onto the English
+    // Channel) and Spain needs no naval units at sea (card FAQ).
+    if (!SPACES.some((space) => space.area === "netherlands" && isPort(space.id) &&
         G.spaces[space.id].control === "spain" && !G.spaces[space.id].unrest)) return;
-    if (!canConductPiracyInZone(G, "spain", "northSea")) return;
     const targetPort = target !== undefined && zonePorts("northSea").includes(target) &&
         ["england", "protestant"].includes(G.spaces[target].control)
         ? target
         : zonePorts("northSea").find((id) => ["england", "protestant"].includes(G.spaces[id].control));
     if (targetPort === undefined) return;
-    recordPiracyAction(G, "spain", "northSea");
+    // Card FAQ: "No piracy marker is placed. The state of war between these
+    // powers is not changed. The piracy roll occurs even if no Spanish naval
+    // units are present."  The card jumps straight to step 5 and, unlike Sea
+    // Beggars, carries no printed "if the Protestant can conduct a piracy
+    // action this turn" clause, so Rule 16.4's declaration gate and its
+    // marker-tracked limits do not apply; the shared piracy ledger stays
+    // untouched.
     const dice = roll(ctx, 4);
     const remaining = hits(dice);
     G.lastRolls = `Dunkirk Privateers [${dice.join(",")}] = ${remaining} hit(s)`;
@@ -5472,8 +5480,11 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
         }
     }
     if (args.asEvent === true && cardHandler === "dunkirkPrivateers") {
-        const hasNetherlandsPort = SPACES.some((space) => space.area === "netherlands" &&
-            space.ports?.includes("northSea") && G.spaces[space.id].control === "spain" && !G.spaces[space.id].unrest);
+        // The printed condition is "any Netherlands port not in Unrest" —
+        // Dunkirk sits on the English Channel, so a North Sea port is not
+        // required.
+        const hasNetherlandsPort = SPACES.some((space) => space.area === "netherlands" && isPort(space.id) &&
+            G.spaces[space.id].control === "spain" && !G.spaces[space.id].unrest);
         const legalTargets = zonePorts("northSea").filter((id) => ["england", "protestant"].includes(G.spaces[id].control));
         if (!hasNetherlandsPort || legalTargets.length === 0) return INVALID_MOVE;
         if (args.target !== undefined && !legalTargets.includes(args.target)) return INVALID_MOVE;
