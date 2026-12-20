@@ -179,6 +179,10 @@ describe("28.1.1 per-unit trench retreat", () => {
     const choice = G.pending!.options[0];
     expect(resolvePending(G, ctx, choice.id)).toBeUndefined();
     expect(G.units[uk]).toBeUndefined();
+    // 28.1.1/18.7: a beaten unit with no retreat space is a recorded casualty of the battle.
+    expect(G.battleReport?.defenderUnits).toContainEqual(
+      expect.objectContaining({unitId: uk, eliminated: true}),
+    );
     expect(G.battle).toBeNull();
   });
 });

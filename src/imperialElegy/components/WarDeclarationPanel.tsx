@@ -407,6 +407,11 @@ export const WarDeclarationPanel = (props: WarDeclarationPanelProps) => {
   const title = entitlement !== null
     ? bi(locale, `Declare war — ${homeCardTitle(entitlement.card)}`, `宣战 — ${homeCardTitle(entitlement.card)}`)
     : t.declareWar;
+  // The prose (aid chain, entitlement, two-target clause, excluded powers) is the
+  // explanation, not a control: it folds under the summary. A non-player target's
+  // 13.4.2 aid chain decides who joins the war (and a join ban changes that), and a
+  // list of excluded powers explains the dropdown itself, so both open the fold.
+  const detailsOpen = aidHint !== null || (excludedReason !== undefined && excludedReason !== "");
 
   return (
     <IEPanel title={title}>
@@ -536,10 +541,6 @@ export const WarDeclarationPanel = (props: WarDeclarationPanelProps) => {
                 </label>
               )}
             </div>
-            {excludedReason !== undefined && excludedReason !== "" && (
-              <div className="ie-hint" data-testid="ie-war-unavailable-targets">{excludedReason}</div>
-            )}
-
             <div className="ie-inline">
               <label className="ie-inline">
                 <span className="ie-muted">{bi(locale, "Objective", "目标空间")}</span>
@@ -640,6 +641,21 @@ export const WarDeclarationPanel = (props: WarDeclarationPanelProps) => {
               </ConfirmButton>
             </div>
 
+            {/* The prose explains the choice; it is not a control, so it sits in
+                one fold under the summary. A non-player target's 13.4.2 aid chain
+                (or the list of powers the aim leaves out) decides who fights, so
+                those open the fold by themselves. */}
+            {((excludedReason !== undefined && excludedReason !== "")
+              || entitlement !== null || twoTargetEligible || aidHint !== null
+              || secondObjectives.length > 0) && (
+              <details className="ie-war-fold" data-testid="ie-war-declare-notes" open={detailsOpen}>
+                <summary className="ie-war-fold-summary">
+                  {bi(locale, "Why this declaration", "宣战说明与限制")}
+                  {aidHint !== null && <span className="ie-war-fold-hint"> · {bi(locale, "aid search (13.4.2)", "求援（13.4.2）")}</span>}
+                </summary>
+            {excludedReason !== undefined && excludedReason !== "" && (
+              <div className="ie-hint" data-testid="ie-war-unavailable-targets">{excludedReason}</div>
+            )}
             {entitlement !== null && (
               <div className="ie-hint" data-testid="ie-war-entitlement">
                 {bi(locale,
@@ -747,6 +763,8 @@ export const WarDeclarationPanel = (props: WarDeclarationPanelProps) => {
                   "Jihad may only declare war on Russia or a power controlling an Ottoman home space.",
                   "《圣战》只能对俄国或控制奥斯曼本土空间的国家宣战。")}
               </div>
+            )}
+              </details>
             )}
             {reason !== undefined && (
               <div className="ie-hint" data-testid="ie-war-declare-reason">{reason}</div>

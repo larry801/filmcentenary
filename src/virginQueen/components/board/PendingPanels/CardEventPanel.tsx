@@ -22,7 +22,7 @@ export const PendingCardEventPanel = ({G, moves, playerID, numPlayers}: PendingC
             pending.kind === "grandVizier" ? i18n.chain.vq.board.vizier : cardName(pending.cardId, vqLocale)} · {pending.kind === "grandVizier" ? i18n.chain.vq.board.waitingOttoman : powerName(pending.responding, vqLocale)}</VqText>
         {pending.kind === "cancelEvent" ? <VqText variant="body">
             {cardName(pending.cardId, vqLocale)} {i18n.chain.vq.board.notResolved}
-        </VqText> : pending.kind === "treasureFleet" || pending.kind === "papalBull" || pending.kind === "dragutFalls" || pending.kind === "borderReivers" || pending.kind === "maryResponse" || pending.kind === "puritans" ? <VqText variant="body">
+        </VqText> : pending.kind === "treasureFleet" || pending.kind === "papalBull" || pending.kind === "dragutFalls" || pending.kind === "borderReivers" || pending.kind === "maryResponse" ? <VqText variant="body">
             {cardName(pending.cardId, vqLocale)}
         </VqText> : pending.step === "recruit" ? <VqText variant="body">
             {i18n.chain.vq.board.canAdd} {pending.remaining} {i18n.chain.vq.board.units}. {i18n.chain.vq.board.regularsHome}

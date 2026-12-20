@@ -59,6 +59,8 @@ import {
     chooseTribute,
     chooseIntercessionUnrest,
     finishIntercessionUnrest,
+    choosePuritans,
+    finishPuritans,
     chooseMutinyDiscard,
     choosePolishBid,
     chooseRebelMove,
@@ -152,6 +154,7 @@ const beginPowerTurn = (G: VQGame, ctx: Ctx): void => {
     autoResolvePendingConversion(G, ctx);
     autoResolvePendingScienceTreasure(G);
     if (G.pendingIntercession !== undefined) finishIntercessionUnrest(G, 0, ctx);
+    if (G.pendingPuritans !== undefined) finishPuritans(G, ctx);
     if (ctx.phase === "cardDraw" &&
         ((G.winterLossChoices?.some((entry) => entry.power === G.activePower) ||
             G.winterNavalLossChoices?.some((entry) => entry.power === G.activePower)) ||
@@ -221,6 +224,9 @@ const phaseBegin = (G: VQGame, ctx?: Ctx): void => {
     // An abandoned #34 Unrest window keeps the printed placement; the enemy
     // has no seat waiting for it once the phase moves on.
     if (G.pendingIntercession !== undefined) finishIntercessionUnrest(G, 0, ctx);
+    // An abandoned #65 window falls back to England's printed default: give
+    // the revealed card to the Protestant (or place the Unrest).
+    if (G.pendingPuritans !== undefined) finishPuritans(G, ctx);
     // #95 is only attached for the Diplomacy Phase in which it was played.
     delete G.louiseAttachment;
     restorePatrons(G);
@@ -289,6 +295,8 @@ const choiceStages = reviewedStages({
     tributeChoice: {moves: {...conversionChoiceMoves, chooseTribute}},
     // #34: the power at war with the HRE picks the home spaces for its Unrest.
     intercessionChoice: {moves: {...conversionChoiceMoves, chooseIntercessionUnrest}},
+    // #65: England (not the card player) chooses the Puritans' effect.
+    puritansChoice: {moves: {...conversionChoiceMoves, choosePuritans}},
     rebelMoveChoice: {moves: {...conversionChoiceMoves, chooseRebelMove}},
     irishLossChoice: {moves: {...conversionChoiceMoves, chooseIrishLoss}},
     mutinyChoice: {moves: {...conversionChoiceMoves, chooseMutinyDiscard}},

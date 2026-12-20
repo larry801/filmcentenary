@@ -2744,6 +2744,7 @@ const applyRetreatAssignments = (
   units: readonly Unit[],
   sidePower: Power | null,
   fallbackToControl = false,
+  side: "attacker" | "defender" = "defender",
 ): number => {
   const chosen = new Map((battle.retreatAssignments ?? []).map((entry) => [entry.unitId, entry.space]));
   let moved = 0;
@@ -2764,6 +2765,11 @@ const applyRetreatAssignments = (
       : landRetreatTarget(G, battle.to, power);
     const space = chosen.get(unit.id) ?? legacyGroup ?? fallback;
     if (space === null) {
+      // 18.7/19.7: a unit that cannot retreat is eliminated, and the battle's public
+      // report must count it as a casualty — otherwise a counter vanishes from the
+      // board with nothing saying why (C04).  Like 19.7's ship, it records its whole
+      // strength without adding a CRT step to `lossesTaken`.
+      recordCasualty(battle, side, unit, true, Math.max(1, unit.steps));
       removeUnit(G, unit.id);
       continue;
     }
@@ -3665,7 +3671,7 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
       // own chosen/legal space.
       const retreatPower = defenderSupportPower(G, battle);
       const losers = defenderUnits.filter((u) => hostileOwner(G, battle.attacker, u.owner));
-      retreated = applyRetreatAssignments(G, battle, losers, retreatPower) > 0;
+      retreated = applyRetreatAssignments(G, battle, losers, retreatPower, false, "defender") > 0;
     } else if (trenchDefence) {
       // 28.1.1: the defender does not retreat; if it survives, the attacker advances
       // and a trench marker is placed on the attacker's stack (below).
@@ -3674,7 +3680,7 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
       // per-unit assignments; otherwise each unit falls back to its own first legal
       // space (a minor defending alone uses the same-control neighbour rule).
       const retreatPower = defenderSupportPower(G, battle);
-      retreated = applyRetreatAssignments(G, battle, defenderUnits, retreatPower, true) > 0;
+      retreated = applyRetreatAssignments(G, battle, defenderUnits, retreatPower, true, "defender") > 0;
     }
     // 18.7: a fort is eliminated when the defender is forced to retreat out of its
     // space; 12.12 adds the entry case, handled at the advance below.
@@ -3741,7 +3747,7 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
       const losers = battle.mainAttack
         .map((id) => G.units[id])
         .filter((unit): unit is Unit => Boolean(unit) && unit!.space === battle.to && !unit!.naval);
-      applyRetreatAssignments(G, battle, losers, battle.attacker);
+      applyRetreatAssignments(G, battle, losers, battle.attacker, false, "attacker");
     }
     if (battle.trench) {
       const current = G.spaces[battle.to].trench?.status;

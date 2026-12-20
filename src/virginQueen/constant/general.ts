@@ -1052,14 +1052,6 @@ export interface VQGame {
         step: "effect";
         resolveScotlandAfter?: boolean;
     } | {
-        kind: "puritans";
-        cardId: string;
-        power: Power;
-        responding: "england";
-        step: "choice" | "card";
-        /** Card drawn from England's hand and revealed, waiting for its fate. */
-        drawn?: string;
-    } | {
         kind: "maryResponse";
         cardId: string;
         power: Power;
@@ -1081,6 +1073,13 @@ export interface VQGame {
         roadFormation?: {units: Partial<Record<Controller, LandStack>>; leaders: string[]};
     };
     pendingTribute?: {target: Power; choices: string[]};
+    /**
+     * #65 Puritans: "Have the England player choose one of the following for
+     * you to perform".  England picks the branch (and, after a random draw,
+     * whether to discard or hand the card to the Protestant), so this window
+     * belongs to England's seat, not to the card player.
+     */
+    pendingPuritans?: {power: Power; responding: Power; step: "choice" | "result"; card?: string};
     /**
      * #34 Holy Roman Intercession: the power just at war with the HRE rolls
      * five dice and may place one Unrest per 1 in any HRE home space.

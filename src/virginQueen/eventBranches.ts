@@ -654,6 +654,14 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
             }
             break;
         }
+        case "vq-065": {
+            // Printed text: "Have the England player choose one of the
+            // following for you to perform."  The choice belongs to England,
+            // so the card drawer gets a single branch and England's seat picks
+            // the effect in its own window (`pendingPuritans`).
+            branches.push(branch("england", text("由英格兰选择执行方式", "England chooses the effect"), () => undefined));
+            break;
+        }
         case "vq-067": {
             branches.push(branch("regulars", text("优先移除正规军", "Remove regulars first"), () => "regulars"));
             branches.push(branch("mercs", text("优先用 2 个雇佣兵代替 1 个正规军", "Use 2 mercenaries per regular first"), () => "mercs"));

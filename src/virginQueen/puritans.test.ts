@@ -1,91 +1,159 @@
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
-import {VQGame} from "./constant/general";
-import {cardEventOptions} from "./cardEvents";
-import {chooseCardEvent, playCard} from "./moves";
+import {spaceHomes, VQGame} from "./constant/general";
+import {cardById} from "./constant/cards";
+import {choosePuritans, finishPuritans, puritansOptions, playCard} from "./moves";
+import {ownerOf} from "./ownership";
 import {SPACES} from "./mapData";
 import {setupGame} from "./util";
 
-const context = (playerID = "5"): Ctx => ({
-    currentPlayer: playerID,
-    playerID,
+const context = (player = "5", values: number[] = [], events = true): Ctx => ({
+    currentPlayer: player,
+    playerID: player,
     phase: "action",
     numPlayers: 6,
-    random: {Die: () => 1, Shuffle: (cards: unknown[]) => cards},
+    random: {Die: () => values.shift() ?? 1, Shuffle: (cards: unknown[]) => cards},
+    ...(events ? {events: {setActivePlayers: jest.fn(), endStage: jest.fn(), endTurn: jest.fn()}} : {}),
 } as unknown as Ctx);
-
-const englandContext = (): Ctx => context("2");
 
 const game = (): VQGame => setupGame({...context(), phase: "action"} as Ctx);
 
-describe("Puritans (card #65)", () => {
-    it("lets the England player choose the draw, then give the card to the Protestant", () => {
+/** #65 lets England choose; the Protestant (seat 5) is the card player here. */
+const englandSeat = (G: VQGame): Ctx => context(ownerOf(G, "england")!);
+
+const clearEnglishHomes = (G: VQGame): void => {
+    for (const space of SPACES.filter((def) => spaceHomes(def).includes("england"))) {
+        G.spaces[space.id].land = {};
+        G.spaces[space.id].naval = {};
+        G.spaces[space.id].leaders = [];
+        G.spaces[space.id].unrest = false;
+    }
+};
+
+describe("Puritans (card #65): England chooses", () => {
+    it("opens England's window instead of resolving the branch itself", () => {
         const G = game();
-        if (!G.powers.protestant.cards.includes("vq-065")) G.powers.protestant.cards.push("vq-065");
+        G.powers.protestant.cards = ["vq-065"];
         G.powers.england.cards = ["vq-020"];
 
         expect(playCard(G, context(), {cardId: "vq-065", asEvent: true})).toBeUndefined();
-        expect(G.pendingCardEvent).toMatchObject({kind: "puritans", responding: "england"});
-        expect(cardEventOptions(G, 6).map((option) => option.id)).toEqual(["draw", "unrest"]);
 
-        expect(chooseCardEvent(G, englandContext(), {choice: "draw"})).toBeUndefined();
-        expect(G.pendingCardEvent).toMatchObject({kind: "puritans", step: "card", drawn: "vq-020"});
-        expect(G.powers.england.cards).toHaveLength(0);
-        expect(cardEventOptions(G, 6).map((option) => option.id)).toEqual(["discard", "give"]);
+        expect(G.pendingPuritans).toMatchObject({power: "protestant", responding: "england", step: "choice"});
+        // Nothing has resolved yet: England still holds its card.
+        expect(G.powers.england.cards).toEqual(["vq-020"]);
+    });
 
-        expect(chooseCardEvent(G, englandContext(), {choice: "give"})).toBeUndefined();
-        expect(G.pendingCardEvent).toBeUndefined();
+    it("offers draw and unrest while England has a card in hand", () => {
+        const G = game();
+        G.powers.protestant.cards = ["vq-065"];
+        G.powers.england.cards = ["vq-020"];
+        playCard(G, context(), {cardId: "vq-065", asEvent: true});
+
+        expect(puritansOptions(G).map((option) => option.id)).toEqual(["draw", "unrest"]);
+    });
+
+    it("only offers unrest when England has no non-Home card", () => {
+        const G = game();
+        G.powers.protestant.cards = ["vq-065"];
+        G.powers.england.cards = [];
+        playCard(G, context(), {cardId: "vq-065", asEvent: true});
+
+        expect(puritansOptions(G).map((option) => option.id)).toEqual(["unrest"]);
+    });
+
+    it("lets England give the revealed card to the Protestant", () => {
+        const G = game();
+        G.powers.protestant.cards = ["vq-065"];
+        G.powers.england.cards = ["vq-020"];
+        playCard(G, context(), {cardId: "vq-065", asEvent: true});
+
+        // Only England's seat may answer.
+        expect(choosePuritans(G, context(), {choice: "draw"})).toBe(INVALID_MOVE);
+
+        expect(choosePuritans(G, englandSeat(G), {choice: "draw"})).toBeUndefined();
+        // The drawn card is revealed before England decides, and stays in its
+        // hand until the second click.
+        expect(G.pendingPuritans).toMatchObject({step: "result", card: "vq-020"});
+        expect(G.powers.england.cards).toEqual(["vq-020"]);
+        expect(G.log.join("\n")).toContain(cardById("vq-020").name);
+
+        expect(choosePuritans(G, englandSeat(G), {choice: "give"})).toBeUndefined();
+
+        expect(G.pendingPuritans).toBeUndefined();
+        expect(G.powers.england.cards).toEqual([]);
         expect(G.powers.protestant.cards).toContain("vq-020");
     });
 
-    it("lets England discard the drawn card", () => {
+    it("lets England discard the revealed card instead", () => {
         const G = game();
-        if (!G.powers.protestant.cards.includes("vq-065")) G.powers.protestant.cards.push("vq-065");
+        G.powers.protestant.cards = ["vq-065"];
         G.powers.england.cards = ["vq-020"];
+        playCard(G, context(), {cardId: "vq-065", asEvent: true});
+        choosePuritans(G, englandSeat(G), {choice: "draw"});
 
-        expect(playCard(G, context(), {cardId: "vq-065", asEvent: true})).toBeUndefined();
-        expect(chooseCardEvent(G, englandContext(), {choice: "draw"})).toBeUndefined();
-        expect(chooseCardEvent(G, englandContext(), {choice: "discard"})).toBeUndefined();
+        expect(choosePuritans(G, englandSeat(G), {choice: "discard"})).toBeUndefined();
 
-        expect(G.pendingCardEvent).toBeUndefined();
-        expect(G.powers.england.cards).toHaveLength(0);
+        expect(G.pendingPuritans).toBeUndefined();
+        expect(G.powers.england.cards).toEqual([]);
         expect(G.powers.protestant.cards).not.toContain("vq-020");
         expect(G.discard).toContain("vq-020");
     });
+});
 
-    it("gives England the choice even when another power plays the event", () => {
+describe("Puritans (#65) fallbacks", () => {
+    it("places three Unrest when England chooses unrest", () => {
         const G = game();
-        G.powers.spain.cards = ["vq-065"];
+        clearEnglishHomes(G);
+        G.powers.protestant.cards = ["vq-065"];
         G.powers.england.cards = ["vq-020"];
+        playCard(G, context(), {cardId: "vq-065", asEvent: true});
 
-        expect(playCard(G, {...context(), playerID: "1", currentPlayer: "1"}, {cardId: "vq-065", asEvent: true})).toBeUndefined();
-        expect(G.pendingCardEvent).toMatchObject({kind: "puritans", responding: "england"});
-        // The power that played the card does not decide for England.
-        expect(chooseCardEvent(G, {...context(), playerID: "1", currentPlayer: "1"}, {choice: "unrest"})).toBe(INVALID_MOVE);
+        expect(choosePuritans(G, englandSeat(G), {choice: "unrest"})).toBeUndefined();
 
-        expect(chooseCardEvent(G, englandContext(), {choice: "draw"})).toBeUndefined();
-        expect(chooseCardEvent(G, englandContext(), {choice: "give"})).toBeUndefined();
-
-        expect(G.powers.england.cards).toHaveLength(0);
-        expect(G.powers.protestant.cards).toContain("vq-020");
-        expect(G.powers.spain.cards).not.toContain("vq-020");
+        const unrest = SPACES.filter((space) => spaceHomes(space).includes("england") && G.spaces[space.id].unrest);
+        expect(unrest).toHaveLength(3);
+        // England keeps its card.
+        expect(G.powers.england.cards).toEqual(["vq-020"]);
     });
 
-    it("places three unrest when England has no cards", () => {
+    it("has no effect when England can neither give a card nor take Unrest", () => {
         const G = game();
-        if (!G.powers.protestant.cards.includes("vq-065")) G.powers.protestant.cards.push("vq-065");
-        G.powers.england.cards = [];
-        for (const space of SPACES.filter((def) => def.home === "england")) {
-            G.spaces[space.id].land = {};
-            G.spaces[space.id].unrest = false;
+        clearEnglishHomes(G);
+        for (const space of SPACES.filter((def) => spaceHomes(def).includes("england"))) {
+            G.spaces[space.id].unrest = true;
         }
+        G.powers.protestant.cards = ["vq-065"];
+        G.powers.england.cards = [];
 
         expect(playCard(G, context(), {cardId: "vq-065", asEvent: true})).toBeUndefined();
-        expect(cardEventOptions(G, 6).map((option) => option.id)).toEqual(["unrest"]);
-        expect(chooseCardEvent(G, englandContext(), {choice: "unrest"})).toBeUndefined();
-        expect(G.pendingCardEvent).toBeUndefined();
 
-        const unrest = SPACES.filter((space) => space.home === "england" && G.spaces[space.id].unrest).length;
-        expect(unrest).toBe(3);
+        expect(G.pendingPuritans).toBeUndefined();
+        expect(G.log.join("\n")).toContain("Puritans have no effect");
+    });
+
+    it("gives the revealed card to the Protestant when the window is abandoned", () => {
+        const G = game();
+        G.powers.protestant.cards = ["vq-065"];
+        G.powers.england.cards = ["vq-020"];
+        playCard(G, context(), {cardId: "vq-065", asEvent: true});
+
+        finishPuritans(G);
+
+        expect(G.pendingPuritans).toBeUndefined();
+        expect(G.powers.protestant.cards).toContain("vq-020");
+        expect(G.powers.england.cards).toEqual([]);
+    });
+
+    it("resolves the printed draw-and-give when England has no seat", () => {
+        // England is unseated only in the activated-major variants (the HRE
+        // case covers 2-player games); drive the helper directly.
+        const G = setupGame(context());
+        G.powers.protestant.cards = ["vq-065"];
+        G.powers.england.cards = ["vq-020"];
+
+        finishPuritans(G);
+
+        expect(G.pendingPuritans).toBeUndefined();
+        expect(G.powers.protestant.cards).toContain("vq-020");
     });
 });

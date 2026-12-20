@@ -73,6 +73,7 @@ const categories: Record<string, SettlementKind> = {
     acceptBetroth: "marriages", chooseScienceTreasureBonus: "patronage", chooseMoriscoUnrest: "cleanup", chooseDonJohnReturn: "ports",
     chooseTutorialEvent: "event", chooseAbjuration: "event", chooseCardEvent: "event", chooseCityRebelsLoss: "event",
     chooseTribute: "event", chooseIntercessionUnrest: "event", choosePolishBid: "event", chooseMutinyDiscard: "event", chooseRebelMove: "event",
+    choosePuritans: "event",
     dragutFallsRoll: "event", maryInfluence: "event", cancelWalsingham: "event", playVirginQueenCombat: "event",
     respondTreasureFleetReroll: "event", chooseTreasureFleetReroll: "event", resolveTreasureFleetReroll: "event",
     declineTreasureFleetReroll: "event", keepTreasureFleetReroll: "event",
@@ -114,6 +115,9 @@ const classify = (before: VQGame, state: VQGame, name: string, trace: StepTrace,
     // Each #34 placement click is part of one window; only the last one
     // (which closes `pendingIntercession`) opens the settlement review.
     if (name === "chooseIntercessionUnrest" && state.pendingIntercession) return;
+    // #65's first click reveals the card; the window stays open for England's
+    // discard-or-give answer, so no settlement review yet.
+    if (name === "choosePuritans" && state.pendingPuritans) return;
     if (name === "playCard") {
         if (!args.asEvent || state.pendingCardEvent?.kind === "cancelEvent") return;
         if (before.gregorianResponse) trace.involved.push(before.gregorianResponse.responder, before.gregorianResponse.after);

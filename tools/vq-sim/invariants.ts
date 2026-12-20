@@ -667,7 +667,6 @@ export const pendingDecider = (G: VQGame): Power | undefined => {
             case "dragutFalls": return G.pendingCardEvent.responding;
             case "borderReivers": return G.pendingCardEvent.responding;
             case "maryResponse": return G.pendingCardEvent.responding;
-            case "puritans": return G.pendingCardEvent.responding;
         }
     }
     if (G.pendingTutorialEvent !== undefined) return G.pendingTutorialEvent.responding;
@@ -676,6 +675,7 @@ export const pendingDecider = (G: VQGame): Power | undefined => {
     if (G.pendingMinorIntervention !== undefined) return G.pendingMinorIntervention.remaining[0];
     if (G.pendingTribute !== undefined) return G.pendingTribute.target;
     if (G.pendingIntercession !== undefined) return G.pendingIntercession.responding;
+    if (G.pendingPuritans !== undefined) return G.pendingPuritans.responding;
     if (G.pendingAbjuration !== undefined) return "protestant";
     if (G.pendingCityRebels !== undefined) {
         // An allied minor's garrison is decided by the major that owns it, so

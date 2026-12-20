@@ -77,7 +77,9 @@ const fixture = (dice: number[]): ImperialElegyState => {
     G.powers[power].hand = [];
     G.powers[power].gwCard = null;
   }
-  for (const space of ["berlin", "saxony"]) {
+  // Bavaria is FR-controlled so the beaten defender has a legal 18.7 retreat; a
+  // defender with none is eliminated (and its casualty record says so, below).
+  for (const space of ["berlin", "saxony", "bavaria"]) {
     clearLand(G, space);
     G.spaces[space].control = space === "berlin" ? "GE" : "FR";
     G.spaces[space].ally = null;

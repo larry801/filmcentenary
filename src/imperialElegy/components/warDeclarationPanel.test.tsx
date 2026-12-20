@@ -430,6 +430,26 @@ describe("the War panel's declaration form", () => {
     expect(textOf(byTestId(next, "ie-war-nonplayer-aid-candidates"))).toContain("Denmark");
   });
 
+  test("the explanatory prose sits in one fold, opened by an aid search", () => {
+    const G = homeImpulse("GE", BISMARCK_HOME_CARD);
+    const {tree, props} = renderPanel(G, "GE");
+    change(tree, "ie-war-declare-defender", "minor:Denmark");
+    const next = rerender(props);
+    const fold = byTestId(next, "ie-war-declare-notes");
+    expect(fold).toBeDefined();
+    // 13.4.2 decides who joins the war, so its case opens the fold.
+    expect(fold!.props.open).toBe(true);
+    // The controls stay outside the fold: target, objective and the submit.
+    expect(byTestId(next, "ie-war-declare-defender")).toBeDefined();
+    expect(byTestId(next, "ie-war-declare-objective")).toBeDefined();
+    expect(byTestId(next, "ie-declare-war")).toBeDefined();
+
+    // An ordinary player target has no aid chain: the fold is present but shut.
+    change(next, "ie-war-declare-defender", "FR");
+    const player = rerender(props);
+    expect(byTestId(player, "ie-war-declare-notes")!.props.open).toBe(false);
+  });
+
   test("a non-player target lists who may seek aid (13.4.2)", () => {
     const G = homeImpulse("GE", BISMARCK_HOME_CARD);
     const {tree, props} = renderPanel(G, "GE");

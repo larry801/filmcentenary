@@ -898,6 +898,30 @@
 
 .ie-move-console-head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* The War tab's own force and destination pickers: the seat's counters per
+   space and, while targeting, the destinations as buttons.  Both write the
+   board's one selection, so the map's rings and these lists never disagree. */
+.ie-war-force,
+.ie-war-targets { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+
+.ie-war-force-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+
+.ie-war-force-row { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-width: 0; }
+
+.ie-war-force-space { color: var(--ie-brass-soft); }
+
+.ie-war-targets .ie-btn { text-align: start; justify-content: flex-start; }
+
+/* A fold holds the War page's secondary material (peace offers, the report,
+   the Great War's planning rows).  Nothing inside unmounts when it is shut. */
+.ie-war-fold { margin-top: 6px; border-top: 1px solid var(--ie-rule); padding-top: 4px; }
+
+.ie-war-fold-summary { cursor: pointer; font-weight: 600; color: var(--ie-brass-soft); font-size: var(--ie-font-sm); }
+
+.ie-war-fold-hint { font-weight: 400; color: var(--ie-on-dark-2); font-size: var(--ie-font-xs); }
+
+.ie-war-fold > :not(summary) { margin-top: 5px; }
+
 .ie-gw-sides { font-size: var(--ie-font-xs); line-height: 1.45; }
 
 .ie-gw-order { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: var(--ie-font-xs); margin-top: 5px; }
