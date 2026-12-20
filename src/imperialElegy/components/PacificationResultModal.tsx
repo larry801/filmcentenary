@@ -17,6 +17,7 @@ interface PacificationResultModalProps {
 
 export const PacificationResultModal = ({report, locale, t, auFormed, onClose}: PacificationResultModalProps) => {
   const {power, space, cost, dice, markerBefore, navalBonus, total, target, success, markerAfter} = report;
+  const automatic = report.automatic === true;
   const bonus = total - dice[0] - dice[1];
   const targetName = target === 12 ? bi(locale, "Graveyard of Empires", "帝国坟场")
     : target === 11 ? bi(locale, "Boers", "布尔人") : bi(locale, "Target", "目标值");
@@ -41,13 +42,20 @@ export const PacificationResultModal = ({report, locale, t, auFormed, onClose}: 
             {success ? bi(locale, "Pacification succeeded", "绥靖成功") : bi(locale, "Pacification failed", "绥靖失败")}
           </strong>
         </header>
-        <div>{bi(locale, "Dice", "掷骰")} {dice.join(" + ")} · {targetName} {target}+</div>
+        <div>
+          {automatic
+            ? bi(locale, "Automatic success (bot seat) — no dice rolled", "自动成功（机器人席位）——无需掷骰")
+            : <>{bi(locale, "Dice", "掷骰")} {dice.join(" + ")}</>}
+          {" · "}{targetName} {target}+
+        </div>
         <div>{bi(locale, "Marker", "绥靖标记")} +{markerBefore} · {bi(locale, "Adjacent navy", "邻接海军")} +{navalBonus}</div>
         {report.unitReasons.map(reason => <div key={reason}>{engineReasonText(locale, reason)}</div>)}
-        <strong className="ie-pacification-total">
-          <span>{bi(locale, "Dice + modifiers", "骰点合计 + 修正")}</span>
-          <span>{dice[0] + dice[1]} + {bonus} = {total} {success ? "≥" : "<"} {target}</span>
-        </strong>
+        {!automatic && (
+          <strong className="ie-pacification-total">
+            <span>{bi(locale, "Dice + modifiers", "骰点合计 + 修正")}</span>
+            <span>{dice[0] + dice[1]} + {bonus} = {total} {success ? "≥" : "<"} {target}</span>
+          </strong>
+        )}
         <div>
           {bi(locale, "Pacification marker", "绥靖标记")} {markerBefore} → {markerAfter ?? bi(locale, "removed", "移除")}
           {success && (report.gainedControl ? bi(locale, " · Gained control", " · 获得控制权")

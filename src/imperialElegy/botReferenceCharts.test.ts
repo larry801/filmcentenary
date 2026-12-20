@@ -148,6 +148,7 @@ describe("B1 bot automatic pacification", () => {
     expect(pacify(G, makeCtx([1, 1], seat("FR")), space, true)).toBeUndefined();
     expect(G.spaces[space].pacificationMarker).toBe(false);
     expect(G.log.some((entry) => entry.key === "pacified" && entry.args?.space === space)).toBe(true);
+    expect(G.pacificationReport?.automatic).toBe(true);
   });
 
   test("the convenience flag does not make a human's pacification automatic", () => {
@@ -156,6 +157,7 @@ describe("B1 bot automatic pacification", () => {
     expect(pacify(G, makeCtx([1, 1], seat("FR")), space, true)).toBeUndefined();
     expect(G.spaces[space].pacificationMarker).toBe(true);
     expect(G.log.some((entry) => entry.key === "pacificationFailed" && entry.args?.space === space)).toBe(true);
+    expect(G.pacificationReport?.automatic).toBe(false);
   });
 });
 
