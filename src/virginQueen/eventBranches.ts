@@ -696,14 +696,20 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
             const hasOperative = blackQueenHasAvailableOperative(G, power);
             if (hasOperative) {
                 const agentTargets = blackQueenAgentTargets(G, power);
-                if (agentTargets.length > 0) {
+                // "Send 2 operatives": both destinations are picked by the
+                // player.  Rule 19.2 forbids a second Informant on a power that
+                // already has one, so the two must differ and the card needs
+                // two legal destinations at all.
+                if (agentTargets.length >= 2) {
+                    const secondTargets = (values: Record<string, string>): Power[] =>
+                        agentTargets.filter((target) => target !== values.first);
                     branches.push(branch("agents", text("派遣 2 个密探并抽一张牌", "Send 2 operatives and draw a card"),
                         (values) => values.first !== undefined && values.first !== ""
                             ? `agents:${values.first}${values.second !== undefined && values.second !== "" ? `:${values.second}` : ""}`
                             : "agents", [
                             param("first", text("第 1 个目标势力", "First target power"), () => powerOptions(agentTargets)),
-                            param("second", text("第 2 个目标势力（可选）", "Second target power (optional)"),
-                                (values) => powerOptions(agentTargets.filter((target) => target !== values.first)), true),
+                            param("second", text("第 2 个目标势力", "Second target power"),
+                                (values) => powerOptions(secondTargets(values))),
                         ]));
                 }
             }

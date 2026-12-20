@@ -128,4 +128,33 @@ describe("The Black Queen, option 3 (card #80)", () => {
         expect(playCard(G, context(), {cardId: "vq-080", asEvent: true, target: "spy:spain"})).toBe("INVALID_MOVE");
         expect(playCard(G, context(), {cardId: "vq-080", asEvent: true, target: "agents"})).toBeUndefined();
     });
+
+    it("sends the two operatives to the destinations the player names", () => {
+        const G = game();
+        G.year = 3;
+        G.powers.france.cards = ["vq-080"];
+        G.powers.france.cp = 0;
+        G.informants = [];
+
+        expect(playCard(G, context(), {cardId: "vq-080", asEvent: true, target: "agents:england:spain"})).toBeUndefined();
+
+        const placed = G.informants.filter((info) => info.owner === "france").map((info) => info.target);
+        expect(placed).toEqual(["england", "spain"]);
+        expect(G.log.join("\n")).toContain("The Black Queen sends two agents and draws a card.");
+    });
+
+    it("rejects a repeated destination or one outside the legal list", () => {
+        const G = game();
+        G.year = 3;
+        G.powers.france.cards = ["vq-080"];
+        G.informants = [];
+
+        // Two operatives may not go to the same power (rule 19.2).
+        expect(playCard(G, context(), {cardId: "vq-080", asEvent: true, target: "agents:england:england"}))
+            .toBe("INVALID_MOVE");
+        // France is the acting power, so it cannot receive its own operative.
+        expect(playCard(G, context(), {cardId: "vq-080", asEvent: true, target: "agents:france:spain"}))
+            .toBe("INVALID_MOVE");
+    });
+
 });
