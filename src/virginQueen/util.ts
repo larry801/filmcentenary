@@ -2363,7 +2363,12 @@ export const deactivateMajor = (G: VQGame, power: Power): void => {
         state.treasures = [];
     }
     state.cp = 0;
+    // Scenario Book Errata, Deactivation: "Remove all +1 Card and -1 Card
+    // markers from this deactivating power's Power Card."  `cardModifier`
+    // carries the per-turn markers and `marriageCardModifier` the ones from
+    // marriage, Sack, Council of Troubles and similar cards.
     state.cardModifier = 0;
+    state.marriageCardModifier = 0;
     // A deactivated major has no controlling seat and no cards, so it cannot
     // take an impulse.  If it was mid-impulse the Action Phase has to move on
     // (see `turnEnd`, which skips a deactivated `activePower`), and a deactivated

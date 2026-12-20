@@ -66,6 +66,22 @@ describe("Activated Major Power deactivation cleanup", () => {
         }
     });
 
+    it("removes the deactivating power's +1 and -1 Card markers", () => {
+        // Scenario Book Errata, Deactivation: "Remove all +1 Card and -1 Card
+        // markers from this deactivating power's Power Card."
+        const G = activatedHre();
+        G.powers.hre.cardModifier = 2;
+        G.powers.hre.marriageCardModifier = -1;
+        G.powers.france.marriageCardModifier = 1;
+
+        deactivateMajor(G, "hre");
+
+        expect(G.powers.hre.cardModifier).toBe(0);
+        expect(G.powers.hre.marriageCardModifier ?? 0).toBe(0);
+        // Other powers' markers are untouched.
+        expect(G.powers.france.marriageCardModifier).toBe(1);
+    });
+
     it("leaves another major's minor allies untouched", () => {
         const G = activatedHre();
         G.powers.spain.alliedMinors = ["papacy"];
