@@ -204,14 +204,17 @@ describe("event branch engine support", () => {
         expect(G.armada?.location).toBe("corunna");
     });
 
-    it("lets the Protestant choose unrest instead of a card (#65)", () => {
+    it("opens England's choice window instead of resolving #65 itself", () => {
         const G = game();
         G.activePower = "spain";
         G.powers.spain.cards = ["vq-065"];
         G.powers.england.cards = ["vq-020"];
-        expect(playCard(G, context("1"), {cardId: "vq-065", asEvent: true, target: "unrest"})).toBeUndefined();
+        expect(playCard(G, context("1"), {cardId: "vq-065", asEvent: true})).toBeUndefined();
+        // The printed text gives England the choice, so the card play only
+        // opens its window; nothing has resolved yet.
+        expect(G.pendingPuritans).toMatchObject({power: "spain", responding: "england"});
         expect(G.powers.england.cards).toContain("vq-020");
-        expect(Object.values(G.spaces).some((space) => space.unrest)).toBe(true);
+        expect(Object.values(G.spaces).some((space) => space.unrest)).toBe(false);
     });
 
     it("honours the explicit Gouvernante branch when both conditions are legal (#33)", () => {
