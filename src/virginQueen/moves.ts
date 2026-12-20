@@ -1592,7 +1592,17 @@ const resolveHolyRomanIntercession = (G: VQGame, ctx: Ctx, target?: string): voi
     const dice = roll(ctx, 5);
     const ones = dice.filter((die) => die === 1).length;
     const unrestCandidates = SPACES.filter((space) => spaceHomes(space).includes("hre") && !G.spaces[space.id].unrest);
-    const unrestTargets = unrestCandidates.sort(() => (die(ctx, 6) <= 3 ? -1 : 1)).slice(0, ones);
+    // The enemy power "may place Unrest in any HRE home space", so pick the
+    // spaces at random.  A sort() comparator that rolls dice is invalid (it
+    // depends on engine sort internals and can consume a random number per
+    // comparison), which broke replay determinism; Fisher-Yates always draws
+    // exactly n-1 times.
+    const shuffled = [...unrestCandidates];
+    for (let index = shuffled.length - 1; index > 0; index -= 1) {
+        const swap = Math.min(index, Math.max(0, randomSelection(ctx, index + 1) - 1));
+        [shuffled[index], shuffled[swap]] = [shuffled[swap], shuffled[index]];
+    }
+    const unrestTargets = shuffled.slice(0, ones);
     for (const space of unrestTargets) G.spaces[space.id].unrest = true;
     G.lastRolls = `Holy Roman Intercession: [${dice.join(",")}] = ${ones} unrest`;
     pushLog(G, `${powerLabel("hre")} allies with ${powerLabel(ally)}, declares war on ${powerLabel(enemy)}, and places ${ones} unrest (${G.lastRolls}).`);
@@ -3377,6 +3387,10 @@ const resolveParisMass = (G: VQGame, target?: string): void => {
 
 export const canPlayDayOfBarricades = (G: VQGame): boolean => {
     if (allied(G, "france", "spain")) return false;
+    // Printed condition: Spain controls 2 spaces adjacent to Paris "but does
+    // not control Paris".  FAQ: Paris may belong to any other power, but a
+    // Spanish Paris means there is nothing left to seize.
+    if (G.spaces.paris?.control === "spain") return false;
     const neighbors = landNeighbors("paris").map((neighbor) => neighbor.id);
     const controlled = neighbors.filter((id) => G.spaces[id]?.control === "spain").length;
     if (controlled < 2) return false;
@@ -4734,9 +4748,11 @@ const resolvePlayedCardEvent = (G: VQGame, ctx: Ctx, p: Power, cardId: string, t
         const areas = tridentineAreaPair(target) ?? (["england", "scotland"] as ReligionArea[]);
         resolveConversions(G, ctx, p, "catholic", areas, 8, true);
     } else if (cardId === "vq-108") {
-        // Printed text: a total of 6 Catholic conversion attempts split freely
-        // between England and Scotland, with the first die counting as a 6.
-        resolveConversions(G, ctx, p, "catholic", ["england", "scotland"], 6, true);
+        // Printed text: Spain makes a total of 6 Catholic conversion attempts
+        // split freely between England and Scotland, with the first die
+        // counting as a 6.  The attempts belong to Spain even when another
+        // power plays the card, so Spain (not the card player) allocates them.
+        resolveConversions(G, ctx, "spain", "catholic", ["england", "scotland"], 6, true);
     } else if (isGrandVizier(def)) {
         beginGrandVizierEvent(G, ctx, cardId, target);
     } else if (G.scenario === "tutorial") {
@@ -7382,7 +7398,12 @@ export const worldPiracy = (G: VQGame, ctx: Ctx, args: {captain: string; target?
         }
     }
     const base = worldCaptainDamaged(expedition) || settlements.length === 1 ? 1 : 2;
-    const hawkinsPiracy = args.captain === "hawkins" && ["guineaCoast", "spanishMain"].includes(expedition.location);
+    // #59's "piracy rating becomes 2" and the Slave Trader penalty apply only
+    // "during these actions": the 5 CP granted by the card.  The flag survives
+    // until England's next action turn begins, which covers the event's own
+    // impulse; without the event played, Hawkins pirates at his printed rating.
+    const hawkinsEvent = args.captain === "hawkins" && G.hawkinsBonus === true;
+    const hawkinsPiracy = hawkinsEvent && ["guineaCoast", "spanishMain"].includes(expedition.location);
     // Scenario Book p. 34: le Clerc is P2 in the Antilles; Cavendish and van
     // Noort are P2 in the Mexican and Chilean Coasts.
     const zonePiracy2 =
@@ -7394,7 +7415,7 @@ export const worldPiracy = (G: VQGame, ctx: Ctx, args: {captain: string; target?
     const hits = dice.filter((die) => die >= 5).length;
     G.lastRolls = `World piracy (${captain.nameEn}): [${dice.join(",")}] = ${hits} hit(s)`;
     pushLog(G, G.lastRolls);
-    if (args.captain === "hawkins" && !dice.some((die) => die >= 4)) {
+    if (hawkinsEvent && !dice.some((die) => die >= 4)) {
         addVp(G, "england", -1);
         pushLog(G, "Hawkins fails to roll 4-6; England takes a -1 Slave Trader VP marker.");
     }

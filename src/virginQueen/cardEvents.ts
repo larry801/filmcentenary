@@ -75,7 +75,11 @@ const catherineTargetInFrance = (target: string | undefined): boolean => {
 
 export const cancelEventResponder = (G: VQGame, card: CardDef, target?: string): {power: Power; cardId: string} | undefined => {
     if (!(card.officialKind === "event" || card.id === "vq-033" || card.id === "vq-044" || card.id === "vq-058" || (card.officialKind === undefined && card.kind === "event"))) return undefined;
-    const vizier = grandVizierInHand(G);
+    // Scenario Book FAQ #1: the Grand Vizier may only cancel a regular Event
+    // card -- never a Response card (Sack!, Jeanne of Navarre) or a Home card
+    // (Gouvernante de France).  Those keep their own printed responders.
+    const regularEvent = card.officialKind === undefined ? card.kind === "event" : card.officialKind === "event";
+    const vizier = regularEvent ? grandVizierInHand(G) : undefined;
     if (vizier !== undefined && ownerOf(G, "ottoman") !== undefined) return {power: "ottoman", cardId: vizier};
     if (card.id === "vq-033") {
         const holder = (["ottoman", "spain", "england", "france", "hre", "protestant"] as Power[])
@@ -136,7 +140,9 @@ export const cardEventOptions = (G: VQGame, numPlayers: number): CardEventOption
             options.push({id: "netherlands", label: loc("尼德兰 7 次传播", "7 Catholic attempts in the Netherlands")});
             for (const id of G.patronsAvailable) {
                 const patron = patronById(G, id);
-                if (patron === undefined || (patron.region !== "italy" && patron.region !== "hre") || patron.rating === null ||
+                // Printed text: "choose 1 artist or scientist from Italy" -- an
+                // HRE patron is not a legal benefit of this card.
+                if (patron === undefined || patron.region !== "italy" || patron.rating === null ||
                     POWERS.some((candidate) => G.powers[candidate].patrons.includes(id)) ||
                     G.patronizedThisTurn.includes(`${ally}:${patron.kind}`)) continue;
                 options.push({id: `patron:${id}`, label: `${loc("赞助", "Sponsor")} ${locale() === "en" ? patron.name : patron.nameZh}`});
