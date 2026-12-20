@@ -993,6 +993,7 @@ const STATIC: Record<string, string> = {
     "Paris is Worth a Mass: the Protestant takes Paris and moves the Huguenot capital there.": "巴黎值得一场弥撒：新教夺取巴黎，并将胡格诺首都迁往该地。",
     "Day of the Barricades: Spain seizes Paris and places 4 regulars.": "街垒日：西班牙夺取巴黎并放置 4 个正规军。",
     "The Black Queen sends two agents and draws a card.": "黑王后派出两名特工并抽一张牌。",
+    "The Black Queen sends 1 agent(s) and draws a card.": "黑王后派出 1 名特工并抽一张牌。",
     "The Black Queen draws two cards instead of taking one.": "黑王后抽两张牌而非一张。",
     "Black Magic: the target has no eligible card.": "黑魔法：目标没有合法牌。",
     "Rudolf II becomes Holy Roman Emperor; the capital moves to Prague.": "鲁道夫二世成为神圣罗马皇帝；首都迁往布拉格。",

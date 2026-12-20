@@ -3597,6 +3597,11 @@ const validBlackQueenTarget = (G: VQGame, ctx: Ctx, p: Power, target: string | u
         if (requested.length > 2 || new Set(requested).size !== requested.length) return false;
         if (requested.some((id) => !isPower(id) || id === p || ownerOf(G, id) === undefined ||
             isActivatedMajor(G, id) || G.informants.some((info) => info.owner === p && info.target === id))) return false;
+        if (requested.length === 0) {
+            // The second option is "send 2 operatives"; it needs two legal
+            // destinations, which is what the branch panel enumerates.
+            return blackQueenAgentTargets(G, p).length >= 2 && blackQueenHasAvailableOperative(G, p);
+        }
         return blackQueenHasAvailableOperative(G, p);
     }
     if (target.startsWith("plant:")) {
@@ -3719,13 +3724,11 @@ const resolveBlackQueen = (G: VQGame, ctx: Ctx, p: Power, target?: string): void
         const explicit = target.startsWith("agents:")
             ? target.slice("agents:".length).split(":").filter((id) => id !== "" && isPower(id)) as Power[]
             : [];
-        // With two operatives to send and only one (or no) explicit choice,
-        // fill the remaining slot(s) from the other eligible powers.
-        const candidates = [...explicit];
-        for (const candidate of blackQueenAgentTargets(G, p)) {
-            if (candidates.length >= 2) break;
-            if (!candidates.includes(candidate)) candidates.push(candidate);
-        }
+        // The player names both destinations; the card drawer always supplies
+        // them, and rule 19.2 forbids a second Informant on a power that
+        // already has one.  A bare "agents" keeps the old automatic fill for
+        // targets that predate the explicit grammar.
+        const candidates = explicit.length > 0 ? [...explicit] : blackQueenAgentTargets(G, p).slice(0, 2);
         const moved = new Set<object>();
         let placed = 0;
         for (const candidate of candidates) {
@@ -3738,7 +3741,9 @@ const resolveBlackQueen = (G: VQGame, ctx: Ctx, p: Power, target?: string): void
             }
         }
         drawCards(G, ctx, p, 1);
-        pushLog(G, "The Black Queen sends two agents and draws a card.");
+        pushLog(G, placed >= 2
+            ? "The Black Queen sends two agents and draws a card."
+            : `The Black Queen sends ${placed} agent(s) and draws a card.`);
         return;
     }
     if (target.startsWith("plant:")) {

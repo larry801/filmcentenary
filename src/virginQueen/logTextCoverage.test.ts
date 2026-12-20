@@ -75,6 +75,7 @@ const LINES: string[] = [
     "Polish Royal Election ends the Polish war; the Holy Roman Empire is considered victorious.",
     "Polish election: Spain bids 2 and rolls 4 = 6.",
     "The Black Queen sends a spy against Spain.",
+    "The Black Queen sends 1 agent(s) and draws a card.",
     "The Black Queen sends an agent to assassinate alba.",
     "The Black Queen takes the Black Queen from Spain.",
     "Sultana Safiye gives Spain 2 influence in Venice.",
