@@ -12,7 +12,7 @@ import {ImperialElegyState, LogEntry, Power, POWERS, SpaceId} from "../types";
 import {fetchIELog} from "../../api/match";
 import {SPACES} from "../constant/spaces";
 import {IEBadge, IESurface} from "./theme";
-import {bi} from "./boardHelpers";
+import {bi, controlLabel} from "./boardHelpers";
 import {LogList} from "./LogList";
 import {RulesInForce} from "./RulesInForce";
 import {PhaseActions, type PhaseAction} from "./PhaseActions";
@@ -267,15 +267,34 @@ export const OrdersRegion = (props: OrdersSlice & {
   const spaceName = selected !== null && SPACES[selected] !== undefined
     ? (locale === "zh_CN" ? SPACES[selected].nameZh : SPACES[selected].name)
     : null;
+  const spaceState = selected !== null ? G.spaces[selected] ?? null : null;
   const legalCount = rows.filter((row) => row.enabled).length;
-  const heading = spaceName === null ? undefined : (
+  // The one heading count covers the one available list on the page, no-space rows included.
+  const availableCount = legalCount + spacelessRows.filter((row) => row.enabled).length;
+  const heading = (
     <>
-      <b>{spaceName}</b>
-      <span className="ie-orders-heading-count">
-        {canAct
-          ? bi(locale, `${legalCount} available`, `${legalCount} 项可用`)
-          : bi(locale, "read-only", "只读")}
+      <span className="ie-orders-heading-space" data-testid="ie-actions-space">
+        {spaceName !== null && spaceState !== null ? (
+          <>
+            <b>{spaceName}</b>
+            <span className="ie-orders-heading-meta"> · {t.control}: {controlLabel(t, spaceState.control, locale)}</span>
+          </>
+        ) : (
+          <b>{bi(locale, "No space selected", "未选择地区")}</b>
+        )}
       </span>
+      {spaceName === null && (
+        <span className="ie-orders-heading-meta">
+          {bi(locale, "Pick one on the map, or use a no-space action below.", "在地图上点选地区，或使用下方无需地点的行动。")}
+        </span>
+      )}
+      {(ordersTab === "actions" || !canAct) && (
+        <span className="ie-orders-heading-count">
+          {canAct
+            ? bi(locale, `${availableCount} available`, `${availableCount} 项可做`)
+            : bi(locale, "read-only", "只读")}
+        </span>
+      )}
     </>
   );
 
@@ -291,14 +310,11 @@ export const OrdersRegion = (props: OrdersSlice & {
       dealsVisible={dealsVisible}
       influenceVisible={influenceVisible}
       dealUrgent={pendingDeals.length > 0}
-      heading={!props.externalNav || ordersTab === "actions" || ordersTab === "space" ? heading : undefined}
+      heading={ordersTab === "actions" || ordersTab === "space" ? heading : undefined}
       tabs={{
         actions: (
           <>
             {actionsTopSlot}
-            {/* 12.2 / 22.5: the off-map recruits lead, since they need no map click
-                and a player with a full reserve box has no other button for them. */}
-            <SpacelessActions locale={locale} rows={spacelessRows} testIdPrefix="ie-spaceless-"/>
             {/* The unit chips come first: choosing a unit is the first click of
                 most actions and arms the map's rings, so it must not cost a page
                 switch. */}
@@ -316,6 +332,10 @@ export const OrdersRegion = (props: OrdersSlice & {
               G={G} selected={selected} viewer={viewer} me={me} locale={locale} t={t} phase={phase} canAct={canAct}
               onOpenReference={onOpenReference}
               rows={rows}
+              // 12.2 / 22.5: the one heading above already names the page and the
+              // count; the no-space rows share the one available list and fold.
+              spacelessRows={spacelessRows}
+              showHead={false}
               cpRemaining={cpBudget()}
               polishReserve={polishReserve} setPolishReserve={setPolishReserve}
               selectedUnitDef={selectedUnitDef} setSelectedUnit={setSelectedUnit}
@@ -328,6 +348,7 @@ export const OrdersRegion = (props: OrdersSlice & {
         space: (
           <SpaceDetailPanel
             G={G} selected={selected} viewer={viewer} me={me} locale={locale} t={t} phase={phase} canAct={canAct}
+            hideIdentity
             selectedUnitIds={selectedUnitIds}
             pending={pending} canDecide={canDecide}
             doAction={doAction} moves={moves}

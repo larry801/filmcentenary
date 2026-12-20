@@ -550,16 +550,24 @@
 .ie-unit-chip.pending { border-color: var(--ie-brass); color: var(--ie-brass-soft); }
 
 /* ---------------------------------------------------------------- action groups */
-.ie-action-groups { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.ie-action-groups { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; min-width: 0; }
 
-.ie-action-group { border: 1px solid var(--ie-rule); border-radius: var(--ie-radius-sm); padding: 5px 6px; background: var(--ie-panel); }
+/* One heading for the one available list; the cost reference sits at its end. */
+.ie-action-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 6px; }
 
-.ie-action-group-title { font-size: var(--ie-font-xs); text-transform: uppercase; letter-spacing: .02em; color: var(--ie-on-dark-2); margin-bottom: 4px; }
+.ie-action-section-title { font-size: var(--ie-font-xs); font-weight: 600; letter-spacing: .02em; color: var(--ie-brass-soft); }
 
-.ie-actions-grid { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+/* Refused groups share the disclosure's one dashed frame: labels and rows only. */
+.ie-action-group { display: flex; flex-direction: column; gap: 3px; padding: 2px 0; }
 
-/* 12.2 / 22.5: the off-map recruits (reserve armies), printed once above the
-   space list — the same brass edge as the available strip, no map click. */
+.ie-action-group + .ie-action-group { border-top: 1px solid var(--ie-rule); padding-top: 5px; }
+
+.ie-action-group-title { font-size: var(--ie-font-xs); text-transform: uppercase; letter-spacing: .02em; color: var(--ie-on-dark-2); }
+
+.ie-actions-grid { display: flex; flex-direction: column; gap: 4px; margin-top: 0; }
+
+/* 12.2 / 22.5: the player panel's compact copy keeps its old boxed shape; the
+   Orders page folds the same rows into the available list instead. */
 .ie-spaceless {
   display: flex;
   flex-direction: column;
@@ -577,13 +585,29 @@
 
 .ie-spaceless-compact { padding: 3px 5px; }
 
-.ie-action-group .ie-actions-grid { margin-top: 0; }
+.ie-spaceless-compact .ie-actions-grid { flex-direction: row; flex-wrap: wrap; }
 
 .ie-cp-remaining { display: none; }
 
-.ie-action { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; max-width: 100%; }
+/* Full-width rows: the label takes the free width, the cost stays at the end. */
+.ie-action { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; width: 100%; }
 
-.ie-action > .ie-btn { max-width: 100%; text-align: left; }
+.ie-action > .ie-btn {
+  width: 100%;
+  min-height: 36px;
+  padding: 5px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  max-width: 100%;
+  text-align: left;
+  white-space: normal;
+}
+
+.ie-action-label { min-width: 0; overflow-wrap: anywhere; }
+
+.ie-action-meta { flex: 0 0 auto; white-space: nowrap; }
 
 .ie-action-cost { font-variant-numeric: tabular-nums; letter-spacing: 0; }
 
@@ -595,42 +619,23 @@
   overflow-wrap: anywhere;
 }
 
-.ie-action-group-title { display: flex; align-items: center; gap: 5px; }
-
-.ie-action-group-badge {
-  min-width: 16px;
-  padding: 0 4px;
-  border: 1px solid var(--ie-rule-strong);
-  border-radius: var(--ie-radius-sm);
-  background: var(--ie-panel-3);
-  color: var(--ie-on-dark-2);
-  font-size: var(--ie-font-xs);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0;
-  text-align: center;
-}
-
-.ie-action-group[data-available="0"] .ie-action-group-badge { border-color: var(--ie-rule-strong); color: var(--ie-on-dark-muted); }
-
-/* The orders header: the cost reference sits at the end of the line. */
-.ie-action-groups-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-
-.ie-action-groups-hint { flex: 1 1 auto; min-width: 0; font-size: var(--ie-font-xs); color: var(--ie-on-dark-muted); }
-
 .ie-action-now {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 5px;
   border: 1px solid var(--ie-rule-strong);
   border-left: 3px solid var(--ie-brass);
   border-radius: 0 var(--ie-radius-sm) var(--ie-radius-sm) 0;
-  padding: 4px 6px;
+  padding: 6px;
   background: var(--ie-panel-2);
 }
 
-.ie-action-now-label { font-size: var(--ie-font-xs); color: var(--ie-brass-soft); letter-spacing: .02em; }
+/* No-space rows live inside the same available list under a small label. */
+.ie-action-subgroup { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 
-.ie-action-now .ie-actions-grid { margin-top: 0; }
+.ie-action-subgroup + .ie-action-subgroup { border-top: 1px solid var(--ie-rule); padding-top: 5px; }
+
+.ie-action-subgroup-label { font-size: var(--ie-font-xs); color: var(--ie-brass-soft); letter-spacing: .02em; }
 
 /* ---------------------------------------------------------------- Orders pages */
 /* The Orders body's own navigation: five pages behind one segmented control.
@@ -640,14 +645,19 @@
 
 .ie-orders-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px;
+  gap: 2px 6px;
   font-size: var(--ie-font-xs);
   color: var(--ie-brass-soft);
   min-width: 0;
 }
 
-.ie-orders-heading b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ie-orders-heading-space { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 4px; min-width: 0; }
+
+.ie-orders-heading b { overflow-wrap: anywhere; }
+
+.ie-orders-heading-meta { min-width: 0; color: var(--ie-on-dark-muted); overflow-wrap: anywhere; }
 
 .ie-orders-heading-count { margin-left: auto; color: var(--ie-on-dark-muted); white-space: nowrap; }
 
@@ -779,8 +789,6 @@
 }
 
 .ie-action-cp-note { font-variant-numeric: tabular-nums; }
-
-.ie-action-selected { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
 
 /* The unit buttons: choosing a unit is the first click of most actions, so the
    picker leads the Actions page.  The Space page prints the same units as

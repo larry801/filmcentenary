@@ -5,12 +5,15 @@
  * take no space for it; the rows come from `spacelessActionRows`, so the gates,
  * costs and printed reasons are the engine's own.
  *
- * Two hosts share this: the Orders actions page (once, above the space list) and
- * the player panel's reserve figure (a compact copy). Both read the same rows.
+ * The player panel's reserve figure is this component's remaining host; the
+ * Orders page folds the same legal rows into its one available list and the
+ * refused ones into the unavailable disclosure (both still under the
+ * `ie-spaceless-` namespace).
  */
 import React from "react";
 import type {SpaceAction} from "./actionAvailability";
 import {bi} from "./boardHelpers";
+import {ActionRow} from "./ActionRow";
 
 export interface SpacelessActionsProps {
   locale: "en" | "zh_CN";
@@ -30,21 +33,7 @@ export const SpacelessActions = ({locale, rows, testIdPrefix, compact = false}: 
       <span className="ie-spaceless-title">{title}</span>
       <div className="ie-actions-grid">
         {rows.map((row) => (
-          <div key={row.uid ?? row.id} className={`ie-action${row.enabled ? " ie-action-legal" : ""}`}
-            data-testid={`${testIdPrefix}action-${row.uid ?? row.id}`} data-enabled={row.enabled ? "true" : "false"}>
-            <button
-              type="button"
-              className={row.enabled ? "ie-btn secondary ie-btn-xs" : "ie-btn secondary"}
-              data-testid={row.enabled ? `${testIdPrefix}action-now-${row.uid ?? row.id}` : undefined}
-              disabled={!row.enabled}
-              title={row.reason ?? row.label}
-              onClick={() => { if (row.enabled) row.run(); }}
-            >
-              {row.label}
-              {row.cost > 0 && <span className="ie-action-cost" aria-hidden="true"> · {row.cost} CP</span>}
-            </button>
-            {!row.enabled && row.reason !== undefined && <span className="ie-action-reason">{row.reason}</span>}
-          </div>
+          <ActionRow key={row.uid ?? row.id} item={row} testIdPrefix={testIdPrefix}/>
         ))}
       </div>
     </div>

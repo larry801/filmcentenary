@@ -7,6 +7,7 @@ import {diplomacyHolders} from "../engine/foreignAffairs";
 import {polishReserveDeployer} from "../engine/poland";
 import {IEPanel} from "./theme";
 import {RuleLink} from "./RuleRef";
+import {ActionRow} from "./ActionRow";
 import {ieT} from "./i18n";
 import {bi, controlLabel, minorPowerName, spaceTypeLabel, unitIsCommanded, unitLabel} from "./boardHelpers";
 import {spaceFlashpointLines} from "./flashpointHints";
@@ -49,6 +50,8 @@ export interface SpaceUnitPickerProps extends SpaceBaseProps {
 }
 
 export interface SpaceDetailPanelProps extends SpaceBaseProps {
+  /** The Orders page already prints the space's name and controller above the page; omit them here. */
+  hideIdentity?: boolean;
   /** The selection, so the read-only chips can mark which units are chosen. */
   selectedUnitIds?: string[];
   pending: ImperialElegyState["pending"];
@@ -62,7 +65,7 @@ export interface SpaceDetailPanelProps extends SpaceBaseProps {
 
 export const SpaceDetailPanel = (props: SpaceDetailPanelProps) => {
   const {
-    G, selected, viewer, me, locale, t,
+    G, selected, viewer, me, locale, t, hideIdentity = false,
     selectedUnitIds = [], pending, canDecide, doAction, moves, onOpenReference,
   } = props;
 
@@ -73,9 +76,12 @@ export const SpaceDetailPanel = (props: SpaceDetailPanelProps) => {
     <IEPanel className="ie-space-detail-panel" title={t.spaceDetail}>
       {!selectedSpace || !selectedState ? <div className="ie-muted">{t.noSpace}</div> : (
         <div className="ie-space-detail" data-testid="ie-space-detail">
-          <h4>{locale === "zh_CN" ? selectedSpace.nameZh : selectedSpace.name} <span className="ie-muted">({spaceTypeLabel(locale, selectedSpace.type)})</span></h4>
+          {hideIdentity
+            ? <h4 className="ie-space-detail-type">{spaceTypeLabel(locale, selectedSpace.type)}</h4>
+            : <h4>{locale === "zh_CN" ? selectedSpace.nameZh : selectedSpace.name} <span className="ie-muted">({spaceTypeLabel(locale, selectedSpace.type)})</span></h4>}
           <div>
-            <strong>{t.control}:</strong> {controlLabel(t, selectedState.control, locale)} · <strong>{t.influence}:</strong> {controlLabel(t, selectedState.influence ?? null, locale)} · <strong>{t.diplomacy}:</strong> {diplomacyHolders(selectedState).map((power) => controlLabel(t, power, locale)).join(", ") || "—"} · <strong>{t.ally}:</strong> {controlLabel(t, selectedState.ally ?? null, locale)}
+            {!hideIdentity && <><strong>{t.control}:</strong> {controlLabel(t, selectedState.control, locale)} · </>}
+            <strong>{t.influence}:</strong> {controlLabel(t, selectedState.influence ?? null, locale)} · <strong>{t.diplomacy}:</strong> {diplomacyHolders(selectedState).map((power) => controlLabel(t, power, locale)).join(", ") || "—"} · <strong>{t.ally}:</strong> {controlLabel(t, selectedState.ally ?? null, locale)}
           </div>
           <div>
             <strong>{t.fort}:</strong> {selectedState.fort ? `${selectedState.fort.level} (${controlLabel(t, selectedState.fort.power, locale)})` : "—"} · <strong>{t.pacification}:</strong> {selectedState.pacification ?? 0} · <strong>{t.rebellion}:</strong> {selectedState.rebellion ? `${minorPowerName(locale, selectedState.rebellion.minor)} (${selectedState.rebellion.step})` : "—"}
@@ -108,7 +114,7 @@ export const SpaceDetailPanel = (props: SpaceDetailPanelProps) => {
           {/* Read-only: picking a unit starts an action, so the buttons live on
               the Actions page; here the chips only mark the selection. */}
           <div className="ie-space-units" data-testid="ie-space-units">
-            <strong>{t.units}:</strong> {selectedState.units.length === 0 ? "—" : selectedState.units.map((id) => {
+            <strong>{hideIdentity ? bi(locale, "Units (read-only)", "驻军（只读）") : t.units}:</strong> {selectedState.units.length === 0 ? "—" : selectedState.units.map((id) => {
               const u = G.units[id];
               if (!u) return null;
               const isPendingUnit = canDecide && pending !== null && pending.options.some((o) => o.id === id);
@@ -163,7 +169,7 @@ export const SpaceUnitPicker = (props: SpaceUnitPickerProps) => {
       {phase === "gwManeuver" && selectedUnitIds.length > 1 && selectedUnitIds.some(id => !G.units[id]?.naval) &&
         <div role="status">{bi(locale, "Split the stack. March or rail one army at a time.", "请拆分部队，大战每次只能移动一支陆军。")}</div>}
       <div className="ie-space-units">
-        <strong>{t.units}:</strong>
+        <strong>{bi(locale, "Choose a unit", "选择单位")}</strong>
         {selectedState.units.map((id) => {
           const u = G.units[id];
           if (!u) return null;
@@ -260,21 +266,13 @@ export interface SpaceActionsPanelProps extends SpaceBaseProps {
   rowFilter?: (row: SpaceAction) => boolean;
   /** Namespace for every test id inside the panel; both bodies stay mounted, so addresses must not collide. */
   testIdPrefix?: string;
-  /** Print the space's name, the page hint and the cost link (default true). */
+  /** 12.2 / 22.5 no-space rows: their legal rows join the one available list and their refusals join the fold. */
+  spacelessRows?: SpaceAction[];
+  /** Namespace for the no-space rows (Orders and the player mat both mount them). */
+  spacelessTestIdPrefix?: string;
+  /** Print the space's own heading (default true; the Orders page and War tab supply it instead). */
   showHead?: boolean;
 }
-
-/** Historic test ids for rows that used to be buttons; the e2e, bot and control specs address them. */
-const LEGACY_ACTION_IDS: Partial<Record<SpaceAction["id"], string>> = {
-  gwMarch: "ie-gw-march",
-  gwRail: "ie-gw-rail",
-  gwDeploy: "ie-gw-deploy-action",
-  gwElite: "ie-gw-elite-corps",
-  gwNaval: "ie-gw-naval",
-  refit: "ie-gw-refit",
-  refitFleet: "ie-refit-fleet",
-  deployReserves: "ie-deploy-reserves",
-};
 
 /** The space's name and control, always on screen above the action list. */
 const ActionsHeading = ({G, selected, locale, t, testIdPrefix = "ie-"}: Pick<SpaceBaseProps, "G" | "selected" | "locale" | "t"> & {testIdPrefix?: string}) => {
@@ -292,15 +290,16 @@ const ActionsHeading = ({G, selected, locale, t, testIdPrefix = "ie-"}: Pick<Spa
 export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
   const {
     G, selected, viewer, me, locale, t, canAct, onOpenReference,
-    rows: allRows, cpRemaining,
-    polishReserve, setPolishReserve, selectedUnitDef, setSelectedUnit,
+    rows: allRows,
+    polishReserve, setPolishReserve,
     battleFrom, setBattleFrom, navalFrom, setNavalFrom,
-    rowFilter, testIdPrefix = "ie-", showHead = true,
+    rowFilter, testIdPrefix = "ie-", spacelessRows = [], spacelessTestIdPrefix = "ie-spaceless-",
+    showHead = true,
     showUnavailable: liveShowUnavailable, setShowUnavailable: setLiveShowUnavailable,
   } = props;
   const rows = rowFilter === undefined ? allRows : allRows.filter(rowFilter);
   // A088 / UK-3: these free-CP grants are part of this impulse's budget without
-  // appearing in `cpRemaining`, so the foot says so.
+  // appearing in `cpRemaining`, so the foot still notes them.
   const freeGrants = me === null
     ? 0
     : Number(me.flags.freeColonialCp ?? 0) + Number(me.flags.freeOperationCp ?? 0) + Number(me.flags.freeIndianCp ?? 0);
@@ -318,53 +317,6 @@ export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
     }
   };
 
-  /** Run a row; `spaceActions` already wraps each `run` in `doAction` with its label and reason, so wrapping again double-probes. */
-  const runAction = (item: SpaceAction): void => {
-    if (!item.enabled) return;
-    item.run();
-  };
-
-  /** One action row; legal and refused share markup (historic `ie-action-<id>`, `data-enabled`, replaced button name). */
-  const actionRow = (item: SpaceAction, primary = false) => {
-    const legacy = LEGACY_ACTION_IDS[item.id];
-    return (
-    <div
-      key={item.uid ?? item.id}
-      className={`ie-action${item.enabled ? " ie-action-legal" : ""}`}
-      data-testid={`${testIdPrefix}action-${item.uid ?? item.id}`}
-      data-legacy-testid={legacy}
-      data-enabled={item.enabled ? "true" : "false"}
-    >
-      {/*
-        One accent per surface (UI.md §5): the cheapest legal row is filled,
-        all others outlined — a filled refused row reads as pressable.
-      */}
-      <button
-        type="button"
-                // The available strip keeps its compact rows; the folded refused rows
-        // keep their printed size so their reasons stay legible.
-        className={primary
-          ? "ie-btn ie-btn-xs"
-          : item.enabled ? "ie-btn secondary ie-btn-xs" : "ie-btn secondary"}
-        // Keep the replaced control's name (`ie-gw-march`, …); otherwise the wrapper and `ie-action-now-<id>` address it.
-        data-testid={legacy !== undefined
-          ? `${testIdPrefix}${legacy.replace(/^ie-/, "")}`
-          : (item.enabled ? `${testIdPrefix}action-now-${item.uid ?? item.id}` : undefined)}
-        disabled={!item.enabled}
-        title={item.reason ?? item.label}
-        onClick={() => runAction(item)}
-      >
-        {item.label}
-        {item.cost > 0 && <span className="ie-action-cost" aria-hidden="true"> · {item.cost} CP</span>}
-        {item.extra !== undefined && <span className="ie-action-cost" aria-hidden="true"> · {item.extra}</span>}
-      </button>
-      {/* The reason is a block, not a title: the restriction must be legible on
-          a phone, where a tooltip needs a pointer. */}
-      {!item.enabled && item.reason !== undefined && <span className="ie-action-reason">{item.reason}</span>}
-    </div>
-    );
-  };
-
   /** Legal rows, cheapest first (the list is clicked without reading); ties keep list order. */
   const enabledRows: SpaceAction[] = React.useMemo(
     () => rows.filter((item) => item.enabled).sort((a, b) => a.cost - b.cost),
@@ -374,15 +326,52 @@ export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
     () => rows.filter((item) => !item.enabled),
     [rows],
   );
+  const enabledSpaceless: SpaceAction[] = React.useMemo(
+    () => spacelessRows.filter((item) => item.enabled).sort((a, b) => a.cost - b.cost),
+    [spacelessRows],
+  );
+  const refusedSpaceless: SpaceAction[] = React.useMemo(
+    () => spacelessRows.filter((item) => !item.enabled),
+    [spacelessRows],
+  );
+  /** The one available list: the no-space rows stay together under their small label, cheapest group first. */
+  const availableGroups: {key: "spaceless" | "space"; label?: string; rows: {key: string; item: SpaceAction; prefix: string}[]}[] = [];
+  if (enabledSpaceless.length > 0) {
+    availableGroups.push({
+      key: "spaceless",
+      label: bi(locale, "No space needed", "无需地点"),
+      rows: enabledSpaceless.map((item) => ({key: `spaceless-${item.uid ?? item.id}`, item, prefix: spacelessTestIdPrefix})),
+    });
+  }
+  if (enabledRows.length > 0) {
+    availableGroups.push({
+      key: "space",
+      rows: enabledRows.map((item) => ({key: `space-${item.uid ?? item.id}`, item, prefix: testIdPrefix})),
+    });
+  }
+  availableGroups.sort((a, b) => {
+    const ca = a.rows[0].item.cost;
+    const cb = b.rows[0].item.cost;
+    if (ca !== cb) return ca - cb;
+    if (a.key === b.key) return 0;
+    return a.key === "spaceless" ? -1 : 1;
+  });
+  const availableCount = enabledRows.length + enabledSpaceless.length;
   /** Refused rows by printed group, so the fold reads like the player aid. */
   const refusedByGroup = React.useMemo(() => {
-    const out: {group: ActionGroupId; items: SpaceAction[]}[] = [];
+    const out: {group: ActionGroupId; items: {key: string; item: SpaceAction; prefix: string}[]}[] = [];
     for (const group of ACTION_GROUP_ORDER) {
-      const items = refusedRows.filter((item) => item.group === group);
+      const items = [
+        ...refusedRows.filter((item) => item.group === group)
+          .map((item) => ({key: `space-${item.uid ?? item.id}`, item, prefix: testIdPrefix})),
+        ...refusedSpaceless.filter((item) => item.group === group)
+          .map((item) => ({key: `spaceless-${item.uid ?? item.id}`, item, prefix: spacelessTestIdPrefix})),
+      ];
       if (items.length > 0) out.push({group, items});
     }
     return out;
-  }, [refusedRows]);
+  }, [refusedRows, refusedSpaceless, testIdPrefix, spacelessTestIdPrefix]);
+  const refusedCount = refusedRows.length + refusedSpaceless.length;
 
   /** 22.5(2): only the Polish controller carries the reserve-army modifier. */
   const polishOwner = viewer !== null && polishReserveDeployer(G) === viewer;
@@ -394,29 +383,41 @@ export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
 
       {canAct && (
         <div className="ie-action-groups" data-testid={`${testIdPrefix}action-list`}>
-          {showHead && (
-            <div className="ie-action-groups-head">
-              <span className="ie-action-groups-hint">
-                {bi(locale, "Every action the rules allow here, and why the rest are closed.", "此处规则允许的全部行动，以及其余行动不可用的原因。")}
-              </span>
-              {/* The player aid's cost list, rendered from ACTION_COSTS. */}
-              <RuleLink anchor="rules:costs" locale={locale} onOpenReference={onOpenReference} testId={`${testIdPrefix}rule-ref-action-costs`}/>
-            </div>
-          )}
+          <div className="ie-action-section-head">
+            {(availableCount > 0 || selected !== null) && (
+              <span className="ie-action-section-title">{bi(locale, "Now available", "现在可做")}</span>
+            )}
+            {/* The player aid's cost list, rendered from ACTION_COSTS. */}
+            <RuleLink anchor="rules:costs" locale={locale} onOpenReference={onOpenReference} testId={`${testIdPrefix}rule-ref-action-costs`}/>
+          </div>
 
           {/*
-            * The legal rows and their only copy, cheapest first, with no second list.
+            * The legal rows and their only copy, cheapest first, in one list:
+            * the no-space rows are a small labelled subgroup, not a second box.
             */}
-          {enabledRows.length > 0 ? (
-            <div className="ie-action-now" data-testid={`${testIdPrefix}action-available`} data-count={enabledRows.length}>
-              <span className="ie-action-now-label">
-                {bi(locale, `${enabledRows.length} available now`, `${enabledRows.length} 项现在可用`)}
-              </span>
-              <div className="ie-actions-grid">
-                {enabledRows.map((item, index) => actionRow(item, index === 0))}
-              </div>
+          {availableCount > 0 ? (
+            <div className="ie-action-now" data-testid={`${testIdPrefix}action-available`} data-count={availableCount}>
+              {availableGroups.map((group, groupIndex) => (
+                <div
+                  key={group.key}
+                  className="ie-action-subgroup"
+                  data-testid={group.key === "spaceless" ? `${spacelessTestIdPrefix}spaceless` : undefined}
+                >
+                  {group.label !== undefined && <span className="ie-action-subgroup-label">{group.label}</span>}
+                  <div className="ie-actions-grid">
+                    {group.rows.map((entry, rowIndex) => (
+                      <ActionRow
+                        key={entry.key}
+                        item={entry.item}
+                        testIdPrefix={entry.prefix}
+                        primary={groupIndex === 0 && rowIndex === 0}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ))}
               {/* 22.5(2): the modifier belongs to the deploy row, which lives in
-                  this strip while it is legal. */}
+                  this list while it is legal. */}
               {deployLegal && polishOwner && (
                 <label className="ie-inline ie-check" data-testid={`${testIdPrefix}polish-reserve-toggle`} title={bi(locale, "22.5(2): a deploy-reserves action may also deploy one Polish reserve army.", "22.5(2)：部署预备军行动可额外部署 1 支波兰预备军。")}>
                   <input type="checkbox" checked={polishReserve} onChange={(e) => setPolishReserve(e.target.checked)} />
@@ -424,11 +425,11 @@ export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
                 </label>
               )}
             </div>
-          ) : (
+          ) : selected !== null ? (
             <div className="ie-muted" data-testid={`${testIdPrefix}action-none`}>
               {bi(locale, "No action is legal in this space right now.", "此空间当前没有可执行的行动。")}
             </div>
-          )}
+          ) : null}
 
           {/*
             * Refused rows fold but never drop: their reason teaches the restriction.
@@ -444,16 +445,19 @@ export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
               }}
             >
               <summary className="ie-unavailable-summary" data-testid={`${testIdPrefix}unavailable-summary`}>
-                {bi(locale, `Unavailable (${refusedRows.length})`, `不可用（${refusedRows.length}）`)}
+                {bi(locale, `Unavailable (${refusedCount})`, `不可用（${refusedCount}）`)}
               </summary>
               <div className="ie-unavailable-body">
                 {refusedByGroup.map(({group, items}) => (
                   <section key={group} className="ie-action-group" data-testid={`${testIdPrefix}actions-${group}`} data-available="0">
                     <h5 className="ie-action-group-title">
                       {locale === "zh_CN" ? ACTION_GROUP_LABELS[group].zh : ACTION_GROUP_LABELS[group].en}
-                      <span className="ie-action-group-badge" aria-label={bi(locale, "0 available", "0 项可用")}>0</span>
                     </h5>
-                    <div className="ie-actions-grid">{items.map((item) => actionRow(item))}</div>
+                    <div className="ie-actions-grid">
+                      {items.map((entry) => (
+                        <ActionRow key={entry.key} item={entry.item} testIdPrefix={entry.prefix}/>
+                      ))}
+                    </div>
                   </section>
                 ))}
               </div>
@@ -469,25 +473,14 @@ export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
         </div>
       )}
 
-      {/* The selection echo; the CP chip answers "what can I afford" at a glance. */}
-      {canAct && (selectedUnitDef !== undefined || enabledRows.length > 0) && (
+      {/* CP itself sits in the always-on status strip; only the event grant needs a note here. */}
+      {canAct && freeGrants > 0 && (
         <div className="ie-action-foot" data-testid={`${testIdPrefix}action-foot`}>
           <span className="ie-action-cp-note">
-            {bi(locale, `CP left this impulse: ${cpRemaining}`, `本行动轮剩余 CP：${cpRemaining}`)}
-            {freeGrants > 0
-              ? bi(locale,
-                ` · plus ${freeGrants} event CP for its printed actions`,
-                ` · 另有 ${freeGrants} 点事件赠予 CP（仅限对应行动）`)
-              : null}
+            {bi(locale,
+              `plus ${freeGrants} event CP for its printed actions`,
+              `另有 ${freeGrants} 点事件赠予 CP（仅限对应行动）`)}
           </span>
-          {selectedUnitDef !== undefined && selectedUnitDef.space === selected && (
-            <span className="ie-action-selected" data-testid={`${testIdPrefix}action-selected`}>
-              <span>{bi(locale, "Selected:", "已选：")}</span>
-              <button className="ie-btn secondary ie-mini" onClick={() => setSelectedUnit(null)}>
-                {bi(locale, "Clear unit selection", "取消单位选择")}
-              </button>
-            </span>
-          )}
         </div>
       )}
     </section>

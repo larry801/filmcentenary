@@ -122,15 +122,29 @@ const buttonTag = (markup: string, testId: string): string =>
 const divTag = (markup: string, testId: string): string =>
   markup.match(new RegExp(`<div[^>]*data-testid="${testId}"[^>]*>[\\s\\S]*?</div>`))?.[0] ?? "";
 
-describe("12.2 / 22.5: the reserve recruit stands outside the space list", () => {
-  test("the Orders page and the player panel each carry it, with no space selected", () => {
+describe("12.2 / 22.5: the reserve recruit joins the Orders list, not a second box", () => {
+  test("with no space selected a refused no-space row sits in the unavailable fold", () => {
     const markup = html(freshGame(), "0");
-    // The Orders actions page: one block, before the space's own list.
-    expect(markup).toContain('data-testid="ie-spaceless-spaceless"');
-    expect(markup).toContain('data-testid="ie-spaceless-action-recruitReserve"');
+    // The Orders page has no separate no-space block: a refused row folds with
+    // the other unavailable rows, under its own namespace.
+    const fold = markup.slice(markup.indexOf('data-testid="ie-unavailable"'));
+    expect(fold).toContain('data-testid="ie-spaceless-action-recruitReserve"');
+    expect(markup).not.toContain('data-testid="ie-spaceless-spaceless"');
     // The player panel's mat: the same row under its own namespace.
     expect(markup).toContain('data-testid="ie-mat-reserve-action"');
+    expect(markup).toContain('data-testid="ie-mat-spaceless"');
     expect(markup).toContain('data-testid="ie-mat-action-recruitReserve"');
+  });
+
+  test("the Orders heading states the missing selection once and carries the one count", () => {
+    const markup = html(freshGame(), "0");
+    const start = markup.indexOf('data-testid="ie-orders-heading"');
+    expect(start).toBeGreaterThan(-1);
+    const heading = markup.slice(start, markup.indexOf("</div>", start));
+    expect(heading).toContain("未选择地区");
+    expect(heading).toContain("在地图上点选地区");
+    expect((heading.match(/项可做/g) ?? []).length).toBe(1);
+    expect((markup.match(/data-testid="ie-actions-space"/g) ?? []).length).toBe(1);
   });
 
   test("a selected space's list no longer repeats it", () => {
