@@ -21,7 +21,9 @@ import {CardId, ImperialElegyState, Power, PowerOrMinor, POWERS, SpaceId} from "
 import {
   BotMove,
   actionPhaseExitForPhase,
+  alliedBmpitDice,
   battleDefenderSide,
+  bmpitTarget,
   botAllianceCost,
   botArmySteps,
   botChoiceIndex,
@@ -39,6 +41,7 @@ import {
   gwPriorityTwo,
   gwRequiredAction,
   isCpSpendable,
+  italyMpitGrantLive,
   mandatoryInHand,
   minorAllianceTargets,
   objectiveDistances,
@@ -55,10 +58,12 @@ import {dealsOf, negotiationDoneFor} from "./negotiation";
 import {SPACES, neighboursOf, isNavalBox} from "../constant/spaces";
 import {
   allied,
+  atWar,
   fleetPlacementProblem,
   isArmyKind,
   isPower,
   landUnitsIn,
+  minorController,
   navalUnitsIn,
   PORT_NAVAL_LIMIT,
   warDeclarationEntitlement,
@@ -196,7 +201,8 @@ export const victoriaPreferredHomeCard = (G: ImperialElegyState, power: Power, c
   }
   if (power === "AU") {
     if (G.turn <= 1) return has(VICTORIA_HOME_CARD.AU[0]);
-    return die() <= VICTORIA_HOME_ROLLS.auHabsburgMax ? has(VICTORIA_HOME_CARD.AU[0]) : has(VICTORIA_HOME_CARD.AU[1]);
+    // v2 p. 9: later turns roll a die — [1-4] Kaiserreich, [5-6] Habsburg Dynasty.
+    return die() <= VICTORIA_HOME_ROLLS.auKaiserreichMax ? has(VICTORIA_HOME_CARD.AU[1]) : has(VICTORIA_HOME_CARD.AU[0]);
   }
   if (power === "RU") {
     return die() <= VICTORIA_HOME_ROLLS.ruRussianMax ? has(VICTORIA_HOME_CARD.RU[0]) : has(VICTORIA_HOME_CARD.RU[1]);
@@ -389,6 +395,24 @@ const pacifyFirst = (
   return botEfPacifyMove(G, power);
 };
 
+/** p. 3's row redirects: AU and a pre-unification GE go to [3]; UK and FR before turn 5 go to [1]. */
+const victoriaEffectivePriorityDie = (G: ImperialElegyState, power: Power, die: number): number => {
+  let value = die;
+  if (value === 1 && (power === "AU" || (power === "GE" && G.powers.GE.unified !== true))) value = 3;
+  // ROLL OF [2]: UK / early FR go to [1]; every other power goes to [3].
+  if (value === 2) value = power === "UK" || (power === "FR" && G.turn < 5) ? 1 : 3;
+  return value;
+};
+
+/** The revealed top card, when v2's [3] row would play it for its event. */
+const victoriaEventCardForRowThree = (G: ImperialElegyState, power: Power): CardId | null => {
+  const card = topCard(G, power);
+  if (card === null || !ordinaryCard(card)) return null;
+  const def = cardById(card);
+  const valueOk = def.cp <= 2 || def.botBox?.includes(power) === true;
+  return valueOk && eventPlayableNow(G, power, card) ? card : null;
+};
+
 /**
  * p. 3-4 Priority 2 rows [1]..[5-6], after the printed [1]/[2] redirects.
  */
@@ -400,9 +424,7 @@ const victoriaPriorityTwo = (
   shouldPacify?: PacificationPolicy,
 ): BotMove | null => {
   const p = G.powers[power];
-  // "AU or GE before unification: go to [3]"; "FR before turn 5 or UK: go to [1]".
-  if (die === 1 && (power === "AU" || (power === "GE" && G.powers.GE.unified !== true))) die = 3;
-  if (die === 2 && (power === "UK" || (power === "FR" && G.turn < 5))) die = 1;
+  die = victoriaEffectivePriorityDie(G, power, die);
 
   if (die === 1) {
     const first = pacifyFirst(G, power, shouldPacify);
@@ -421,12 +443,8 @@ const victoriaPriorityTwo = (
     // "Play the card for its event, unless it is a 3-4 CP event that does not help
     // them specifically, or gives less value than CP."  Deterministic reading: only
     // a ≤2 CP card (or a bot-box card) is spent on its event.
-    const card = topCard(G, power);
-    if (card !== null && !impulseAlreadyUsed(G, power) && ordinaryCard(card)) {
-      const def = cardById(card);
-      const valueOk = def.cp <= 2 || def.botBox?.includes(power) === true;
-      if (valueOk && eventPlayableNow(G, power, card)) return {move: "playCard", args: [card, "event"]};
-    }
+    const card = victoriaEventCardForRowThree(G, power);
+    if (card !== null && !impulseAlreadyUsed(G, power)) return {move: "playCard", args: [card, "event"]};
     return null;
   }
 
@@ -562,7 +580,7 @@ const spacesInRegion = (region: string): SpaceId[] => {
  * p. 5 excess CP: pacify, armies, AU special actions, NAR navies, projection
  * navies, then all remaining CP on one MPIT target after the three ordered checks.
  */
-const victoriaExcessCp = (G: ImperialElegyState, power: Power, ctx: Ctx): BotMove | null => {
+export const victoriaExcessCp = (G: ImperialElegyState, power: Power, ctx: Ctx): BotMove | null => {
   if (G.cpRemaining <= 0) return null;
   const first = pacifyFirst(G, power);
   if (first !== null) return first;
@@ -580,7 +598,7 @@ const victoriaExcessCp = (G: ImperialElegyState, power: Power, ctx: Ctx): BotMov
     const naval = projectionNavalBuild(G, power);
     if (naval !== null) return naval;
   }
-  return rivalryOrAllianceMpit(G, power, ctx) ?? mpitMove(G, power, ctx);
+  return rivalryOrAllianceMpit(G, power, ctx) ?? victoriaMpitMove(G, power, ctx);
 };
 
 /** p. 5 III: AU's 3 CP special action by die face. */
@@ -666,17 +684,31 @@ const rivalryOrAllianceMpit = (G: ImperialElegyState, power: Power, ctx: Ctx): B
 const MPIT_COLUMNS: Power[] = ["GE", "UK", "FR", "AU", "RU", "OT"];
 
 /** p. 5: roll BMPIT, rerolling a prohibited action, then spend on that column. */
-const mpitMove = (G: ImperialElegyState, power: Power, ctx: Ctx): BotMove | null => {
+export const victoriaMpitMove = (G: ImperialElegyState, power: Power, ctx: Ctx): BotMove | null => {
   const neutral = G.powers[power].alliance === "neutral";
+  if (neutral) {
+    // p. 5-6: a neutral bot splits its BMPIT influence between itself and the
+    // other power, with the odd influence going to itself.  The row is stable
+    // for the impulse (the same state-keyed dice rule 34 holds per impulse),
+    // and the parity of the remaining CP alternates the two recipients.
+    const [col, row] = alliedBmpitDice(G, power);
+    if (col === row && italyMpitGrantLive(G, power)) {
+      return {move: "placeItalyMpit", args: [bmpitTarget(col, row).track]};
+    }
+    const rolled = MPIT_COLUMNS[col - 1];
+    const other = rolled === power ? MPIT_COLUMNS[(MPIT_COLUMNS.indexOf(power) + 1) % MPIT_COLUMNS.length] : rolled;
+    const track = row <= 2 ? "ta" as const : row <= 4 ? "neutral" as const : "te" as const;
+    const recipient = G.cpRemaining % 2 === 1 ? power : other;
+    return {move: "placeMpit", args: [recipient, track]};
+  }
   for (let guard = 0; guard < 12; guard += 1) {
     const col = rollDie(ctx);
     const row = rollDie(ctx);
     const target = MPIT_COLUMNS[col - 1];
     const track = row <= 2 ? "ta" as const : row <= 4 ? "neutral" as const : "te" as const;
-    if (neutral) {
-      // Neutral bots split the influence between themselves and the other power
-      // (odd CP to themselves); one placement is the split's smallest unit.
-      return {move: "placeMpit", args: [power, track]};
+    // p. 6: "Italy — if doubles are rolled, the bot will influence Italy, if able."
+    if (col === row && italyMpitGrantLive(G, power)) {
+      return {move: "placeItalyMpit", args: [bmpitTarget(col, row).track]};
     }
     if (prohibitedMpit(G, power, target, track)) continue;
     return {move: "placeMpit", args: [target, track]};
@@ -685,17 +717,22 @@ const mpitMove = (G: ImperialElegyState, power: Power, ctx: Ctx): BotMove | null
 };
 
 /** p. 5's "Bots will never" list for the BMPIT. */
-const prohibitedMpit = (
+export const prohibitedMpit = (
   G: ImperialElegyState,
   power: Power,
   target: Power,
   track: "te" | "ta" | "neutral",
 ): boolean => {
-  if (target === power) return false;
   const alliance = G.powers[power].alliance;
   const mine = alliance.startsWith("te") ? "te" : alliance.startsWith("ta") ? "ta" : "neutral";
   const rival = strategicRival(G, power);
   const theirs = G.powers[target].alliance;
+  const rivalAlliance = rival === null ? "neutral" : G.powers[rival].alliance;
+  const rivalSide = rivalAlliance.startsWith("te") ? "te" : rivalAlliance.startsWith("ta") ? "ta" : null;
+  // "GE and RU bots will never influence ... themselves to join their strategic
+  // rival's alliance" (p. 6).  A neutral bot's track is not yet an alliance, so
+  // joining the rival's box there is prohibited as well.
+  if (target === power) return rivalSide !== null && track === rivalSide && track !== mine;
   // "Never influence an allied power to leave their alliance, unless a strategic rival."
   if (mine !== "neutral" && allied(G, power, target) && track !== mine && target !== rival) return true;
   // "Never influence a neutral power to join the opposite alliance."
@@ -743,8 +780,18 @@ const victoriaActionPhase = (
   const p1 = victoriaPriorityOne(G, power, ctx);
   if (p1 !== null) return p1;
 
-  // The impulse's card play: the revealed top card for CP (v2's "reveal the top card").
+  // The impulse's card play: the revealed top card for CP (v2's "reveal the top
+  // card").  Before banking CP, roll priority 2 once: if the first die lands on
+  // the [3] row (not a doubles roll), play the top card for its event instead.
+  // Checking the row only after a CP play left it permanently unreachable
+  // because `playCard` allows one card per impulse.
   if (!impulseAlreadyUsed(G, power)) {
+    const d1 = rollDie(ctx);
+    const d2 = rollDie(ctx);
+    if (d1 !== d2 && victoriaEffectivePriorityDie(G, power, d1) === 3) {
+      const eventCard = victoriaEventCardForRowThree(G, power);
+      if (eventCard !== null) return {move: "playCard", args: [eventCard, "event"]};
+    }
     const top = p.hand[0];
     const card = top !== undefined && isCpSpendable(top) && cpPlayProblem(G, power, top) === undefined
       ? top
@@ -763,7 +810,7 @@ const victoriaActionPhase = (
       }
       const army = botRecruitSpace(G, power);
       if (army !== null) return {move: "recruit", args: [army, "army", 1, {}]};
-      const mpit = rivalryOrAllianceMpit(G, power, ctx) ?? mpitMove(G, power, ctx);
+      const mpit = rivalryOrAllianceMpit(G, power, ctx) ?? victoriaMpitMove(G, power, ctx);
       if (mpit !== null) return mpit;
     } else {
       const p2 = victoriaPriorityTwo(G, power, d1, ctx, shouldPacify);
@@ -778,11 +825,30 @@ const victoriaActionPhase = (
 // ---------------------------------------------------------------- war
 
 /**
+ * p. 11-12 army-step comparison: a side's own armies, its minor-power allies,
+ * its callable major-power allies (aligned allies count ×½) and those allies'
+ * minor-power armies (aligned allies count ×½).  `botArmySteps` already folds
+ * each power's commanded minor allies into its own count, so each allied major
+ * power is weighted once.
+ */
+export const victoriaSideArmySteps = (G: ImperialElegyState, side: PowerOrMinor): number => {
+  if (!isPower(side)) return declarationTargetArmySteps(G, side);
+  let total = botArmySteps(G, side);
+  for (const ally of POWERS) {
+    if (ally === side || G.powers[ally]?.eliminated === true) continue;
+    if (!allied(G, side, ally)) continue;
+    const weight = G.powers[ally].alliance.endsWith("Aligned") ? 0.5 : 1;
+    total += weight * botArmySteps(G, ally);
+  }
+  return total;
+};
+
+/**
  * p. 11: a bot never declares on a side with more army steps; a war on an unaligned
  * minor only needs the attacker at its peacetime manpower and half its reserves.
  */
 export const victoriaMayDeclare = (G: ImperialElegyState, power: Power, defender: PowerOrMinor): boolean => {
-  if (isPower(defender)) return declarationTargetArmySteps(G, defender) <= botArmySteps(G, power);
+  if (isPower(defender)) return victoriaSideArmySteps(G, defender) <= victoriaSideArmySteps(G, power);
   const limits = recruitmentLimits(G, power);
   return limits.currentArmies >= limits.armyLimit
     && G.powers[power].reserves.length >= Math.ceil(limits.reserveLimit / 2);
@@ -982,7 +1048,15 @@ const battleWithinStrength = (G: ImperialElegyState, power: Power, move: BotMove
   const to = typeof move.args?.[1] === "string" ? move.args[1] as SpaceId : null;
   if (to === null) return true;
   const defender = battleDefenderSide(G, to);
-  return defender === null || victoriaMayDeclare(G, power, defender);
+  if (defender === null) return true;
+  // A battle compares the two sides' army steps (p. 11); the unaligned-minor
+  // manpower/reserve threshold is for declarations on unaligned minors.
+  if (!isPower(defender)) {
+    const controller = minorController(G, defender);
+    if (controller !== null) return victoriaSideArmySteps(G, controller) <= victoriaSideArmySteps(G, power);
+    return declarationTargetArmySteps(G, defender) <= victoriaSideArmySteps(G, power);
+  }
+  return victoriaSideArmySteps(G, defender) <= victoriaSideArmySteps(G, power);
 };
 
 /**
@@ -1094,20 +1168,32 @@ export const victoriaPendingMove = (G: ImperialElegyState, power: Power, ctx?: C
   if (pending.context?.special === "modernization") {
     const stage = String(pending.context.stage ?? "");
     if (stage === "offer") {
-      // p. 10: RU never offers; others offer the top card unless home, 3-4 CP, or boxed.
+      // p. 10: roll a die, -2 if allied to OT and +2 if an enemy; [1-3] offer.
+      // Bots offer the topmost eligible card in pile order unless it is their
+      // home card, a 3-4 CP card, or a bot-box always-play event.
       const noOffer = pending.options.find((o) => o.id === "pass") ?? pending.options[0];
       if (power === "RU") return {move: "resolvePending", args: [noOffer.id]};
-      const top = topCard(G, power);
-      const offerable = top !== null && !reservedCard(G, power, top) && cardById(top).cp <= 2
-        ? pending.options.find((o) => o.id === `offer:${top}`)
-        : undefined;
-      return {move: "resolvePending", args: [(offerable ?? noOffer).id]};
+      const drm = allied(G, power, "OT") ? -2 : atWar(G, power, "OT") ? 2 : 0;
+      const roll = rollDie((ctx ?? {}) as Ctx) + drm;
+      if (roll <= 3) {
+        const card = G.powers[power].hand.find((id) => {
+          const def = cardById(id);
+          return def.kind !== "home" && def.cp <= 2 && def.botBox?.includes(power) !== true;
+        });
+        const offerable = card === undefined
+          ? undefined
+          : pending.options.find((o) => o.id === `offer:${card}`);
+        if (offerable !== undefined) return {move: "resolvePending", args: [offerable.id]};
+      }
+      return {move: "resolvePending", args: [noOffer.id]};
     }
     if (stage === "accept") {
       // p. 10: the highest CP, a tie going to an ally.
       const accepts = pending.options
         .filter((o) => o.id.startsWith("accept:"))
-        .sort((a, b) => cardById(String(b.data?.card)).cp - cardById(String(a.data?.card)).cp);
+        .sort((a, b) =>
+          cardById(String(b.data?.card)).cp - cardById(String(a.data?.card)).cp
+          || Number(allied(G, "OT", String(b.data?.power) as Power)) - Number(allied(G, "OT", String(a.data?.power) as Power)));
       const choice = accepts[0] ?? pending.options[0];
       return {move: "resolvePending", args: [choice.id]};
     }

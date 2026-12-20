@@ -180,11 +180,12 @@ describe("the decision", () => {
     // FR: Aux Armes on 1, otherwise City of Light.
     expect(victoriaPreferredHomeCard(G, "FR", makeCtx([1]))).toBe("IE-H-FR-6");
     expect(victoriaPreferredHomeCard(G, "FR", makeCtx([2]))).toBe("IE-H-FR-5");
-    // AU: Habsburg on turn 1, then the die.
+    // AU: Habsburg on turn 1; later [1-4] Kaiserreich, [5-6] Habsburg.
     expect(victoriaPreferredHomeCard(G, "AU")).toBe("IE-H-AU-7");
     G.turn = 2;
-    expect(victoriaPreferredHomeCard(G, "AU", makeCtx([1]))).toBe("IE-H-AU-7");
-    expect(victoriaPreferredHomeCard(G, "AU", makeCtx([3]))).toBe("IE-H-AU-8");
+    expect(victoriaPreferredHomeCard(G, "AU", makeCtx([1]))).toBe("IE-H-AU-8");
+    expect(victoriaPreferredHomeCard(G, "AU", makeCtx([4]))).toBe("IE-H-AU-8");
+    expect(victoriaPreferredHomeCard(G, "AU", makeCtx([5]))).toBe("IE-H-AU-7");
     // OT: Modernization while industry is under 3, Jihad on 1-2 above it.
     expect(victoriaPreferredHomeCard(G, "OT")).toBe("IE-H-OT-11");
     G.powers.OT.industry = 3;

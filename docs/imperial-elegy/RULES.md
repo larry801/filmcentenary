@@ -162,9 +162,9 @@ A026 中国干预在 20.12 顶部、`G.turn` 仍为当前回合时结算（`qing
 ## 34 机器人
 
 - 机器人（`engine/bot.ts`）：Priority 1/2 表、BDIT 目标、BMPIT 影响力、战时/GW 优先级、结束阶段偏好、待决自动应答；印刷 BOT BOX 转录 33 张牌，驱动 B1 Priority 1 第 3 步与 34.3.4；`engine/botRandom.ts` 提供骰子；未列出待决（含 `warPeace` 和谈与 `francoPrussianConcession` 等）按 34.3 掷骰；任意席位可设机器人并中途交出/收回（`setSeatBot`、`ieBotDriver.ts`）。
-- 机器人 PAC（A12）：模块 `images/Chart Bot 1.png` / `2.png` 已发布为 `charts/bot-pac-1.png` / `bot-pac-2.png`，并在 `referenceCharts/botPlayerAid1.ts` / `botPlayerAid2.ts` 双语转录。已按 B1/B2 交叉核对并测试：`botReferenceCharts.test.ts` 固定 BDIT 主/子地图逐骰对应，`botBdit.test.ts` 覆盖 BDIT 决策。已实现：小国同盟 2 CP；自动绥靖必成且预留实际费用；Priority 2 roll 1 的 BDIT 子地图影响力与 EF 建造/移动后尝试绥靖；roll 2 的 2 CP 同盟、OT 的 B2 脚注（优先在埃及放外交/结盟）、主地图 BDIT 外交与随后“放置并移除”；同一区域内多个合法目标按 34.3 掷骰；Priority 2 印刷 DRM；BMPIT 单次行动轮单一目标、双骰投意大利；各强国本土牌选择（`botPreferredHomeCard`，含 GE 宣战兵力门槛）与 B2 战争目标；B2“守方陆军步数领先 ≥4 不进攻”硬门禁；roll 3-4 的子骰；roll 5-6 与 BOT BOX 排除 34.5 的响应/战斗牌和 A105；自动工业化仅用 1/2 CP 牌。
+- 机器人 PAC（A12）：模块 `images/Chart Bot 1.png` / `2.png` 已发布为 `charts/bot-pac-1.png` / `bot-pac-2.png`，并在 `referenceCharts/botPlayerAid1.ts` / `botPlayerAid2.ts` 双语转录。已按 B1/B2 交叉核对并测试：`botReferenceCharts.test.ts` 固定 BDIT 主/子地图逐骰对应，`botBdit.test.ts` 覆盖 BDIT 决策。已实现：小国同盟 2 CP；自动绥靖必成且预留实际费用；Priority 2 roll 1 的 BDIT 子地图影响力与 EF 建造/移动后尝试绥靖；roll 2 的 2 CP 同盟、OT 的 B2 脚注（优先在埃及放外交/结盟）、主地图 BDIT 外交与随后“放置并移除”；同一区域内多个合法目标按 34.3 掷骰；Priority 2 印刷 DRM；未列出的待决（含 `allianceTie`、GW 中立/殖民选择、`auUnstable` 等）按 34.3 掷骰而非取首项；BMPIT 单次行动轮单一目标、双骰投意大利；中立机器人 BMPIT 在自身与目标列之间按剩余 CP 奇偶分摊、奇数归自己；行动轮开始时若 Priority 2 掷出 5-6 且牌堆顺序有可打事件牌，则直接以事件牌开局（不再先花 CP 导致该行不可达）；各强国本土牌选择（`botPreferredHomeCard`，含 GE 宣战兵力门槛）与 B2 战争目标；B2“守方陆军步数领先 ≥4 不进攻”硬门禁；roll 3-4 的子骰；roll 5-6 与 BOT BOX 排除 34.5 的响应/战斗牌和 A105；自动工业化仅用 1/2 CP 牌。
 - 战时优先级 2（`bot.ts#wartimePriorityTwo`，2026-12）：B2 的“Attack/defend war goals”在有限战争机动步生效——对本方尚未拿下的战争目标（攻方：未被己方持有；守方：未被攻方持有）在 34.4.1 的 4 步强度门禁内发起相邻陆战；无可战时朝最近目标走一步行军/铁路；守方另把受威胁首都并入目标。不主动提议和谈、不投降（16.1.4/16.1.5 仍只由真人提议）。接入 `botDecisionInPhase` 与 `victoriaWartime`；回归见 `wartimeWarGoals.test.ts`。此前缺少该行时，机器人只会攻相邻敌都，随后预算花完即停牌，机器人对局几乎必然在全员停牌边界判白和。
-- 仍为近似：roll 2 的“放置并移除”只按本次行动轮最后一次外交放置移除；GW 的战争目标排序与“每减员军团 +1 DRM”仍按通用距离排序近似；“仅当有 +1 DRM 或更好才进攻”只落地了“守方陆军领先 4 步以上不进攻”（预算 >2 必须行动时仍会进攻，27.1 禁止 pass）。
+- 仍为近似：roll 2 的“放置并移除”只按本次行动轮最后一次外交放置移除；GW 的战争目标排序与“每减员军团 +1 DRM”仍按通用距离排序近似；“仅当有 +1 DRM 或更好才进攻”只落地了“守方陆军领先 4 步以上不进攻”（预算 >2 必须行动时仍会进攻，27.1 禁止 pass）；Priority 2 骰点此后仍按每次决策重掷，未在行动轮内固定；事件开局只在行动轮开始时判定一次。
 
 ### Victoria 机器人（v2，可选策略）
 
@@ -173,15 +173,17 @@ A026 中国干预在 20.12 顶部、`G.turn` 仍为当前回合时结算（`qing
 - 开关：`setupData.botProfile = "victoria"`（`configuration.ts#BotProfile`），单人页与热座页各有一个「机器人策略」单选（`localSetup.ts`、`solo.tsx`、`local.tsx`）；离线保存、旧档或未知值一律按 `rule34` 读取（`botProfileOf`、`migrations.ts`）。难度档保留给印刷机器人，Victoria 不使用（其唯一与难度挂钩的 34.4.5 复员在 v2 里固定为 1 个军团）。
 - 代码：`engine/botVictoria.ts`（决策）、`engine/botVictoriaTables.ts`（BDIT、本土牌行、战争目标表）。`engine/bot.ts#botDecision` 只在 Victoria 席位时转调 `victoriaDecision`，`enumerateBot` 同理（另导出 `enumerateVictoria`）。
 - 牌堆：机器人手牌就是牌堆，顶牌为 `hand[0]`；`pileHomeCard` 新增 `top` / `bottom` / `shuffled` / `bottomHalf` 四种放置（GE 在 Bismarck 移除或德国统一后进打乱的下半堆，UK 底，FR/AU/RU 随机，OT 顶）。
-- 回归：`victoriaBot.test.ts` 固定表、牌堆、决策分派、上限与 v2 专属规则；`tools/ie-sim` 可用 `IE_BOT_PROFILE=victoria` 让整局跑 Victoria 自走棋（默认仍是印刷机器人）。
-- Priority 2：**2d6**，双骰进「突然战争 / 造军 + 超额 CP VI」分支，其余按**首骰**走 v2 第 3–4 页的 [1]/[2]/[3]/[4]/[5-6] 行（与 B1 的行义不同）；[1] 的 AU 及统一前 GE → [3]，[2] 的 FR（第 5 回合前）与 UK → [1]。v2 没有 B1 的 AU/GE +1、UK/FR −1 优先级 DRM。
-- 超额 CP：绥靖 → 造军 → AU 3 CP 特别行动骰（合并/权利/公民权）→ NAR 造舰 → UK/FR/RU 电力投射造舰 → BMPIT，先依次检查战略对手（GE：回合顺序中首个控制德意志统一空间或与德意志小国结盟的玩家；RU 恒为 OT；不互指）、强化同盟、突袭同盟。
-- 战争：仅用本土牌宣战（突然战争除外）；不与陆军步数更多的一方开战（小国盟友与可召入的大国盟友计入，aligned 大国 ×½）；对无盟友小国只要求常备军达人力上限且预备军过半；战争目标数与目标按 v2 第 11 页；`victoriaWarBudgetCard` 按 v2 第 12–13 页从牌堆取预算牌并跳过本土/强制/BOT BOX 牌，选中的响应/战斗牌在机动步经 `playResponseCard` 打出。
+- 本土牌与事件：本土牌翻开按 v2 第 8–9 页；AU 第 1 回合打 Habsburg Dynasty，之后回合掷骰 **[1-4] Kaiserreich、[5-6] Habsburg Dynasty**；Modernization 出牌轮先掷骰（与 OT 结盟 -2、为敌 +2 DRM，1-3 才出牌），从牌堆顺序找第一张非本土、非 3–4 CP、非 BOT BOX 牌，OT 取最高 CP 且平局优先盟友；行动轮开始时先判 Priority 2 事件行，[3] 及重定向后的 [2] 直接以顶牌事件开局。
+- 回归：`victoriaBot.test.ts` 固定表、牌堆、决策分派、上限与 v2 专属规则；`botAudit.test.ts` 固定这次核对的 Victoria/规则 34 偏差；`tools/ie-sim` 可用 `IE_BOT_PROFILE=victoria` 让整局跑 Victoria 自走棋（默认仍是印刷机器人）。
+- Priority 2：**2d6**，双骰进「突然战争 / 造军 + 超额 CP VI」分支，其余按**首骰**走 v2 第 3–4 页的 [1]/[2]/[3]/[4]/[5-6] 行（与 B1 的行义不同）；[1] 的 AU 及统一前 GE → [3]，[2] 的 FR（第 5 回合前）与 UK → [1]、其余 → [3]。v2 没有 B1 的 AU/GE +1、UK/FR −1 优先级 DRM。
+- 超额 CP：绥靖 → 造军 → AU 3 CP 特别行动骰（合并/权利/公民权）→ NAR 造舰 → UK/FR/RU 电力投射造舰 → BMPIT，先依次检查战略对手（GE：回合顺序中首个控制德意志统一空间或与德意志小国结盟的玩家；RU 恒为 OT；不互指）、强化同盟、突袭同盟；中立机器人在自身与掷出的另一强国之间按剩余 CP 奇偶分摊（奇数归自己）；GE/RU 不得投自己或战略对手使其加入对方/己方同盟；BMPIT 双骰在可用时改投意大利。
+- 战争：仅用本土牌宣战（突然战争除外）；不与陆军步数更多的一方开战（本国、附属小国、可召入的大国盟友及其小国盟友计入，aligned 大国及其小国 ×½、committed 全额）；对无盟友小国只要求常备军达人力上限且预备军过半；战争目标数与目标按 v2 第 11 页；战斗同样按双方联军兵力比较，上述人力/预备军门槛只用于对无盟友小国的宣战；`victoriaWarBudgetCard` 按 v2 第 12–13 页从牌堆取预算牌并跳过本土/强制/BOT BOX 牌，选中的响应/战斗牌在机动步经 `playResponseCard` 打出。
 - 其它 v2 规则：结盟移除固定 3 CP；绥靖标记 ≥2 自动成功（Boers、GoE 除外）；NG 固定抽 4 张且机器人 NG 合计上限 10 VP（见 `engine/botGoals.ts`、`engine/victory.ts#scoreBreakdowns` 的 `goalCap`）；战时/GW 机动步与结束阶段各免费再部署 1 个军团；A105「冲动的统治者」按 v2 第 15 页掷骰（`moves.ts#botImpulsiveRuler`，仅 Victoria 机器人席位）；封锁由引擎在战争结束时按 17.1 强制结算。
 - BDIT 与 B1/B2 的两处差异（按第 16 页渲染图核对）：RU 子图骰 6 为太平洋/阿曼/亚丁；AU 巴尔干 5-6 带「仅第 2 回合起，首回合重掷」脚注。印刷机器人的表与其测试保持原样。
 - 确定性：所有 HPD（人类裁量）项按确定性启发式落地（就近敌军复员、最近目标、第 7 页的建造/要塞/舰船优先级）；引擎没有对应 move 的印刷指令（移除**对手**外交标记、纸面「人类否决」）按 v2「无法执行则跳过」处理，人类否决由既有 `setSeatBot` 交还席位覆盖。
 - 未数字化：v2 的 2/3 人局同盟限制属桌面对局约定（引擎已限制至少两位真人，未再另加同盟约束）。
-- 仍为近似：战争预算按「牌堆顺序取第一张合法牌」而不真正抽出替牌再洗回（牌堆本身对他人不可见，洗回只影响真人偷看）；[3] 行把「3-4 CP 事件若无助于己方」定为只打 ≤2 CP 或 BOT BOX 牌；[4] 的「移除对手外交标记」引擎无对应 move，按 can't-do 跳过；p. 6 的「影响力类型合并到已有更多的那种」与 p. 5 的「结盟投票时 GE/RU 不自愿拉战略对手」仅在 BMPIT 与宣战目标排序中落地。突然战争没有本土牌权益，目标列表按 `declarationDefenders` / `declarationObjectives`（不带权益）取合法的陆上接壤方，非德意志闪电点目标优先、其余按最近距离；宣战门禁在 `moves.ts#declareWar`：Victoria 机器人无本土牌权益且 `cp` 不等于本张行动牌 CP 时拒绝，真人用最后一张牌向 Victoria 机器人宣战时拒绝。
+- 仍为近似：战争预算按「牌堆顺序取第一张合法牌」而不真正抽出替牌再洗回（牌堆本身对他人不可见，洗回只影响真人偷看），也未实现“只有强制事件则拒绝参战”；[3] 行把「3-4 CP 事件若无助于己方」定为只打 ≤2 CP 或 BOT BOX 牌；[4] 的「移除对手外交标记」引擎无对应 move，按 can't-do 跳过；p. 6 的「影响力类型合并到已有更多的那种」与 p. 5 的「结盟投票时 GE/RU 不自愿拉战略对手」仅在 BMPIT 与宣战目标排序中落地。突然战争没有本土牌权益，目标列表按 `declarationDefenders` / `declarationObjectives`（不带权益）取合法的陆上接壤方，非德意志闪电点目标优先、其余按最近距离；宣战门禁在 `moves.ts#declareWar`：Victoria 机器人无本土牌权益且 `cp` 不等于本张行动牌 CP 时拒绝，真人用最后一张牌向 Victoria 机器人宣战时拒绝。
+- 仍未数字化的 home-card 分支：UK 机器人自动打 Balance of Power（需驱动层在战争宣告时给 UK 机会）；GE Bismarck 不能/不会宣战时改打 German General Staff、再退到下一张并把本土牌放回牌堆顶；FR Aux Armes / City of Light 的选项与 DRM 上限、AU Habsburg 的统一战争骰、RU Russo-Turkish Wars 无法宣战时改打 God Save the Tsar、Sun Never Sets 的逐 CP 优先级目前按通用 34.3/HPD 处理。同一行动轮内 Priority 2 骰点按每次决策重掷，未实现“每条指令只结算一次”；事件开局只在行动轮开始时判定一次。
 
 - 有意延期：促销卡 P1–P3；印刷 Quick Start 教学脚本。
 

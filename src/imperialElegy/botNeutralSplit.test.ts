@@ -8,7 +8,7 @@ import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
-import {botDecision, neutralBmpitTarget} from "./engine/bot";
+import {botDecision, excessCp, neutralBmpitTarget} from "./engine/bot";
 import {impulseAlreadyUsed} from "./moves";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
@@ -98,5 +98,15 @@ describe("34.3 — a neutral bot may split its BMPIT spending", () => {
     expect(G.cpRemaining).toBeGreaterThan(0);
     const decision = botDecision(G, makeCtx([], seat("GE")), "GE");
     expect(decision).not.toBeNull();
+  });
+
+  test("a neutral bot splits the remaining CP between itself and the target (odd CP to itself)", () => {
+    const G = impulse("GE");
+    G.powers.GE.alliance = "neutral";
+    const target = neutralBmpitTarget(G, "GE");
+    G.cpRemaining = 3;
+    expect(excessCp(G, "GE")).toEqual({move: "placeMpit", args: ["GE", target.track]});
+    G.cpRemaining = 2;
+    expect(excessCp(G, "GE")).toEqual({move: "placeMpit", args: [target.power, target.track]});
   });
 });

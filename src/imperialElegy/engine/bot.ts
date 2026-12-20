@@ -343,6 +343,17 @@ export const worthPlayingForEvent = (
   return true;
 };
 
+/** B1 Priority 2 roll 5-6: the first pile-order card worth playing for its event and playable now. */
+export const priorityTwoEventCard = (G: ImperialElegyState, power: Power): CardId | null => {
+  for (const cardId of G.powers[power].hand) {
+    if (!isCpSpendable(cardId)) continue;
+    if (!worthPlayingForEvent(G, power, cardId)) continue;
+    if (!eventPlayability(G, power, cardId).ok) continue;
+    return cardId;
+  }
+  return null;
+};
+
 /**
  * B1 Priority 1 step 3 — the "event the bot will always play" from the BOT BOX
  * (9.2 / 34.3.4), returned only when `eventPlayability` accepts it now.
@@ -648,6 +659,12 @@ export const botPendingMove = (
       // 20.5: which over-limit army to discard is not on the PAC; roll.
       return {move: "resolvePending", args: [pending.options[botChoiceIndex(ctx, pending.options.length)].id]};
 
+    case "minorAid": {
+      // 34.4.4: the PAC tells the bot to aid the attacked minor power.
+      const aid = pending.options.find((entry) => entry.id === "aid") ?? pending.options[0];
+      return {move: "resolvePending", args: [aid.id]};
+    }
+
     case "allianceTie":
     case "gwNonPlayerJoin":
     case "gwNeutralEntry":
@@ -665,11 +682,10 @@ export const botPendingMove = (
     case "metternich":
     case "dardanellesPassage":
     case "denmarkPassage":
-    case "minorAid": {
-      // 34.4.4: the PAC tells the bot to aid the attacked minor power.
-      const aid = pending.options.find((entry) => entry.id === "aid") ?? pending.options[0];
-      return {move: "resolvePending", args: [aid.id]};
-    }
+      // 34.3: "if a bot ever has to make a decision that isn't explicitly laid
+      // out on the PAC, roll a die to determine the result."  These kinds have
+      // no printed aid row; picking `options[0]` made the map order the policy.
+      return {move: "resolvePending", args: [pending.options[botChoiceIndex(ctx, pending.options.length)].id]};
 
     case "minorAbandon":
     case "demobilizationFreeAction":
@@ -1268,12 +1284,8 @@ export const priorityTwo = (
   // 5-6 — play a card for its event: `playCard` allows one per impulse (12.0), and
   // `eventPlayability` filters refused cards; `worthPlayingForEvent` enforces 34.5.
   if (roll >= 5 && roll <= 6 && !impulseAlreadyUsed(G, power)) {
-    for (const cardId of p.hand) {
-      if (!isCpSpendable(cardId)) continue;
-      if (!worthPlayingForEvent(G, power, cardId)) continue;
-      if (!eventPlayability(G, power, cardId).ok) continue;
-      return {move: "playCard", args: [cardId, "event"]};
-    }
+    const eventCard = priorityTwoEventCard(G, power);
+    if (eventCard !== null) return {move: "playCard", args: [eventCard, "event"]};
   }
 
   return null;
@@ -1300,10 +1312,18 @@ export const excessCp = (G: ImperialElegyState, power: Power): BotMove | null =>
   }
   // Then BMPIT (`placeInfluence` is the map marker; the track moves with
   // `placeMpit`). 34.3: "Bots will always spend all their CP to influence a single
-  // power. Exception: Neutral bots may split their CP".
-  const target = G.powers[power]?.alliance === "neutral"
-    ? neutralBmpitTarget(G, power)
-    : alliedBmpitTarget(G, power);
+  // power. Exception: Neutral bots may split their CP".  The printed B1 neutral
+  // note splits the influence between the bot itself and the other power, with
+  // the odd CP going to the bot: parity alternates the two recipients while the
+  // remaining CP is spent.
+  if (G.powers[power]?.alliance === "neutral") {
+    const target = neutralBmpitTarget(G, power);
+    return {
+      move: "placeMpit",
+      args: [G.cpRemaining % 2 === 1 ? power : target.power, target.track],
+    };
+  }
+  const target = alliedBmpitTarget(G, power);
   return {move: "placeMpit", args: [target.power, target.track]};
 };
 
@@ -1870,8 +1890,16 @@ const botDecisionInPhase = (G: ImperialElegyState, ctx: Ctx, power: Power, shoul
     const p1 = priorityOne(G, power, ctx);
     if (p1 !== null) return p1;
 
-    // Start a fresh impulse by playing a card for CP.
+    // Start a fresh impulse by playing a card for CP — unless the priority-2 roll
+    // says to play a card for its event instead.  `playCard` cannot be called
+    // twice per impulse, so the event choice has to be made before banking CP;
+    // checking it only after a CP play left the 5-6 row unreachable.
     if (!impulseAlreadyUsed(G, power)) {
+      const eventRoll = priorityTwoRoll(G, power, ctx, shouldPacify);
+      if (eventRoll >= 5) {
+        const eventCard = priorityTwoEventCard(G, power);
+        if (eventCard !== null) return {move: "playCard", args: [eventCard, "event"]};
+      }
       const cpCard = p.hand.find((card) => isCpSpendable(card) && cpPlayProblem(G, power, card) === undefined);
       if (cpCard !== undefined) {
         return {move: "playCard", args: [cpCard, "cp"]};
