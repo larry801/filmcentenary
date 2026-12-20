@@ -228,6 +228,7 @@ import {
     warCost,
     zonePorts,
     declareOttomanTributeWar,
+    losableHandCards,
     ottomanTributeTargets,
     tributeAssets,
     canPlayHolyRomanIntercession,
@@ -1273,7 +1274,7 @@ const resolveSirEdwardStafford = (G: VQGame, ctx: Ctx, target?: string): void =>
     // original automatic selection so older callers keep working.
     const [targetPower, kind, chosen] = target.split(":");
     if (!isPower(targetPower)) return;
-    const cards = G.powers[targetPower].cards.filter((id) => cardById(id).kind !== "home");
+    const cards = losableHandCards(G, targetPower);
     const treasures = G.powers[targetPower].treasures;
     if (cards.length === 0 && treasures.length === 0) {
         pushLog(G, "Sir Edward Stafford finds nothing to discard.");
@@ -2140,7 +2141,7 @@ const resolveKnightsOfStJohn = (G: VQGame, ctx: Ctx, p: Power, target?: string):
         // Default (and explicit "cards"): draw one random card from the
         // Ottoman.  The automatic default falls back to the VP option when the
         // Ottoman has no drawable card.
-        const cards = G.powers.ottoman.cards.filter((id) => cardById(id).kind !== "home");
+        const cards = losableHandCards(G, "ottoman");
         if (cards.length === 0) {
             if (target === undefined) {
                 addVp(G, "ottoman", -1);
@@ -2895,7 +2896,7 @@ const resolveRulerFallsIll = (G: VQGame, ctx: Ctx, p: Power, target?: string): v
     // agreement, espionage or piracy)".  A random discard is such a draw, so
     // only ordinary (non-Home) cards are in the pool here; #17 Army Mutiny is
     // the one card whose printed text explicitly allows a Home card.
-    const cards = G.powers[targetPower].cards.filter((id) => cardById(id).kind !== "home" && id !== "vq-006");
+    const cards = losableHandCards(G, targetPower);
     if (cards.length === 0) return;
     const extra = rest[0];
     const chosen = mode === "discard" && extra !== undefined && cards.includes(extra) ? extra : undefined;
@@ -3010,14 +3011,14 @@ const borderReiversPower = (G: VQGame, power: Power): boolean =>
 
 const borderReiversTarget = (G: VQGame, p: Power, target: string): Power | undefined => {
     if (!isPower(target) || target === p || !borderReiversPower(G, p) || !borderReiversPower(G, target)) return undefined;
-    if (!G.powers[target].cards.some((id) => cardById(id).kind !== "home")) return undefined;
+    if (losableHandCards(G, target).length === 0) return undefined;
     return target;
 };
 
 const resolveBorderReivers = (G: VQGame, ctx: Ctx, p: Power, target?: string): void => {
     const border = (power: Power): boolean => borderReiversPower(G, power);
     if (target !== undefined && isPower(target) && target !== p && border(p) && border(target)) {
-        const cards = G.powers[target].cards.filter((id) => cardById(id).kind !== "home");
+        const cards = losableHandCards(G, target);
         if (cards.length > 0) {
             const card = cards[Math.min(cards.length - 1, Math.max(0, randomSelection(ctx, cards.length) - 1))];
             G.powers[target].cards = G.powers[target].cards.filter((id) => id !== card);
@@ -3748,7 +3749,7 @@ export const chooseBlackQueen = (G: VQGame, ctx: Ctx,
     if (take) {
         const target = pending.target;
         const power = pending.power;
-        const cards = G.powers[target].cards.filter((id) => cardById(id).kind !== "home");
+        const cards = losableHandCards(G, target);
         if (cards.length > 0) {
             const card = cards[Math.min(cards.length - 1, Math.max(0, randomSelection(ctx, cards.length) - 1))];
             G.powers[target].cards = G.powers[target].cards.filter((id) => id !== card);
@@ -3894,7 +3895,7 @@ const resolveBlackQueen = (G: VQGame, ctx: Ctx, p: Power, target?: string): void
         pushLog(G, "The Black Queen draws two cards instead of taking one.");
         return;
     }
-    const cards = G.powers[targetPower].cards.filter((id) => cardById(id).kind !== "home");
+    const cards = losableHandCards(G, targetPower);
     if (cards.length > 0) {
         const card = cards[Math.min(cards.length - 1, Math.max(0, randomSelection(ctx, cards.length) - 1))];
         G.powers[targetPower].cards = G.powers[targetPower].cards.filter((id) => id !== card);
@@ -3917,10 +3918,10 @@ const resolveSultanaSafiye = (G: VQGame, ctx: Ctx, p: Power, target?: string): v
     const [targetPower, chosen, given] = target.split(":");
     if (p !== "ottoman" || G.powers.ottoman.ruler !== "muradIII" || ctx.numPlayers < 5 ||
         !isPower(targetPower) || targetPower === "ottoman") return;
-    const give = given !== undefined && G.powers.ottoman.cards.includes(given) && cardById(given).kind !== "home"
+    const give = given !== undefined && G.powers.ottoman.cards.includes(given) && losableHandCards(G, "ottoman").includes(given)
         ? given
-        : G.powers.ottoman.cards.find((id) => cardById(id).kind !== "home");
-    const take = G.powers[targetPower].cards.filter((id) => cardById(id).kind !== "home");
+        : losableHandCards(G, "ottoman")[0];
+    const take = losableHandCards(G, targetPower);
     if (give === undefined || take.length === 0) return;
     const received = chosen !== undefined && take.includes(chosen)
         ? chosen
@@ -3973,7 +3974,7 @@ const resolveTenthPenny = (G: VQGame, ctx: Ctx, p: Power, target?: string): void
         if (space !== undefined) resolveRebellion(G, ctx, "protestant", space, 5);
         return;
     }
-    const cards = G.powers.protestant.cards.filter((id) => cardById(id).kind !== "home");
+    const cards = losableHandCards(G, "protestant");
     if (cards.length > 0) {
         const card = cards[Math.min(cards.length - 1, Math.max(0, randomSelection(ctx, cards.length) - 1))];
         G.powers.protestant.cards = G.powers.protestant.cards.filter((id) => id !== card);
@@ -4004,7 +4005,7 @@ const resolveBlackMagic = (G: VQGame, ctx: Ctx, p: Power, target?: string): void
     if (target === undefined) return;
     const [targetPower, mode, chosen] = target.split(":");
     if (!isPower(targetPower) || targetPower === p) return;
-    const cards = G.powers[targetPower].cards.filter((id) => cardById(id).kind !== "home");
+    const cards = losableHandCards(G, targetPower);
     if (cards.length === 0) {
         pushLog(G, "Black Magic: the target has no eligible card.");
         return;
@@ -4116,7 +4117,7 @@ const resolvePuritans = (G: VQGame, ctx: Ctx, p: Power): void => {
     }
     // If England can neither lend a card nor take Unrest there is nothing for
     // it to choose, so the event resolves with no effect.
-    const hasCard = G.powers.england.cards.some((id) => cardById(id).kind !== "home");
+    const hasCard = losableHandCards(G, "england").length > 0;
     if (!hasCard && puritansUnrestTargets(G).length === 0) {
         pushLog(G, "Puritans have no effect: England has no card to give and no home space can take Unrest.");
         return;
@@ -4139,7 +4140,7 @@ export const finishPuritans = (G: VQGame, ctx?: Ctx): void => {
         applyPuritansCardResult(G, pending.card, "give");
         return;
     }
-    const cards = G.powers.england.cards.filter((id) => cardById(id).kind !== "home");
+    const cards = losableHandCards(G, "england");
     if (cards.length === 0) {
         applyPuritansUnrest(G);
         return;
@@ -4154,7 +4155,7 @@ export const puritansOptions = (G: VQGame): {id: string; label: string}[] => {
     if (pending === undefined) return [];
     const t = i18n.chain.vq.puritans;
     if (pending.step === "result") return [{id: "give", label: t.give}, {id: "discard", label: t.discard}];
-    const hasCard = G.powers.england.cards.some((id) => cardById(id).kind !== "home");
+    const hasCard = losableHandCards(G, "england").length > 0;
     return [...(hasCard ? [{id: "draw", label: t.draw}] : []), {id: "unrest", label: t.unrest}];
 };
 
@@ -4179,7 +4180,7 @@ export const choosePuritans = (G: VQGame, ctx: Ctx, args: {choice: string}): voi
     // "Draw 1 card at random from his hand": take it now, reveal it to the
     // table (the printed text requires the card be shown), and let England
     // decide whether to discard it or give it to the Protestant.
-    const cards = G.powers.england.cards.filter((id) => cardById(id).kind !== "home");
+    const cards = losableHandCards(G, "england");
     if (cards.length === 0) return INVALID_MOVE;
     const card = cards[Math.max(0, randomSelection(ctx, cards.length) - 1)];
     pending.card = card;
@@ -4550,7 +4551,7 @@ const resolveSpanishFury = (G: VQGame, ctx: Ctx, attacker: Power, target?: strin
         capture.attacker !== attacker) return;
     const defenders = capture.defenders ?? [];
     if (!defenders.includes(target) || target === attacker) return;
-    const cards = G.powers[target].cards.filter((id) => cardById(id).kind !== "home");
+    const cards = losableHandCards(G, target);
     if (cards.length === 0) {
         pushLog(G, "Spanish Fury: the defender has no cards to seize.");
         return;
@@ -5535,9 +5536,9 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
             if (!MINOR_DIPLOMACY.venice.eligible.includes(p) || G.minorDiplomacyResolved.includes("venice")) return INVALID_MOVE;
         } else {
             const [targetPower, chosen, given] = args.target.split(":");
-            const own = G.powers[p].cards.filter((id) => id !== def.id && cardById(id).kind !== "home");
+            const own = losableHandCards(G, p).filter((id) => id !== def.id);
             const givenOk = given !== undefined ? given !== "" && own.includes(given) : own.length > 0;
-            const take = isPower(targetPower) ? G.powers[targetPower].cards.filter((id) => cardById(id).kind !== "home") : [];
+            const take = isPower(targetPower) ? losableHandCards(G, targetPower) : [];
             if (p !== "ottoman" || G.powers.ottoman.ruler !== "muradIII" || ctx.numPlayers < 5 ||
                 !isPower(targetPower) || targetPower === "ottoman" || ownerOf(G, targetPower) === undefined ||
                 !givenOk || take.length === 0 || (chosen !== undefined && chosen !== "" && !take.includes(chosen))) return INVALID_MOVE;
@@ -5559,7 +5560,7 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
             if (!knightsOfStJohnCanStrikeOttoman(G)) return INVALID_MOVE;
             if (args.target !== undefined && args.target !== "cards" && args.target !== "piracyVp") return INVALID_MOVE;
             if (args.target === "cards" &&
-                !G.powers.ottoman.cards.some((id) => cardById(id).kind !== "home")) return INVALID_MOVE;
+                losableHandCards(G, "ottoman").length === 0) return INVALID_MOVE;
         } else if (args.target !== undefined && knightsOfStJohnDeployPort(G, args.target) === undefined) {
             return INVALID_MOVE;
         }
@@ -6553,7 +6554,7 @@ export const giveRandomCard = (G: VQGame, ctx: Ctx, args: {target: Power}): void
     if (samePlayer(G, p, args.target)) return INVALID_MOVE;
     const entry = giftEntry(G, p, args.target);
     if (entry.cards >= 2 || reciprocalGift(G, p, args.target, "cards")) return INVALID_MOVE;
-    const candidates = G.powers[p].cards.filter((id) => cardById(id).kind !== "home");
+    const candidates = losableHandCards(G, p);
     if (candidates.length === 0) return INVALID_MOVE;
     const card = candidates[Math.min(candidates.length - 1, Math.max(0, randomSelection(ctx, candidates.length) - 1))];
     G.powers[p].cards = G.powers[p].cards.filter((id) => id !== card);

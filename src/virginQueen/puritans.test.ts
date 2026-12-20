@@ -156,4 +156,17 @@ describe("Puritans (#65) fallbacks", () => {
         expect(G.pendingPuritans).toBeUndefined();
         expect(G.powers.protestant.cards).toContain("vq-020");
     });
+
+    it("never forces England to reveal Selim II from its hand", () => {
+        const G = game();
+        G.powers.protestant.cards = ["vq-065"];
+        G.powers.england.cards = ["vq-006"];
+
+        expect(playCard(G, context(), {cardId: "vq-065", asEvent: true})).toBeUndefined();
+
+        expect(puritansOptions(G).map((option) => option.id)).toEqual(["unrest"]);
+        expect(choosePuritans(G, englandSeat(G), {choice: "draw"})).toBe(INVALID_MOVE);
+        expect(G.powers.england.cards).toEqual(["vq-006"]);
+        expect(G.powers.protestant.cards).not.toContain("vq-006");
+    });
 });

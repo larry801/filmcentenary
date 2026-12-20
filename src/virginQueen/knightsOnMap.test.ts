@@ -95,4 +95,26 @@ describe("Knights of St. John (#27) with the Knights on the map", () => {
         expect(playCard(G, ctx(), {cardId: "vq-027", asEvent: true, target: "cards"})).toBe("INVALID_MOVE");
         expect(G.powers.england.cards).toContain("vq-027");
     });
+
+    it("never draws Selim II from the Ottoman hand", () => {
+        const G = knightsOnMap();
+        G.powers.england.cards = ["vq-027"];
+        G.powers.ottoman.cards = ["vq-006", "vq-020"];
+
+        expect(playCard(G, ctx(), {cardId: "vq-027", asEvent: true, target: "cards"})).toBeUndefined();
+
+        expect(G.powers.ottoman.cards).toEqual(["vq-006"]);
+        expect(G.powers.england.cards).toContain("vq-020");
+        expect(G.powers.england.cards).not.toContain("vq-006");
+    });
+
+    it("does not offer the card draw when only Selim II is drawable", () => {
+        const G = knightsOnMap();
+        G.powers.england.cards = ["vq-027"];
+        G.powers.ottoman.cards = ["vq-006"];
+
+        expect(eventTargetOptions(G, "vq-027", "england").map((option) => option.value)).not.toContain("cards");
+        expect(playCard(G, ctx(), {cardId: "vq-027", asEvent: true, target: "cards"})).toBe("INVALID_MOVE");
+        expect(G.powers.ottoman.cards).toEqual(["vq-006"]);
+    });
 });

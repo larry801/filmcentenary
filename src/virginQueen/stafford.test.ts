@@ -39,4 +39,18 @@ describe("Sir Edward Stafford (card #102)", () => {
         expect(G.powers.spain.treasures).toEqual([]);
         expect(G.powers.spain.cards).toEqual(["vq-020"]);
     });
+
+    it("never discards Selim II from the target's hand", () => {
+        const G = game();
+        G.year = 4;
+        if (!G.powers.england.cards.includes("vq-102")) G.powers.england.cards.push("vq-102");
+        G.powers.spain.cards = ["vq-006", "vq-020"];
+        G.powers.spain.treasures = [];
+
+        expect(playCard(G, context([1]), {cardId: "vq-102", asEvent: true, target: "spain:card:vq-006"})).toBeUndefined();
+
+        expect(G.powers.spain.cards).toEqual(["vq-006"]);
+        expect(G.discard).toContain("vq-020");
+        expect(G.discard).not.toContain("vq-006");
+    });
 });

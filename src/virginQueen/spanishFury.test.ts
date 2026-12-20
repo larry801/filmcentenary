@@ -26,4 +26,17 @@ describe("Spanish Fury (card #46)", () => {
         expect(G.powers.england.marriageCardModifier).toBe(1);
         expect(G.powers.spain.cards.some((id) => ["vq-020", "vq-021"].includes(id))).toBe(true);
     });
+
+    it("never seizes Selim II from the defender's hand", () => {
+        const G = game();
+        if (!G.powers.spain.cards.includes("vq-046")) G.powers.spain.cards.push("vq-046");
+        G.powers.ottoman.cards = ["vq-006", "vq-020"];
+        G.lastCapture = {space: "antwerp", attacker: "spain", impulse: G.impulse, defenders: ["ottoman"]};
+
+        expect(playCard(G, context(), {cardId: "vq-046", asEvent: true, target: "ottoman"})).toBeUndefined();
+
+        expect(G.powers.ottoman.cards).toEqual(["vq-006"]);
+        expect(G.powers.spain.cards).toContain("vq-020");
+        expect(G.powers.spain.cards).not.toContain("vq-006");
+    });
 });
