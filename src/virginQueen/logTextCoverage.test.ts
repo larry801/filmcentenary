@@ -40,6 +40,7 @@ const LINES: string[] = [
     "Sir Edward Stafford discards a 2 CP treasure from Spain.",
     "Ottoman Tribute: no legal target; the event has no effect.",
     "Venice cannot pay tribute; the Ottoman declares war and gains 2 CP.",
+    "The Ottoman declines Spain's tribute; war is declared and the Ottoman gains 2 CP.",
     "Spain declines to move 2 rebels.",
     "ireland rebels move from ulster to dublin.",
     "Spain uses the Spanish Road from Milan to Paris.",

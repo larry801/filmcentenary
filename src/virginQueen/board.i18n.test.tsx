@@ -231,7 +231,7 @@ describe("Virgin Queen board in English", () => {
     it("renders the tribute window without CJK", () => {
         const G = setupGame({...fakeCtx(), numPlayers: 6});
         G.activePower = "ottoman";
-        G.pendingTribute = {target: "spain", choices: ["pay_card", "refuse"]};
+        G.pendingTribute = {target: "spain", responding: "spain", step: "offer", choices: ["offer", "refuse"]};
         expectEnglish(renderBoard(G, "action", ownerOf(G, "spain") ?? "1", "1"), "pending tribute");
     });
 

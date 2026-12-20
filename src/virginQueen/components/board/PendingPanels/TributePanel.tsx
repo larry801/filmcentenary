@@ -13,11 +13,11 @@ export const PendingTributePanel = ({G, moves, playerID}: PendingPanelProps) => 
     if (G.pendingTribute === undefined) return null;
     const pending = G.pendingTribute;
     const t = i18n.chain.vq.tribute;
-    const canChoose = ownerOf(G, pending.target) === playerID;
+    const canChoose = ownerOf(G, pending.responding) === playerID;
     return <VqStack>
-        <VqText variant="body">{t.title} · {t.waiting} {powerName(pending.target, vqLocale)}</VqText>
+        <VqText variant="body">{t.title} · {t.waiting} {powerName(pending.responding, vqLocale)}</VqText>
         {canChoose && <>
-            <VqText variant="body">{t.choose}</VqText>
+            <VqText variant="body">{pending.step === "offer" ? t.choose : t.chooseAccept}</VqText>
             <VqStack direction="row" spacing="sm" wrap>
                 {tributeOptions(G).map((option) => <VqButton key={option.id}
                     onClick={() => moves.chooseTribute({choice: option.id})}>{option.label}</VqButton>)}
