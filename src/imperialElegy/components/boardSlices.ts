@@ -45,7 +45,7 @@ const CORE_KEYS = [
 /** Map interaction: selection, targeting and the legal-target layers. */
 const INTERACTION_KEYS = [
   "selected", "selectedUnit", "onSelect", "targeting", "modePill", "mapTargets", "mapFocusedTarget", "chooser",
-  "unitMoveTargets", "interaction", "dispatch", "selectedState",
+  "unitMoveTargets", "interaction", "dispatch", "selectedState", "submitTargeting", "selectToken",
   "selectedUnitDef", "commandsSelected", "battleFrom", "navalFrom",
 ] as const;
 

@@ -548,6 +548,13 @@
     font-weight: 600;
   }
   .ie-mobile-tab.urgent:not([aria-selected="true"]) { color: var(--ie-warn-text-dark); }
+
+  /* The War tab's force and destination pickers are pressed with a thumb:
+     44 px targets, and one destination per row so the labels stay legible. */
+  .ie-war-force-row .ie-btn,
+  .ie-war-targets .ie-btn { min-height: 44px; }
+  .ie-war-targets .ie-btn { width: 100%; }
+  .ie-war-fold-summary { min-height: 44px; display: flex; align-items: center; }
   .ie-board .ie-mobile-bar button:focus-visible { outline-offset: -3px; }
   /* The "!" of an owed decision and the "⚔" of a running war ride in the tab
      the same way they do on the TurnPanel's own strip. */
