@@ -126,6 +126,29 @@ test("an opened hand card leads with its operations", async ({page}) => {
     expect((await actions.boundingBox())!.y).toBeLessThan((await face.boundingBox())!.y);
 });
 
+test("the card inspector is a half-screen bottom sheet with its controls in view", async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await page.goto("/localIE");
+    await page.getByTestId("ie-mobile-tab-hand").tap();
+    const card = page.locator(".ie-hand .ie-card").first();
+    await card.locator(".ie-card-open").tap();
+    await card.locator(".ie-card-zoom").tap();
+
+    const inspector = page.getByTestId("ie-card-inspector");
+    await expect(inspector).toBeVisible();
+    const box = (await inspector.boundingBox())!;
+    // A whole-screen drawer covered the map; the sheet now caps near 60 dvh.
+    expect(box.height).toBeLessThanOrEqual(844 * 0.62);
+    // It hugs the bottom edge, leaving the map visible above it.
+    expect(Math.abs(box.y + box.height - 844)).toBeLessThanOrEqual(1);
+    // The close control and the operations are in the first screenful.
+    await expect(page.getByTestId("ie-card-inspector-close")).toBeInViewport({ratio: 1});
+    const actions = (await page.getByTestId("ie-card-inspector-actions").boundingBox())!;
+    const face = (await page.locator(".ie-card-inspector-body").boundingBox())!;
+    expect(actions.y).toBeLessThan(face.y);
+    expect(await inspector.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+});
+
 test("the next-step bar stays compact at 390 and 320", async ({page}) => {
     await page.setViewportSize({width: 390, height: 844});
     await page.goto("/localIE");

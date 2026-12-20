@@ -96,6 +96,9 @@
 .ie-danger { color: var(--ie-danger-text-dark); }
 
 @keyframes ie-inspector-in { from { transform: translateX(24px); opacity: .6; } to { transform: none; opacity: 1; } }
+/* The phone's inspector is a bottom sheet, so it enters from the bottom edge
+   rather than from the right one. */
+@keyframes ie-inspector-up { from { transform: translateY(24px); opacity: .6; } to { transform: none; opacity: 1; } }
 
 /* ---------------------------------------------------------------- local hotseat */
 .ie-local {

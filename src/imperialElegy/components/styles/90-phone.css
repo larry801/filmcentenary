@@ -92,9 +92,32 @@
   .ie-mode-pill-targets, .ie-mode-pill-cancel { min-height: 44px; }
   .ie-mode-pill-from { max-width: 70px; }
   .ie-space-overlay { max-width: 200px; }
-  .ie-inspector { width: 100%; border-left: 0; padding: 10px; }
+  /* The inspector is a bottom sheet on a phone. A whole-screen drawer hid the
+     map and the hand row it opened from, so it now rises to about 60 dvh with
+     one scroller: the sticky header and the operations stay in the first
+     screenful (the body keeps `order: 1`) and the face scrolls into view. */
+  .ie-inspector-backdrop {
+    align-items: flex-end;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 0 0;
+  }
+  .ie-inspector {
+    width: 100%;
+    height: auto;
+    max-height: 60dvh;
+    border-left: 0;
+    border-radius: var(--ie-radius-md) var(--ie-radius-md) 0 0;
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    animation: ie-inspector-up var(--ie-motion-sheet) var(--ie-motion-easing-sheet);
+  }
   /* The sticky header bleeds by the panel's own padding, which is 10 px here. */
   .ie-inspector-header { margin: -10px -10px 0; padding: 10px; }
+  /* The sheet's own animation is declared here (the last layer), so the
+     reduced-motion rule in 40-cards.css cannot reach it: restate it. */
+  @media (prefers-reduced-motion: reduce) {
+    .ie-inspector { animation: none; }
+  }
   /* A fingertip-sized way out, per UI.md §4 (phone). */
   .ie-inspector-close { width: 44px; height: 44px; }
   .ie-card-more-actions { width: 100%; }
