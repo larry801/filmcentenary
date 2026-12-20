@@ -1350,6 +1350,7 @@ const en = {
             title: "Holy Roman Intercession (#34)",
             waiting: "waiting for",
             choose: "to place {count} Unrest marker(s): one in any Holy Roman home space each",
+            auto: "Auto-place the rest",
         },
         mutiny: {
             title: "Army Mutiny (#17)",

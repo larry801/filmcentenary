@@ -27,6 +27,9 @@ export const PendingIntercessionPanel = ({G, moves, playerID}: PendingPanelProps
             <VqStack direction="row" spacing="sm" wrap>
                 {intercessionChoiceOptions(G).map((option) => <VqButton key={option.id}
                     onClick={() => moves.chooseIntercessionUnrest({space: option.id})}>{spaceName(option.id, vqLocale)}</VqButton>)}
+                <VqButton variant="text" small onClick={() => moves.chooseIntercessionUnrest({space: "auto"})}>
+                    {t.auto}
+                </VqButton>
             </VqStack>
         </>}
     </VqStack>;
