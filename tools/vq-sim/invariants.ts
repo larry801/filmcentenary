@@ -674,6 +674,7 @@ export const pendingDecider = (G: VQGame): Power | undefined => {
     if (G.pendingMinorWarDeclarations !== undefined) return G.pendingMinorWarDeclarations.remaining[0];
     if (G.pendingMinorIntervention !== undefined) return G.pendingMinorIntervention.remaining[0];
     if (G.pendingTribute !== undefined) return G.pendingTribute.target;
+    if (G.pendingIntercession !== undefined) return G.pendingIntercession.responding;
     if (G.pendingAbjuration !== undefined) return "protestant";
     if (G.pendingCityRebels !== undefined) {
         // An allied minor's garrison is decided by the major that owns it, so
