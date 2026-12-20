@@ -72,24 +72,15 @@ const SELF_ANSWERING: Readonly<Record<string, string>> = {
 };
 
 /**
- * Kinds where 拒绝 is a genuine answer, plus kinds the engine never opens today —
- * kept so the audit notices the day one starts opening pendings.
+ * Kinds where 拒绝 is a genuine answer.  The set once also listed kinds the
+ * engine never opened; those were removed from `PENDING_KINDS` outright, so
+ * every kind here is a live, optional window.
  */
 const DECLINE_LEGAL: ReadonlySet<string> = new Set([
   // 16.1: the winner may decline any treaty option — a real choice.
   "treatyOption",
   // Demobilization free actions are optional; declining ends the sequence.
   "demobilizationFreeAction",
-  // Never opened today; if one opens, re-audit its decline before shipping.
-  "discardForStability",
-  "chooseHomeCard",
-  "giveCard",
-  "eventUnits",
-  "gwCard",
-  "gwWinter",
-  "scoringChoice",
-  "responseCard",
-  "industryCard",
 ]);
 
 describe("the decline audit", () => {

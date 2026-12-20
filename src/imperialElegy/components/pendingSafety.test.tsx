@@ -56,7 +56,7 @@ describe("pendingOptionSafety", () => {
   });
 
   test("a decision the rules call final is always confirmed", () => {
-    for (const kind of ["discardForStability", "warAllyConsent", "treatyOption", "combatLosses", "gwWinter"]) {
+    for (const kind of ["warAllyConsent", "treatyOption", "combatLosses", "militarism"]) {
       const safety = pendingOptionSafety(pending(kind), option("Continue"), "en");
       expect(safety.confirm).toBe(true);
       expect(safety.reason).toBe("This cannot be undone.");

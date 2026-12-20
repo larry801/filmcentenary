@@ -19,7 +19,6 @@ export interface PendingKindLike {
  * flow treats them as "say it twice".
  */
 const DESTRUCTIVE_KINDS: readonly string[] = [
-  "discardForStability",
   // `combatElite` stays out: it always offers a no-op "decline", so a second
   // confirmation would only add a click to a reversible answer.
   "combatDiscard",
@@ -34,11 +33,9 @@ const DESTRUCTIVE_KINDS: readonly string[] = [
   "warAllyConsent",
   "navalAvoid",
   "mineRetreat",
-  "gwWinter",
   "militarism",
   "allianceTie",
   "whitePeaceOrder",
-  "scoringChoice",
   "gwNeutralEntry",
   "gwNonPlayerJoin",
   "crisis",
