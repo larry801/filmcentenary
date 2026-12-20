@@ -124,6 +124,8 @@ src/imperialElegy/
   components/            轨道条、回合面板、面板、抽屉、手牌、地图
 ```
 
+矢量卡面（`components/CardFace.tsx`）按 `CardDef.clauses` 分段绘制正文，`shade: "grey"` 的段落复现印刷灰色条；`CardDef.playNote` 复现底部深色条件条（“Play at the start of…”“Playable by…”）。两者纯展示，`text` / `textZh` 仍是卡牌表与检查器读取的完整转录。内容按 2026-03-20 勘误显示：A053 已废除的小国 OR 分支不画，A100 灰条保留（引擎仍结算），A096 条件条含勘误追加的日本控制条款。见 [`CARDS.md`](CARDS.md) §5。
+
 ## 验证
 
 ```sh

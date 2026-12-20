@@ -1,6 +1,6 @@
-import {CardDef, Decade, Effect} from "./cards";
+import {CardClause, CardDef, Decade, Effect} from "./cards";
 import {cardIdForAction, cardIdForGw, cardIdForHome} from "./cards";
-import {Power} from "../types";
+import {CardId, Power} from "../types";
 
 const REMOVE_AFTER_EVENT = new Set([
   32, 33, 38, 42, 44, 45, 47, 49, 50, 55, 61, 71, 72, 74, 75, 76, 80, 81, 85,
@@ -40,6 +40,7 @@ const A = (
   image: `cards/action-${String(number).padStart(3, "0")}.jpg`,
   ...(REMOVE_AFTER_EVENT.has(number) ? {removeAfterEvent: true} : {}),
   ...(BOT_BOX[number] === undefined ? {} : {botBox: BOT_BOX[number]}),
+  ...bandFor(cardIdForAction(number)),
   ...extra,
 });
 
@@ -66,6 +67,7 @@ const H = (
   textZh,
   effects,
   image: `cards/home-${power}-${String(number).padStart(2, "0")}.png`,
+  ...bandFor(cardIdForHome(power, number)),
   ...extra,
 });
 
@@ -92,6 +94,7 @@ const GW = (
   textZh,
   effects,
   image: `cards/great-war-${String(number).padStart(2, "0")}.png`,
+  ...bandFor(cardIdForGw(number)),
   ...extra,
 });
 
@@ -144,6 +147,375 @@ export const BOT_BOX: Record<number, Power[]> = {
   108: ["GE", "FR", "AU", "RU", "OT"],
   112: ["AU"],
 };
+
+/**
+ * The printed bands the vector face reproduces: the shaded grey paragraphs in
+ * the body (an OR branch, a Special clause, an alternate play) and the dark
+ * condition band along the bottom.  Transcribed from the printed scans and
+ * displayed as corrected by the 2026-03-20 errata: A053's superseded minor
+ * power OR is absent, and A096's band adds the errata's Japan-control clause.
+ *
+ * `text` / `textZh` stay the flat transcription the card table and the
+ * inspector reasons read; these entries only drive `CardFace.tsx`.
+ */
+type CardBand = {clauses?: CardClause[]; playNote?: {text: string; textZh: string}};
+
+const plain = (text: string, textZh: string): CardClause => ({text, textZh});
+const grey = (text: string, textZh: string): CardClause => ({text, textZh, shade: "grey"});
+const note = (text: string, textZh: string) => ({text, textZh});
+
+export const PRINT_BANDS: Record<CardId, CardBand> = {
+  "IE-A021": {playNote: note("Cannot be played by OT.", "奥斯曼不可打出。")},
+  "IE-A023": {
+    playNote: note(
+      "Play at the start of the maneuver step of a war you are participating in.",
+      "在你参战的机动阶段开始时打出。",
+    ),
+  },
+  "IE-A024": {
+    playNote: note(
+      "Play at the start of the maneuver step of a war you are participating in.",
+      "在你参战的机动阶段开始时打出。",
+    ),
+  },
+  "IE-A025": {
+    clauses: [
+      plain("Add two to the pacification value in a space. Roll to pacify that space.",
+        "在一个空间增加 2 点绥靖值并尝试绥靖。"),
+      grey(
+        "Eliminate a rebel army in a space you control or influence, then you may place an EF in (or move an existing EF to) the chosen space and immediately make a pacification attempt. Special: this card can eliminate the Egyptian army if Egypt is an independent minor power and the active player has a diplomacy marker in Egypt; all Egyptian spaces then revert to Ottoman control.",
+        "消灭你控制/影响空间中的叛军，然后放置/移动 1 个远征军并立即尝试绥靖。特殊：若埃及是独立小国且你有外交标记，可消灭埃及军队，所有埃及空间回归奥斯曼控制。",
+      ),
+    ],
+  },
+  "IE-A027": {playNote: note("Playable by all players (including the Ottomans).", "所有玩家（包括奥斯曼）均可打出。")},
+  "IE-A030": {
+    clauses: [
+      plain("If Italy is not unified, roll on the Italian Minor Power Table.", "若意大利未统一，投意大利小国表。"),
+      grey("If Italy is unified, roll on the Kingdom of Italy table.", "若已统一，投意大利王国表。"),
+    ],
+  },
+  "IE-A031": {playNote: note("Playable if a player has an influence or control marker in Afghanistan.", "有玩家在阿富汗有影响/控制标记时可打出。")},
+  "IE-A034": {playNote: note("Playable by UK, France, Russia or Germany (Germany only after unification).", "英、法、俄、德（德国须已统一）可打出。")},
+  "IE-A036": {playNote: note("Playable by UK, France, Russia or Germany (Germany only after unification).", "英、法、俄、德（德国须已统一）可打出。")},
+  "IE-A037": {playNote: note("Playable by UK, Ottomans, France or Russia.", "英、奥斯曼、法、俄可打出。")},
+  "IE-A041": {
+    playNote: note(
+      "Playable at the start of the German player's impulse (including a wartime impulse).",
+      "可在德国行动轮开始时打出。",
+    ),
+  },
+  "IE-A043": {
+    playNote: note(
+      "Playable by Germany at the start of a battle in which they are the attacker.",
+      "德国在作为进攻方的战斗开始时打出。",
+    ),
+  },
+  "IE-A044": {
+    playNote: note(
+      "Play during the Victory Step of a war in which France lost or if French stability decreases.",
+      "可在法国战败的胜利阶段或法国稳定下降时打出。",
+    ),
+  },
+  "IE-A048": {
+    clauses: [
+      plain(
+        "If The Dual Monarchy has been played choose one of the following options: (1) Austria grants rights to one nationality, or (2) Austria attempts to grant citizenship to a nationality; this attempt succeeds on a roll of 4 or more on one die.",
+        "若“二元君主国”已打出，选择：奥地利给予 1 个民族权利，或尝试授予完整公民权（掷 4+ 成功）。",
+      ),
+      grey("Decrease Austrian stability by 1.", "奥地利稳定 -1。"),
+    ],
+  },
+  "IE-A049": {playNote: note("Playable if Bavaria is independent and an Austrian ally.", "巴伐利亚独立且与奥匈结盟时可打出。")},
+  "IE-A054": {
+    playNote: note(
+      "Playable at the start of the Ottoman player's impulse (including a wartime impulse).",
+      "可在奥斯曼行动轮开始时打出。",
+    ),
+  },
+  "IE-A056": {
+    clauses: [
+      plain(
+        "Choose a player that controls a space with a minority nationality. That player must either decrease their stability by 1 or discard a random card (they must decrease their stability if they cannot discard a card).",
+        "令控制少数民族空间的对手稳定 -1 或随机弃 1 张牌（无牌可弃则稳定 -1）。",
+      ),
+      grey("Gain 1 stability.", "稳定 +1。"),
+    ],
+  },
+  "IE-A058": {
+    playNote: note(
+      "Play at the start of a land battle in a space that contains an enemy fort.",
+      "在含敌方要塞的空间进行陆战开始时打出。",
+    ),
+  },
+  "IE-A059": {playNote: note("Play if you are the attacker in a land battle.", "你在陆战中为进攻方时打出。")},
+  "IE-A060": {playNote: note("Play at the start of a land battle.", "陆战开始时打出。")},
+  "IE-A061": {playNote: note("Play at the start of a naval battle.", "海战开始时打出。")},
+  "IE-A062": {playNote: note("Play at the start of a land battle.", "陆战开始时打出。")},
+  "IE-A063": {playNote: note("Play at the start of the Maneuver Step of a war.", "在战争机动阶段开始时打出。")},
+  "IE-A064": {
+    playNote: note(
+      "Play during the alliance step of a war in which you are participating.",
+      "在参战战争的联盟步骤打出。",
+    ),
+  },
+  "IE-A065": {
+    clauses: [
+      plain("Decrease the value of a pacification marker by 1 (to a minimum of 0). Draw a card.",
+        "将一个绥靖标记 -1（最低 0），抽 1 张牌。"),
+      grey(
+        "Play as a normal event to flip a rebel army from reduced to full strength; draw an additional card.",
+        "作为普通事件将 1 个叛军从减员翻为满编，额外抽 1 张牌。",
+      ),
+    ],
+    playNote: note("Play prior to a pacification roll.", "在绥靖掷骰前打出。"),
+  },
+  "IE-A066": {
+    clauses: [
+      plain("The defender does not roll for mines in this battle. Draw an additional card at the end of the battle.",
+        "本场海战防守方不掷水雷，战斗结束时额外抽 1 张牌。"),
+      grey("Give one side a +1 naval battle modifier; draw an additional card at the end of the battle.",
+        "给一方 +1 海战修正并额外抽 1 张牌。"),
+    ],
+    playNote: note("Play at the start of a naval battle.", "海战开始时打出。"),
+  },
+  "IE-A067": {
+    clauses: [
+      plain("Apply a +2 DRM to the crisis roll (positive DRMs make a Great War less likely).",
+        "危机掷骰 +2 DRM（使大战更不易爆发）。"),
+      grey("Play as a normal event (not as a response) to decrease the WTT by 1.",
+        "作为普通事件（而非响应）打出，使世界紧张 -1。"),
+    ],
+    playNote: note(
+      "Play when the WTT reaches 5 (exception: cannot be played in response to Impulsive Ruler).",
+      "世界紧张达到 5 时打出（不能响应“冲动的统治者”）。",
+    ),
+  },
+  "IE-A068": {
+    clauses: [
+      plain("American Trade: draw one card and gain a +1 card marker.", "美国贸易：抽 1 张牌并获得 +1 抽牌标记。"),
+      grey(
+        "Carry a Big Stick: place an American control marker in either Mexico or Japan, remove any diplomatic markers in that space and displace any units belonging to other players. Then take 3 CP worth of actions.",
+        "“胡萝卜加大棒”：在墨西哥或日本放置美国控制标记，移除该空间外交标记并驱逐其他玩家单位，然后执行 3 CP 行动。",
+      ),
+    ],
+    playNote: note(
+      "Cannot play as an event if the American Civil War event is in effect or if the CSA gained independence.",
+      "若美国内战事件生效或南方邦联已独立，不可作为事件打出。",
+    ),
+  },
+  "IE-A070": {
+    playNote: note(
+      "Playable by France and Austria; event cannot be played after Italy unifies.",
+      "法、奥可打出；意大利统一后不可作为事件打出。",
+    ),
+  },
+  "IE-A071": {playNote: note("Playable if Egypt is controlled by a minor power.", "埃及由小国控制时可打出。")},
+  "IE-A075": {playNote: note("Cannot be played by the Ottomans.", "奥斯曼不可打出。")},
+  "IE-A078": {playNote: note("Playable by UK, France, Russia or Germany.", "英、法、俄、德可打出。")},
+  "IE-A079": {
+    clauses: [
+      plain("Take control of the two spaces in Libya (Tripoli and Benghazi) if they are Ottoman controlled.",
+        "若的黎波里和班加西由奥斯曼控制，取得两地控制。"),
+      grey("Take control of Tunisia if it is Ottoman controlled.", "若突尼斯由奥斯曼控制，取得突尼斯。"),
+      plain("Remove from the game if Tunisia and Libya are no longer Ottoman controlled.",
+        "若突尼斯与利比亚不再由奥斯曼控制则移出游戏。"),
+    ],
+    playNote: note(
+      "Playable by UK, France or Germany (Germany only after unification).",
+      "英、法、德（德国须已统一）可打出。",
+    ),
+  },
+  "IE-A081": {playNote: note("Playable if Russia controls Central Asia.", "俄国控制中亚时可打出。")},
+  "IE-A087": {
+    playNote: note(
+      "Playable on an African space that contains a player influence or control marker.",
+      "可在含玩家影响/控制标记的非洲空间打出。",
+    ),
+  },
+  "IE-A088": {playNote: note("Playable by UK, France, Russia or Germany (Germany only after unification).", "英、法、俄、德（德国须已统一）可打出。")},
+  "IE-A089": {playNote: note("Play if Russian stability has been decreased.", "俄国稳定下降后可打出。")},
+  "IE-A095": {
+    clauses: [
+      plain("Austria-Hungary grants full citizenship to a nationality that already has rights.",
+        "奥匈给予一个已有权利的民族完整公民权。"),
+      grey("Austria-Hungary grants rights to a nationality.", "奥匈给予一个民族权利。"),
+    ],
+  },
+  "IE-A096": {
+    playNote: note(
+      "Playable after Meiji Restoration and if Japan is not controlled by another player.",
+      "“明治维新”打出后且日本未被其他玩家控制时可打出。",
+    ),
+  },
+  "IE-A097": {
+    clauses: [
+      plain("Flip a 0 WoI marker to its +1 side.", "将一个 0 独立战争标记翻到 +1 面。"),
+      grey("A space with a +1 WoI marker immediately gains independence.", "+1 标记的空间立即独立。"),
+    ],
+  },
+  "IE-A098": {
+    playNote: note(
+      "Playable at the start of the French player's impulse (including a wartime impulse).",
+      "可在法国行动轮开始时打出。",
+    ),
+  },
+  "IE-A099": {
+    clauses: [
+      plain("Gain a dreadnought and place it in a friendly port space in Europe. All players may now build dreadnoughts.",
+        "获得 1 艘无畏舰并放在欧洲友方港口；所有玩家此后可建造无畏舰。"),
+      grey("Special: if this is the first card you play this turn, gain an additional dreadnought.",
+        "特殊：若这是你本回合打出的第一张牌，额外获得 1 艘无畏舰。"),
+    ],
+  },
+  "IE-A100": {
+    clauses: [
+      plain(
+        "Increase the WTT by 1. If the Ottomans control space(s) in the Balkans other than Istanbul, remove all Ottoman ally markers in the Balkans and roll a die: +1 per non-player army in the Balkans including rebels, -1 per Ottoman army in the Balkans. On 5 or more two Ottoman-controlled Balkan spaces gain independence (active player's choice, cannot choose Istanbul); displace units. On any other result all rebel armies in the Balkans and each independent Balkan minor power army suffer a step loss.",
+        "世界紧张 +1。若奥斯曼控制伊斯坦布尔以外的巴尔干空间，移除其巴尔干联盟标记并掷骰（巴尔干非玩家军团 +1，奥斯曼军团 -1）：5+ 则两个奥斯曼巴尔干空间独立（由当前玩家选择，不能选伊斯坦布尔）；否则巴尔干叛军与独立小国各受 1 步损失。",
+      ),
+      grey(
+        "Increase the WTT by 1. The active player gives Macedonia to Greece, Bulgaria, Serbia or the Ottomans (a minor power must be independent).",
+        "世界紧张再 +1。当前玩家将马其顿交给希腊/保加利亚/塞尔维亚/奥斯曼之一（该小国必须独立）。",
+      ),
+    ],
+  },
+  "IE-A102": {
+    playNote: note("Playable if a player other than you controls Morocco.", "非你控制的玩家控制摩洛哥时可打出。"),
+  },
+  "IE-A103": {
+    playNote: note(
+      "Playable if the Ottomans do not control the Balkans flashpoint.",
+      "奥斯曼未支配巴尔干热点时可打出。",
+    ),
+  },
+  "IE-A105": {
+    playNote: note("MUST be played as a response card if the WTT increases.", "世界紧张增加时必须响应。"),
+  },
+  "IE-A108": {playNote: note("Playable after Dreadnought has been played.", "“无畏舰”打出后可打出。")},
+  "IE-A109": {playNote: note("Play if Russian stability decreases.", "俄国稳定下降后可打出。")},
+  "IE-A110": {playNote: note("Cannot be played by the UK.", "英国不可打出。")},
+  "IE-A112": {
+    clauses: [
+      plain("Austria-Hungary grants full citizenship to a nationality that already has rights.",
+        "奥匈给予一个已有权利的民族完整公民权。"),
+      grey("Austria-Hungary grants rights to a nationality.", "奥匈给予一个民族权利。"),
+    ],
+    playNote: note("Playable if Death of Franz Joseph has been played.", "“弗朗茨·约瑟夫之死”打出后可打出。"),
+  },
+  "IE-H-GE-2": {
+    clauses: [
+      plain("Gain 1 stability. Take any response or combat card from the discard pile; it cannot be played this impulse.",
+        "稳定 +1，从弃牌堆取 1 张响应/战斗牌（本行动轮不能打出）。"),
+      grey("Gain 1 stability and two elite corps.", "稳定 +1 并获得 2 个精英军。"),
+    ],
+  },
+  "IE-H-UK-3": {
+    clauses: [
+      plain("Gain 1 stability. Build 1 naval squadron or dreadnought and then spend 2 CP on expeditionary force, pacification, and/or naval movement actions.",
+        "稳定 +1。建造 1 个分舰队或无畏舰，并花 2 CP 于远征军、绥靖和/或海军移动行动。"),
+      grey(
+        "Flip the Indian Stability marker to its stable side. Spend up to 2 CP to build Indian army steps or an EF in India or Bengal. Place the Indian Fort in India or upgrade it to level 2. This is a special fort that does not degrade during the end phase but can only be built or upgraded using this card.",
+        "将印度稳定标记翻到稳定面。花至多 2 CP 在印度或孟加拉建造印度军团步骤或远征军。在印度放置印度要塞或将其升级至 2 级。这是特殊要塞，终局阶段不会降级，且只能通过此牌建造或升级。",
+      ),
+    ],
+  },
+  "IE-H-UK-4": {
+    clauses: [
+      plain(
+        "Gain 1 stability. If the defender agrees you become the primary belligerent and enter the war on the defending side; use this card's CP value for your CP war budget. If you enter the war draw a card at the end of the war; one invited player who joined also draws. If intervening to help the Ottomans take control of an Ottoman naval base in the Eastern Mediterranean. If the defender does not agree draw a card.",
+        "稳定 +1。若防御方同意，你成为主要交战方并以本牌 CP 加入防御方；战后抽 1 张牌。若防御方不同意，抽 1 张牌。",
+      ),
+      grey("Play as an event to gain 1 stability and draw a card.", "作为普通事件稳定 +1 并抽 1 张牌。"),
+    ],
+    playNote: note(
+      "Play when another player declares war; cannot be played in response to Otto von Bismarck.",
+      "另一玩家宣战时打出；不能响应“奥托·冯·俾斯麦”。",
+    ),
+  },
+  "IE-H-FR-6": {
+    clauses: [
+      plain(
+        "Gain 2 reserve army steps, then declare war using this card's CP value. If you choose a conquest war aim you may target up to two keys and may also target two different powers; however neutral powers can join the war against you. If France wins the war gain 1 stability.",
+        "获得 2 个预备军步骤，然后用本牌 CP 宣战。若选择征服战争可目标至多 2 个关键区及 2 个不同国家，但中立国可对你参战。法国获胜则稳定 +1。",
+      ),
+      grey("Take either French Intervention or Papal Influence from the discard pile; you may play it immediately.",
+        "从弃牌堆取“法国干预”或“教宗影响”并可立即打出。"),
+    ],
+  },
+  "IE-H-AU-8": {
+    clauses: [
+      plain("Gain 1 stability. Grant rights to a nationality.", "稳定 +1，给予一个民族权利。"),
+      grey(
+        "Gain 1 stability, then attempt to grant citizenship to a nationality that already has rights: roll 3 or more, +1 difficulty per nationality with citizenship; before rolling you may forgo the stability increase for +2 DRM.",
+        "稳定 +1 并尝试给予已有权利民族完整公民权（掷 3+，每个已有公民权民族 +1 难度；可放弃稳定 +1 换取 +2 DRM）。",
+      ),
+    ],
+    playNote: note("Playable after The Dual Monarchy has been played.", "“二元君主国”打出后可打出。"),
+  },
+  "IE-H-RU-10": {
+    clauses: [
+      plain("Gain 1 stability. Spend 4 CP on recruitment and construct fort actions (you can only gain 1 elite corps through this event).",
+        "稳定 +1，花 4 CP 于征募和建造要塞（本事件只能获得 1 个精英军）。"),
+      grey(
+        "Gain 1 stability and attempt to build the Trans-Siberian Railroad: roll a die, if the result is less than or equal to the current turn the railroad is complete.",
+        "稳定 +1 并尝试修建西伯利亚铁路：掷骰 ≤ 当前回合数则建成。",
+      ),
+    ],
+  },
+  "IE-GW-01": {
+    clauses: [
+      plain(
+        "Choose an independent minor power and roll a die. On a roll of 5 or more that power joins the GW on a side of your choice. This event cannot cause a minor power to join the war against its pre-GW player ally (exception: Balkan powers). The minor power gains one army (if able). Choose a member of their alliance to control the minor power and place that player's alliance marker in the minor power's space. When a power enters the GW its units cannot move or attack until after the active player's next impulse.",
+        "选择一个小国掷骰，5+ 则该国加入你选择的一方（不能加入对抗其战前盟友的一方，巴尔干例外）。该国获得 1 个军团，由你选择同盟成员控制。该国下一行动轮前不能移动/攻击。",
+      ),
+      grey(
+        "Place a strict neutrality marker on a minor power; powers with a strict neutrality marker cannot join the GW.",
+        "在一个小国放置严格中立标记；带有严格中立标记的国家不能加入大战。",
+      ),
+    ],
+  },
+  "IE-GW-02": {playNote: note("Cannot be played on GW turn 0.", "首轮大战不可打出。")},
+  "IE-GW-03": {
+    clauses: [
+      plain("Gain a +2 land battle modifier during this battle; after the battle place this card face down in front of your opponent.",
+        "本场陆战 +2；战后将此牌暗置于对手面前。"),
+      grey("If attacking during or after GW turn 3: gain +2 and cancel all effects of trenches in this battle. After the battle place this card face down in front of your opponent.",
+        "若在第 3 轮及以后进攻：额外取消本场战壕效果。"),
+    ],
+    playNote: note("Play at the start of a land battle in which you are the attacker.", "在你是进攻方的陆战开始时打出。"),
+  },
+  "IE-GW-04": {
+    clauses: [
+      plain("Gain a +2 land battle modifier during this battle; after the battle place this card face down in front of your opponent.",
+        "本场陆战 +2；战后将此牌暗置于对手面前。"),
+      grey("If attacking during or after GW turn 3: gain +2 and cancel all effects of trenches in this battle. After the battle place this card face down in front of your opponent.",
+        "若在第 3 轮及以后进攻：额外取消本场战壕效果。"),
+    ],
+    playNote: note("Play at the start of a land battle in which you are the attacker.", "在你是进攻方的陆战开始时打出。"),
+  },
+  "IE-GW-05": {
+    clauses: [
+      plain("Force a player to reroll their battle die.", "强制一名玩家重掷战斗骰。"),
+      grey("Play as a normal event or response card (at the start of a player's impulse) to flip a facedown GW combat card faceup.",
+        "作为普通事件/响应在行动轮开始时翻开 1 张暗置的大战战斗牌。"),
+    ],
+    playNote: note("Play during a battle after dice have been rolled.", "在掷骰后的战斗中打出。"),
+  },
+  "IE-GW-06": {playNote: note("Play when a player is forced to retreat out of a space.", "玩家被迫撤退时打出。")},
+  "IE-GW-10": {
+    clauses: [
+      plain("This event takes effect at the end of this impulse and remains active for the remainder of the GW turn: all major defeats reduce stability by 2 instead of 1.",
+        "本行动轮结束时生效，持续到本轮大战结束：所有重大失败稳定 -2 而非 -1。"),
+      grey("All players fighting in the GW lose 1 VP; this option can only be chosen if there is currently a neutral player(s).",
+        "所有参战玩家 -1 VP（仅当存在中立玩家时）。"),
+    ],
+    playNote: note("Neither event triggers on GW turn 0.", "首轮大战均不触发。"),
+  },
+};
+
+/** The band entry for an id: `null` when the card prints neither band. */
+const bandFor = (id: CardId): CardBand | undefined => PRINT_BANDS[id];
 
 export const ACTION_CARDS: CardDef[] = [
   A(13, 2, "mandatory", "Colonial Conflict", "殖民冲突",
