@@ -323,7 +323,7 @@ const PENDING_KINDS: PendingKind[] = [
   "combatDiscard", "combatLosses", "decisiveBattle", "combatRetreat", "combatAdvance",
   "movementDestination", "warAllyConsent", "treatyOption",
   "treatySpace", "demobilizationFreeAction", "goalChoice", "industryCard", "mpitAllocation",
-  "italyTable", "italianInternalWar", "crisis", "crisisIncident", "crisisAlliance", "gwDraft", "gwCard", "gwWinter",
+  "italianInternalWar", "crisis", "crisisIncident", "crisisAlliance", "gwDraft", "gwCard", "gwWinter",
   "scoringChoice", "responseCard", "confirm", "impulseLoss", "militarism", "manpowerExcess",
   "allianceTie", "gwNeutralEntry", "gwNeutralAction", "gwNeutralUnit", "gwNeutralDestination",
   "gwNeutralDeploy",

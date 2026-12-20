@@ -633,7 +633,6 @@ export const botPendingMove = (
     case "goalChoice":
     case "industryCard":
     case "mpitAllocation":
-    case "italyTable":
     case "gwDraft":
     case "gwCard":
     case "gwWinter":

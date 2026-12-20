@@ -1112,7 +1112,6 @@ export const PENDING_KINDS = [
   "goalChoice",
   "industryCard",
   "mpitAllocation",
-  "italyTable",
   /** 22.1.3: choose Sardinia-Piedmont or the Kingdom of the Two Sicilies. */
   "italianInternalWar",
   /** 22.1.2: remove an ally marker from one of the two Italian minors. */
