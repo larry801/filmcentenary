@@ -318,6 +318,12 @@ export const casualties = (G: VQGame, ctx: Ctx): void => {
 
 const rollBattle = (G: VQGame, ctx: Ctx): void => {
     const battle = G.pendingBattle!;
+    // #8 Elite Troops' three dice hit on 4-6 for the Ottoman and Spain.  The
+    // battle routine appends every declared card's dice to the same list, so
+    // remember where #8's three dice landed instead of assuming they are the
+    // last three (a later #40/#9/#14 declaration would otherwise inherit the
+    // 4-6 hits).
+    const eliteRanges: Partial<Record<"attacker" | "defender", [number, number]>> = {};
     const dice = (attacker: boolean): number[] => {
         const power = attacker ? battle.attacker : battle.defender;
         let count = sideUnits(G, battle, attacker);
@@ -357,7 +363,11 @@ const rollBattle = (G: VQGame, ctx: Ctx): void => {
             delete G.navalDiceBonus;
         }
         for (const id of battle.cards[power] ?? []) {
-            if (id === "vq-008" || id === "vq-010") values.push(...roll(ctx, 3));
+            if (id === "vq-008" || id === "vq-010") {
+                const start = values.length;
+                values.push(...roll(ctx, 3));
+                if (id === "vq-008") eliteRanges[attacker ? "attacker" : "defender"] = [start, values.length];
+            }
             if (id === "vq-009") values.push(...roll(ctx, isSeaZone(battle.location) && G.armada?.location !== battle.location ? 2 : 4));
             if (id === "vq-014") values.push(...roll(ctx, 2));
             if (id === "vq-040") values.push(...roll(ctx, power === "england" ? 4 : 2));
@@ -369,9 +379,11 @@ const rollBattle = (G: VQGame, ctx: Ctx): void => {
         const power = attacker ? battle.attacker : battle.defender;
         const values = attacker ? battle.rolls!.attacker : battle.rolls!.defender;
         if (battle.cards[power]?.includes("vq-007")) return values.filter((value) => value >= 4).length;
-        if (battle.cards[power]?.includes("vq-008") && ["ottoman", "spain"].includes(power)) {
-            const base = values.slice(0, -3);
-            return hits(base) + values.slice(-3).filter((value) => value >= 4).length;
+        const elite = eliteRanges[attacker ? "attacker" : "defender"];
+        if (elite !== undefined && ["ottoman", "spain"].includes(power)) {
+            const [start, end] = elite;
+            const base = [...values.slice(0, start), ...values.slice(end)];
+            return hits(base) + values.slice(start, end).filter((value) => value >= 4).length;
         }
         return hits(values);
     };

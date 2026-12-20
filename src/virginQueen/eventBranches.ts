@@ -229,9 +229,10 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
                     }
                     branches.push(branch("france", text("法兰西 7 次传播", "7 Catholic attempts in France"), () => "france"));
                     branches.push(branch("netherlands", text("尼德兰 7 次传播", "7 Catholic attempts in the Netherlands"), () => "netherlands"));
-                    const patrons = availablePatrons(G, ally);
+                    // Printed text: "choose 1 artist or scientist from Italy".
+                    const patrons = availablePatrons(G, ally).filter((id) => patronById(G, id)?.region === "italy");
                     if (patrons.length > 0) {
-                        branches.push(branch("patron", text("赞助意大利/HRE 艺术家或科学家", "Sponsor an Italian/HRE patron"),
+                        branches.push(branch("patron", text("赞助意大利艺术家或科学家", "Sponsor an Italian patron"),
                             (values) => `patron:${values.patron}`, [param("patron", text("赞助人", "Patron"), () => patronOptions(G, patrons))]));
                     }
                 }

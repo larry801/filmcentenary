@@ -1838,7 +1838,12 @@ export type OttomanTributeTarget = Power | "venice";
 
 export const ottomanTributeTargets = (G: VQGame): OttomanTributeTarget[] => {
     const options: OttomanTributeTarget[] = (["spain", "hre"] as Power[])
-        .filter((target) => !allied(G, "ottoman", target));
+        .filter((target) => !allied(G, "ottoman", target))
+        // Scenario Book Card FAQ #2: the card may not be played as an event to
+        // declare war on the HRE (or Venice) once that power's diplomatic
+        // status was already resolved this turn.  Rule 24.6 likewise ignores a
+        // second status check, so the threat would have no effect anyway.
+        .filter((target) => target !== "hre" || !G.majorDiplomacyResolved?.includes("hre"));
     const venice = "venice";
     if (!G.powers.ottoman.warsMinors.includes(venice) &&
         !G.minorDiplomacyResolved.includes(venice) &&
@@ -1875,6 +1880,13 @@ export const declareOttomanTributeWar = (G: VQGame, ctx: Ctx, target: OttomanTri
         // on Venice's behalf (ally + war with the Ottoman) or choose isolation.
         resolveMinorDiplomacy(G, ctx, "venice", {exclude: ["ottoman"], intervention: "ottoman"});
         return;
+    }
+    // Rule 24.6: starting a war evaluates the target's diplomatic status.
+    // A declaration of war from `declareWar` resolves the unseated HRE (or
+    // Ottoman) first; the tribute threat must do the same, with the Ottoman
+    // as the aggressor so it is dropped from the competing powers.
+    if (G.majorInfluence?.[target] && ownerOf(G, target) === undefined) {
+        resolveMajorDiplomacy(G, ctx, target, "ottoman");
     }
     setWar(G, "ottoman", target, ctx);
 };
