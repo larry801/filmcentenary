@@ -50,7 +50,7 @@ yarn ie:table:check   # 3D 派生纹理校验和
 ### 6.1 面板与页签
 
 - **Orders**：`actions`（`ie-orders-tab-actions`，合法行动按费用排序、每项渲染一次；不可用行动折叠在 `ie-unavailable` 并保留印刷原因，折叠状态记忆在 `ie_show_unavailable`）、`space`（只读控制/标记/要塞/平定/连接/补给与单位片 `ie-space-unit-<id>`）、`influence`（`ie-mpit` 6×3 矩阵与 33.x 国家行动，开战后消失）、`deals`（谈判桌，仅外交阶段）、`naval`（`ie-amphibious`、`ie-naval-transport`、`ie-naval-intercept`）。待决、战斗或结果替换 Orders 正文。
-- **War**：常驻（`ie-turn-tab-war`）。战前显示宣战表单；战时页首是阶段条，机动阶段其下是「移动与战斗」台（`ie-war-move-console`），其余材料折叠：`ie-war-decisions`（目的、主防御者、同盟转换、召集盟友/小国、13.7 预算牌，本席位当前欠答时默认展开）、`ie-war-peace`（投降与议和，`ie-surrender`、`ie-war-peace-negotiated`、`ie-war-peace-white`）、`ie-war-report`（阵营、目的、预算、停牌、先手、条约，摘要行直接给两方预算）；大战时另有战壕板，大战页的「阵营、预算与顺序」（`ie-gw-report`）与「阵前战斗牌」（`ie-gw-front-fold`）也折叠，有明置战斗牌或可赠牌时默认展开。折叠用 `<details>` 实现，内容不卸载，按钮的 test id 不因折叠消失。
+- **War**：常驻（`ie-turn-tab-war`）。战前显示宣战表单：目的、目标、目标空间、CP 是控件，说明性文字（拥有牌、14.1 双目标、被排除的列强、13.4.2 求援链）收在一处 `ie-war-declare-notes` 折叠里，目标为非玩家时求援链决定谁参战，故默认展开；战时页首是阶段条，机动阶段其下是「移动与战斗」台（`ie-war-move-console`），其余材料折叠：`ie-war-decisions`（目的、主防御者、同盟转换、召集盟友/小国、13.7 预算牌，本席位当前欠答时默认展开）、`ie-war-peace`（投降与议和，`ie-surrender`、`ie-war-peace-negotiated`、`ie-war-peace-white`）、`ie-war-report`（阵营、目的、预算、停牌、先手、条约，摘要行直接给两方预算）；大战时另有战壕板，大战页的「阵营、预算与顺序」（`ie-gw-report`）与「阵前战斗牌」（`ie-gw-front-fold`）也折叠，有明置战斗牌或可赠牌时默认展开。折叠用 `<details>` 实现，内容不卸载，按钮的 test id 不因折叠消失。
 - 战局页的选择不再必须回到地图：「移动与战斗」台列出本席位可指挥的部队（`ie-war-force`，按空间分组，`ie-war-force-space-<space>` / `ie-war-force-unit-<unitId>`，与地图计数片、Orders 单位按钮走同一 `selectToken`），点选后该台的 `ie-war-targets` 把合法目的地列为按钮（`ie-war-target-<spaceId>`，每个按钮注明移动/陆战/铁路），提交走地图的同一 `submitTargeting`（确认偏好、扣 CP、拒绝 toast 均不变）；地图仍可点，两处读同一选中状态。
 - **Log**：公开历史，最新在前；其上方是「仍生效的永久事件」块（`components/inForceEvents.ts` / `RulesInForce.tsx`，`ie-inforce-events`），只列 `G.persistent` 仍在生效的永久规则牌（柏林会议、机枪、液压后坐、尼古拉二世、无畏舰、苏伊士、明治维新、双重君主制、美国内战、俄国亚洲预备军、青年土耳其党、海军军备竞赛等），每条给卡名 chip（`ie-inforce-card-<id>` 打开只读检查器）、当前效果与来源：公开日志有该牌事件打出行时为「第 N 回合由某国打出」（`ie-inforce-event-<key>` 的 `data-provenance="played"`），剧本定义能解释时为「剧本开局即生效」（`scenario`），其余（9.1.4 弃牌触发、桌面直写）只写「已生效」（`active`），不编造回合。空列表整块不渲染。
 - 空间行动统一由 `spaceActions`（`actionAvailability.ts`）计算；不可逆与确认行为见上节。行动阶段唯一出口是 `pass`（12.0）：未用行动轮时显示「停牌」，已出牌或存入 CP 后显示「结束行动轮」。
@@ -131,7 +131,7 @@ yarn ie:table:check   # 3D 派生纹理校验和
 - [ ] 战局页 `ie-war-stage` 显示阶段、责任方与预算；`ie-war-finish-defense`、`ie-war-start-maneuver`、`ie-war-pass`、`ie-war-resolve` 各只出现一次，快速连点只提交一次。
 - [ ] 责任席位与待办在 `ie-next-bar`、席位条 `data-responsible="true"`/`ie-seat-todo-<POWER>`、`ie-war-stage[data-responsible]` 三处一致；机器人席位文案带 `（机器人）`。
 - [ ] 固定目的卡（俾斯麦、公民拿起武器、俄土战争、圣战）宣战后提示「该牌已固定战争目的」，下一阶段直接进入防守准备或机动。
-- [ ] 宣战表单自足：`ie-war-declare-defender`、`ie-war-second-power`、`ie-war-nonplayer-aid`、`ie-war-declare-summary`、`ie-declare-war` 两次点击；本土牌宣战在同一面板完成并锁定字段。
+- [ ] 宣战表单自足：`ie-war-declare-defender`、`ie-war-second-power`、`ie-war-nonplayer-aid`、`ie-war-declare-summary`、`ie-declare-war` 两次点击；本土牌宣战在同一面板完成并锁定字段。说明文字在 `ie-war-declare-notes` 折叠内，选玩家目标时默认收起，选无玩家盟友的非玩家目标时默认展开；折叠时目标、目标空间与宣战按钮仍可直接操作。
 - [ ] 出 CP、出事件两次点击；强制事件保留印刷类型标签（A105 例外）；`ie-pass` 依偏好一或两次点击；`ie-display-menu` 的 `ie-confirm-actions` 可即时关闭二次确认。
 - [ ] 本土牌与目标选择、11.0 展示（`ie-show-card-<id>`、`ie-show-target-table`/`ie-show-target-<POWER>`）、11.1 协议表单（`ie-deals-direction-give|take`、`ie-deals-count`）均按 §6.4。
 - [ ] 本席位待决弹出 `ie-decision-modal`（`role="dialog"`、`aria-modal="true"`、`ie-decision-modal-backdrop`），战斗结束弹出 `ie-battle-result-modal`，意大利表弹出 `ie-italy-table-modal`，同盟结算（8.6）弹出 `ie-alliance-resolution-modal`（任意席位可见，`ie-alliance-resolution-dismiss` 关闭）。
