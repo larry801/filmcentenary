@@ -631,12 +631,8 @@ export const botPendingMove = (
       return {move: "resolvePending", args: [pending.options[botChoiceIndex(ctx, pending.options.length)].id]};
 
     case "goalChoice":
-    case "industryCard":
     case "mpitAllocation":
     case "gwDraft":
-    case "gwCard":
-    case "gwWinter":
-    case "scoringChoice":
       return {move: "resolvePending", args: [pending.options[botChoiceIndex(ctx, pending.options.length)].id]};
 
     case "militarism":
@@ -679,12 +675,7 @@ export const botPendingMove = (
     case "eventTargetSpace":
     case "eventTargetPower":
     case "eventChoice":
-    case "eventUnits":
     case "confirm":
-    case "responseCard":
-    case "discardForStability":
-    case "chooseHomeCard":
-    case "giveCard":
     case "movementDestination":
     case "crisisIncident":
     case "crisisAlliance":

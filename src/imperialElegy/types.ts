@@ -1064,13 +1064,9 @@ export interface GwNeutralEntryState {
  * array, so adding a kind without a label fails `pendingKindLabels.test.tsx`.
  */
 export const PENDING_KINDS = [
-  "discardForStability",
-  "chooseHomeCard",
-  "giveCard",
   "eventTargetSpace",
   "eventTargetPower",
   "eventChoice",
-  "eventUnits",
   "combatSupport",
   /** 19.1: a port's ships may attempt to intercept a naval move into the box. */
   "navalInterception",
@@ -1110,7 +1106,6 @@ export const PENDING_KINDS = [
   "warPeace",
   "demobilizationFreeAction",
   "goalChoice",
-  "industryCard",
   "mpitAllocation",
   /** 22.1.3: choose Sardinia-Piedmont or the Kingdom of the Two Sicilies. */
   "italianInternalWar",
@@ -1138,10 +1133,6 @@ export const PENDING_KINDS = [
   "nationalWillEcHost",
   /** 25.7.1: the alliance chooses a player for its bonus impulse, or passes. */
   "gwBonusImpulse",
-  "gwCard",
-  "gwWinter",
-  "scoringChoice",
-  "responseCard",
   "confirm",
   /** 5.5.3 / 5.6.2: the owning player chooses which unit loses a step. */
   "impulseLoss",

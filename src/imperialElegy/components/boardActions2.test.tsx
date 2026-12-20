@@ -318,13 +318,13 @@ describe("19.1 naval interception control", () => {
 });
 
 const PENDING_KINDS: PendingKind[] = [
-  "discardForStability", "chooseHomeCard", "giveCard", "eventTargetSpace", "eventTargetPower",
-  "eventChoice", "eventUnits", "combatSupport", "navalAvoid", "combatElite", "combatCard",
+  "eventTargetSpace", "eventTargetPower",
+  "eventChoice", "combatSupport", "navalAvoid", "combatElite", "combatCard",
   "combatDiscard", "combatLosses", "decisiveBattle", "combatRetreat", "combatAdvance",
   "movementDestination", "warAllyConsent", "treatyOption",
-  "treatySpace", "demobilizationFreeAction", "goalChoice", "industryCard", "mpitAllocation",
-  "italianInternalWar", "crisis", "crisisIncident", "crisisAlliance", "gwDraft", "gwCard", "gwWinter",
-  "scoringChoice", "responseCard", "confirm", "impulseLoss", "militarism", "manpowerExcess",
+  "treatySpace", "demobilizationFreeAction", "goalChoice", "mpitAllocation",
+  "italianInternalWar", "crisis", "crisisIncident", "crisisAlliance", "gwDraft",
+  "confirm", "impulseLoss", "militarism", "manpowerExcess",
   "allianceTie", "gwNeutralEntry", "gwNeutralAction", "gwNeutralUnit", "gwNeutralDestination",
   "gwNeutralDeploy",
 ];

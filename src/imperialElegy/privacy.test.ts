@@ -263,9 +263,9 @@ test("KNOWN LEAK FIXED: pendingStack decisions are redacted for non-owners", () 
   const G = openAssassinationDecision();
   const suspended: PendingDecision = {
     id: "suspended-1",
-    kind: "giveCard",
+    kind: "warAllyConsent",
     power: "FR",
-    prompt: "Choose a card to give",
+    prompt: "Answer the ally call",
     promptArgs: {card: "FR-SECRET-CARD"},
     options: [{id: "FR-SECRET", label: "FR-SECRET-OPTION", data: {card: "FR-SECRET-CARD"}}],
     context: {card: "FR-SECRET-CARD"},
@@ -297,7 +297,7 @@ test("KNOWN LEAK FIXED: pendingStack decisions are redacted for non-owners", () 
   expect(spectatorView.pendingStack[0].promptArgs).toEqual({});
   expect(JSON.stringify(spectatorView)).not.toContain("FR-SECRET");
 
-  expect(spectatorView.pendingStack[0].kind).toBe("giveCard");
+  expect(spectatorView.pendingStack[0].kind).toBe("warAllyConsent");
   expect(spectatorView.pendingStack[0].power).toBe("FR");
   expect(G.pendingStack[0]).toEqual(suspended);
 });
