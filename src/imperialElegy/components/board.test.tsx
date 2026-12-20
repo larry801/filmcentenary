@@ -1695,6 +1695,21 @@ describe("the alliance resolution result dialog", () => {
     }
   });
 
+  test("a card event's title names the card instead of the turn", () => {
+    const G = withAllianceReport();
+    const card = CARD_BY_ID["IE-A015"];
+    G.allianceReport = {...G.allianceReport!, source: "card", card: "IE-A015"};
+    const markup = html(G, "0");
+    expect(markup).toContain(`${card.titleZh} · 同盟结算`);
+    expect(markup).not.toContain("第 3 回合 · 同盟结算");
+  });
+
+  test("an old card report without the recorded card still falls back to the turn", () => {
+    const G = withAllianceReport();
+    G.allianceReport = {...G.allianceReport!, source: "card", card: undefined};
+    expect(html(G, "0")).toContain("第 3 回合 · 同盟结算");
+  });
+
   test("persists past the end phase until dismissed", () => {
     const G = withAllianceReport();
     G.phase = "prep";

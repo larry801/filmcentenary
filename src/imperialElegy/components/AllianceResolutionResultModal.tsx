@@ -6,6 +6,7 @@
  */
 import React from "react";
 import type {AllianceBox, AllianceResolutionReport, ItalyMpit} from "../types";
+import {CARD_BY_ID} from "../engine/deck";
 import {Modal} from "./Modal";
 import {allianceBoxLabel, bi} from "./boardHelpers";
 import type {IELocale, IEStrings} from "./i18n";
@@ -24,6 +25,19 @@ export interface AllianceResolutionResultModalProps {
   auFormed: boolean;
   onClose: () => void;
 }
+
+/**
+ * The dialog title: a card event names the card that ran the step, so the title
+ * reads like the play it came from rather than a bare turn number.  The end-phase
+ * 20.9 step keeps the turn, and a save without the recorded card falls back to it.
+ */
+const reportTitle = (report: AllianceResolutionReport, locale: IELocale): string => {
+  const card = report.source === "card" && report.card != null ? CARD_BY_ID[report.card] : undefined;
+  if (card !== undefined) {
+    return bi(locale, `${card.title} · Alliance resolution`, `${card.titleZh} · 同盟结算`);
+  }
+  return bi(locale, `Turn ${report.turn} · Alliance resolution`, `第 ${report.turn} 回合 · 同盟结算`);
+};
 
 const trackLabel = (locale: IELocale, track: Track): string =>
   track === "te"
@@ -146,9 +160,7 @@ export const AllianceResolutionResultModal = ({
     open={open && report !== null}
     dismissible
     locale={locale}
-    title={report === null
-      ? ""
-      : bi(locale, `Turn ${report.turn} · Alliance resolution`, `第 ${report.turn} 回合 · 同盟结算`)}
+    title={report === null ? "" : reportTitle(report, locale)}
     onClose={onClose}
     testId="ie-alliance-resolution-modal"
     backdropTestId="ie-alliance-resolution-backdrop"
