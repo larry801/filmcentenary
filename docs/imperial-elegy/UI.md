@@ -50,7 +50,9 @@ yarn ie:table:check   # 3D 派生纹理校验和
 ### 6.1 面板与页签
 
 - **Orders**：`actions`（`ie-orders-tab-actions`，合法行动按费用排序、每项渲染一次；不可用行动折叠在 `ie-unavailable` 并保留印刷原因，折叠状态记忆在 `ie_show_unavailable`）、`space`（只读控制/标记/要塞/平定/连接/补给与单位片 `ie-space-unit-<id>`）、`influence`（`ie-mpit` 6×3 矩阵与 33.x 国家行动，开战后消失）、`deals`（谈判桌，仅外交阶段）、`naval`（`ie-amphibious`、`ie-naval-transport`、`ie-naval-intercept`）。待决、战斗或结果替换 Orders 正文。
-- **Hand**：仅当前席位可见的手牌与操作；本土牌固定在手中最前（`pinHomeCards`）。**War** 常驻（`ie-turn-tab-war`）：战前显示宣战表单，战时显示 `ie-war`，大战时显示战壕板。**Log**：公开历史，最新在前；其上方是「仍生效的永久事件」块（`components/inForceEvents.ts` / `RulesInForce.tsx`，`ie-inforce-events`），只列 `G.persistent` 仍在生效的永久规则牌（柏林会议、机枪、液压后坐、尼古拉二世、无畏舰、苏伊士、明治维新、双重君主制、美国内战、俄国亚洲预备军、青年土耳其党、海军军备竞赛等），每条给卡名 chip（`ie-inforce-card-<id>` 打开只读检查器）、当前效果与来源：公开日志有该牌事件打出行时为「第 N 回合由某国打出」（`ie-inforce-event-<key>` 的 `data-provenance="played"`），剧本定义能解释时为「剧本开局即生效」（`scenario`），其余（9.1.4 弃牌触发、桌面直写）只写「已生效」（`active`），不编造回合。空列表整块不渲染。
+- **War**：常驻（`ie-turn-tab-war`）。战前显示宣战表单；战时页首是阶段条，机动阶段其下是「移动与战斗」台（`ie-war-move-console`），其余材料折叠：`ie-war-decisions`（目的、主防御者、同盟转换、召集盟友/小国、13.7 预算牌，本席位当前欠答时默认展开）、`ie-war-peace`（投降与议和，`ie-surrender`、`ie-war-peace-negotiated`、`ie-war-peace-white`）、`ie-war-report`（阵营、目的、预算、停牌、先手、条约，摘要行直接给两方预算）；大战时另有战壕板，大战页的「阵营、预算与顺序」（`ie-gw-report`）与「阵前战斗牌」（`ie-gw-front-fold`）也折叠，有明置战斗牌或可赠牌时默认展开。折叠用 `<details>` 实现，内容不卸载，按钮的 test id 不因折叠消失。
+- 战局页的选择不再必须回到地图：「移动与战斗」台列出本席位可指挥的部队（`ie-war-force`，按空间分组，`ie-war-force-space-<space>` / `ie-war-force-unit-<unitId>`，与地图计数片、Orders 单位按钮走同一 `selectToken`），点选后该台的 `ie-war-targets` 把合法目的地列为按钮（`ie-war-target-<spaceId>`，每个按钮注明移动/陆战/铁路），提交走地图的同一 `submitTargeting`（确认偏好、扣 CP、拒绝 toast 均不变）；地图仍可点，两处读同一选中状态。
+- **Log**：公开历史，最新在前；其上方是「仍生效的永久事件」块（`components/inForceEvents.ts` / `RulesInForce.tsx`，`ie-inforce-events`），只列 `G.persistent` 仍在生效的永久规则牌（柏林会议、机枪、液压后坐、尼古拉二世、无畏舰、苏伊士、明治维新、双重君主制、美国内战、俄国亚洲预备军、青年土耳其党、海军军备竞赛等），每条给卡名 chip（`ie-inforce-card-<id>` 打开只读检查器）、当前效果与来源：公开日志有该牌事件打出行时为「第 N 回合由某国打出」（`ie-inforce-event-<key>` 的 `data-provenance="played"`），剧本定义能解释时为「剧本开局即生效」（`scenario`），其余（9.1.4 弃牌触发、桌面直写）只写「已生效」（`active`），不编造回合。空列表整块不渲染。
 - 空间行动统一由 `spaceActions`（`actionAvailability.ts`）计算；不可逆与确认行为见上节。行动阶段唯一出口是 `pass`（12.0）：未用行动轮时显示「停牌」，已出牌或存入 CP 后显示「结束行动轮」。
 - 12.2 / 22.5 的征募预备军不需要地点（`moves.recruit` 收到 `null` 空间，放进场外预备军框），因此不再出现在任何空间的行动列表里，改由 `spacelessActionRows`（同一文件）算一次、`SpacelessActions.tsx`（`ie-spaceless`）渲染两处：Orders 行动页顶部（`ie-spaceless-spaceless`、`ie-spaceless-action-<id>`，先于空间列表）与玩家面板 `国家概况` 下方的 `ie-mat-reserve-action`（`ie-mat-action-<id>`，面板只接收现成节点，不含 moves）。额度已满但场上有减员预备军时按 12.2 仍可花 1 CP 翻满；A093 的 `freeBuildCp` 计入可付额；阶段门（15.2 / 27.5）同空间列表。
 - 12.2 单支军团的整补：所选空间里每支本方减员常备军团（`kind === "army"`、`steps < 2`、仅行动阶段）旁有一个「补满 · 1 CP」小按钮 `ie-unit-refill-<unitId>`（War 页副本 `ie-war-unit-refill-<unitId>`，同一前缀），点击即以该军团为 `unitId` 调 `moves.recruit(space, "army", 1, {…族别, unitId})`，不会翻成同格第一支减员军团，也不触发选单位。门禁与「征募军团」行同源（`canRecruitIn`、15.2/27.5 阶段门、钱包；印军计 `freeIndianCp`），不可用时按钮禁用并给出原因；受指挥的盟国小国军团没有此按钮；大战仍用 27.5.1 的「整补」行。单位面状态中文统一写「满编／减员」，与 `unitLabel` 一致。
@@ -117,6 +119,7 @@ yarn ie:table:check   # 3D 派生纹理校验和
 - [ ] 本国核心领土内的减员本方军团旁有 `ie-unit-refill-<unitId>`，点击只翻这支军团并扣 1 CP；满编军团没有该按钮；非本土时按钮禁用并显示原因；单位状态文案为「减员」。
 - [ ] 视图菜单打开 `ie-direct-move` 后可直接点计数片选择与攻击；拖地图不误选；3D 下点击立牌选中同类单位。
 - [ ] 被拒的陆战/海战在 `ie-unavailable` 中给出真实原因；点击已失效战斗行弹 `ie-toast` 而不武装；同空间战斗有独立行 `ie-action-landBattle@here`。
+- [ ] 战时战局页不点地图即可完成一次移动：在 `ie-war-force` 点选单位 → `ie-war-targets` 点选目的地，CP 只扣一次、地图环同步消失；多意图目的地弹出 `ie-intent-chooser`；折叠 `ie-war-decisions` / `ie-war-peace` / `ie-war-report` 后其内按钮仍可展开并点击，本席位欠答时 `ie-war-decisions` 默认展开。
 - [ ] 两栖/海运/拦截面板的“地图选择”启动同一目标模式；Esc 退出并恢复原选择，第二次清除选择。
 - [ ] 手机双指缩放保持（`data-k` 不跳回），改变视口高度或打开 dock 不重置缩放。
 - [ ] 取景 Europe & America、Asia、Africa、World 与搜索 Berlin 定位一致；3D 检查阴影计数片、选中环、缩放、地名层、WASD、旋转与复位、切回平面图、重载后恢复偏好。

@@ -354,3 +354,61 @@ describe("the War tab's move console", () => {
     expect(other).not.toContain("ie-war-unit-");
   });
 });
+
+describe("the War tab's in-panel force and destination pickers", () => {
+  test("my forces are listed per space, with the board's own selection controls", async () => {
+    const G = fresh();
+    clearSpaces(G, ["berlin"]);
+    const army = placeUnit(G, "GE", "army", "berlin", 2);
+    const html = await render(slice(G, "GE", moveBag("redeploy"), {
+      selected: null, selectToken: () => undefined, onSelect: () => undefined,
+    }) as never);
+
+    // No space selected yet: the console still lists this seat's counters.
+    expect(html).toContain('data-testid="ie-war-force"');
+    expect(html).toContain('data-testid="ie-war-force-space-berlin"');
+    expect(html).toContain(`data-testid="ie-war-force-unit-${army.id}"`);
+    // Commands are filtered by the board's own test, not by ownership alone.
+    expect(html).not.toContain('data-testid="ie-war-force-space-paris"');
+  });
+
+  test("without the board's selection callbacks the force list stays out", async () => {
+    const G = fresh();
+    clearSpaces(G, ["berlin"]);
+    placeUnit(G, "GE", "army", "berlin", 2);
+    const html = await render(slice(G, "GE", moveBag("redeploy"), {selected: null}) as never);
+    expect(html).not.toContain('data-testid="ie-war-force"');
+  });
+
+  test("while targeting, the legal destinations are buttons that name the intent", async () => {
+    const G = fresh();
+    clearSpaces(G, ["berlin", "pomerania"]);
+    const army = placeUnit(G, "GE", "army", "berlin", 2);
+    const submitTargeting = jest.fn();
+    const html = await render(slice(G, "GE", moveBag("redeploy"), {
+      selected: "berlin", selectedUnit: army.id, selectedUnitIds: [army.id],
+      selectedUnitDef: G.units[army.id],
+      targeting: {
+        kind: "targeting", intent: "redeploy", from: "berlin", sources: [army.id],
+        targets: ["pomerania"], byTarget: {pomerania: ["redeploy"]},
+      },
+      submitTargeting,
+    }) as never);
+
+    expect(html).toContain('data-testid="ie-war-targets"');
+    expect(html).toContain('data-testid="ie-war-target-pomerania"');
+    // The intent is on the button, so a march and a rail read differently.
+    expect(html).toContain("移动至此");
+  });
+
+  test("with no targeting state the destination list is absent", async () => {
+    const G = fresh();
+    clearSpaces(G, ["berlin"]);
+    const army = placeUnit(G, "GE", "army", "berlin", 2);
+    const html = await render(slice(G, "GE", moveBag("redeploy"), {
+      selected: "berlin", selectedUnit: army.id, selectedUnitIds: [army.id],
+      selectedUnitDef: G.units[army.id],
+    }) as never);
+    expect(html).not.toContain('data-testid="ie-war-targets"');
+  });
+});

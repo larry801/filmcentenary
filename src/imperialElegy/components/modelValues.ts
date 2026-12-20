@@ -277,6 +277,8 @@ export interface ModelValues {
   setNavalFrom: {current: (id: SpaceId | null) => void};
   setSelectedUnit: (id: string | null) => void;
   submitTargeting: (target: SpaceId) => void;
+  /** Select one of the seat's counters by space, as a direct counter click does (War's force picker). */
+  selectToken: (space: SpaceId, unitIds: string[]) => void;
   onSelectImpl: {current: (id: SpaceId) => void};
   onSelect: (id: SpaceId) => void;
   pendingKindLabels: Record<string, string>;

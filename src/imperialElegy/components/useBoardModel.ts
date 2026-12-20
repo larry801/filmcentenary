@@ -2256,6 +2256,7 @@ export const useBoardModel = ({
     setNavalFrom,
     setSelectedUnit,
     submitTargeting,
+    selectToken,
     onSelectImpl,
     onSelect,
     pendingKindLabels,
