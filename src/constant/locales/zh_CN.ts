@@ -1360,6 +1360,7 @@ const zh_CN: Locale = {
             settle: "；接受后立即结算。",
             accept: "接受",
             proposal: "的提议",
+            decline: "拒绝所有提议",
             waiting: "等待新教玩家选择；其他势力此时无法行动。",
         },
         beacon: {
