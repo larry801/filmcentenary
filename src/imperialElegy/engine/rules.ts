@@ -2778,6 +2778,22 @@ export const removeGwSurrenderMarkers = (
   reconcileGwNonPlayerControllers(G, leaving);
 };
 
+/**
+ * 30.1: an eliminated power must not keep acting.  A maneuver impulse it already held
+ * winds down with its own pass (the printed exception E02 names), but the winter is a
+ * table-wide step whose 29.1/29.2 stability losses can eliminate a power, and a stale
+ * `activePower` would keep naming that dead seat until the next planning step.  Hand the
+ * seat to the first living order slot, the one `beginGwTurn` opens the turn with.
+ */
+const restateActiveSeatAfterElimination = (G: ImperialElegyState, power: Power): void => {
+  if (!G.gw || G.activePower !== power) return;
+  if (G.phase !== "gwPlanning" && G.phase !== "gwWinter") return;
+  const index = G.gw.order.findIndex((slot) => isPower(slot) && G.powers[slot].eliminated !== true);
+  if (index < 0) return;
+  G.activePower = G.gw.order[index] as Power;
+  G.turnIndex = index;
+};
+
 /** 30.1: remove a power and its markers; already-eliminated powers are skipped so a repeat check cannot double-log. */
 export const eliminatePower = (
   G: ImperialElegyState,
@@ -2804,6 +2820,8 @@ export const eliminatePower = (
     G.gw.te = G.gw.te.filter((x) => x !== power);
     G.gw.ta = G.gw.ta.filter((x) => x !== power);
     G.gw.belligerents = G.gw.belligerents.filter((x) => x !== power);
+    // After the order track is compacted, so the seat it names is a real slot.
+    restateActiveSeatAfterElimination(G, power);
   }
 };
 

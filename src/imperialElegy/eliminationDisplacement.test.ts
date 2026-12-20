@@ -208,6 +208,26 @@ describe("30.1 a player elimination displaces allied units in its territory", ()
     expect(G.units[inBohemia.id].space).toBe("bohemia");
     expect(unitDisplacements(G)).toHaveLength(0);
   });
+
+  test("a power eliminated in the winter does not keep the active seat", () => {
+    const G = gwState({te: ["FR"], ta: ["GE"], neutrals: ["UK"], order: ["FR", "GE"], belligerents: ["FR", "GE"]});
+    G.phase = "gwWinter";
+    G.activePower = "GE";
+    G.turnIndex = 1;
+    // 30.1: a dead power cannot hold the seat a table-wide step hands out.
+    eliminatePower(G, "GE", makeCtx(), "stability");
+    expect(G.activePower).toBe("FR");
+    expect(G.turnIndex).toBe(0);
+  });
+
+  test("a power eliminated while its maneuver impulse is open keeps the seat to wind down", () => {
+    const G = gwState();
+    G.activePower = "GE";
+    G.turnIndex = 1;
+    eliminatePower(G, "GE", makeCtx(), "stability");
+    // 30.0/30.1: the printed exception — its pass closes the impulse.
+    expect(G.activePower).toBe("GE");
+  });
 });
 
 describe("15.6 a knocked-out limited-war ally displaces allied units", () => {

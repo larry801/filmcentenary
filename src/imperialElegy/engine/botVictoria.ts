@@ -44,6 +44,7 @@ import {
   objectiveDistances,
   roll2d6,
   wartimePriorityOne,
+  wartimePriorityTwo,
   wartimeRequiredAction,
 } from "./bot";
 import {impulseAlreadyUsed} from "../moves";
@@ -960,6 +961,15 @@ const victoriaWartime = (G: ImperialElegyState, power: Power, ctx: Ctx): BotMove
       return wartimeRequiredAction(G, ctx, power) ?? {move: "passWarMove"};
     }
     return p1;
+  }
+  // The shared war-goals row: v2 keeps its stricter "never attack a side with more
+  // army steps" rule (p. 11), so a battle it would refuse falls through to the rest.
+  const p2 = wartimePriorityTwo(G, power);
+  if (p2 !== null) {
+    if (p2.move === "landBattle" && !battleWithinStrength(G, power, p2)) {
+      return wartimeRequiredAction(G, ctx, power) ?? {move: "passWarMove"};
+    }
+    return p2;
   }
   const required = wartimeRequiredAction(G, ctx, power);
   if (required !== null) return required;

@@ -1818,7 +1818,12 @@ export const needsWhitePeaceOrderChoice = (victory: VictoryClassification): bool
   return sides.has("attacker") && sides.has("defender");
 };
 
-const spaceHeldBySide = (G: ImperialElegyState, war: WarState, space: SpaceId, side: WarSideName): boolean => {
+/**
+ * 15.3/16.1: does `side` hold `space` right now — by occupation, control, or a
+ * minor's controlling ally?  The bot's wartime priorities read the same answer
+ * the victory classification will, so the two cannot disagree.
+ */
+export const spaceHeldBySide = (G: ImperialElegyState, war: WarState, space: SpaceId, side: WarSideName): boolean => {
   const state = G.spaces[space];
   if (!state) return false;
   // 21.2: "In a war of liberation … rebel units are considered to occupy spaces
