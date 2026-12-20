@@ -1365,8 +1365,9 @@ const en = {
         mutiny: {
             title: "Army Mutiny (#17)",
             waiting: "waiting for",
-            choose: "to discard a hand card; its CP value sets the regulars kept.",
+            choose: "to discard a hand card or treasure; its CP value sets the regulars kept.",
             discard: "Discard {card}; keep up to {count} regulars",
+            discardTreasure: "Discard {treasure} treasure; keep up to {count} regulars",
         },
         intercept: {
             title: "Intercept",

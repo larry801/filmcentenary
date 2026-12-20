@@ -1316,8 +1316,8 @@ export const OFFICIAL_CARDS: OfficialCardDef[] = [
         turnSource: "pdf-text-layer",
         kind: "event",
         timing: "Diplomacy Phase",
-        textZh: "若本回合爱尔兰未进行外交评议，可由西班牙、法国或神圣罗马帝国作为事件打出。对爱尔兰获得2点外交影响力，并立即进行爱尔兰的外交评议。若爱尔兰与任一主要势力结盟，执行以下事项：移除英格兰位于都柏林和金赛尔的一半雇佣兵和正规军（分别向下取整且至少为1）。移除位于阿尔斯特的所有部队，并放置3支爱尔兰叛军。结盟爱尔兰的势力可以选择移动叛军，如章节24.2中启动流程步骤6所述。",
-        textEn: "If Ireland's diplomatic status has not been resolved this turn, this card may be played as an Event by Spain, France, or the Holy Roman Empire. Gain 2 diplomatic influence with Ireland and immediately resolve Ireland's diplomatic status. If Ireland is allied with any major power, do the following: remove half of England's mercenaries and regulars in Dublin and Kinsale (rounded down separately for each, minimum 1 each). Remove all units in Ulster and place 3 Irish rebel units. The power allied with Ireland may choose to move the rebel units, as described in step 6 of the Activation Procedure in Section 24.2.",
+        textZh: "若本回合爱尔兰未进行外交评议，可由西班牙、法国或神圣罗马帝国作为事件打出。对爱尔兰获得2点外交影响力，并立即进行爱尔兰的外交评议。若爱尔兰与任一主要势力结盟，执行以下事项：合计英格兰位于都柏林和金赛尔的正规军总数并移除其中一半（向下取整），由英格兰决定两地分别移除哪些正规军；雇佣兵同样处理。移除位于阿尔斯特的所有部队，并放置3支爱尔兰叛军。结盟爱尔兰的势力可以选择移动叛军，如章节24.2中启动流程步骤6所述。",
+        textEn: "If Ireland's diplomatic status has not been resolved this turn, this card may be played as an Event by Spain, France, or the Holy Roman Empire. Gain 2 diplomatic influence with Ireland and immediately resolve Ireland's diplomatic status. If Ireland is allied with any major power, do the following: add up the total number of England's regulars in Dublin and Kinsale and remove half of that total (rounded down), with England choosing how the losses are split between the two spaces; then repeat for mercenaries. Remove all units in Ulster and place 3 Irish rebel units. The power allied with Ireland may choose to move the rebel units, as described in step 6 of the Activation Procedure in Section 24.2.",
         removeOnEvent: false,
         removeAfterUse: false,
         effect: {

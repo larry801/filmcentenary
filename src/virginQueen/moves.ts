@@ -2392,10 +2392,10 @@ const resolveArmyMutiny = (G: VQGame, ctx: Ctx, target?: string): void => {
     const neighbor = landNeighbors(spaceId).find((space) => G.spaces[space.id] !== undefined && !G.spaces[space.id].unrest);
     if (neighbor !== undefined) G.spaces[neighbor.id].unrest = true;
     pushLog(G, `Army Mutiny strikes ${powerLabel(owner)} in ${SPACE_BY_ID[spaceId].name}.`);
-    const discardable = mutinyDiscardable(G, owner);
-    if (discardable.length <= 1) {
-        // Zero or one eligible card – resolve immediately (no choice).
-        finishMutinyDiscard(G, spaceId, owner, discardable[0]);
+    const choices = mutinyChoiceKeys(G, owner);
+    if (choices.length <= 1) {
+        // Zero or one eligible card/treasure – resolve immediately (no choice).
+        finishMutinyDiscard(G, spaceId, owner, choices[0]);
         return;
     }
     G.pendingMutiny = {space: spaceId, owner};
@@ -2406,14 +2406,27 @@ const resolveArmyMutiny = (G: VQGame, ctx: Ctx, target?: string): void => {
 };
 
 /**
- * Regulars kept after an Army Mutiny (#17) discard: a card worth 4+ CP saves
- * the whole stack, otherwise the card's CP value saves twice that many.
+ * Regulars kept after an Army Mutiny (#17) discard: a card or treasure worth
+ * 4+ CP saves the whole stack, otherwise its CP value saves twice that many.
  */
 const mutinyRegularsKept = (cp: number, regulars: number): number =>
     Math.min(regulars, cp >= 4 ? regulars : cp * 2);
 
+const MUTINY_TREASURE_PREFIX = "treasure:";
+
 const mutinyDiscardable = (G: VQGame, owner: Power): string[] =>
     G.powers[owner].cards.filter((id) => cardById(id).officialKind !== "mandatory");
+
+/** Indexes into the owner's treasure list of every numeric counter that can be spent. */
+const mutinyTreasureIndexes = (G: VQGame, owner: Power): number[] =>
+    G.powers[owner].treasures
+        .map((treasure, index) => (typeof treasure === "number" ? index : -1))
+        .filter((index) => index >= 0);
+
+const mutinyChoiceKeys = (G: VQGame, owner: Power): string[] => [
+    ...mutinyDiscardable(G, owner),
+    ...mutinyTreasureIndexes(G, owner).map((index) => `${MUTINY_TREASURE_PREFIX}${index}`),
+];
 
 /** Legal #17 discard choices for the mutinied power, with the resulting keep count. */
 export const mutinyDiscardOptions = (G: VQGame): {card: string; label: string}[] => {
@@ -2422,24 +2435,42 @@ export const mutinyDiscardOptions = (G: VQGame): {card: string; label: string}[]
     const regulars = G.spaces[pending.space]?.land[pending.owner]?.regular ?? 0;
     const locale: "en" | "zh_CN" = i18n.getLocaleName() === "en" ? "en" : "zh_CN";
     const t = i18n.chain.vq.mutiny;
-    return mutinyDiscardable(G, pending.owner).map((card) => ({
+    const cardChoices = mutinyDiscardable(G, pending.owner).map((card) => ({
         card,
         label: t.discard
             .replace("{card}", cardName(card, locale))
             .replace("{count}", String(mutinyRegularsKept(cardById(card).cp, regulars))),
     }));
+    const treasureChoices = mutinyTreasureIndexes(G, pending.owner).map((index) => {
+        const cp = G.powers[pending.owner].treasures[index] as number;
+        return {
+            card: `${MUTINY_TREASURE_PREFIX}${index}`,
+            label: t.discardTreasure
+                .replace("{treasure}", treasureName(cp, locale))
+                .replace("{count}", String(mutinyRegularsKept(cp, regulars))),
+        };
+    });
+    return [...cardChoices, ...treasureChoices];
 };
 
-const finishMutinyDiscard = (G: VQGame, spaceId: string, owner: Power, cardId?: string): void => {
+const finishMutinyDiscard = (G: VQGame, spaceId: string, owner: Power, choice?: string): void => {
     const state = G.spaces[spaceId];
     if (state === undefined) return;
     const stack = state.land[owner];
     if (stack === undefined) return;
     let keep = 0;
-    if (cardId !== undefined) {
-        keep = mutinyRegularsKept(cardById(cardId).cp, stack.regular);
-        removeCardFromHand(G, owner, cardId);
-        discardCard(G, owner, cardId, false);
+    if (choice !== undefined && choice.startsWith(MUTINY_TREASURE_PREFIX)) {
+        const index = Number(choice.slice(MUTINY_TREASURE_PREFIX.length));
+        const treasure = G.powers[owner].treasures[index];
+        if (typeof treasure === "number") {
+            keep = mutinyRegularsKept(treasure, stack.regular);
+            G.powers[owner].treasures.splice(index, 1);
+            discardTreasure(G, treasure);
+        }
+    } else if (choice !== undefined) {
+        keep = mutinyRegularsKept(cardById(choice).cp, stack.regular);
+        removeCardFromHand(G, owner, choice);
+        discardCard(G, owner, choice, false);
     }
     stack.regular = Math.min(stack.regular, keep);
     if (stack.regular + stack.merc + stack.cav === 0) delete state.land[owner];
@@ -2449,7 +2480,7 @@ export const chooseMutinyDiscard = (G: VQGame, ctx: Ctx, args: {card: string}): 
     const pending = G.pendingMutiny;
     if (pending === undefined) return INVALID_MOVE;
     if (ctx.playerID !== ownerOf(G, pending.owner)) return INVALID_MOVE;
-    if (!mutinyDiscardable(G, pending.owner).includes(args.card)) return INVALID_MOVE;
+    if (!mutinyChoiceKeys(G, pending.owner).includes(args.card)) return INVALID_MOVE;
     const {space, owner} = pending;
     delete G.pendingMutiny;
     eventsOf(ctx).endStage();
@@ -3983,13 +4014,18 @@ const resolveSpanishPayShips = (G: VQGame, ctx: Ctx, p: Power, target?: string):
     pushLog(G, `Spanish Pay Ships Seized removes ${2 - remaining} Spanish unit(s) and ${powerLabel(p)} draws a card.`);
 };
 
-const resolveConventionOfEstates = (G: VQGame): void => {
+const resolveConventionOfEstates = (G: VQGame, target?: string): void => {
     const netherlands = SPACES.filter((space) => space.area === "netherlands");
     const catholics = netherlands.filter((space) => G.spaces[space.id].religion === "catholic").length;
     // Rule 18.1: the last Catholic space in the area may never be flipped.
     const limit = Math.max(0, Math.min(3, catholics - 1));
-    const targets = netherlands.filter((space) => G.spaces[space.id].religion !== "protestant").slice(0, limit);
-    for (const space of targets) G.spaces[space.id].religion = "protestant";
+    const eligible = netherlands.filter((space) => G.spaces[space.id].religion !== "protestant").map((space) => space.id);
+    // The player picks the spaces through the branch panel; without a target
+    // (engine/automation fallback) take the first eligible spaces as before.
+    const targets = target === undefined
+        ? eligible.slice(0, limit)
+        : [...new Set(target.split(":"))].filter((id) => eligible.includes(id)).slice(0, limit);
+    for (const id of targets) G.spaces[id].religion = "protestant";
     pushLog(G, `Convention of Estates converts ${targets.length} Netherlands space(s) to Protestant.`);
 };
 
@@ -5007,7 +5043,7 @@ const resolvePlayedCardEvent = (G: VQGame, ctx: Ctx, p: Power, cardId: string, t
     } else if (handler === "puritans") {
         resolvePuritans(G, ctx, p);
     } else if (handler === "conventionOfEstates") {
-        resolveConventionOfEstates(G);
+        resolveConventionOfEstates(G, target);
     } else if (handler === "spanishPayShipsSeized") {
         resolveSpanishPayShips(G, ctx, p, target);
     } else if (handler === "blackMagic") {
@@ -5133,6 +5169,11 @@ const resolvePlayedCardEvent = (G: VQGame, ctx: Ctx, p: Power, cardId: string, t
         G.powers[p].cp += 2;
         pushLog(G, `${powerLabel(p)} receives 2 CP after the mandatory event.`);
     }
+    // Rule 3.3: the successor ruler cards (#6 Selim II, #84 Henry III,
+    // #85 Murad III, #87 Rudolf II) are placed in the Ruler area when their
+    // Mandatory Event resolves.  They stay there for the rest of the game and
+    // must not be reshuffled into the deck by the next Card Draw Phase.
+    if (["vq-006", "vq-084", "vq-085", "vq-087"].includes(cardId)) removeCardFromGame(G, cardId);
 };
 
 export const chooseCardEvent = (G: VQGame, ctx: Ctx, args: {choice: string}): void | typeof INVALID_MOVE => {

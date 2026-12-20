@@ -41,6 +41,16 @@ describe("Selim II (card #6)", () => {
         expect(G.cyprusTarget).toBe("candia");
     });
 
+    it("leaves the deck after Selim II takes the throne", () => {
+        const G = game();
+        G.powers.ottoman.cards = ["vq-006"];
+
+        expect(playCard(G, context(), {cardId: "vq-006", asEvent: true})).toBeUndefined();
+
+        expect(G.discard).not.toContain("vq-006");
+        expect(G.removed).toContain("vq-006");
+    });
+
     it("gives Selim II to the Ottoman from the deck at the start of Turn 2", () => {
         const G = game();
         G.year = 2;

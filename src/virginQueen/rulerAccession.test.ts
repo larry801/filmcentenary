@@ -61,4 +61,17 @@ describe("ruler accession events", () => {
         expect(G.powers.hre.rulerCardBonus).toBe(1);
         expect(G.hreCapital).toBe("prague");
     });
+
+    it("places each accession card in the Ruler area so it leaves the deck", () => {
+        const G = game();
+        const accessions = [["vq-084", "3", "france"], ["vq-085", "0", "ottoman"], ["vq-087", "4", "hre"]] as const;
+        for (const [cardId, seat, power] of accessions) {
+            if (!G.powers[power].cards.includes(cardId)) G.powers[power].cards.push(cardId);
+
+            expect(playCard(G, context(seat), {cardId, asEvent: true})).toBeUndefined();
+
+            expect(G.discard).not.toContain(cardId);
+            expect(G.removed).toContain(cardId);
+        }
+    });
 });

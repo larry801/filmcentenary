@@ -1,5 +1,6 @@
 import {Ctx} from "boardgame.io";
 import {VQGame} from "./constant/general";
+import {treasureName} from "./constant/general";
 import {playCard, chooseMutinyDiscard, mutinyDiscardOptions} from "./moves";
 import {cardName} from "./constant/cards";
 import i18n from "../constant/i18n";
@@ -33,6 +34,7 @@ describe("Army Mutiny (card #17)", () => {
         G.spaces.brussels.control = "spain";
         G.spaces.brussels.land.spain = {regular: 5, merc: 2, cav: 0};
         G.powers.spain.cards = ["vq-090"];
+        G.powers.spain.treasures = [];
         G.spaces.brussels.unrest = false;
 
         expect(playCard(G, context(), {cardId: "vq-017", asEvent: true, target: "brussels"})).toBeUndefined();
@@ -49,6 +51,7 @@ describe("Army Mutiny (card #17)", () => {
         G.spaces.brussels.control = "spain";
         G.spaces.brussels.land.spain = {regular: 9, merc: 2, cav: 0};
         G.powers.spain.cards = ["vq-020", "vq-022"];
+        G.powers.spain.treasures = [];
 
         expect(playCard(G, context(), {cardId: "vq-017", asEvent: true, target: "brussels"})).toBeUndefined();
 
@@ -80,5 +83,54 @@ describe("Army Mutiny (card #17)", () => {
         expect(G.spaces.brussels.land.spain?.regular).toBe(6);
         expect(G.discard).toContain("vq-022");
         expect(G.powers.spain.cards).toEqual(["vq-020"]);
+    });
+
+    it("offers numeric treasures as discard choices and spends one to keep regulars", () => {
+        const G = game();
+        G.powers.france.cards = ["vq-017"];
+        G.spaces.brussels.control = "spain";
+        G.spaces.brussels.land.spain = {regular: 9, merc: 2, cav: 0};
+        G.powers.spain.cards = ["vq-020", "vq-022"];
+        // Special treasures have no CP value and cannot buy off a mutiny.
+        G.powers.spain.treasures = [3, "vp", 1];
+
+        expect(playCard(G, context(), {cardId: "vq-017", asEvent: true, target: "brussels"})).toBeUndefined();
+        expect(G.pendingMutiny).toEqual({space: "brussels", owner: "spain"});
+
+        const options = mutinyDiscardOptions(G);
+        expect(options.map((option) => option.card).sort()).toEqual(
+            ["vq-020", "vq-022", "treasure:0", "treasure:2"].sort());
+        const treasureOption = options.find((option) => option.card === "treasure:0")!;
+        expect(treasureOption.label).toBe(i18n.chain.vq.mutiny.discardTreasure
+            .replace("{treasure}", treasureName(3))
+            .replace("{count}", "6"));
+
+        const spainCtx = {...context(), playerID: "1", currentPlayer: "1"} as Ctx;
+        expect(chooseMutinyDiscard(G, spainCtx, {card: "treasure:0"})).toBeUndefined();
+
+        expect(G.pendingMutiny).toBeUndefined();
+        // A 3 CP treasure saves 3 x 2 = 6 regulars; a special treasure is rejected.
+        expect(G.spaces.brussels.land.spain?.regular).toBe(6);
+        expect(G.powers.spain.treasures).toEqual(["vp", 1]);
+        expect(G.treasureDiscard).toContain(3);
+        expect(G.powers.spain.cards).toEqual(["vq-020", "vq-022"]);
+    });
+
+    it("auto-spends the only numeric treasure when the stack holds no eligible card", () => {
+        const G = game();
+        G.powers.france.cards = ["vq-017"];
+        G.spaces.brussels.control = "spain";
+        G.spaces.brussels.land.spain = {regular: 5, merc: 1, cav: 0};
+        G.powers.spain.cards = [];
+        G.powers.spain.treasures = [1];
+
+        expect(playCard(G, context(), {cardId: "vq-017", asEvent: true, target: "brussels"})).toBeUndefined();
+
+        expect(G.pendingMutiny).toBeUndefined();
+        // A 1 CP treasure saves 1 x 2 = 2 regulars; the mercenary is still removed.
+        expect(G.spaces.brussels.land.spain?.regular).toBe(2);
+        expect(G.spaces.brussels.land.spain?.merc).toBe(0);
+        expect(G.powers.spain.treasures).toEqual([]);
+        expect(G.treasureDiscard).toContain(1);
     });
 });
