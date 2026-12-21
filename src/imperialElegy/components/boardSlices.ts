@@ -29,6 +29,7 @@ const CORE_KEYS = [
   "canSpend", "dockVisible", "dockCollapsed", "setDockCollapsed", "isCurrentSeat",
   "isPhone", "mobileTab", "setMobileTab", "trayOpen", "setTrayOpen", "trayExpanded", "setTrayExpanded",
   "panelOpen", "setPanelOpen", "mapFullscreen", "setMapFullscreen",
+  "deferReading", "setDeferReading", "readingHistory",
   "connected", "matchID", "credentials", "isMultiplayer", "actedThisImpulse", "freeGrantTotal", "gwImpulseProblem", "gwImpulseActed",
   "seatUi", "pendingPrompt", "pendingKind", "responseWindow", "handChoicesHint",
   "cardFaceMode", "setCardFaceMode", "confirmActions", "setConfirmActions", "board", "setBoard", "choiceKinds",

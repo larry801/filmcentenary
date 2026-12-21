@@ -5,10 +5,12 @@
  */
 import {
   CARD_FACE_KEY,
+  DEFAULT_DEFER_WHILE_READING,
   DEFAULT_DIRECT_MOVE,
   DEFAULT_MAP_VIEW,
   DEFAULT_TABLE_ART,
   DEFAULT_TABLE_TOKENS,
+  DEFER_WHILE_READING_KEY,
   DIRECT_MOVE_KEY,
   MAP_VIEW_KEY,
   SHOW_UNAVAILABLE_KEY,
@@ -17,12 +19,14 @@ import {
   cardImageSrc,
   defaultPreferenceStorage,
   readCardFace,
+  readDeferWhileReading,
   readDirectMove,
   readMapView,
   readShowUnavailable,
   readTableArt,
   readTableTokens,
   writeCardFace,
+  writeDeferWhileReading,
   writeDirectMove,
   writeMapView,
   writeShowUnavailable,
@@ -120,6 +124,49 @@ describe("cardImageSrc", () => {
     expect(cardImageSrc(undefined)).toBeNull();
     expect(cardImageSrc(null)).toBeNull();
     expect(cardImageSrc("")).toBeNull();
+  });
+});
+
+const deferStorage = (initial: string | null): PreferenceStorage & {value: string | null} => {
+  const box = {
+    value: initial,
+    getItem: (key: string) => (key === DEFER_WHILE_READING_KEY ? box.value : null),
+    setItem: (key: string, value: string) => {
+      expect(key).toBe(DEFER_WHILE_READING_KEY);
+      box.value = value;
+    },
+  };
+  return box;
+};
+
+describe("deferring prompts while reading History", () => {
+  test("holds prompts by default, including with no storage", () => {
+    expect(DEFAULT_DEFER_WHILE_READING).toBe(true);
+    expect(readDeferWhileReading(null)).toBe(true);
+    expect(readDeferWhileReading()).toBe(true);
+    expect(readDeferWhileReading(deferStorage(null))).toBe(true);
+    // Anything but an explicit "off" (an old save, a damaged value) keeps the default.
+    expect(readDeferWhileReading(deferStorage("on"))).toBe(true);
+    expect(readDeferWhileReading(deferStorage("yes"))).toBe(true);
+  });
+
+  test("holds prompts when reading throws", () => {
+    expect(readDeferWhileReading(throwingStorage())).toBe(true);
+  });
+
+  test("round-trips the reader's choice", () => {
+    const storage = deferStorage(null);
+    writeDeferWhileReading(false, storage);
+    expect(storage.value).toBe("off");
+    expect(readDeferWhileReading(storage)).toBe(false);
+    writeDeferWhileReading(true, storage);
+    expect(storage.value).toBe("on");
+    expect(readDeferWhileReading(storage)).toBe(true);
+  });
+
+  test("a failed write is ignored", () => {
+    expect(() => writeDeferWhileReading(false, null)).not.toThrow();
+    expect(() => writeDeferWhileReading(false, throwingStorage())).not.toThrow();
   });
 });
 

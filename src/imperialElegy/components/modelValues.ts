@@ -448,6 +448,14 @@ export interface ModelValues {
   /** The map owns the whole browser viewport (site bar, strip and footer hidden). */
   mapFullscreen: boolean;
   setMapFullscreen: SetState<boolean>;
+  /**
+   * Whether other seats' decisions and battle/result reports hold their prompts
+   * while the reader is on the History page (`ie_defer_while_reading`, on by
+   * default).  `readingHistory` is the preference applied to the current page.
+   */
+  deferReading: boolean;
+  setDeferReading: (enabled: boolean) => void;
+  readingHistory: boolean;
   setTrayOpen: SetState<boolean>;
   trayExpanded: boolean;
   setTrayExpanded: SetState<boolean>;
