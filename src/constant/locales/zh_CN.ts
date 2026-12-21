@@ -725,6 +725,12 @@ const zh_CN: Locale = {
     home: {
         title: "游戏中心",
         subtitle: "选择游戏与对战模式",
+        description: {
+            film: "经营制片厂与院线，跨越百年电影史。",
+            songJinn: "以事件牌与作战计划，在宋金对峙中争夺中原。",
+            imperialElegy: "在帝国档案与列强博弈中权衡外交与荣誉。",
+            virginQueen: "在伊丽莎白时代的欧洲周旋于权力与信仰之间。",
+        },
     },
     lobby: {
         player: "起手玩家",

@@ -669,6 +669,12 @@ const en = {
     home: {
         title: "Game Hub",
         subtitle: "Choose a game and a play mode",
+        description: {
+            film: "Run studios and cinemas across a century of film history.",
+            songJinn: "Contest the Central Plains through event and operation cards.",
+            imperialElegy: "Balance diplomacy and honor among the powers in the imperial archive.",
+            virginQueen: "Navigate power and faith in Elizabethan Europe.",
+        },
     },
     lobby: {
         copyPrompt: "Copied to clipboard",
