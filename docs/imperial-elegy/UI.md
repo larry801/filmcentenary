@@ -41,6 +41,7 @@ yarn ie:table:check   # 3D 派生纹理校验和
 
 - 图标为单一家族内联 SVG（16 × 16、1.5 px 描边、`currentColor`），无其他可访问名称时需 `aria-label`（`components/Icon.tsx`）。
 - 主操作至少 44×44 px，长标签换行。二次确认由 `ConfirmButton.tsx` 两次点击（出 CP、事件、停牌/结束、结束外交、继续、宣战）；投降独立确认；其他操作读取 `confirmActions`（默认开启，失焦、Esc 或 5 秒解除）。
+- 读记录时的提示延后（`ie_defer_while_reading`，默认开启）：停在记录页时，他人席位的待决不再把手机 dock 切到指令、也不再把桌面档案栏顶开；战报与结算结果（战斗、城市之光、意大利表、平定、工业化、8.6 同盟结算）暂不弹出，离开记录页后按 `dismissed*` 正常补弹一次。「正在读记录」唯一由 `components/readingPrompts.ts` 判定（手机＝Log 页签且面板展开；桌面＝档案栏 Log 页签且玩家面板未覆盖；参考抽屉 `rules:log` 亦算）；本席位自己的必选决策、强制结算核对不受影响。☰ 菜单的 `ie-defer-while-reading` 关闭即恢复即时弹出。
 - 所有拒绝经 `doAction` 包装提示 `ie-toast`（`role="status"`、`aria-live`）；本地等 400 ms、远程等 4 s 看 `_stateID` 是否推进，避免静默失败。
 - `?` 打开规则参考（`referenceShortcut.ts`）：桌面就地展开、手机打开对话框；参考抽屉（`ReferenceDrawer.tsx`）只含 CRT/费用/流程表、分数、图表与日志，不再含玩家面板；`ie-chart-<id>` 打开全屏灯箱（`ie-chart-image`、`ie-chart-close`），焦点初始在关闭按钮并困在框内。
 - 桌面导航是纵向 `tablist`，支持方向键与 Home/End；☰ 菜单里的席位条整体只占一个 tab 停靠点（roving tablist），选中一个席位即关闭菜单并把焦点交回该席。地图画布只在存在合法目标时是 tab 停靠点，合法目标以屏外按钮（`ie-space-*`）暴露给读屏器，避免上百个 Tab 停留点。
@@ -136,7 +137,7 @@ yarn ie:table:check   # 3D 派生纹理校验和
 - [ ] 责任席位与待办在 `ie-next-bar`、席位条 `data-responsible="true"`/`ie-seat-todo-<POWER>`、`ie-war-stage[data-responsible]` 三处一致；机器人席位文案带 `（机器人）`。
 - [ ] 固定目的卡（俾斯麦、公民拿起武器、俄土战争、圣战）宣战后提示「该牌已固定战争目的」，下一阶段直接进入防守准备或机动。
 - [ ] 宣战表单自足：`ie-war-declare-defender`、`ie-war-second-power`、`ie-war-nonplayer-aid`、`ie-war-declare-summary`、`ie-declare-war` 两次点击；本土牌宣战在同一面板完成并锁定字段。说明文字在 `ie-war-declare-notes` 折叠内，选玩家目标时默认收起，选无玩家盟友的非玩家目标时默认展开；折叠时目标、目标空间与宣战按钮仍可直接操作。
-- [ ] 出 CP、出事件两次点击；强制事件保留印刷类型标签（A105 例外）；`ie-pass` 依偏好一或两次点击；`ie-display-menu` 的 `ie-confirm-actions` 可即时关闭二次确认。
+- [ ] 出 CP、出事件两次点击；强制事件保留印刷类型标签（A105 例外）；`ie-pass` 依偏好一或两次点击；`ie-display-menu` 的 `ie-confirm-actions` 可即时关闭二次确认；`ie-defer-while-reading` 开启时停在记录页，他席待决不切页、战报不弹，离开记录页后战报补弹，关闭后恢复即时弹出。
 - [ ] 本土牌与目标选择、11.0 展示（`ie-show-card-<id>`、`ie-show-target-table`/`ie-show-target-<POWER>`）、11.1 协议表单（`ie-deals-direction-give|take`、`ie-deals-count`）均按 §6.4。
 - [ ] 本席位待决弹出 `ie-decision-modal`（`role="dialog"`、`aria-modal="true"`、`ie-decision-modal-backdrop`），战斗结束弹出 `ie-battle-result-modal`，意大利表弹出 `ie-italy-table-modal`，同盟结算（8.6）弹出 `ie-alliance-resolution-modal`（任意席位可见，`ie-alliance-resolution-dismiss` 关闭）。
 - [ ] 地图图例 `ie-map-key` 为每种目标样式（`move`/`attack`/`rail`/`choice`/`pending`）给出不同颜色与 `data-*`。

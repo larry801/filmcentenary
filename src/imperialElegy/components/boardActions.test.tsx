@@ -673,6 +673,68 @@ describe("the live battle's dice modifiers", () => {
   });
 });
 
+describe("prompts while the reader is on History", () => {
+  /**
+   * The model computes `readingHistory` itself; a suite cannot change the page
+   * hooks' initial state, so it sets the derived value on the core slice, as the
+   * other page assertions here set `core.mobileTab`/`core.isPhone`.
+   */
+  const modelFor = (G: ImperialElegyState, viewer: Power | null = "GE", reading = false) => {
+    const model = useBoardModel({
+      G, ctx: testCtx, moves: moveBag("pass", "finishPrep", "finishNegotiation", "decide", "gwPass", "endPhaseTurn"),
+      playerID: viewer === null ? null : seat(viewer),
+    });
+    model.core.readingHistory = reading;
+    return model;
+  };
+  const withBattleReport = (): ImperialElegyState => {
+    const game = fresh("GE");
+    game.battle = null;
+    game.battleReport = {
+      id: "battle-1-7-land-saxony",
+      kind: "land",
+      from: "berlin",
+      to: "saxony",
+      attacker: "GE",
+      defender: "FR",
+      winner: "attacker",
+      decisive: false,
+      attackerRoll: 4,
+      defenderRoll: 4,
+      differential: 0,
+      attackerDrm: 0,
+      defenderDrm: 0,
+      attackerLosses: 1,
+      defenderLosses: 1,
+      attackerUnits: [{unitId: "u-ge-1", owner: "GE", kind: "army", steps: 1, eliminated: false}],
+      defenderUnits: [{unitId: "u-fr-1", owner: "FR", kind: "army", steps: 1, eliminated: false}],
+      mines: 0,
+      trench: false,
+      noRetreat: false,
+      turn: 1,
+    } as never;
+    return game;
+  };
+
+  test("the battle report holds while History is read and raises elsewhere", () => {
+    // The reader on History closed nothing: leaving the page raises the report.
+    expect(byTestId(<BoardLayout model={modelFor(withBattleReport(), "GE", true)}/>, "ie-battle-result-modal"))
+      .toBeUndefined();
+    expect(byTestId(<BoardLayout model={modelFor(withBattleReport(), "GE", false)}/>, "ie-battle-result-modal"))
+      .toBeDefined();
+  });
+
+  test("another seat's decision already stays out of this seat's dialog", () => {
+    // `decisionModalOpen` needs `canDecide`, so the foreign decision never mounted
+    // a modal; History must not regress that into one either.
+    const game = fresh("GE");
+    game.pending = {id: "d-other", kind: "eventTargetSpace", power: "FR", prompt: "private", options: [], createdAt: 1};
+    for (const reading of [true, false]) {
+      expect(byTestId(<BoardLayout model={modelFor(game, "GE", reading)}/>, "ie-decision-modal")).toBeUndefined();
+    }
+  });
+});
+
 describe("war flow guide hand-offs", () => {
   const modelFor = (G: ImperialElegyState, viewer: Power | null = "GE") => useBoardModel({
     G, ctx: testCtx, moves: moveBag("pass", "finishPrep", "finishNegotiation", "decide", "gwPass", "endPhaseTurn"),

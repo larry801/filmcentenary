@@ -38,7 +38,10 @@ import {negotiationConcluded, negotiationDoneFor} from "../engine/negotiation";
 import {useBotAutoSubmit} from "./botDriver";
 import {SeatUiContext} from "./seatUiContext";
 import {useInteraction, interactionPrompt} from "./useInteraction";
-import {useCardFaceMode, useConfirmActions, useDirectMove, useMapView, useTableArt, useTableTokens} from "./preferences";
+import {
+  useCardFaceMode, useConfirmActions, useDeferWhileReading, useDirectMove, useMapView, useTableArt, useTableTokens,
+} from "./preferences";
+import {deferredWhileReading, forcesDecisionPage, opensPanelForPrompt} from "./readingPrompts";
 import {sliceModel, type BoardSlices} from "./boardSlices";
 import type {PlayerPanelTabId} from "./PlayerPanel";
 import {resolveLocale} from "./modelValues";
@@ -281,6 +284,16 @@ export const useBoardModel = ({
 
 
   const [confirmActions, setConfirmActions] = useConfirmActions();
+  const [deferReading, setDeferReading] = useDeferWhileReading();
+  /**
+   * Whether the reader is on the History page right now, for the effects that
+   * would otherwise drag them away (a phone sheet jumping to Orders, the desktop
+   * archive opening) and for the report dialogs.  It is written near the end of
+   * the render, where the page and panel state exist; the effects above read the
+   * ref, so a ref rather than a dependency keeps the earlier effects out of a
+   * temporal dead zone.
+   */
+  const readingRef = React.useRef(false);
   const {interaction, dispatch} = useInteraction();
   const selected: SpaceId | null = interaction.kind === "idle" ? null
     : interaction.kind === "targeting" ? interaction.from
@@ -460,15 +473,16 @@ export const useBoardModel = ({
   const decisionWasOwed = React.useRef(decisionOwed);
   const interruptedPage = React.useRef<{tab: MobileTab; trayOpen: boolean; trayExpanded: boolean} | null>(null);
   React.useEffect(() => {
-    if (decisionOwed && !decisionWasOwed.current) {
-      // Desktop's tray is the bottom hand bar, not the phone sheet: a decision is
-      // answered in its dialog, so raising the hand under it would be a dead open.
-      if (isPhone) {
-        interruptedPage.current = pageSnapshot(mobileTab, trayOpen, trayExpanded);
-        setTrayOpen(true);
-        setTrayExpanded(false);
-        setMobileTab("orders");
-      }
+    // Phone only: desktop's tray is the bottom hand bar, not the phone sheet, and
+    // a decision is answered in its dialog, so raising the hand under it would be
+    // a dead open.  A reader parked on History keeps their page on both shells: the
+    // dock tab and the strip's "!" still name the owed decision, and nothing is
+    // forced, so no restore is remembered either.
+    if (isPhone && forcesDecisionPage(decisionOwed, decisionWasOwed.current, readingRef.current)) {
+      interruptedPage.current = pageSnapshot(mobileTab, trayOpen, trayExpanded);
+      setTrayOpen(true);
+      setTrayExpanded(false);
+      setMobileTab("orders");
     } else if (!decisionOwed && decisionWasOwed.current && interruptedPage.current !== null) {
       const saved = interruptedPage.current;
       interruptedPage.current = null;
@@ -1956,10 +1970,12 @@ export const useBoardModel = ({
     [choicesProps],
   );
   // A decision this seat owes opens the panel; the reader can close it without dismissing.
+  // On History the panel is already the reader's own page, so it is never re-opened
+  // over the Log they are reading (or over the reference drawer's log).
   const pendingId = pending?.id ?? null;
   const battleKey = battle === null ? null : `${battle.kind}:${battle.to}:${battle.stage}`;
   React.useEffect(() => {
-    if (pendingId !== null || battleKey !== null) setPanelOpen(true);
+    if (opensPanelForPrompt(pendingId !== null || battleKey !== null, readingRef.current)) setPanelOpen(true);
   }, [pendingId, battleKey]);
 
   const dockChoices = choiceKinds.required || choiceKinds.optional;
@@ -2099,6 +2115,19 @@ export const useBoardModel = ({
     setPlayerPanelOpenState(open);
   }, []);
   const onOpenReference = React.useCallback((anchor: string) => setRefAnchor(anchor), []);
+
+  /**
+   * The History page: the phone's Log tab with its sheet up, or the desktop
+   * archive's Log tab with the player panel not covering it — plus the reference
+   * drawer's own log.  `readingHistory` is the preference applied, and it gates
+   * the report dialogs and (through the ref above) the forced navigation; the
+   * ref is written here, after every piece of state it reads exists.
+   */
+  const readingView = {
+    isPhone, mobileTab, trayOpen, panelOpen, playerPanelOpen, logAnchor: refAnchor === "rules:log",
+  };
+  const readingHistory = deferredWhileReading(deferReading, readingView);
+  readingRef.current = readingHistory;
 
   const raw = {
     toast,
@@ -2467,6 +2496,10 @@ export const useBoardModel = ({
     setPanelOpen,
     mapFullscreen,
     setMapFullscreen,
+    // The History reader: the preference, its switch, and whether prompts hold.
+    deferReading,
+    setDeferReading,
+    readingHistory,
   };
   const values = raw as unknown as ModelValues;
   // The hand slice keeps the tray's three-position state under HandTray's names and

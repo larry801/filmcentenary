@@ -128,6 +128,52 @@ export const useConfirmActions = (): [boolean, (enabled: boolean) => void] => {
 };
 
 // ---------------------------------------------------------------------------
+// Prompts while the reader is on the History page
+// ---------------------------------------------------------------------------
+
+export const DEFER_WHILE_READING_KEY = "ie_defer_while_reading";
+
+/**
+ * Whether another seat's decision or a battle/result report holds its prompts
+ * while this reader is on the History page.  On by default: the Log is read
+ * history, and a report raised mid-read covers it (or, on a phone, drags the
+ * sheet away from it); the report waits and raises once the reader leaves.
+ */
+export const DEFAULT_DEFER_WHILE_READING = true;
+
+export const readDeferWhileReading = (
+  storage: PreferenceStorage | null = defaultPreferenceStorage(),
+): boolean => {
+  try {
+    if (!storage) return DEFAULT_DEFER_WHILE_READING;
+    return storage.getItem(DEFER_WHILE_READING_KEY) !== "off";
+  } catch {
+    return DEFAULT_DEFER_WHILE_READING;
+  }
+};
+
+export const writeDeferWhileReading = (
+  enabled: boolean,
+  storage: PreferenceStorage | null = defaultPreferenceStorage(),
+): void => {
+  try {
+    storage?.setItem(DEFER_WHILE_READING_KEY, enabled ? "on" : "off");
+  } catch {
+    // Cosmetic: a failed write must never stop play.
+  }
+};
+
+/** React state bound to the persisted history-prompt preference. */
+export const useDeferWhileReading = (): [boolean, (enabled: boolean) => void] => {
+  const [enabled, setEnabled] = useState<boolean>(() => readDeferWhileReading(defaultPreferenceStorage()));
+  const choose = useCallback((next: boolean) => {
+    writeDeferWhileReading(next, defaultPreferenceStorage());
+    setEnabled(next);
+  }, []);
+  return [enabled, choose];
+};
+
+// ---------------------------------------------------------------------------
 // The Orders panel's refused actions
 // ---------------------------------------------------------------------------
 

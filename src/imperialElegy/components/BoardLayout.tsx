@@ -98,13 +98,15 @@ export const BoardLayout = ({model}: BoardLayoutProps) => (
  * `localStorage` (`preferences.ts`); `confirmActions` is also a prop, because
  * storage alone only reaches a consumer on its next mount.
  */
-const DisplayMenu = ({mode, setMode, confirmActions, setConfirmActions, showUnavailable, setShowUnavailable, locale}: {
+const DisplayMenu = ({mode, setMode, confirmActions, setConfirmActions, showUnavailable, setShowUnavailable, deferReading, setDeferReading, locale}: {
   mode: "svg" | "print";
   setMode: (mode: "svg" | "print") => void;
   confirmActions: boolean;
   setConfirmActions: (enabled: boolean) => void;
   showUnavailable: boolean;
   setShowUnavailable: (open: boolean) => void;
+  deferReading: boolean;
+  setDeferReading: (enabled: boolean) => void;
   locale: "en" | "zh_CN";
 }) => (
   <div className="ie-map-menu-section" data-testid="ie-display-menu">
@@ -166,6 +168,22 @@ const DisplayMenu = ({mode, setMode, confirmActions, setConfirmActions, showUnav
       {bi(locale,
         "The Actions page prints the legal rows first and folds the refused ones, with their printed reasons, into one section. This switch opens that section, and the fold remembers your choice.",
         "行动页先列出可用行动，再把不可用行动连同其规则原因折叠成一节。此开关控制该节是否展开，并会记住你的选择。")}
+    </div>
+
+    <span className="ie-map-menu-title">{bi(locale, "Prompts", "提示")}</span>
+    <label className="ie-display-toggle">
+      <input
+        type="checkbox"
+        data-testid="ie-defer-while-reading"
+        checked={deferReading}
+        onChange={(event) => setDeferReading(event.target.checked)}
+      />
+      <span>{bi(locale, "Hold prompts while I read the History", "读记录时不弹出提示")}</span>
+    </label>
+    <div className="ie-display-note">
+      {bi(locale,
+        "While the History page is in front, another seat's decision no longer switches the page and battle or result reports wait to be raised; they open once you leave History. Turn this off to raise every report at once.",
+        "停在记录页时，他人席位的决策不再自动切页，战报与结算结果也暂不弹出，离开记录页后再弹出。关闭此开关则一切照旧，即时弹出。")}
     </div>
   </div>
 );
@@ -815,12 +833,15 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
    */
   const battleReport = G.battleReport ?? null;
   const [dismissedBattleReport, setDismissedBattleReport] = React.useState<string | null>(null);
+  // On History the report holds (see `readingHistory` below the shell's state):
+  // the reader closed nothing, so it raises once they leave the page.
   const battleReportOpen = !review && battleReport !== null &&
     battleReport.id !== dismissedBattleReport &&
     isCurrentSeat &&
     G.battle === null &&
     !decisionModalOpen &&
-    !choiceModalOpen;
+    !choiceModalOpen &&
+    !core.readingHistory;
 
   /**
    * H-FR-5 The City of Light's roll, reported like the battle result (public state,
@@ -829,7 +850,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   const cityOfLightReport = G.cityOfLightReport ?? null;
   const [dismissedCityOfLightReport, setDismissedCityOfLightReport] = React.useState<string | null>(null);
   const canShowRollReport = !review && isCurrentSeat && G.battle === null && G.result === null &&
-    !decisionModalOpen && !choiceModalOpen && !battleReportOpen;
+    !decisionModalOpen && !choiceModalOpen && !battleReportOpen && !core.readingHistory;
   const cityOfLightReportOpen = canShowRollReport && cityOfLightReport !== null &&
     cityOfLightReport.id !== dismissedCityOfLightReport;
 
@@ -987,6 +1008,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       setConfirmActions={setConfirmActions}
       showUnavailable={showUnavailableMenu}
       setShowUnavailable={setUnavailablePreference}
+      deferReading={core.deferReading}
+      setDeferReading={core.setDeferReading}
       locale={locale}
     />
   );
