@@ -27,19 +27,17 @@ yarn serve
 CI 有两个 workflow：
 
 - `.github/workflows/ci.yml`：类型检查、单元测试、生产构建和 Playwright E2E，跑在 `feature/**`、`fix/**`、`refactor/**`、`test/**`、`perf/**` 分支以及指向 `master` 的 pull request 上。`master` 上的 push 不跑这套测试。
-  - E2E 只有一个 `e2e-app` job，默认套件跑在 Vite dev server 上（大厅、Virgin Queen 与共享卡表），不依赖 `build` 产物。帝国挽歌的专用 E2E 套件已随极简界面改版删除，见 `docs/imperial-elegy/UI.md`。
-  - E2E 不在 runner 上装浏览器：`playwright-image` job 构建或复用 `Dockerfile.playwright` 定义的镜像（Node 22、Chromium headless shell 及系统依赖、预热的 Yarn 缓存）。`e2e-app` 用 `container:` 在该镜像内运行，再 `yarn install --offline` 链接 `node_modules`，因此不下载浏览器也不访问 npm。镜像 tag 由 `Dockerfile.playwright`（含 `.dockerignore`）、`package.json`、`yarn.lock` 的内容哈希决定，只有这些文件变化才重新构建并推到 `ghcr.io/larry801/film-centenary-playwright`。
-  - 发布镜像需要 `packages: write`，fork 来的 PR 拿不到该权限，需维护者先在主仓库分支跑一次；同仓库分支和 PR 不受影响。
+  - E2E 分两个 job，都跑在 Vite dev server 上（`playwright.config.ts` 的 `webServer`），不依赖 `build` 产物，也不使用容器镜像；每个 job 自己 `yarn playwright install --with-deps chromium` 装浏览器。`vq-browser` 跑 `e2e/vq-playthrough.spec.ts` 与 `e2e/diplomacy.spec.ts`；`ie-mobile-browser` 跑 `e2e/ie-mobile-dock.spec.ts`、`e2e/ie-contrast.spec.ts`、`e2e/ie-map-actions.spec.ts`，再以 `playwright.table3d.config.ts` 跑 3D 档案检查（`--grep 'the diplomatic archive'`）。帝国挽歌的旧版专用套件已随极简界面改版删除，见 `docs/imperial-elegy/UI.md`。
+  - `e2e/` 下的其他 spec（`lobby`、`card-tables`、`hotseat`、`local-smoke`、`map`、`songjinn`、`strip-menu`、`tutorial`）目前**不在 CI 中运行**；改动这些区域时需本地 `yarn test:e2e <spec>` 自行验证。
   - worker 数在 CI 为 3：`ubuntu-24.04` runner 虽报 4 vCPU，实际只有 2 个物理核，第 4 个 worker 会让整套变慢。可用 `E2E_WORKERS` 覆盖。
   - 本地复现 CI 浏览器环境：
 
     ```shell
-    docker build -f Dockerfile.playwright -t film-centenary-playwright .
-    docker run --rm -it -v "$PWD:/app" -w /app film-centenary-playwright bash
-    # 容器内：
-    yarn install --frozen-lockfile --offline
-    yarn test:e2e
+    yarn install --frozen-lockfile
+    yarn playwright install --with-deps chromium
+    yarn test:e2e e2e/vq-playthrough.spec.ts   # 或直接 yarn test:e2e 跑全部 spec
     ```
+  - `Dockerfile.playwright` 仍留在仓库里，但已无 workflow 引用（旧的 `e2e-app` / `playwright-image` job 已删除），仅供手动搭建浏览器环境。`types` job 的门禁除类型检查外还包括 `yarn ie:tokens:check`、`yarn ie:contrast`、`yarn ie:table:check`。
 - `.github/workflows/release.yml`：`master` 上只做 Docker 构建与推送，不跑测试。推送三个镜像到 `ghcr.io/larry801/`（同时同步到 Docker Hub 的 `larry801/`）：
   - `film-centenary`：应用镜像（`docker-compose.yml` 使用）
   - `film-centenary-base`：运行时依赖层
