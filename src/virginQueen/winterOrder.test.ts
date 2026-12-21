@@ -159,6 +159,17 @@ describe("only the resolved diplomatic track resets in winter (rule 20.9)", () =
         winter(G, context([6]));
         expect(G.powers.england.influence.scotland).toBe(G.minorInfluenceDefaults.england.scotland ?? 0);
     });
+
+    it("resets a resolved HRE major track to the printed campaign defaults", () => {
+        const G = game();
+        G.majorInfluence = {
+            hre: {ottoman: 0, spain: 0, england: 4, france: 3, protestant: 2},
+        };
+        G.majorDiplomacyResolved = ["hre"];
+        winter(G, context([6]));
+        expect(G.majorDiplomacyResolved).toEqual([]);
+        expect(G.majorInfluence!.hre).toEqual({ottoman: 3, spain: 1, england: 1, france: 1, protestant: 1});
+    });
 });
 
 describe("the HRE replacement follows the capital (rule 20.6)", () => {

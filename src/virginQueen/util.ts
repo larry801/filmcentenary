@@ -1264,25 +1264,64 @@ export const awardPortugueseTreasures = (G: VQGame, ctx: Ctx): void => {
     G.portugueseTreasures = [];
 };
 
+/**
+ * Locate a borrowed naval unit by provenance: during the Action Phase the
+ * borrower may move the loaned fleet away from the port named in the loan.
+ * Legacy loan entries created before provenance tracking only have toPort.
+ */
+const loanedShipLocation = (G: VQGame, loan: NonNullable<VQGame["loanedNaval"]>[number]): string | undefined => {
+    const locate = (location: string): string | undefined => {
+        const naval = isSeaZone(location) ? G.seaZones[location as SeaZoneID]?.naval[loan.borrower] : G.spaces[location]?.naval[loan.borrower];
+        if (naval === undefined || naval[loan.kind] < 1) return undefined;
+        if (naval.sources !== undefined) {
+            return naval.sources.some((source) =>
+                source.owner === loan.lender && source.origin === loan.origin && (source[loan.kind] ?? 0) > 0)
+                ? location : undefined;
+        }
+        return location === loan.toPort ? location : undefined;
+    };
+    const direct = locate(loan.toPort);
+    if (direct !== undefined) return direct;
+    for (const def of SPACES) {
+        const found = locate(def.id);
+        if (found !== undefined) return found;
+    }
+    for (const def of SEA_ZONES) {
+        const found = locate(def.id);
+        if (found !== undefined) return found;
+    }
+    return undefined;
+};
+
 /** 20.3: return loaned naval units to the lender. */
 export const returnLoanedNaval = (G: VQGame): void => {
     for (const loan of G.loanedNaval ?? []) {
-        const stack = G.spaces[loan.toPort]?.naval[loan.borrower];
-        if (stack === undefined || stack[loan.kind] < 1) continue;
-        const returned = takeNavalSourceUnit(G, loan.toPort, loan.borrower, loan.kind, loan.lender, loan.origin);
-        cleanupNaval(G, loan.toPort, loan.borrower);
+        const shipLocation = loanedShipLocation(G, loan);
+        if (shipLocation === undefined) {
+            if (loan.leader !== undefined && G.leaders[loan.leader]?.loanedTo === loan.borrower) {
+                delete G.leaders[loan.leader].loanedTo;
+            }
+            continue;
+        }
+        const returned = takeNavalSourceUnit(G, shipLocation, loan.borrower, loan.kind, loan.lender, loan.origin);
+        cleanupNaval(G, shipLocation, loan.borrower);
         if (returned === undefined) continue;
-        // Rule 20.3/20.4: the borrowed fleet goes home to a port controlled by
-        // its owning power, not to the borrower.  Prefer the port it came from
-        // when the lender still controls it; otherwise take the nearest one.
+        // Rule 20.3/20.4: the borrowed fleet goes home to the nearest port
+        // controlled by its owning power, not to the borrower or its original
+        // port when another owned port is closer.
         const lenderPorts = SPACES
             .filter((def) => G.spaces[def.id].control === loan.lender && isPort(def.id) && !isInlandPort(def.id))
             .map((def) => def.id);
-        const port = G.spaces[loan.fromPort]?.control === loan.lender ? loan.fromPort :
+        const inPort = !isSeaZone(shipLocation) && isPort(shipLocation) && !isInlandPort(shipLocation) &&
+            G.spaces[shipLocation]?.control === loan.lender;
+        const fromZones = isSeaZone(shipLocation) ? [shipLocation as SeaZoneID] : portZones(shipLocation);
+        const port = inPort ? shipLocation :
             lenderPorts
-                .map((id) => ({id, distance: Math.min(...portZones(loan.toPort).map((zone) => winterNavalDistance(zone, id) ?? Number.POSITIVE_INFINITY))}))
+                .map((id) => ({id, distance: Math.min(...fromZones.map((zone) => winterNavalDistance(zone, id) ?? Number.POSITIVE_INFINITY))}))
                 .filter((entry) => Number.isFinite(entry.distance))
-                .sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id))[0]?.id;
+                .sort((a, b) => a.distance - b.distance ||
+                    winterPortRank(G, loan.lender, a.id) - winterPortRank(G, loan.lender, b.id) ||
+                    a.id.localeCompare(b.id))[0]?.id;
         if (port === undefined) {
             // Rule 20.4: "If there is no valid port for a naval squadron to
             // return to, it is eliminated."  The lost counter still waits for
@@ -8007,8 +8046,6 @@ export const applyWinterLandReturnChoice = (
     if (!legalUnits.some((candidate) => candidate.regular === wanted.regular &&
         candidate.merc === wanted.merc && candidate.cav === wanted.cav)) return false;
     const moving = copyLand(wanted);
-    // Rule 20.10: Guise may not be forced out of the French religious area.
-    if (p === "france" && record.leaders.includes("guise") && !inFrenchReligiousArea(to)) return false;
     undoWinterLandReturn(G, record);
     if (to === record.from) {
         // The owner keeps the units where they are; the undo already put the
@@ -8227,8 +8264,10 @@ const winterReturnLand = (
         const legal = scored.filter((candidate) =>
             candidate.capital || candidate.distance === nearestFort);
         const leaders = winterArmyLeaders(G, id, controller);
-        const bound = controller === "france" && leaders.includes("guise");
-        const allowed = legal.filter((candidate) => !bound || inFrenchReligiousArea(candidate.dest));
+        // Rule 20.10: Guise is eliminated if the return would force him out of
+        // the French religious area; the other leaders and land units still
+        // return to their legal winter quarters.
+        const allowed = legal;
         if (allowed.length === 0) {
             const count = landCount(before);
             delete state.land[controller];
@@ -9049,13 +9088,21 @@ const winterInfluence = (G: VQGame): void => {
     G.piracyActions = {};
     G.piracyZones = {};
     for (const target of G.majorDiplomacyResolved ?? []) {
-        // 2-player removes France from the Ottoman column; 4-player keeps all
-        // four influence tracks, so preserve that column on the winter reset.
+        if (!G.majorInfluence?.[target]) continue;
+        // Rule 20.9: reset the resolved track to the printed default boxes.
+        // The Ottoman track keeps the 2-player column absent; the HRE track's
+        // English/French/Protestant markers start at 1 in campaigns and 0 in
+        // the tutorial.
         if (target === "ottoman") G.majorInfluence![target] = {
             spain: 1, england: 0, protestant: 0,
             ...(G.majorInfluence![target]?.france !== undefined ? {france: 0} : {}),
         };
-        if (target === "hre") G.majorInfluence![target] = {ottoman: 3, spain: 1, england: 0, france: 0, protestant: 0};
+        if (target === "hre") {
+            const nonTutorial = G.scenario === "tutorial" ? 0 : 1;
+            G.majorInfluence![target] = {
+                ottoman: 3, spain: 1, england: nonTutorial, france: nonTutorial, protestant: nonTutorial,
+            };
+        }
     }
     G.majorDiplomacyResolved = [];
     // Sieges with no besieging force left are lifted (Rule 15.3).
