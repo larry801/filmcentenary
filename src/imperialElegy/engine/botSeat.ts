@@ -10,7 +10,7 @@
  */
 import type {Ctx} from "boardgame.io";
 import {POWERS, type ImperialElegyState, type Power} from "../types";
-import {botMoveFor} from "./bot";
+import {botAllianceShiftSide, botMoveFor} from "./bot";
 import {negotiationConcluded, negotiationDoneFor} from "./negotiation";
 import {ukBalanceOfPowerOwed} from "./botHomeCards";
 
@@ -219,7 +219,15 @@ export const botEscapeMoveFor = (G: ImperialElegyState, power: Power): BotMove |
       return war.attacker === power ? {move: "chooseWarAim", args: [war.warAim]} : null;
     }
     if (war.status === "alliance") {
-      if (war.defender === power && war.defenderSetupDone === false) return {move: "finishWarDefenseSetup"};
+      if (war.defender === power && war.defenderSetupDone === false) {
+        // Backstop for 12.17.2's order: the mandatory 14.2 shift is answered first,
+        // as `wartimePriorityOne` does on the ordinary path.
+        if (war.defenderShift?.choice === true) {
+          const side = botAllianceShiftSide(G, war.attacker, war.defender);
+          if (side !== null) return {move: "chooseAllianceShift", args: [side]};
+        }
+        return {move: "finishWarDefenseSetup"};
+      }
       if (war.attacker === power && (!POWERS.includes(war.defender as Power) || war.defenderSetupDone !== false)) {
         return {move: "startWarManeuver"};
       }

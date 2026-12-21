@@ -4302,6 +4302,11 @@ export const chooseWarPrimary = (G: ImperialElegyState, ctx: Ctx, primary: WarTa
   const co = (war.coDefenders ?? []).find((candidate) => candidate === primary);
   if (co === undefined || !war.defenderAllies.includes(co)) return INVALID_MOVE;
 
+  // 8.2 belongs to the power that was attacked, and `chooseAllianceShift` only accepts
+  // the live primary: settle the old primary's open both-neutral choice before the
+  // records travel with the primacy, or it would become unanswerable.
+  settleDefenderShiftChoice(G, war);
+
   const oldPrimary = war.defender;
   war.defender = co;
   war.coDefenders = [oldPrimary];
@@ -4507,6 +4512,12 @@ export const finishWarDefenseSetup = (G: ImperialElegyState, ctx: Ctx): string |
     war.status !== "alliance" || war.defender !== power || G.pending !== null ||
     G.battle !== null || war.defenderSetupDone !== false
   ) return INVALID_MOVE;
+  // 12.17.2: 14.2's alliance shift is mandatory and comes before the maneuver; closing
+  // the setup with the both-neutral choice still open would default it silently.
+  if (war.defenderShift?.choice === true) {
+    log(G, power, "warDefenseRefused", {reason: "alliance-shift-open"});
+    return INVALID_MOVE;
+  }
   war.defenderSetupDone = true;
   log(G, power, "warDefenseSetupFinished", {attacker: war.attacker});
   return undefined;
@@ -8465,6 +8476,10 @@ const resolveBalanceOfPower = (
   }
   // 14.1: the UK becomes the defending primary if the defender accepts; the original defender stays as an ally, so the settlement helpers keep their invariants.
   if (joinBreaksTruce(G, war, "UK", "defender")) return INVALID_MOVE;
+  // 14.2.1: only the initially attacked power shifts, so its 8.2 choice is settled
+  // under its own name before primacy moves to the UK (otherwise the open choice would
+  // sit with an ally that `chooseAllianceShift` never accepts).
+  settleDefenderShiftChoice(G, war);
   war.defenderAllies = [defender, ...war.defenderAllies.filter((power) => power !== defender)];
   war.defender = "UK";
   war.defenderSetupDone = false;

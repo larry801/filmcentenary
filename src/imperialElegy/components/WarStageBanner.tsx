@@ -55,7 +55,7 @@ export const WarStageBanner = ({G, warOperation, locale, t, warStatusLabel}: War
       ? say("This card fixes the war aim; alliances and defense preparation follow.", "该牌已固定战争目的；接下来处理结盟与防守准备。")
       : say("Choose the war aim and objectives, then settle alliances.", "选择战争目的与目标，然后处理结盟。");
     else if (stage === "alliance") guide = responsible !== null && G.war && responsible === G.war.defender && G.war.defenderSetupDone === false
-      ? say("Defense preparation: budget cards, primary defender, alliance shift and called allies; finish defense setup when done.", "防守准备：预算牌、主防御者、同盟转换与召集盟友；完成后点「完成防守准备」。")
+      ? say("Defense preparation, in printed order: 13.7 budget cards, 14.0 called allies, then the mandatory 14.2 alliance shift; finish defense setup only after the shift is settled.", "防守准备按印刷顺序：13.7 预算牌、14.0 召集盟友，然后是必做的 14.2 同盟转换；转换确定后才能完成防守准备。")
       : say("Alliances are settled: the attacker advances to the maneuver step.", "结盟已完成：由进攻方推进到机动阶段。");
     else if (stage === "maneuver") guide = say("Maneuver: the current seat spends war CP on the map; pass when the printed rules allow.", "机动：当前行动方在地图上使用战争 CP；符合规则时可停牌。");
     else if (stage === "victory") guide = say("War ends: surrender, peace offers, victory classification, treaty choices and demobilization.", "战争结束：处理投降、议和、胜负判定、条约选择和复员。");

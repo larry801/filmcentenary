@@ -175,6 +175,13 @@ describe("zh_CN localization of constructed engine text", () => {
     expect(minorPowerName("zh_CN", "British")).toBe("不列颠");
     expect(minorPowerName("zh_CN", "Austrians")).toBe("奥地利");
     expect(minorPowerName("zh_CN", "Turks")).toBe("土耳其");
+    // The Italian states print as powers, not as their home cities.
+    expect(minorPowerName("zh_CN", "Sardinia-Piedmont")).toBe("撒丁-皮埃蒙特");
+    expect(minorPowerName("zh_CN", "Two Sicilies")).toBe("两西西里");
+    expect(minorPowerName("zh_CN", "Tuscany")).toBe("托斯卡纳");
+    expect(minorPowerName("zh_CN", "Papal States")).toBe("教皇国");
+    expect(minorPowerName("en", "Two Sicilies")).toBe("Two Sicilies");
+    expect(minorPowerName("en", "Sardinia-Piedmont")).toBe("Sardinia-Piedmont");
     expect(minorPowerName("zh_CN", "unknown-thing")).toBe("未知势力");
     expect(minorPowerName("en", "Boxer")).toBe("Boxer");
     expect(minorPowerName("en", "unknown-thing")).toBe("unknown-thing");

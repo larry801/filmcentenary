@@ -131,6 +131,7 @@ yarn ie:table:check   # 3D 派生纹理校验和
 - [ ] 禁用行动折叠在 `ie-unavailable`，有原因与费用（按钮显示 `· n CP`，原因以文字显示，不带 `0` 计数徽章）；合法行只在 `ie-action-available`（`ie-action-now-<id>`）出现一次；无合法行动且已选地区时显示 `ie-action-none`。顶部只有一份地区标题与可做数量，页面底部不再重复剩余 CP，只有事件赠予 CP 时出现 `ie-action-foot`。
 - [ ] 大战行保留 `ie-gw-march`、`ie-gw-rail`、`ie-gw-deploy-action`、`ie-gw-elite-corps`、`ie-gw-naval`、`ie-gw-refit`、`ie-refit-fleet`、`ie-deploy-reserves`；联合海军行用 `uid ?? id`。
 - [ ] 战局页 `ie-war-stage` 显示阶段、责任方与预算；`ie-war-finish-defense`、`ie-war-start-maneuver`、`ie-war-pass`、`ie-war-resolve` 各只出现一次，快速连点只提交一次。
+- [ ] 防守准备按 12.17.2 的印刷顺序提示（`ie-war-prep-order`）；14.2 同盟框未选时 `ie-war-finish-defense` 禁用并给出原因，引导栏改指「为防守方选择同盟框（8.2）」；按钮第二击文案列出会关闭的 13.7 / 14.0 / 13.6 窗口；`ie-call-minor-select` 的小国名按双语标签显示（巴伐利亚、两西西里），id 仍为选项值。
 - [ ] 责任席位与待办在 `ie-next-bar`、席位条 `data-responsible="true"`/`ie-seat-todo-<POWER>`、`ie-war-stage[data-responsible]` 三处一致；机器人席位文案带 `（机器人）`。
 - [ ] 固定目的卡（俾斯麦、公民拿起武器、俄土战争、圣战）宣战后提示「该牌已固定战争目的」，下一阶段直接进入防守准备或机动。
 - [ ] 宣战表单自足：`ie-war-declare-defender`、`ie-war-second-power`、`ie-war-nonplayer-aid`、`ie-war-declare-summary`、`ie-declare-war` 两次点击；本土牌宣战在同一面板完成并锁定字段。说明文字在 `ie-war-declare-notes` 折叠内，选玩家目标时默认收起，选无玩家盟友的非玩家目标时默认展开；折叠时目标、目标空间与宣战按钮仍可直接操作。

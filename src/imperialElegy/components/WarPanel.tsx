@@ -1,8 +1,6 @@
 import React from "react";
 import {ImperialElegyState, Power} from "../types";
-import {SPACES, spaceLabel} from "../constant/spaces";
-import {MINOR_POWER_HOMES} from "../constant/setup";
-import {POWER_DEFS} from "../constant/powers";
+import {spaceLabel} from "../constant/spaces";
 import {canSurrender, holdsWarImpulse, isLoneMinorWar, loneMinorDefender, neutralJoinEligibility, validateWarAim, warBudgetCardIds, warDeclaredDefenders} from "../engine/limitedWar";
 import {warDeclarationPolicy} from "../engine/rules";
 import {treatyOptionLabel} from "../engine/treatyChoice";
@@ -47,17 +45,11 @@ export interface WarPanelProps {
 
 /**
  * A non-player power's printed name. `loneMinorDefender` returns the minor's
- * *name* ("Denmark"), so the label is reached through its printed home space; a
- * minor with no home falls back to its counter name.
+ * *name* ("Denmark"), and `powerOrMinorLabel` resolves it through the shared
+ * counter / home-space labels, so the War page agrees with the map and the log.
  */
-const minorName = (t: ReturnType<typeof ieT>, locale: "en" | "zh_CN", minor: string | null): string => {
-  if (minor === null || minor === "") return "—";
-  const home = MINOR_POWER_HOMES[minor];
-  if (home !== undefined && SPACES[home] !== undefined) return spaceLabel(home, locale);
-  const def = (POWER_DEFS as unknown as Record<string, {name?: string; nameZh?: string}>)[minor];
-  if (def?.name !== undefined) return locale === "zh_CN" ? def.nameZh ?? def.name : def.name;
-  return minor;
-};
+const minorName = (t: ReturnType<typeof ieT>, locale: "en" | "zh_CN", minor: string | null): string =>
+  minor === null || minor === "" ? "—" : powerOrMinorLabel(t, locale, minor);
 
 export const WarPanel = (props: WarPanelProps) => {
   const {
@@ -141,6 +133,15 @@ export const WarPanel = (props: WarPanelProps) => {
                 })}
               </div>
             )}
+            {controlsVisible && war.status === "alliance" && (
+              // 12.17.2's printed order: the mandatory 14.2 shift must be answered
+              // before the setup closes; 13.7 and 14.0 may come in any order.
+              <div className="ie-hint" data-testid="ie-war-prep-order">
+                {bi(locale,
+                  "Printed order: 13.7 budget card → 14.0 calls → 14.2 alliance shift; the shift must be settled before defense setup can finish.",
+                  "印刷顺序：13.7 预算牌 → 14.0 召集盟友 → 14.2 同盟转换；同盟转换确定后才能完成防守准备。")}
+              </div>
+            )}
             {controlsVisible && (
               <div className="ie-war-controls">
                 {/* 13.2/14.3: the attacker opens the aim and initiative steps; the
@@ -191,7 +192,7 @@ export const WarPanel = (props: WarPanelProps) => {
                 {callOpen && callableMinors.length > 0 && (
                   <div className="ie-inline" data-testid="ie-call-minor">
                     <select className="ie-select" data-testid="ie-call-minor-select" value={warMinorValue} onChange={(e) => setWarMinor(e.target.value)} title={t.callMinor}>
-                      {callableMinors.map((minor) => <option key={minor} value={minor}>{minor}</option>)}
+                      {callableMinors.map((minor) => <option key={minor} value={minor}>{powerOrMinorLabel(t, locale, minor)}</option>)}
                     </select>
                     <button className="ie-btn" data-testid="ie-call-minor-button" disabled={warMinorValue === ""} onClick={() => doAction(() => moves.callWarMinor(warMinorValue), {label: t.callMinor})}>{t.callMinor}</button>
                   </div>
