@@ -89,7 +89,7 @@ EOF
 docker compose pull && docker compose up -d
 ```
 
-hkvps 的两份 .env 与标准部署不同：它的公网地址是 `2.27.173.96`，sslip.io 的域名写作 `2-27-173-96.sslip.io`（点换成横线），八位十六进制写法是 `021bad60.sslip.io`（`0x021bad60` = `2.27.173.96`）。
+hkvps 的域名与标准部署不同：它的公网地址是 `2.27.173.96`，sslip.io 的域名写作 `2-27-173-96.sslip.io`（点换成横线），八位十六进制写法是 `021bad60.sslip.io`（`0x021bad60` = `2.27.173.96`）。
 
 访问地址（标准部署）：
 
