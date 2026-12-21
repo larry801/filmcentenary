@@ -97,6 +97,17 @@ describe("winter return choice rules", () => {
         expect(G.leaders.guise).toBeUndefined();
         expect(G.spaces.geneva.land.france?.regular).toBe(1);
         expect(G.log.join("\n")).toContain("Duke of Guise cannot leave the French religious struggle area");
+        const outsideRecord = (G.winterReturnChoices ?? []).find((entry) =>
+            entry.power === "france" && entry.from === "clermont")!;
+        expect(outsideRecord.autoEliminated).toContain("guise");
+
+        // Revising to an inside destination restores Guise and carries him there.
+        const inside = legalWinterLandReturnOptions(G, "france", outsideRecord)
+            .find((option) => option !== "geneva" && inFrenchReligiousArea(option));
+        expect(inside).toBeDefined();
+        expect(applyWinterLandReturnChoice(G, "france", outsideRecord.id, inside!)).toBe(true);
+        expect(G.leaders.guise?.location).toBe(inside);
+        expect(G.spaces[inside!].leaders).toContain("guise");
     });
 
     it("never offers a fortress that the returning stack would overfill", () => {

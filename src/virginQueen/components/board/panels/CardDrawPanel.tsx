@@ -3,12 +3,12 @@ import {ActionGroup} from "../../theme";
 import {eventTargetOptions, eventTargetValue} from "../../../eventTargets";
 import {POLISH_ELECTION_POWERS, polishElectionBidOptions, polishElectionBidValue, polishElectionTargetValue, type PolishElectionBidChoices, type PolishElectionPower} from "../../../polishElection";
 import i18n from "../../../../constant/i18n";
-import {powerName, LandKind, LandStack, MoriscoUnrestChoice, NavalKind, NavalStack, VQGame, WinterReturnChoice} from "../../../constant/general";
+import {powerName, LandKind, LandStack, MoriscoUnrestChoice, NavalKind, NavalStack, VQGame, WinterNavalReturnChoice, WinterReturnChoice} from "../../../constant/general";
 import {seaZoneName} from "../../../mapData";
 import {participatingPowers} from "../../../ownership";
 import {scenarioName, seaCaptainById} from "../../../scenario";
 import {WORLD_SETTLEMENT_BY_ID} from "../../../data/world";
-import {legalWinterCaptainReturnOptions, legalWinterLandReturnOptions, legalWinterLandReturnUnits, moriscoUnrestOptions} from "../../../util";
+import {encodeWinterNavalAllocation, legalWinterCaptainReturnOptions, legalWinterLandReturnOptions, legalWinterLandReturnUnits, moriscoUnrestOptions, navalReturnAllocation} from "../../../util";
 
 import {dataName, placeLabel, vqLocaleNow} from "../helpers";
 import {useVQBoard} from "../BoardContext";
@@ -66,6 +66,63 @@ const WinterCompositionPicker = ({entry, options, disabled, unitNames, onConfirm
         </VqStack>
         <VqButton small disabled={disabled || shown === undefined}
             onClick={() => shown !== undefined && onConfirm(shown)}>
+            {i18n.chain.vq.cardDraw.confirm}
+        </VqButton>
+    </VqStack>;
+};
+
+const navalKinds: NavalKind[] = ["galley", "galleon", "racebuilt", "corsair"];
+
+const navalStackTotal = (stack: Partial<NavalStack> | undefined): number =>
+    navalKinds.reduce((sum, kind) => sum + (stack?.[kind] ?? 0), 0);
+
+/**
+ * Rule 20.4: split a returning squadron between any equidistant ports.  Every
+ * kind starts from the current distribution; the confirm button stays
+ * disabled until the per-kind totals match the original squadron.
+ */
+const WinterNavalSplitPicker = ({entry, disabled, shipNames, onConfirm}: {
+    entry: WinterNavalReturnChoice;
+    disabled: boolean;
+    shipNames: Record<NavalKind, string>;
+    onConfirm: (allocation: Record<string, Partial<Record<NavalKind, number>>>) => void;
+}) => {
+    const current = navalReturnAllocation(entry);
+    const [allocation, setAllocation] = React.useState<Record<string, Partial<Record<NavalKind, number>>>>(() =>
+        Object.fromEntries(Object.entries(current).map(([port, stack]) => [port, {
+            galley: stack.galley, galleon: stack.galleon, racebuilt: stack.racebuilt, corsair: stack.corsair,
+        }])));
+    const kinds = navalKinds.filter((kind) => entry.units[kind] > 0);
+    const valid = kinds.every((kind) =>
+        entry.options.reduce((sum, port) => sum + (allocation[port]?.[kind] ?? 0), 0) === entry.units[kind]);
+    const set = (port: string, kind: NavalKind, value: number): void =>
+        setAllocation({...allocation, [port]: {...(allocation[port] ?? {}), [kind]: value}});
+    return <VqStack spacing="sm">
+        <VqText variant="caption" muted>{i18n.chain.vq.cardDraw.chooseComposition}</VqText>
+        {entry.options.map((port) => <VqStack spacing="sm" key={port}>
+            <VqText variant="caption">{placeLabel(port)}</VqText>
+            <VqStack direction="row" wrap>
+                {kinds.map((kind) => <VqStack direction="row" key={kind}>
+                    <VqText variant="caption">{shipNames[kind]}</VqText>
+                    <Select size="small" inputProps={{"aria-label": `${placeLabel(port)} ${shipNames[kind]}`}}
+                        value={allocation[port]?.[kind] ?? 0} disabled={disabled}
+                        onChange={(event) => set(port, kind, Number(event.target.value))}>
+                        {Array.from({length: entry.units[kind] + 1}, (_, count) =>
+                            <MenuItem key={count} value={count}>{count}</MenuItem>)}
+                    </Select>
+                </VqStack>)}
+            </VqStack>
+        </VqStack>)}
+        <VqButton small disabled={disabled || !valid}
+            onClick={() => {
+                const normalized: Record<string, Partial<Record<NavalKind, number>>> = {};
+                for (const port of entry.options) {
+                    const counts = allocation[port];
+                    if (counts === undefined) continue;
+                    if (navalKinds.some((kind) => (counts[kind] ?? 0) > 0)) normalized[port] = counts;
+                }
+                onConfirm(normalized);
+            }}>
             {i18n.chain.vq.cardDraw.confirm}
         </VqButton>
     </VqStack>;
@@ -170,10 +227,19 @@ export const CardDrawPanel = () => {
         {winterNavalReturns.length > 0 && <VqStack spacing="sm" sx={{p: 1, border: 1, borderColor: "info.main", borderRadius: 1}}>
             <VqText variant="subtitle">{i18n.chain.vq.cardDraw.winterNavalReturns}</VqText>
             <VqText variant="caption" muted>{i18n.chain.vq.cardDraw.winterNavalReturnsDesc}</VqText>
-            {winterNavalReturns.map((entry) => (
-                <VqStack spacing="sm" key={entry.id}>
+            {winterNavalReturns.map((entry) => {
+                const allocation = navalReturnAllocation(entry);
+                const occupied = entry.options.filter((port) => navalStackTotal(allocation[port]) > 0);
+                const totalShips = navalKinds.reduce((sum, kind) => sum + entry.units[kind], 0);
+                const summary = occupied.map((port) => {
+                    const stack = allocation[port];
+                    const ships = navalKinds.filter((kind) => (stack?.[kind] ?? 0) > 0)
+                        .map((kind) => `${shipNames[kind]} ×${stack?.[kind] ?? 0}`).join(" ");
+                    return `${placeLabel(port)} (${ships})`;
+                }).join(" · ");
+                return <VqStack spacing="sm" key={entry.id}>
                     <VqText variant="body">
-                        {seaZoneName(entry.zone, vqLocaleNow())} → {placeLabel(entry.auto)}
+                        {seaZoneName(entry.zone, vqLocaleNow())} → {summary}
                     </VqText>
                     <VqStack direction="row" spacing="sm" wrap>
                         {entry.options.filter((port) => port !== entry.auto).map((port) =>
@@ -182,8 +248,12 @@ export const CardDrawPanel = () => {
                                 {i18n.chain.vq.cardDraw.moveTo} {placeLabel(port)}
                             </VqButton>)}
                     </VqStack>
-                </VqStack>
-            ))}
+                    {totalShips > 1 && <WinterNavalSplitPicker
+                        key={`${entry.id}:${encodeWinterNavalAllocation(allocation)}`}
+                        entry={entry} disabled={!myTurn} shipNames={shipNames}
+                        onConfirm={(split) => moves.chooseWinterNavalReturn({id: entry.id, allocation: split})}/>}
+                </VqStack>;
+            })}
         </VqStack>}
         {winterCaptainReturns.length > 0 && <VqStack spacing="sm" sx={{p: 1, border: 1, borderColor: "info.main", borderRadius: 1}}>
             <VqText variant="subtitle">{i18n.chain.vq.cardDraw.winterCaptainReturns}</VqText>

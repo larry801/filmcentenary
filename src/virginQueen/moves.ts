@@ -28,6 +28,7 @@ import {CardDef,
     ReligionArea,
     VQGame,
     Treasure,
+    WinterNavalAllocation,
     isPower,
     isSpecialTreasure,
     treasureCp,
@@ -102,6 +103,7 @@ import {
     atWar,
     atWarWithMinor,
     applyMoriscoUnrestChoice,
+    applyDonJohnReturn,
     applyWinterCaptainReturnChoice,
     applyWinterLandReturnChoice,
     applyWinterNavalReturnChoice,
@@ -6388,17 +6390,19 @@ export const chooseWinterReturn = (
 
 /**
  * Card Draw revision of a winter naval return (rule 20.4): move the squadron
- * to another equidistant port.  Ending the Card Draw turn keeps the automatic
- * port.
+ * to another equidistant port or split it among any of them.  Ending the Card
+ * Draw turn keeps the current distribution.
  */
 export const chooseWinterNavalReturn = (
-    G: VQGame, ctx: Ctx, args: {id: number; port: string},
+    G: VQGame, ctx: Ctx, args: {id: number; port?: string; allocation?: WinterNavalAllocation},
 ): void | typeof INVALID_MOVE => {
     if (ctx.phase !== "cardDraw") return INVALID_MOVE;
     if (moveError(G, "chooseWinterNavalReturn", args)) return INVALID_MOVE;
     const p = power(G, ctx);
     if (ctx.playerID !== undefined && ctx.playerID !== null && ownerOf(G, p) !== ctx.playerID) return INVALID_MOVE;
-    if (!applyWinterNavalReturnChoice(G, p, Number(args.id), args.port)) return INVALID_MOVE;
+    const choice: string | WinterNavalAllocation | undefined = args.allocation !== undefined ? args.allocation : args.port;
+    if (typeof choice !== "string" && (choice === null || typeof choice !== "object" || Array.isArray(choice))) return INVALID_MOVE;
+    if (!applyWinterNavalReturnChoice(G, p, Number(args.id), choice)) return INVALID_MOVE;
     if (!winterLossChoicesRemain(G, p)) eventsOf(ctx).endStage();
 };
 
@@ -6429,19 +6433,7 @@ export const chooseDonJohnReturn = (G: VQGame, ctx: Ctx, args: {capital: string}
     const pending = G.pendingDonJohnReturn;
     if (pending === undefined || !pending.capitals.includes(args.capital)) return INVALID_MOVE;
     if (ctx.playerID !== undefined && ctx.playerID !== null && ownerOf(G, "spain") !== ctx.playerID) return INVALID_MOVE;
-    const state = G.leaders.donJohn;
-    if (state === undefined) return INVALID_MOVE;
-    // Take him out of the winter port (he returned there with the fleet) and
-    // place him as an army leader in the chosen capital.
-    for (const location of [state.location, pending.port]) {
-        const space = G.spaces[location];
-        if (space !== undefined) space.leaders = space.leaders.filter((id) => id !== "donJohn");
-        const zone = G.seaZones[location as keyof VQGame["seaZones"]];
-        if (zone !== undefined) zone.leaders = zone.leaders.filter((id) => id !== "donJohn");
-    }
-    G.leaders.donJohn = {...state, location: args.capital};
-    G.spaces[args.capital].leaders.push("donJohn");
-    delete G.pendingDonJohnReturn;
+    if (!applyDonJohnReturn(G, args.capital)) return INVALID_MOVE;
     pushLog(G, `Don John of Austria switches to an army leader and winters in ${SPACE_BY_ID[args.capital].name} (rule 20.4).`);
     if (!winterLossChoicesRemain(G, "spain")) eventsOf(ctx).endStage();
 };

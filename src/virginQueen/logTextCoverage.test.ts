@@ -198,6 +198,8 @@ const LINES: string[] = [
     "England's loaned galleon has no home port and is eliminated.",
     "Drake cannot sail home without a Hazardous Passage and winters at sea.",
     "Spain keeps Don John with his fleet for the winter.",
+    "Spain keeps Don John on the Turn Track after his fleet is destroyed.",
+    "England fleet splits between London, Norwich for the winter.",
     "Don John of Austria switches to an army leader and winters in Madrid (rule 20.4).",
 ];
 

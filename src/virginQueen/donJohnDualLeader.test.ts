@@ -1,8 +1,9 @@
 import {Ctx} from "boardgame.io";
 import {VQGame} from "./constant/general";
 import {LEADER_BY_ID, leaderIsArmy, leaderIsNaval} from "./constant/leaders";
+import {SPACES} from "./mapData";
 import {chooseDonJohnReturn} from "./moves";
-import {bestBattle, setupGame} from "./util";
+import {bestBattle, setupGame, winter} from "./util";
 
 /**
  * Rule 10 step 4: "Don John is placed as either an army leader or a naval
@@ -61,5 +62,33 @@ describe("Don John as a dual leader (rules 10.4/20.4)", () => {
         expect(G.spaces.madrid.leaders).toContain("donJohn");
         expect(G.pendingDonJohnReturn).toBeUndefined();
         expect(leaderIsArmy("donJohn")).toBe(true);
+    });
+
+    it("offers either capital when his fleet has no winter port and defaults to the Turn Track", () => {
+        const G = game();
+        const yearBefore = G.year;
+        for (const space of SPACES) {
+            if (space.ports !== undefined && G.spaces[space.id].control === "spain") {
+                G.spaces[space.id].control = "independent";
+            }
+            G.spaces[space.id].leaders = G.spaces[space.id].leaders.filter((id) => id !== "donJohn");
+        }
+        G.seaZones.tyrrhenian.naval.spain = {galley: 1, galleon: 0, racebuilt: 0, corsair: 0};
+        G.seaZones.tyrrhenian.leaders.push("donJohn");
+        G.leaders.donJohn = {id: "donJohn", location: "tyrrhenian"};
+
+        winter(G, {...context(), phase: "action"} as Ctx);
+
+        expect(G.pendingDonJohnReturn).toBeDefined();
+        expect(G.pendingDonJohnReturn?.port).toBeUndefined();
+        expect(G.pendingDonJohnReturn?.capitals).toEqual(["madrid", "milan"]);
+        expect(G.leaders.donJohn.location).toBe("pool");
+        expect(G.leaders.donJohn.returnTurn).toBe(yearBefore + 1);
+
+        expect(chooseDonJohnReturn(G, {...context(), phase: "cardDraw"} as Ctx, {capital: "madrid"})).toBeUndefined();
+        expect(G.leaders.donJohn.location).toBe("madrid");
+        expect(G.leaders.donJohn.returnTurn).toBeUndefined();
+        expect(G.spaces.madrid.leaders).toContain("donJohn");
+        expect(G.pendingDonJohnReturn).toBeUndefined();
     });
 });
