@@ -436,6 +436,46 @@ export interface WinterReturnChoice {
 }
 
 /**
+ * A sea captain on the World Map.  When the captain winters in a colony
+ * (rule 20.4), `colonyWinter` records which colony he is attached to until
+ * the Colony Table roll for the new turn has been resolved (rule 8.4).
+ */
+export interface WorldExpedition {
+    power: Power;
+    location: string;
+    damaged: boolean;
+    colony: boolean;
+    movedImpulse?: number;
+    route?: string[];
+    navigationBonus?: number;
+    navigationPenalty?: number;
+    companion?: string;
+    companionDamaged?: boolean;
+    treasureValues?: Treasure[];
+    drakeHawkins?: boolean;
+    colonyWinter?: string;
+}
+
+/**
+ * A World Map expedition the Winter Phase returned to an entry zone or a
+ * colony.  The automatic result is already applied; during Card Draw the owner
+ * may switch between the reachable destinations (rule 20.4).  `options` holds
+ * `"entry"` and/or `"colony:<settlementId>"`.  `marker` records if the #43
+ * Experienced Navigator marker was carried by this expedition before Winter, so
+ * switching to a colony loses it and switching back restores it.
+ */
+export interface WinterCaptainChoice {
+    id: number;
+    power: Power;
+    captain: string;
+    from: string;
+    options: string[];
+    auto: string;
+    before: WorldExpedition;
+    marker?: string;
+}
+
+/**
  * A naval squadron the Winter Phase returned to port (rule 20.4) whose owner
  * may still pick another equidistant port.  The whole squadron already sits in
  * the automatic port, so skipping the choice keeps it.
@@ -1443,7 +1483,7 @@ export interface VQGame {
     /** Powers that have used their once-per-turn assassination action. */
     assassinationUsed: Power[];
     /** Sea captains currently on the World Map, with an optional colony aboard. */
-    worldCaptains: Record<string, {power: Power; location: string; damaged: boolean; colony: boolean; movedImpulse?: number; route?: string[]; navigationBonus?: number; navigationPenalty?: number; companion?: string; companionDamaged?: boolean; treasureValues?: Treasure[]; drakeHawkins?: boolean}>;
+    worldCaptains: Record<string, WorldExpedition>;
     /** Sea captain carrying the #43 Experienced Navigator (Veteran Pilot) marker, if any. */
     veteranPilot?: string;
     /** Settlements already occupied by a permanent colony. */
@@ -1631,6 +1671,12 @@ export interface VQGame {
      * still move between equidistant ports during Card Draw (rule 20.4).
      */
     winterNavalReturnChoices?: WinterNavalReturnChoice[];
+    /**
+     * World Map expeditions the Winter Phase sent to an entry zone or a colony
+     * which the owner may still re-target during Card Draw (rule 20.4). The
+     * automatic result is already applied, so dropping the record keeps it.
+     */
+    winterCaptainChoices?: WinterCaptainChoice[];
     /** Next id handed to a winter return / loss record. */
     winterChoiceSeq?: number;
     /**

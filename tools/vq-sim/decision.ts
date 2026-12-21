@@ -31,7 +31,7 @@ import {eventTargetOptions} from "../../src/virginQueen/eventTargets";
 import {abjurationOffers} from "../../src/virginQueen/abjuration";
 import {
     catholicLeagueSpaceOptions, eligibleScienceBonuses, homeCardChoiceRequired, hreReligiousPreferenceRequired, landNeighbors, legalTargets,
-    legalWinterLandReturnOptions, legalWinterLandReturnUnits, rebellionTargets, conversionAllocationChoices, interceptLeaders, fieldCardChoices, assaultCardChoices,
+    legalWinterCaptainReturnOptions, legalWinterLandReturnOptions, legalWinterLandReturnUnits, rebellionTargets, conversionAllocationChoices, interceptLeaders, fieldCardChoices, assaultCardChoices,
     veteranPilotHolder,
 } from "../../src/virginQueen/util";
 import {passBlockReasons} from "../../src/virginQueen/moves";
@@ -454,6 +454,14 @@ const winterLossDecision = (G: VQGame, power: Power, chaos: number, rng: () => n
     if (navalReturn !== undefined && chaos > 0 && rng() < chaos / 2) {
         const port = pick(navalReturn.options, chaos, rng) ?? navalReturn.auto;
         return {move: "chooseWinterNavalReturn", args: [{id: navalReturn.id, port}]};
+    }
+    const captainReturn = (G.winterCaptainChoices ?? []).find((entry) => entry.power === power);
+    if (captainReturn !== undefined && chaos > 0 && rng() < chaos / 2) {
+        const options = legalWinterCaptainReturnOptions(G, captainReturn).filter((option) => option !== captainReturn.auto);
+        const destination = pick(options, chaos, rng);
+        if (destination !== undefined) {
+            return {move: "chooseWinterCaptainReturn", args: [{id: captainReturn.id, destination}]};
+        }
     }
     return undefined;
 };

@@ -49,6 +49,8 @@ import {
     VictoryReason,
     treasureCp,
     WinterLossChoice,
+    WinterCaptainChoice,
+    WorldExpedition,
     WinterNavalLossChoice,
     WinterNavalReturnChoice,
     WinterReturnChoice,
@@ -1159,6 +1161,18 @@ export const resolveColonies = (G: VQGame, ctx: Ctx): void => {
             if (G.worldControls[settlement] === power) delete G.worldControls[settlement];
             G.colonyRolls.push({settlement, power, total, result: "eliminated"});
             pushLog(G, `Colony ${settlement} is eliminated.`);
+            // Rule 8.4: expeditions wintering at an eliminated colony move
+            // immediately to the adjacent ocean zone.
+            const colonyZone = WORLD_SETTLEMENT_BY_ID[settlement]?.seaZone;
+            const adjacent = colonyZone === undefined ? [] : (WORLD_SEA_ZONE_BY_ID[colonyZone]?.adjacent ?? []);
+            if (adjacent.length > 0) {
+                for (const [captainId, expedition] of Object.entries(G.worldCaptains)) {
+                    if (expedition.colonyWinter !== settlement) continue;
+                    expedition.location = adjacent[0];
+                    delete expedition.colonyWinter;
+                    pushLog(G, `${captainId}'s expedition moves to ${WORLD_SEA_ZONE_BY_ID[adjacent[0]].nameEn} after ${settlement} is eliminated.`);
+                }
+            }
         } else if (total >= 12) {
             addTreasure(G, ctx, power, 1);
             addVp(G, power, 1);
@@ -1173,6 +1187,8 @@ export const resolveColonies = (G: VQGame, ctx: Ctx): void => {
             pushLog(G, `Colony ${settlement} has no effect this turn.`);
         }
     }
+    // The colony-winter attachment only matters for the Colony Table roll.
+    for (const expedition of Object.values(G.worldCaptains)) delete expedition.colonyWinter;
 };
 
 /** Return sea captains from the Turn Track during Card Draw. */
@@ -8719,21 +8735,121 @@ export const worldCaptainCanReturnHome = (G: VQGame, captainId: string): boolean
     return WORLD_ENTRY_ZONES(expedition.power).some((zone) => worldSafePath(expedition.location, zone));
 };
 
+const cloneExpedition = (expedition: WorldExpedition): WorldExpedition =>
+    JSON.parse(JSON.stringify(expedition)) as WorldExpedition;
+
+const removeSeaCaptainFromPool = (G: VQGame, power: Power, captainId: string): void => {
+    const index = G.powers[power].seaCaptains.indexOf(captainId);
+    if (index >= 0) G.powers[power].seaCaptains.splice(index, 1);
+};
+
+const removeTreasuresFromHand = (G: VQGame, power: Power, values: Treasure[] | undefined): void => {
+    for (const value of values ?? []) {
+        const index = G.powers[power].treasures.findIndex((treasure) => treasure === value);
+        if (index >= 0) G.powers[power].treasures.splice(index, 1);
+    }
+};
+
+const winterCaptainColonyOptions = (G: VQGame, power: Power, from: string): {settlement: string; seaZone: string}[] =>
+    Object.entries(G.worldColonies ?? {})
+        .filter(([settlement, owner]) => owner === power && WORLD_SETTLEMENT_BY_ID[settlement]?.seaZone !== undefined)
+        .map(([settlement]) => ({settlement, seaZone: WORLD_SETTLEMENT_BY_ID[settlement]!.seaZone as string}))
+        .filter((candidate) => worldSafePath(from, candidate.seaZone))
+        .sort((a, b) => a.settlement.localeCompare(b.settlement));
+
+/** Rule 20.4: destinations a wintering World Map expedition may still pick. */
+export const legalWinterCaptainReturnOptions = (G: VQGame, record: WinterCaptainChoice): string[] =>
+    record.options.filter((option) => {
+        if (option === "entry") {
+            return WORLD_ENTRY_ZONES(record.power).some((zone) => worldSafePath(record.from, zone));
+        }
+        if (!option.startsWith("colony:")) return false;
+        const settlement = option.slice("colony:".length);
+        const def = WORLD_SETTLEMENT_BY_ID[settlement];
+        return G.worldColonies[settlement] === record.power && def?.seaZone !== undefined &&
+            worldSafePath(record.from, def.seaZone);
+    });
+
+/**
+ * Apply the owner's Card Draw revision of a Rule 20.4 World Map winter return:
+ * switch the expedition between an entry zone (off the map, treasures to hand)
+ * and any reachable established colony (on the map, treasures kept, the #43
+ * Experienced Navigator marker lost).  Returns false when the destination is
+ * no longer legal, leaving the board untouched.
+ */
+export const applyWinterCaptainReturnChoice = (
+    G: VQGame, p: Power, id: number, destination: string,
+): boolean => {
+    const record = (G.winterCaptainChoices ?? []).find((entry) => entry.id === id && entry.power === p);
+    if (record === undefined || !legalWinterCaptainReturnOptions(G, record).includes(destination)) return false;
+    const current = G.worldCaptains[record.captain];
+    if (current !== undefined) {
+        // Undo a colony wintering (the automatic result or an earlier pick).
+        delete G.worldCaptains[record.captain];
+        if (record.marker !== undefined && G.veteranPilot === record.marker) delete G.veteranPilot;
+    } else {
+        // Undo an entry-zone return: back out the pool and hand additions.
+        removeTreasuresFromHand(G, p, record.before.treasureValues);
+    }
+    removeSeaCaptainFromPool(G, p, record.captain);
+    if (record.before.companion !== undefined) removeSeaCaptainFromPool(G, p, record.before.companion);
+    if (destination === "entry") {
+        if (!G.powers[p].seaCaptains.includes(record.captain)) G.powers[p].seaCaptains.push(record.captain);
+        if (record.before.companion !== undefined && !G.powers[p].seaCaptains.includes(record.before.companion)) {
+            G.powers[p].seaCaptains.push(record.before.companion);
+        }
+        if (record.before.treasureValues !== undefined) G.powers[p].treasures.push(...record.before.treasureValues);
+        if (record.marker !== undefined) G.veteranPilot = record.marker;
+        pushLog(G, `${record.captain} returns to ${powerLabel(p)}'s sea captain pool at Winter.`);
+    } else {
+        const settlement = destination.slice("colony:".length);
+        const def = WORLD_SETTLEMENT_BY_ID[settlement];
+        if (def === undefined || def.seaZone === undefined) return false;
+        const restored = cloneExpedition(record.before);
+        restored.location = def.seaZone;
+        delete restored.navigationBonus;
+        delete restored.movedImpulse;
+        restored.colonyWinter = settlement;
+        G.worldCaptains[record.captain] = restored;
+        if (record.marker !== undefined) {
+            if (G.veteranPilot === record.marker) delete G.veteranPilot;
+            pushLog(G, `${record.captain} winters in a colony and loses the Experienced Navigator marker.`);
+        } else {
+            pushLog(G, `${record.captain} winters in ${def.nameEn}.`);
+        }
+    }
+    // Keep the record so the owner may revise the destination again until
+    // Card Draw ends; its `auto` now names the current placement.
+    record.auto = destination;
+    return true;
+};
+
+/**
+ * Safe fallback for a pending Rule 20.4 World Map winter destination: the
+ * automatic result is already applied, so dropping the record keeps it.
+ */
+export const autoResolveWinterCaptainChoices = (G: VQGame, p?: Power): void => {
+    const pending = G.winterCaptainChoices;
+    if (pending === undefined) return;
+    const remaining = p === undefined ? [] : pending.filter((entry) => entry.power !== p);
+    if (p !== undefined && remaining.length !== pending.length) {
+        pushLog(G, `${powerLabel(p)} keeps the automatic winter destinations.`);
+    }
+    if (remaining.length === 0) delete G.winterCaptainChoices;
+    else G.winterCaptainChoices = remaining;
+};
+
 export const returnWorldCaptains = (G: VQGame, ctx?: Ctx): void => {
     for (const [id, expedition] of Object.entries(G.worldCaptains)) {
         if (G.worldCaptains[id] !== expedition) continue;
-        const entryZones = WORLD_ENTRY_ZONES(expedition.power);
-        const colonyZones = Object.entries(G.worldColonies ?? {})
-            .filter(([, owner]) => owner === expedition.power)
-            .map(([settlement]) => WORLD_SETTLEMENT_BY_ID[settlement]?.seaZone)
-            .filter((zone): zone is string => zone !== undefined);
-        const entryReachable = entryZones.some((zone) => worldSafePath(expedition.location, zone));
-        const colonyReachable = colonyZones.some((zone) => worldSafePath(expedition.location, zone));
-        const reachable = entryReachable || colonyReachable;
-        if (!reachable) {
+        const from = expedition.location;
+        const entryZone = WORLD_ENTRY_ZONES(expedition.power).find((zone) => worldSafePath(from, zone));
+        const reachableColonies = winterCaptainColonyOptions(G, expedition.power, from);
+        if (entryZone === undefined && reachableColonies.length === 0) {
             // Rule 20.4: "If a captain cannot reach a colony or entry zone
             // without crossing a Hazardous Passage, he remains in his current
             // ocean zone but must immediately roll another Navigation Check."
+            delete expedition.colonyWinter;
             pushLog(G, `${id} cannot sail home without a Hazardous Passage and winters at sea.`);
             if (ctx !== undefined) {
                 if (G.pendingNavigation !== undefined) {
@@ -8745,20 +8861,52 @@ export const returnWorldCaptains = (G: VQGame, ctx?: Ctx): void => {
             continue;
         }
         const markerHolder = G.veteranPilot === id || G.veteranPilot === expedition.companion ? G.veteranPilot : undefined;
-        if (!entryReachable && colonyReachable && (expedition.navigationBonus !== undefined || markerHolder !== undefined)) {
-            // Scenario Book card FAQ #43: the marker is lost if the sea
-            // captain winters in a colony.
-            delete expedition.navigationBonus;
-            if (markerHolder !== undefined) delete G.veteranPilot;
+        const before = cloneExpedition(expedition);
+        delete before.colonyWinter;
+        const options = [
+            ...(entryZone !== undefined ? ["entry"] : []),
+            ...reachableColonies.map((colony) => `colony:${colony.settlement}`),
+        ];
+        const auto = entryZone !== undefined ? "entry" : `colony:${reachableColonies[0].settlement}`;
+        if (options.length > 1) {
+            const record: WinterCaptainChoice = {
+                id: nextWinterChoiceId(G),
+                power: expedition.power,
+                captain: id,
+                from,
+                options,
+                auto,
+                before,
+                ...(markerHolder !== undefined ? {marker: markerHolder} : {}),
+            };
+            G.winterCaptainChoices = [...(G.winterCaptainChoices ?? []), record];
+        }
+        if (auto === "entry") {
+            if (!G.powers[expedition.power].seaCaptains.includes(id)) G.powers[expedition.power].seaCaptains.push(id);
+            if (expedition.companion !== undefined && !G.powers[expedition.power].seaCaptains.includes(expedition.companion)) {
+                G.powers[expedition.power].seaCaptains.push(expedition.companion);
+            }
+            if (expedition.treasureValues !== undefined) G.powers[expedition.power].treasures.push(...expedition.treasureValues);
+            delete G.worldCaptains[id];
+            pushLog(G, `${id} returns to ${powerLabel(expedition.power)}'s sea captain pool at Winter.`);
+            continue;
+        }
+        // Rule 20.4: winter in one of the power's colonies.  The expedition
+        // stays on the map (in the colony's adjacent ocean zone), keeps its
+        // treasures and unplaced colony, and loses the #43 marker.
+        const colony = reachableColonies.find((candidate) => `colony:${candidate.settlement}` === auto)!;
+        expedition.location = colony.seaZone;
+        expedition.colonyWinter = colony.settlement;
+        delete expedition.navigationBonus;
+        delete expedition.movedImpulse;
+        removeSeaCaptainFromPool(G, expedition.power, id);
+        if (expedition.companion !== undefined) removeSeaCaptainFromPool(G, expedition.power, expedition.companion);
+        if (markerHolder !== undefined && G.veteranPilot === markerHolder) delete G.veteranPilot;
+        if (markerHolder !== undefined || before.navigationBonus !== undefined) {
             pushLog(G, `${id} winters in a colony and loses the Experienced Navigator marker.`);
+        } else {
+            pushLog(G, `${id} winters in ${WORLD_SETTLEMENT_BY_ID[colony.settlement]?.nameEn ?? colony.settlement}.`);
         }
-        if (!G.powers[expedition.power].seaCaptains.includes(id)) G.powers[expedition.power].seaCaptains.push(id);
-        if (expedition.companion !== undefined && !G.powers[expedition.power].seaCaptains.includes(expedition.companion)) {
-            G.powers[expedition.power].seaCaptains.push(expedition.companion);
-        }
-        if (expedition.treasureValues !== undefined) G.powers[expedition.power].treasures.push(...expedition.treasureValues);
-        delete G.worldCaptains[id];
-        pushLog(G, `${id} returns to ${powerLabel(expedition.power)}'s sea captain pool at Winter.`);
     }
 };
 
