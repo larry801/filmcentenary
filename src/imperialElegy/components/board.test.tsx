@@ -379,6 +379,21 @@ describe("Imperial Elegy board controls", () => {
     expect(spectator).not.toContain("data-testid=\"ie-gw-draft\"");
   });
 
+  test("national actions lead the Actions page, not the Influence page", () => {
+    // 33.x actions need no space, so they sit on the page the seat lands on.
+    const G = freshGame();
+    G.activePower = "AU";
+    const markup = html(G, "3");
+    const actions = markup.indexOf('data-testid="ie-orders-panel-actions"');
+    const space = markup.indexOf('data-testid="ie-orders-panel-space"');
+    const influence = markup.indexOf('data-testid="ie-orders-panel-influence"');
+    const national = markup.indexOf('data-testid="ie-national-actions"');
+    expect(actions).toBeGreaterThan(-1);
+    expect(national).toBeGreaterThan(actions);
+    expect(national).toBeLessThan(space);
+    expect(national).toBeLessThan(influence);
+  });
+
   test("the strip carries no Alliance Track: the map prints it; the Great War drops the World Tension", () => {
     const G = freshGame();
     const peace = html(G, "0");

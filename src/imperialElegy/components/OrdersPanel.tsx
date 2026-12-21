@@ -1,11 +1,12 @@
 /**
  * Orders pages, selected from the desktop rail or the phone's segmented control.
  *
- *   actions    the space's name, its legal actions, the folded refused rows
+ *   actions    the national actions (33.x, no space needed), the space's name,
+ *              its legal actions and the folded refused rows
  *   space      what the space *is*, and its unit selection
- *   influence  MPIT matrix and national characteristics, only before the Great War
- *              (8.0/12.1 are peacetime actions; the outbreak resolves the track
- *              into the GW rosters via `formAlliances`)
+ *   influence  the MPIT matrix, only before the Great War (8.0/12.1 are peacetime
+ *              actions; the outbreak resolves the track into the GW rosters via
+ *              `formAlliances`)
  *   deals      the 11.0/11.1 negotiation table (only during the diplomacy phase)
  *   naval      amphibious / transport / interception (only while offered)
  *

@@ -20,7 +20,7 @@ import {cardDisplayName} from "./cardDisplay";
 import i18n from "../../constant/i18n";
 import {amphibiousAssaultCheck, canPassNow, hasActedThisImpulse, navalInterceptCheck, navalTransportCheck, responseCardEligibility} from "../moves";
 import {planNavalTransport} from "../engine/navalMovement";
-import {AU_NATIONALITIES, auIncorporateDecision, auRightsDecision, canGrantCitizenship, jihadUse, passRestriction, superiorStaffWorkFreeDeploy, TSRR_RAIL_ARMY_KINDS, tsrrRail} from "../engine/characteristics";
+import {AU_NATIONALITIES, auCitizenshipBlocked, auIncorporateDecision, auRightsDecision, canGrantCitizenship, jihadUse, passRestriction, superiorStaffWorkFreeDeploy, TSRR_RAIL_ARMY_KINDS, tsrrRail} from "../engine/characteristics";
 import {easternAmbitionsDecision as easternAmbitionsDecisionFn} from "../moves";
 import {polishController, polishRecruitDecision} from "../engine/poland";
 import {deployReserveLimit, joinBreaksTruce, loneMinorDefender, minorTruceRivals, minorWarAlly, rapidMobilizationFreeDeploy, sidePowers} from "../engine/limitedWar";
@@ -683,15 +683,17 @@ export const useBoardModel = ({
   const auRightsEligible = nationalActionPhase && viewer === "AU"
     ? AU_NATIONALITIES.filter((nationality) => auRightsDecision(G, nationality).allowed)
     : [];
+  // 33.4.1: the pickers list only an eligible nationality, and the derived value
+  // follows, so a fully granted set leaves no stale target behind the button.
   const auReformValue = nationalActionPhase && viewer === "AU"
-    ? pickActionTarget(auReformTarget, AU_NATIONALITIES, auRightsEligible)
+    ? pickActionTarget(auReformTarget, auRightsEligible, auRightsEligible)
     : "";
   const auReformDecision = auReformValue !== "" ? auRightsDecision(G, auReformValue) : null;
   const auCitizenEligible = nationalActionPhase && viewer === "AU"
     ? AU_NATIONALITIES.filter((nationality) => canGrantCitizenship(G, "AU", nationality, {sacrificeStability: auSacrifice}).allowed)
     : [];
   const auCitizenValue = nationalActionPhase && viewer === "AU"
-    ? pickActionTarget(auCitizenTarget, AU_NATIONALITIES, auCitizenEligible)
+    ? pickActionTarget(auCitizenTarget, auCitizenEligible, auCitizenEligible)
     : "";
   const auCitizenDecision = auCitizenValue !== ""
     ? canGrantCitizenship(G, "AU", auCitizenValue, {sacrificeStability: auSacrifice})
@@ -735,13 +737,27 @@ export const useBoardModel = ({
     (nationalActionPhase && (viewer === "FR" || viewer === "AU" || viewer === "RU")) || tsrrArmies.length > 0
   );
   const needsCp = (cost: number): string => bi(actualLocale, `Needs ${cost} CP in this impulse.`, `本行动轮需要 ${cost} CP。`);
+  // 33.4.1: with no eligible nationality the picker is empty, so the button must
+  // still say why — the empty list is a rule state, not "nothing selected".
+  const auRightsEmptyReason = (): string =>
+    auCitizenshipBlocked(G)
+      ? bi(actualLocale, "AU cannot grant rights this turn (A85).", "本回合不能授予权利（A85）。")
+      : bi(actualLocale, "All eight nationalities already hold rights or full citizenship.", "八个民族均已获得权利或完整公民权。");
+  const auCitizenEmptyReason = (): string => {
+    const p = G.powers.AU;
+    if (auCitizenshipBlocked(G)) return bi(actualLocale, "AU cannot grant citizenship this turn (A85).", "本回合不能授予公民权（A85）。");
+    if (p.citizenship.length >= 8) return bi(actualLocale, "All eight nationalities are already full citizens.", "八个民族均已是完整公民。");
+    if (p.rights.length === 0) return bi(actualLocale, "No nationality has rights yet: grant Reforms first.", "尚无民族获得权利：请先改革。");
+    if (auSacrifice && p.stability === 0) return bi(actualLocale, "AU has no stability to spend for the +2 DRM.", "奥匈没有稳定度可用于 +2 DRM。");
+    return bi(actualLocale, "Every nationality with rights is already a full citizen.", "已获权利的民族都已是完整公民。");
+  };
   const auReformReason = auReformDecision === null
-    ? undefined
+    ? (nationalActionPhase && viewer === "AU" ? auRightsEmptyReason() : undefined)
     : auReformDecision.allowed !== true
       ? engineReasonText(actualLocale, auReformDecision.reasons.join(" · "))
       : cpBudget() < 3 ? needsCp(3) : undefined;
   const auCitizenReason = auCitizenDecision === null
-    ? undefined
+    ? (nationalActionPhase && viewer === "AU" ? auCitizenEmptyReason() : undefined)
     : auCitizenDecision.allowed !== true
       ? engineReasonText(actualLocale, auCitizenDecision.reasons.join(" · "))
       : cpBudget() < 3 ? needsCp(3) : undefined;
