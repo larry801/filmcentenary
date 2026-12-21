@@ -137,6 +137,23 @@ test("the campaign action phase names the card or the CP spend", () => {
   expect(words(hints)).toContain("剩余 2 点 CP");
 });
 
+test("the campaign action phase warns before a last hand card strands a usable CP chain", () => {
+  const G = setupImperialElegy(makeCtx(), {});
+  G.phase = "action";
+  G.activePower = "GE";
+  G.cpRemaining = 0;
+  G.pending = null;
+  G.battle = null;
+  G.powers.GE.hand = ["IE-A029"];
+  G.powers.GE.cpChain = ["IE-A020"];
+  const hints = actionHints(G, "GE", "zh_CN", zh);
+  expect(hints[0].key).toBe("cpChainLastCard");
+  expect(words(hints)).toContain("使用 CP 链");
+
+  G.powers.GE.hand = ["IE-A029", "IE-A018"];
+  expect(actionHints(G, "GE", "en", en)[0].key).toBe("actionPlayCard");
+});
+
 test("the campaign action phase adds one opportunity line after the CP line", () => {
   const G = setupImperialElegy(makeCtx(), {});
   G.phase = "action";

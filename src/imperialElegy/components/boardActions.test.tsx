@@ -188,6 +188,26 @@ describe("next step", () => {
     expect(stepFor(modelFor(game)).shortcut?.to).toBe("orders");
   });
 
+  test("the guide warns before the last hand card is played without a usable CP chain", () => {
+    const game = fresh("GE", 0);
+    game.powers.GE.hand = ["IE-A029"];
+    game.powers.GE.cpChain = ["IE-A020"];
+    const warned = stepFor(modelFor(game));
+    expect(warned.shortcut?.to).toBe("hand");
+    expect(warned.text).toContain("Last card in hand");
+    expect(warned.text).toContain("CP chain");
+
+    // More than one hand card: the ordinary play prompt stays.
+    game.powers.GE.hand = ["IE-A029", "IE-A018"];
+    const ordinary = stepFor(modelFor(game));
+    expect(ordinary.text).not.toContain("Last card in hand");
+
+    // A spent chain cannot be funded any more.
+    game.powers.GE.hand = ["IE-A029"];
+    game.powers.GE.flags.cpChainSpent = true;
+    expect(stepFor(modelFor(game)).text).not.toContain("Last card in hand");
+  });
+
   test("negotiation is simultaneous but home cards are sequential", () => {
     const game = fresh("FR");
     game.phase = "diplomacy";

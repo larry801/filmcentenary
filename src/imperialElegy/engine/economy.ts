@@ -11,6 +11,7 @@ import {CardId, ImperialElegyState, Power, POWERS} from "../types";
 import {Decade} from "../constant/cards";
 import {PowerDef, POWER_DEFS} from "../constant/powers";
 import {cardById, cardsForDecade} from "./deck";
+import {cpPlayability} from "./playability";
 import {industrializationModifier} from "./rules";
 
 // ---------------------------------------------------------------------------
@@ -159,6 +160,25 @@ export const cpChainResolution = (G: ImperialElegyState, power: Power): CpChainR
     returnsToHand: [],
     cpNextTurn: 0,
   };
+};
+
+/**
+ * Rule 12.14 reminder: the seat's last hand card can fund a usable CP chain,
+ * so playing it through `useCpChain` avoids leaving the chain with an empty
+ * hand (where its CP can no longer be spent and it is discarded at phase end).
+ * Returns that card id when the reminder applies, otherwise null.
+ */
+export const cpChainLastCard = (G: ImperialElegyState, power: Power): CardId | null => {
+  if (G.phase !== "action") return null;
+  const p = G.powers[power];
+  if (!p || p.hand.length !== 1 || p.cpChain.length === 0) return null;
+  if (cpChainSpent(G, power)) return null;
+  if (cpChainResolution(G, power).cpSpendable <= 0) return null;
+  const cardId = p.hand[0];
+  const card = cardById(cardId);
+  if (!card || card.kind === "home") return null;
+  if (card.type === "mandatory" || card.type === "mandatoryResponse") return null;
+  return cpPlayability(G, power, cardId).ok ? cardId : null;
 };
 
 // ---------------------------------------------------------------------------
