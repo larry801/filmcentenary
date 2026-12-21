@@ -102,7 +102,7 @@ yarn ie:table:check   # 3D 派生纹理校验和
 ### 7.1 开局与档案页
 
 - [ ] `yarn install && yarn start` 打印 5173 端口；Chrome 1440×900 打开 `/localIE`，标题为 `帝国挽歌 — 本地热座` / `Imperial Elegy — local hotseat`，棋盘立即运行。
-- [ ] 只有一条顶栏（见 §4）；☰ 菜单「席位」小节里的 `ie-seat-strip` 按 GE·UK·FR·AU·RU·OT 显示 `ie-seat-status-*`（六席两列、≥44 px），点一席菜单关闭并切到该席；菜单关闭时按 `2`/`]` 切到英国且不重开对局。
+- [ ] 只有一条顶栏（见 §4）；☰ 菜单「席位」小节（`ie-menu-seats`）里的 `ie-seat-strip` 按 GE·UK·FR·AU·RU·OT 显示 `ie-seat-status-*`（六席两列、≥44 px），点一席菜单关闭并切到该席；菜单关闭时按 `2`/`]` 切到英国且不重开对局。
 - [ ] 桌面底部 `ie-hand-bar`：默认收起显示 48 px 摘要（标题、张数、CP 链、存牌、响应牌），`ie-tray-toggle` 展开到 220–360 px 且内部滚动；地图变矮、整页仍无滚动条；右栏没有 Hand 页；折叠/换席后上一次展开的卡牌与检查器不复现。
 - [ ] 其他席位有待决时标签显示 `决策中`/“Deciding”，`ie-seat-alert` 具名并给出 `前往`（在线房间不显示）。
 - [ ] **新游戏**（`ie-seat-setup`）先弹 `ie-new-game-dialog`；取消不改动对局，`ie-back-to-match` 可返回，只有 `ie-start-match` 开新局。
