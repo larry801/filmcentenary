@@ -244,6 +244,9 @@ describe("Great War maneuver board controls", () => {
     const tree = render(G, "GE", moves);
     const deploy = requireControl(tree, "ie-gw-deploy");
     expect(deploy.props.disabled).toBe(false);
+    const hint = byTestId(tree, "ie-gw-deploy-hint");
+    expect(hint).toBeDefined();
+    expect(String(hint?.props.children)).toMatch(/^Deploying \d+ \(\d+ full · \d+ reduced\)$/);
     deploy.props.onClick();
     expect(moves.gwDeploy).toHaveBeenCalledWith("berlin");
   });

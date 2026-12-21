@@ -63,6 +63,13 @@ export const ActionRow = ({item, testIdPrefix = "ie-", primary = false}: ActionR
           </span>
         )}
       </button>
+      {/* The hint is live status (reserve strengths), visible whether the row is
+          legal or refused; the reason below is the refusal itself. */}
+      {item.hint !== undefined && (
+        <span className="ie-action-hint" data-testid={`${testIdPrefix}action-hint-${item.uid ?? item.id}`}>
+          {item.hint}
+        </span>
+      )}
       {/* The reason is a block, not a title: the restriction must be legible on
           a phone, where a tooltip needs a pointer. */}
       {!item.enabled && item.reason !== undefined && <span className="ie-action-reason">{item.reason}</span>}

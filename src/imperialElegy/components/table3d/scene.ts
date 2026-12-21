@@ -76,6 +76,7 @@ import {counterAt, type PlacedCounter} from "../spaceCounters";
 import {mapTokens, tableSpaceCounters, type MapToken} from "./mapTokens";
 import {spaceCounterLayer} from "./spaceCounterLayer";
 import {paintChart, paintPanel, type PaintLabel, type PaintMarker} from "./panelFace";
+import {reserveStrength, reservePanelLabel} from "../reserveSummary";
 
 export interface TableSceneState {
   G: ImperialElegyState;
@@ -871,10 +872,16 @@ export class TableScene {
         size: 82,
       });
     }
+    const powerKey = power as (typeof PANEL_ORDER)[number];
     const labels: PaintLabel[] = [
       {x: PANEL_FIXED.warBudget.x, y: PANEL_FIXED.warBudget.y + 76, text: `WB ${me.warBudget ?? 0}`, size: 26},
       {x: PANEL_FIXED.cpChain.x, y: PANEL_FIXED.cpChain.y + 76, text: `CP ${me.cpChain.length}`, size: 26},
-      {x: PANEL_FIXED.reserves.x, y: PANEL_FIXED.reserves.y + 84, text: `R ${me.reserves.length}`, size: 26},
+      {
+        x: PANEL_FIXED.reserves.x,
+        y: PANEL_FIXED.reserves.y + 84,
+        text: reservePanelLabel(this.state?.locale ?? "en", me.reserves.length, reserveStrength(G, powerKey)),
+        size: 26,
+      },
     ];
     paintPanel(
       surface.context,

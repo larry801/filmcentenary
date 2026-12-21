@@ -608,6 +608,19 @@ describe("Great War refusals name the impulse's real blocker", () => {
     const rows = gwRows(G);
     expect(row(rows, "gwDeploy")?.reason).toBe("Only during your GW maneuver impulse.");
   });
+  test("gwDeploy summarizes the reserve counters its automatic batch places", () => {
+    const G = gwGame({});
+    G.spaces.paris.units = [];
+    G.powers.FR.industry = 4;
+    G.powers.FR.reserves = [];
+    const full = placeUnit(G, "FR", "reserveArmy", null, 2);
+    const reduced = placeUnit(G, "FR", "reserveArmy", null, 1);
+    G.powers.FR.reserves.push(full.id, reduced.id);
+    const rows = spaceActions(input({G, viewer: "FR", space: "paris", phase: "gwManeuver", locale: "zh_CN"}));
+    expect(row(rows, "gwDeploy")?.hint).toMatch(/^将部署 2 支（满编 1 · 减员 1）$/);
+  });
+
+
 });
 
 /**
@@ -736,7 +749,21 @@ describe("12.2 / 22.5: the off-map recruits need no space", () => {
       G.powers.FR.reserves.push(placeUnit(G, "FR", "reserveArmy", null, 2).id);
     }
     expect(reserveRemaining(G, "FR")).toBe(0);
-    expect(row(spaceless(G, "FR"), "recruitReserve")?.enabled).toBe(true);
+    const reserve = row(spaceless(G, "FR", {locale: "zh_CN"}), "recruitReserve");
+    expect(reserve?.enabled).toBe(true);
+    expect(reserve?.hint).toContain(`满编 ${allowance - 1} · 减员 1`);
+    expect(reserve?.hint).toContain("本次补满 1 支减员预备军");
+  });
+
+  test("the recruit hint announces a new counter when the box has no reduced reserve army", () => {
+    const G = game("FR", 4);
+    G.powers.FR.reserves = [];
+    const full = placeUnit(G, "FR", "reserveArmy", null, 2);
+    G.powers.FR.reserves.push(full.id);
+    const reserve = row(spaceless(G, "FR", {locale: "zh_CN"}), "recruitReserve");
+    expect(reserve?.hint).toBe("预备军：满编 1 · 减员 0 — 本次新建 1 支预备军（1 步）");
+    G.powers.FR.reserves = [];
+    expect(row(spaceless(G, "FR", {locale: "zh_CN"}), "recruitReserve")?.hint).toBeUndefined();
   });
 
   test("33.2 Professional Army refuses the UK with the engine's own reason", () => {
@@ -781,5 +808,30 @@ describe("12.2 / 22.5: the off-map recruits need no space", () => {
     const polish = row(rows, "polishReserve");
     expect(polish?.enabled).toBe(true);
     expect(polish?.cost).toBe(1);
+  });
+});
+
+describe("reserve deploy rows summarize the counters they will place", () => {
+  test("wartime deployReserves hint follows the engine plan and the limit", () => {
+    const G = game("GE", 4);
+    G.phase = "wartime";
+    G.war = createWarState(G, "GE", "FR", "conquest", ["alsace"], 2);
+    G.war.status = "maneuver";
+    G.spaces.berlin.units = [];
+    G.powers.GE.reserves = [];
+    const full = placeUnit(G, "GE", "reserveArmy", null, 2);
+    const reduced = placeUnit(G, "GE", "reserveArmy", null, 1);
+    G.powers.GE.reserves.push(full.id, reduced.id);
+
+    const rows = spaceActions(input({
+      G, viewer: "GE", space: "berlin", phase: "wartime", war: G.war,
+      canDeployHere: true, deployLimit: 2, locale: "zh_CN",
+    }));
+    expect(row(rows, "deployReserves")?.hint).toBe("将部署 2 支（满编 1 · 减员 1）");
+    const one = spaceActions(input({
+      G, viewer: "GE", space: "berlin", phase: "wartime", war: G.war,
+      canDeployHere: true, deployLimit: 1, locale: "en",
+    }));
+    expect(row(one, "deployReserves")?.hint).toBe("Deploying 1 (1 full · 0 reduced)");
   });
 });
