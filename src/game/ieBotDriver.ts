@@ -17,6 +17,7 @@ import {randomOf} from "../pluginApi";
 export {botRandom};
 import {dealsOf, negotiationConcluded, negotiationDoneFor} from "../imperialElegy/engine/negotiation";
 import {botPowersOf, powerSeat} from "../imperialElegy/configuration";
+import {ukBalanceOfPowerOwed} from "../imperialElegy/engine/botHomeCards";
 
 /** A move name and its arguments, the shape `botDecision` returns. */
 export interface BotMove {
@@ -45,6 +46,7 @@ export const botSeatToAct = (
   if (ctx.gameover !== undefined) return null;
   if (G.pending !== null && G.pending !== undefined) return G.pending.power;
   const phase = String(G.phase);
+  if (phase === "wartime" && ukBalanceOfPowerOwed(G, "UK")) return "UK";
   if (phase === "prep") return powerOfSeat(ctx.currentPlayer) ?? null;
   if (phase === "diplomacy") {
     // 9.1: a seat may end its segment out of turn, so a bot must not queue behind

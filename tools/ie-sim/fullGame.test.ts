@@ -44,10 +44,12 @@ test("taking colonial transfers reaches the Great War turn limit", () => {
   // The bots now fight for their war aims in a limited war (34.1, B2's wartime
   // priority 2), and the bot-audit fixes (event-row reachability, pending rolls,
   // neutral BMPIT split) move this seed's deterministic path again: the WTT crisis
-  // breaks out earlier and the GW turn-5 tally now has FR/AU on top.  Those are
-  // path facts, not assertions about the rules — the contract is the milestones
-  // below.
-  expect(conquest.result).toMatchObject({reason: "gwTurnLimit:stability", winners: ["FR", "AU"]});
+  // breaks out earlier and the GW turn-5 tally had FR/AU on top.  The home-card
+  // branches (Balance of Power, Bismarck/GGS fallback, Aux Armes/City of Light,
+  // Habsburg, Russian Wars/God Save, Sun Never Sets grants) shift the seed once
+  // more and GE tops the GW turn-5 stability tally.  Those are path facts, not
+  // assertions about the rules — the contract is the milestones below.
+  expect(conquest.result).toMatchObject({reason: "gwTurnLimit:stability", winners: ["GE"]});
 });
 
 test("declining colonial transfers reaches the Great War turn limit without a refused move", () => {

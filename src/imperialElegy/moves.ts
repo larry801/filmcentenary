@@ -471,7 +471,7 @@ const spend = (G: ImperialElegyState, amount: number): boolean => {
 };
 
 /** Printed free-CP grants (A088 Our Place in the Sun, UK-3 Sun Never Sets), drained by `rules.ts#spendGrantCp`. */
-const FREE_CP_GRANTS: readonly FreeCpGrant[] = ["freeColonialCp", "freeOperationCp", "freeIndianCp"];
+const FREE_CP_GRANTS: readonly FreeCpGrant[] = ["freeColonialCp", "freeOperationCp", "freeIndianCp", "freeBuildCp"];
 
 /** True while the seat holds an unspent free-CP grant: impulse budget like `cpRemaining`, forfeited by `clearActionImpulseSpend`. */
 const hasUnspentGrant = (G: ImperialElegyState, power: Power): boolean =>
@@ -629,9 +629,28 @@ export const playCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardId, mode: 
   const playerID = ctx.playerID ?? null;
   const power = requireActive(G, ctx, playerID);
   if (power === INVALID_MOVE) return INVALID_MOVE;
-  if (!G.powers[power].hand.includes(cardId)) return INVALID_MOVE;
-  if (lockedThisImpulse(G, power, cardId)) return INVALID_MOVE;
+  const p = G.powers[power];
+  const inHand = p.hand.includes(cardId);
+  // Refuse unknown cards before `cardById` throws, as the hand-only path did.
+  if (!inHand && !p.homeCards.includes(cardId)) return INVALID_MOVE;
+  if (!isCardId(cardId)) return INVALID_MOVE;
   const card = cardById(cardId);
+  // Bot home-card branches (B1/B2 and Victoria v2 p. 8-9): a bot may switch to a
+  // different home card from its pool before the selected card is played.  The
+  // human path keeps the printed hand-only rule.
+  const activeHome = p.selectedHomeCard !== null
+    ? p.selectedHomeCard
+    : p.hand.find((id) => isCardId(id) && cardById(id).kind === "home") ?? null;
+  const reserveHome = !inHand
+    && card.kind === "home"
+    && p.homeCards.includes(cardId)
+    && (isBotPower(G, power) || p.flags?.isBot === true)
+    && p.flags.homeCardPlayedTurn !== G.turn
+    && activeHome !== null
+    && p.hand.includes(activeHome)
+    && activeHome !== cardId;
+  if (!inHand && !reserveHome) return INVALID_MOVE;
+  if (lockedThisImpulse(G, power, cardId)) return INVALID_MOVE;
   // 12.0: every card may be spent for CP; a CP play of a mandatory event is its event and passes the same gate.
   const resolvesEvent = mode === "event" || card.type === "mandatory";
   // Printed "Playable if/after" clauses gate the event mode; response/combat windows use `playResponseCard`.
@@ -646,9 +665,18 @@ export const playCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardId, mode: 
   if (impulseAlreadyUsed(G, power) && !auxFreePlay) return INVALID_MOVE;
   const mandatory = card.type === "mandatory" || card.type === "mandatoryResponse";
   // 6.1/12.0: a home card is playable while in hand (A040 British Trade adds one); remove from hand before resolving.
-  G.powers[power].hand = G.powers[power].hand.filter((id) => id !== cardId);
-  if (auxFreePlay) delete G.powers[power].flags.auxArmesFreePlay;
-  if (G.powers[power].selectedHomeCard === cardId) G.powers[power].selectedHomeCard = null;
+  if (reserveHome) {
+    p.hand = p.hand.filter((id) => id !== activeHome);
+    p.flags.homeCardThisTurn = cardId;
+  } else {
+    p.hand = p.hand.filter((id) => id !== cardId);
+  }
+  if (auxFreePlay) delete p.flags.auxArmesFreePlay;
+  if (p.selectedHomeCard === cardId || reserveHome) p.selectedHomeCard = null;
+  if (card.kind === "home") {
+    p.flags.homeCardPlayedTurn = G.turn;
+    p.flags.homeCardPlayedId = cardId;
+  }
   if (G.phase === "action") {
     G.passed = [];
     G.powers[power].flags.actionCpSpentThisImpulse = true;
@@ -1477,10 +1505,13 @@ export const recruit = (
     log(G, power, "recruitRejected", {kind, space, reasons: "No army counter available"});
     return INVALID_MOVE;
   }
-  // UK-3 Sun Never Sets (India): the grant pays Indian steps only.
+  // UK-3 Sun Never Sets (India): the grant pays Indian steps only.  H-RU-10
+  // God Save the Tsar: its 4 CP build grant pays ordinary standing-army steps too.
   const paid = indian === true
     ? requireGrantCp(G, ctx, playerID, steps, ["freeIndianCp"])
-    : requireCp(G, ctx, playerID, steps);
+    : freeGrantCp(G, power, "freeBuildCp") > 0
+      ? requireGrantCp(G, ctx, playerID, steps, ["freeBuildCp"])
+      : requireCp(G, ctx, playerID, steps);
   if (paid === INVALID_MOVE) return INVALID_MOVE;
   if (upgrade !== undefined) {
     upgrade.steps = 2;
@@ -8342,7 +8373,21 @@ export const playBalanceOfPower = (G: ImperialElegyState, ctx: Ctx): string | vo
   if (G.phase !== "wartime") return INVALID_MOVE;
   if (war.status !== "warAim" && war.status !== "alliance") return INVALID_MOVE;
   if (war.defenderSetupDone === true) return INVALID_MOVE;
-  if (!G.powers.UK.hand.includes(BALANCE_OF_POWER_CARD)) return INVALID_MOVE;
+  const uk = G.powers.UK;
+  const balanceInHand = uk.hand.includes(BALANCE_OF_POWER_CARD);
+  // A UK bot's selected home card (Sun Never Sets) is still unplayed in hand: its
+  // substitute Balance of Power uses that slot instead of being played from hand.
+  const activeHome = uk.selectedHomeCard !== null
+    ? uk.selectedHomeCard
+    : uk.hand.find((id) => cardById(id).kind === "home") ?? null;
+  const reserveBalance = !balanceInHand
+    && uk.homeCards.includes(BALANCE_OF_POWER_CARD)
+    && (isBotPower(G, "UK") || uk.flags?.isBot === true)
+    && uk.flags.homeCardPlayedTurn !== G.turn
+    && activeHome !== null
+    && activeHome !== BALANCE_OF_POWER_CARD
+    && uk.hand.includes(activeHome);
+  if (!balanceInHand && !reserveBalance) return INVALID_MOVE;
   // "Play when another player declares war": the UK cannot answer its own.
   if (war.attacker === "UK") return INVALID_MOVE;
   if (belligerentsOf(war).includes("UK")) return INVALID_MOVE;
@@ -8359,8 +8404,15 @@ export const playBalanceOfPower = (G: ImperialElegyState, ctx: Ctx): string | vo
   }
   const defender = war.defender;
   // The card is spent either way ("If the defender does not agree draw a card").
-  G.powers.UK.hand = G.powers.UK.hand.filter((id) => id !== BALANCE_OF_POWER_CARD);
-  if (G.powers.UK.selectedHomeCard === BALANCE_OF_POWER_CARD) G.powers.UK.selectedHomeCard = null;
+  if (reserveBalance) {
+    uk.hand = uk.hand.filter((id) => id !== activeHome);
+    uk.flags.homeCardThisTurn = BALANCE_OF_POWER_CARD;
+  } else {
+    uk.hand = uk.hand.filter((id) => id !== BALANCE_OF_POWER_CARD);
+  }
+  if (uk.selectedHomeCard === BALANCE_OF_POWER_CARD || reserveBalance) uk.selectedHomeCard = null;
+  uk.flags.homeCardPlayedTurn = G.turn;
+  uk.flags.homeCardPlayedId = BALANCE_OF_POWER_CARD;
   changeStability(G, "UK", 1, ctx);
   log(G, "UK", "balanceOfPower", {result: "offered", defender});
   openDecision(G, ctx, {

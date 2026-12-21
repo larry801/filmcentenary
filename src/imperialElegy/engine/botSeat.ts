@@ -12,6 +12,7 @@ import type {Ctx} from "boardgame.io";
 import {POWERS, type ImperialElegyState, type Power} from "../types";
 import {botMoveFor} from "./bot";
 import {negotiationConcluded, negotiationDoneFor} from "./negotiation";
+import {ukBalanceOfPowerOwed} from "./botHomeCards";
 
 /** A move name + arguments, the shape every driver dispatches. */
 export interface BotMove {
@@ -24,6 +25,7 @@ export type BotOwedReason =
   | "pending"
   | "active"
   | "warDefenseSetup"
+  | "balanceOfPower"
   | "negotiating"
   | "end"
   | "gwPlanning"
@@ -100,6 +102,13 @@ export const botOwedNow = (G: ImperialElegyState, power: Power): BotOwed => {
   if (pending !== null) return {owed: false, reason: "other-decision"};
 
   const phase = G.phase;
+  // The UK bot's Balance of Power offer comes in the declaration window, before the
+  // war attacker/defender would otherwise take the seat.
+  if (phase === "wartime" && ukBalanceOfPowerOwed(G, "UK")) {
+    return power === "UK"
+      ? {owed: true, reason: "balanceOfPower"}
+      : {owed: false, reason: "parked"};
+  }
 
   if (eliminatedSeat(G, power)) {
     const move = deadSeatMove(G, power);
