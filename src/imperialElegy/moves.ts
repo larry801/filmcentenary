@@ -372,6 +372,7 @@ import {
   createWarState,
   displaceKnockedOutArmies,
   deployReserveLimit,
+  planDeployReserves,
   demobilizeWar,
   firstTreatySide,
   hasTruce,
@@ -2792,13 +2793,11 @@ export const deployReserves = (
   const state = G.spaces[space];
   const p = G.powers[power];
   const limit = deployReserveLimit(G, power, G.war);
-  // A box resident deploys whether reserve army or 25.6 bonus army; an attached EC follows its host below.
-  const available = deployableReserveIds(G, power);
-  const room = stackingLimit(G, space, power) - landUnitsIn(G, space).filter((u) => isArmyKind(u.kind)).length;
   const requested = count === undefined ? limit : Math.floor(count);
   if (!Number.isFinite(requested) || requested < 1 || requested > limit) return INVALID_MOVE;
-  const placing = Math.min(requested, available.length, Math.max(0, room));
-  if (placing <= 0) return INVALID_MOVE;
+  // A box resident deploys whether reserve army or 25.6 bonus army; an attached EC follows its host below.
+  const plan = planDeployReserves(G, power, space, requested);
+  if (plan.chosen.length === 0) return INVALID_MOVE;
   // A063 Rapid Mobilization and 33.1 Superior Staff Work give alternatives, not cumulative free deploys.
   const rapidFree = rapidMobilizationFreeDeploy(G, power, G.war);
   const staffFree = !rapidFree && superiorStaffWorkFreeDeploy(G, power, G.war);
@@ -2809,7 +2808,7 @@ export const deployReserves = (
     noteWartimeAction(G);
   } else if (requireCp(G, ctx, playerID, 1) === INVALID_MOVE) return INVALID_MOVE;
   const placed: string[] = [];
-  for (const id of available.slice(0, placing)) {
+  for (const id of plan.chosen) {
     p.reserves = p.reserves.filter((reserveId) => reserveId !== id);
     state.units.push(id);
     const unit = G.units[id];

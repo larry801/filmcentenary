@@ -611,7 +611,8 @@
 
 .ie-action-cost { font-variant-numeric: tabular-nums; letter-spacing: 0; }
 
-.ie-action-reason {
+.ie-action-reason,
+.ie-action-hint {
   font-size: var(--ie-font-xs);
   line-height: 1.35;
   color: var(--ie-on-dark-muted);
@@ -1030,6 +1031,16 @@
 .ie-power-stats-primary .ie-power-metric > dd { font-size: var(--ie-font-md); font-weight: 700; }
 
 .ie-power-metric > dd b { font-weight: 700; }
+
+.ie-power-metric-sub {
+  display: block;
+  font-size: var(--ie-font-xs);
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--ie-on-dark-muted);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
 
 .ie-power-metric[data-leader="true"] > dd { color: var(--ie-ok-text-dark); }
 

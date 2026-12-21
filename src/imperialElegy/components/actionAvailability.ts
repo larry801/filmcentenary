@@ -44,6 +44,8 @@ import {
 } from "../engine/pacification";
 import {polishReserveDeployer} from "../engine/poland";
 import {directCost, legalStackTargets} from "./legalTargets";
+import {recruitReserveHint, deployReserveHint} from "./reserveSummary";
+import {deployReserveLimit} from "../engine/limitedWar";
 import {landBattleBlocker, sameSpaceBattle, type LandBattleBlocker} from "./landBattleStatus";
 import {navalBattleBlocker, type NavalBattleBlocker} from "./navalBattleStatus";
 import {gwImpulseReasonText, transportReasonText, unitIsCommanded} from "./boardHelpers";
@@ -419,6 +421,8 @@ export interface SpaceAction {
   cost: number;
   /** A second printed cost beside CP: 27.5.2's draft is "1 CP and 1 Manpower" (27.6). */
   extra?: string;
+  /** Live status under the button (reserve full/reduced summaries), shown even while enabled. */
+  hint?: string;
   enabled: boolean;
   /** Why the row is disabled (cleared when enabled). */
   reason?: string;
@@ -986,6 +990,7 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
   if (phase === "wartime" && me.reserves.length > 0) {
     push({
       id: "deployReserves", group: "move", cost: deployFree ? 0 : ACTION_COSTS.deployReserves,
+      hint: deployReserveHint(G, viewer, space, deployLimit, locale),
       enabled: canDeployHere,
       reason: canDeployHere ? undefined
         : me.reserves.length === 0 ? bi(locale, "No reserve army is available.", "没有可用的预备军。")
@@ -1076,6 +1081,7 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
     push({
       // 33.1 Superior Staff Work funds GE's first GW deploy: charge no CP the engine skips.
       id: "gwDeploy", group: "greatWar", cost: deploy.ok ? deploy.cost : ACTION_COSTS.gwDeploy,
+      hint: deployReserveHint(G, viewer, space, deployReserveLimit(G, viewer), locale),
       enabled: canGwDeployHere,
       reason: canGwDeployHere ? undefined
         : !deploy.ok ? gwRefusal(deploy)
@@ -1179,6 +1185,7 @@ export const spacelessActionRows = (input: SpacelessActionsInput): SpaceAction[]
     const enabled = allowedByGates && (reduced !== undefined || counter) && affordable;
     push({
       id: "recruitReserve", group: "recruit", enabled,
+      hint: recruitReserveHint(G, viewer, locale),
       reason: enabled ? undefined
         : !allowedByGates ? recruitReasonText(locale, decision.reasons.join(" · "))
           : !counter ? bi(locale, "No reserve army counter is left.", "已无预备军棋子。")

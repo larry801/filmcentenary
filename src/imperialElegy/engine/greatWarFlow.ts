@@ -97,7 +97,7 @@ import {
 } from "./rules";
 import {applyAuSerbiaClause, applyOttomanWinterJoin} from "./scenario";
 import {beginGwImpulse, gwActionAllowance, gwMilitaryFinished, recordGwAction} from "./gwImpulse";
-import {deployReserveLimit} from "./limitedWar";
+import {deployReserveLimit, planDeployReserves} from "./limitedWar";
 import {planMarch} from "./wartimeMovement";
 import {blockadedAt, tsrrConnectionUsable} from "./blockade";
 
@@ -1792,11 +1792,9 @@ export const performGwManeuver = (
       // minimum of 1 and a maximum of 3)"; 27.5 lists the action unchanged, so one GW deploy may place the whole allowance.
       const limit = deployReserveLimit(G, power);
       // A box resident is deployable whether it is a reserve army or 25.6's bonus army (both live in the reserve box).
-      const available = deployableReserveIds(G, power);
-      const room = Math.max(
-        0,
-        landStackingLimit(request.space) - landUnitsIn(G, request.space).filter((unit) => isArmyKind(unit.kind)).length,
-      );
+      const plan = planDeployReserves(G, power, request.space, limit);
+      const available = plan.available;
+      const room = plan.room;
       let chosen: string[];
       if (request.unitIds !== undefined) {
         if (!Array.isArray(request.unitIds) || request.unitIds.length === 0) {
@@ -1809,7 +1807,7 @@ export const performGwManeuver = (
         chosen = [request.unitId];
       } else {
         // Auto: the whole allowance, clamped by the space's remaining room.
-        chosen = available.slice(0, Math.min(limit, room));
+        chosen = [...plan.chosen];
       }
       if (chosen.length === 0) return fail("noReserve", "No reserve army is available");
       if (chosen.length > limit) {

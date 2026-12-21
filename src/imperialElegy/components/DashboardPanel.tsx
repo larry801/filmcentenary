@@ -15,6 +15,7 @@ import {IEBadge, IEChip, IEPanel} from "./theme";
 import {RuleRef} from "./RuleRef";
 import type {IEStrings} from "./i18n";
 import {POWER_KEYS, allianceBoxLabel, bi, powerOrMinorLabel} from "./boardHelpers";
+import {reserveStrength, reserveStrengthLabel} from "./reserveSummary";
 import {auFormedForState, seatPowerName} from "./seatNames";
 import {powerProjectionHint} from "./flashpointHints";
 import {NationalFeatureSummary} from "./NationalFeatures";
@@ -48,6 +49,8 @@ export const PowerOverviewCard = ({G, power: p, active, viewer, locale, t, handC
   const state = G.powers[p];
   // 3.3.1: projection is public (the flashpoint summary awards domination).
   const projection = powerProjectionHint(G, p, locale);
+  const reserveBalance = reserveStrength(G, p);
+  const reserveLabel = reserveStrengthLabel(locale, reserveBalance);
   const own = p === viewer;
   return (
     <div
@@ -93,7 +96,19 @@ export const PowerOverviewCard = ({G, power: p, active, viewer, locale, t, handC
             <dt>{bi(locale, "Power projection", "力量投射")}</dt>
             <dd>{projection.dominates ? <b>{projection.value}</b> : projection.value}</dd>
           </div>
-          <div className="ie-power-metric"><dt>{t.reserves}</dt><dd>{state.reserves.length}</dd></div>
+          <div
+            className="ie-power-metric"
+            data-testid={`ie-dash-reserves-${p}`}
+            data-full={reserveBalance.full}
+            data-reduced={reserveBalance.reduced}
+            title={state.reserves.length > 0 ? reserveLabel : undefined}
+          >
+            <dt>{t.reserves}</dt>
+            <dd>
+              {state.reserves.length}
+              {state.reserves.length > 0 && <span className="ie-power-metric-sub">（{reserveLabel}）</span>}
+            </dd>
+          </div>
           {/* 25.1 discards every action card at the outbreak, so hand size
               (and the 12.14 chain chip) stops printing in the Great War. */}
           {!G.gw?.active && (

@@ -117,8 +117,15 @@ describe("Experienced Navigator (card #43)", () => {
 
             returnWorldCaptains(G);
 
-            expect(G.worldCaptains.frobisher).toBeUndefined();
+            // Rule 20.4 / 8.4: with no entry zone reachable he winters in the
+            // colony (staying on the map in its adjacent ocean zone) and loses
+            // the marker per the card FAQ.
+            expect(G.worldCaptains.frobisher).toMatchObject({
+                location: "indianOcean", colonyWinter: "asiaColony",
+            });
+            expect(G.powers.england.seaCaptains).not.toContain("frobisher");
             expect(G.veteranPilot).toBeUndefined();
+            expect(G.worldCaptains.frobisher.navigationBonus).toBeUndefined();
             expect(G.log.join("\n")).toContain("winters in a colony and loses the Experienced Navigator marker");
         } finally {
             for (const edge of added) hazards.delete(edge);

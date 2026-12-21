@@ -39,6 +39,8 @@ import {
   hasLiveRebelArmy,
   isHomeSpace,
   isKeySpace,
+  isArmyKind,
+  landStackingLimit,
   landUnitsIn,
   limitedWarSide,
   log,
@@ -51,7 +53,7 @@ import {
 import {AU_NATIONALITIES, governmentBenefits} from "./characteristics";
 import {ITALY_WARTIME_INDUSTRY, italyInvolvedInWar} from "./italyMilitary";
 import {blockadedAt} from "./blockade";
-import {displaceUnitToFriendlyLoc, displaceUnitsNotFriendlyTo, MINOR_ALLY_CAP, registerPolishIndependence} from "./effects";
+import {deployableReserveIds, displaceUnitToFriendlyLoc, displaceUnitsNotFriendlyTo, MINOR_ALLY_CAP, registerPolishIndependence} from "./effects";
 import {liberatedPowerFor, liberationNationalities} from "./nationality";
 import {initialNonPlayerBuildBox} from "./endPhase";
 import {POLAND, isPolandIndependent, polishController} from "./poland";
@@ -1638,6 +1640,37 @@ export const deployReserveLimit = (
     G.powers[power]?.flags.rapidMobilization === true,
   );
   return rapid ? Math.min(3, base + 1) : base;
+};
+
+export interface DeployReservePlan {
+  /** Box residents the move may place, in box order (`deployableReserveIds`). */
+  available: string[];
+  /** Land-army room left in the target space. */
+  room: number;
+  /** The requested allowance this plan was built for. */
+  limit: number;
+  /** The exact slice a deploy auto-places: box order, clamped by limit and room. */
+  chosen: string[];
+}
+
+/**
+ * 15.2.3 / 27.5: the counters an automatic deploy will place.  `moves.deployReserves`
+ * and the Great War `deploy` maneuver both take their slice from here, and the UI
+ * hints read the same plan so they cannot name a different batch than the move.
+ */
+export const planDeployReserves = (
+  G: ImperialElegyState,
+  power: Power,
+  space: SpaceId,
+  limit: number = deployReserveLimit(G, power),
+): DeployReservePlan => {
+  const available = deployableReserveIds(G, power);
+  const room = Math.max(
+    0,
+    landStackingLimit(space) - landUnitsIn(G, space).filter((unit) => isArmyKind(unit.kind)).length,
+  );
+  const taking = Math.max(0, Math.min(Math.floor(limit), available.length, room));
+  return {available, room, limit, chosen: available.slice(0, taking)};
 };
 
 /** A063: one free deploy reserves action in the belligerent's first maneuver impulse (`rapidFreeDeployUsed`), before it first passes. */

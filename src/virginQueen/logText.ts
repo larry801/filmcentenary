@@ -662,6 +662,7 @@ const RULES: Rule[] = [
     [/^(.+) keeps the automatic winter loss composition\.$/, (_m, p) => `${p} 保留自动冬季损失构成。`],
     [/^(.+) keeps the automatic winter return moves\.$/, (_m, p) => `${p} 保留自动冬季返营结果。`],
     [/^(.+) keeps the automatic winter ports\.$/, (_m, p) => `${p} 保留自动冬季返港港口。`],
+    [/^(.+) keeps the automatic winter destinations\.$/, (_m, p) => `${p} 保留自动冬季目的地。`],
     [/^(.+) keeps (\d+) unit\(s\) in (.+) for the winter\.$/, (_m, p, n, place) => `${p} 冬季将 ${n} 个单位留在 ${place}。`],
     [/^(.+) fleet moves from (.+) to (.+) for the winter\.$/, (_m, p, from, to) => `${p} 的舰队冬季从 ${from} 移至 ${to}。`],
     [/^(.+) keeps the automatic winter naval loss composition\.$/, (_m, p) => `${p} 保留自动冬季海军损失构成。`],
@@ -674,6 +675,9 @@ const RULES: Rule[] = [
     // captain who cannot avoid a Hazardous Passage winters at sea.
     [/^(.+)'s loaned (.+) has no home port and is eliminated\.$/, (_m, lender, kind) => `${lender} 借出的${unitKind(kind)}没有可返回的本国港口，被消灭。`],
     [/^(.+) cannot sail home without a Hazardous Passage and winters at sea\.$/, (_m, captain) => `${captain} 无法避开危险航路返航，在海上过冬。`],
+    [/^([^ ]+) winters in a colony and loses the Experienced Navigator marker\.$/, (_m, captain) => `${captain} 在殖民地过冬，失去老练领航员标记。`],
+    [/^([^ ]+) winters in (.+)\.$/, (_m, captain, settlement) => `${captain} 在 ${settlement} 过冬。`],
+    [/^(.+)'s expedition moves to (.+) after (.+) is eliminated\.$/, (_m, captain, zone, settlement) => `${captain} 的远征队在 ${settlement} 被消灭后移至 ${zone}。`],
     [/^(.+) keeps Don John with his fleet for the winter\.$/, (_m, p) => `${p} 让唐·约翰随舰队过冬。`],
     [/^(.+) switches to an army leader and winters in (.+?) \(rule 20\.4\)\.$/, (_m, leader, place) => `${leader} 转为陆军将领，在 ${place} 过冬（规则 20.4）。`],
     [/^(.+) returns (\d+) leader\(s\) home for the winter\.$/, (_m, p, n) => `${p} 在冬季将 ${n} 名将领送回本土。`],

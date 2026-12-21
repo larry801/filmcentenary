@@ -6,10 +6,11 @@ import i18n from "../../../../constant/i18n";
 import {powerName, LandKind, LandStack, MoriscoUnrestChoice, NavalKind, NavalStack, VQGame, WinterReturnChoice} from "../../../constant/general";
 import {seaZoneName} from "../../../mapData";
 import {participatingPowers} from "../../../ownership";
-import {scenarioName} from "../../../scenario";
-import {legalWinterLandReturnOptions, legalWinterLandReturnUnits, moriscoUnrestOptions} from "../../../util";
+import {scenarioName, seaCaptainById} from "../../../scenario";
+import {WORLD_SETTLEMENT_BY_ID} from "../../../data/world";
+import {legalWinterCaptainReturnOptions, legalWinterLandReturnOptions, legalWinterLandReturnUnits, moriscoUnrestOptions} from "../../../util";
 
-import {placeLabel, vqLocaleNow} from "../helpers";
+import {dataName, placeLabel, vqLocaleNow} from "../helpers";
 import {useVQBoard} from "../BoardContext";
 import {VqButton, VqText, VqStack} from "../../../ui";
 import {MenuItem, Select} from "../../../ui";
@@ -116,6 +117,10 @@ export const CardDrawPanel = () => {
     const winterNavalLosses = (G.winterNavalLossChoices ?? []).filter((entry) => entry.power === me);
     const winterReturns = (G.winterReturnChoices ?? []).filter((entry) => entry.power === me);
     const winterNavalReturns = (G.winterNavalReturnChoices ?? []).filter((entry) => entry.power === me);
+    const winterCaptainReturns = (G.winterCaptainChoices ?? []).filter((entry) => entry.power === me);
+    const captainDestinationLabel = (option: string): string => option === "entry"
+        ? i18n.chain.vq.cardDraw.winterCaptainEntry
+        : dataName(WORLD_SETTLEMENT_BY_ID[option.slice("colony:".length)]);
     const moriscoUnrest = G.pendingMoriscoUnrest?.power === me ? G.pendingMoriscoUnrest : undefined;
     const unitNames: Record<"regular" | "merc" | "cav", string> = {regular: i18n.chain.vq.cardDraw.regular, merc: i18n.chain.vq.cardDraw.merc, cav: i18n.chain.vq.cardDraw.cav};
     const shipNames: Record<NavalKind, string> = {galley: i18n.chain.vq.cardDraw.galley, galleon: i18n.chain.vq.cardDraw.galleon, racebuilt: i18n.chain.vq.cardDraw.racebuilt, corsair: i18n.chain.vq.cardDraw.corsair};
@@ -179,6 +184,26 @@ export const CardDrawPanel = () => {
                     </VqStack>
                 </VqStack>
             ))}
+        </VqStack>}
+        {winterCaptainReturns.length > 0 && <VqStack spacing="sm" sx={{p: 1, border: 1, borderColor: "info.main", borderRadius: 1}}>
+            <VqText variant="subtitle">{i18n.chain.vq.cardDraw.winterCaptainReturns}</VqText>
+            <VqText variant="caption" muted>{i18n.chain.vq.cardDraw.winterCaptainReturnsDesc}</VqText>
+            {winterCaptainReturns.map((entry) => {
+                const alternatives = legalWinterCaptainReturnOptions(G, entry).filter((option) => option !== entry.auto);
+                if (alternatives.length === 0) return null;
+                const captainName = seaCaptainById(entry.captain)?.nameEn ?? entry.captain;
+                return <VqStack spacing="sm" key={entry.id}>
+                    <VqText variant="body">{captainName} · {captainDestinationLabel(entry.auto)}</VqText>
+                    <VqStack direction="row" spacing="sm" wrap>
+                        {alternatives.map((option) => <VqButton small key={option} disabled={!myTurn}
+                            onClick={() => moves.chooseWinterCaptainReturn({id: entry.id, destination: option})}>
+                            {option === "entry"
+                                ? i18n.chain.vq.cardDraw.winterCaptainReturnEntry
+                                : `${i18n.chain.vq.cardDraw.winterCaptainWinterIn} ${captainDestinationLabel(option)}`}
+                        </VqButton>)}
+                    </VqStack>
+                </VqStack>;
+            })}
         </VqStack>}
         {G.pendingDonJohnReturn !== undefined && me === "spain" && <VqStack spacing="sm" sx={{p: 1, border: 1, borderColor: "info.main", borderRadius: 1}}>
             <VqText variant="subtitle">{i18n.chain.vq.cardDraw.donJohnReturn}</VqText>

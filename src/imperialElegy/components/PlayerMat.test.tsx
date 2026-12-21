@@ -9,6 +9,7 @@ import {ieT} from "./i18n";
 import {POWER_DEFS} from "../constant/powers";
 import {cardsToDraw} from "../engine/rules";
 import {reserveAllowance} from "../engine/economy";
+import {placeUnit} from "../engine/effects";
 
 const testCtx = {
   random: {Die: () => 1, Number: () => 1, Shuffle: (a: unknown[]) => a},
@@ -95,6 +96,21 @@ test("the reserve limit is the engine's Reserve Armies holding box", () => {
   // 7.3: the lower of manpower or industry, not the industry level alone.
   expect(html).toContain(`<dt>预备军</dt><dd>${G.powers.GE.reserves.length}/${reserveAllowance(G, "GE")}</dd>`);
   expect(html).toContain("人力与工业中较低者");
+});
+
+test("the reserve figure splits its box counters into full and reduced", () => {
+  const G = game();
+  G.powers.GE.reserves = [];
+  const full = placeUnit(G, "GE", "reserveArmy", null, 2);
+  const reduced = placeUnit(G, "GE", "reserveArmy", null, 1);
+  G.powers.GE.reserves.push(full.id, reduced.id);
+  const html = render(G);
+  // The printed count stays the headline; the summary is a sibling, not inside dd.
+  expect(html).toContain(`<dt>预备军</dt><dd>2/${reserveAllowance(G, "GE")}</dd>`);
+  expect(html).toContain('data-figure="reserves" data-full="1" data-reduced="1"');
+  expect(html).toContain('data-testid="ie-mat-reserve-strength"');
+  expect(html).toContain('data-testid="ie-mat-reserves-strength"');
+  expect(html).toContain("满编 1 · 减员 1");
 });
 
 test("the scan layer holds the headline figures and the tracks fold underneath", () => {
