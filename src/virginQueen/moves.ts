@@ -58,6 +58,7 @@ import {dutchConversionMode, dutchConversionModes, defaultDutchConversionMode, u
 import type {DutchConversionMode} from "./unionArras";
 import {spanishRoadLeaderId, spanishRoadMilanIssue, spanishRoadPlayIssue, spanishRoadReachable} from "./spanishRoad";
 import {tridentineAreaPair} from "./religionAreas";
+import {canRemoveReiterMercenaries, removeReiterMercenaries, reiterLossPicks} from "./reiters";
 import {LEADER_BY_ID, SEA_CAPTAIN_LEADER_BY_CAPTAIN, isNavalKind, leaderIsArmy, leaderIsNaval} from "./constant/leaders";
 import {
     CAPITAL_SPACES,
@@ -2928,22 +2929,29 @@ const reitersEligibleSpace = (G: VQGame, p: Power, space: string): boolean => {
 
 const resolveReitersEvent = (G: VQGame, p: Power, target?: string): void => {
     if (p === "ottoman") {
-        const spaces = target !== undefined && G.spaces[target] !== undefined
-            ? [target] : SPACES.map((space) => space.id);
+        // Printed text: "eliminate any 2 mercenaries on the map (not necessarily
+        // of the same power)".  Without a target the old automatic sweep fills
+        // the rest of the map; a target names one or two stacks.
         let remaining = 2;
-        for (const id of spaces) {
-            if (remaining === 0) break;
-            const state = G.spaces[id];
-            if (state === undefined) continue;
-            for (const owner of Object.keys(state.land) as Controller[]) {
+        if (target !== undefined && canRemoveReiterMercenaries(G, target)) {
+            remaining = removeReiterMercenaries(G, reiterLossPicks(G, target)!);
+        } else {
+            const spaces = target !== undefined && G.spaces[target] !== undefined
+                ? [target] : SPACES.map((space) => space.id);
+            for (const id of spaces) {
                 if (remaining === 0) break;
-                const stack = state.land[owner];
-                if (stack === undefined) continue;
-                const take = Math.min(remaining, stack.merc);
-                if (take <= 0) continue;
-                takeLandUnitsFromStack(G, id, owner, "merc", take);
-                cleanupLand(G, id, owner);
-                remaining -= take;
+                const state = G.spaces[id];
+                if (state === undefined) continue;
+                for (const owner of Object.keys(state.land) as Controller[]) {
+                    if (remaining === 0) break;
+                    const stack = state.land[owner];
+                    if (stack === undefined) continue;
+                    const take = Math.min(remaining, stack.merc);
+                    if (take <= 0) continue;
+                    takeLandUnitsFromStack(G, id, owner, "merc", take);
+                    cleanupLand(G, id, owner);
+                    remaining -= take;
+                }
             }
         }
         pushLog(G, `Reiters remove ${2 - remaining} mercenary unit(s) from the map.`);
@@ -5700,6 +5708,8 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
             return INVALID_MOVE;
         }
     }
+    if (args.asEvent === true && cardHandler === "reiters" && p === "ottoman" && args.target !== undefined &&
+        !canRemoveReiterMercenaries(G, args.target)) return INVALID_MOVE;
     if (args.asEvent === true && cardHandler === "treachery") {
         if (args.target === undefined || G.spaces[args.target]?.siege === undefined || !isFortifiedSpace(G, args.target)) {
             return INVALID_MOVE;

@@ -3,6 +3,8 @@ import {VQGame} from "./constant/general";
 import {chooseBattle, startBattle} from "./combat";
 import {playCard} from "./moves";
 import {setupGame} from "./util";
+import {eventTargetOptions} from "./eventTargets";
+import {branchParamValues, eventBranchChoice, eventBranchTarget} from "./eventBranches";
 
 const context = (playerID: string): Ctx => ({
     currentPlayer: playerID,
@@ -95,5 +97,66 @@ describe("Reiters (card #13)", () => {
         expect(chooseBattle(G, context("0"), {choice: "card:vq-013"})).toBeUndefined();
 
         expect(G.spaces.sofia.land.ottoman?.merc ?? 0).toBe(0);
+    });
+
+    it("lets the Ottoman split the two mercenary losses between stacks", () => {
+        const G = game();
+        G.powers.ottoman.cards = ["vq-013"];
+        G.spaces.sofia.land.ottoman = {regular: 0, merc: 2, cav: 0};
+        G.spaces.brussels.land.spain = {regular: 0, merc: 2, cav: 0};
+
+        expect(playCard(G, context("0"), {cardId: "vq-013", asEvent: true,
+            target: "sofia:ottoman|brussels:spain"})).toBeUndefined();
+
+        expect(G.spaces.sofia.land.ottoman?.merc ?? 0).toBe(1);
+        expect(G.spaces.brussels.land.spain?.merc ?? 0).toBe(1);
+    });
+
+    it("removes from the named stack instead of the first stack in map order", () => {
+        const G = game();
+        G.powers.ottoman.cards = ["vq-013"];
+        for (const space of Object.values(G.spaces)) {
+            for (const stack of Object.values(space.land)) {
+                if (stack !== undefined) stack.merc = 0;
+            }
+        }
+        G.spaces.brussels.land.spain = {regular: 0, merc: 2, cav: 0};
+        G.spaces.sofia.land.ottoman = {regular: 0, merc: 2, cav: 0};
+
+        expect(playCard(G, context("0"), {cardId: "vq-013", asEvent: true, target: "sofia:ottoman"})).toBeUndefined();
+
+        expect(G.spaces.sofia.land.ottoman?.merc ?? 0).toBe(0);
+        expect(G.spaces.brussels.land.spain?.merc ?? 0).toBe(2);
+    });
+
+    it("rejects an Ottoman loss target that names a stack without mercenaries", () => {
+        const G = game();
+        G.powers.ottoman.cards = ["vq-013"];
+        G.spaces.sofia.land.ottoman = {regular: 2, merc: 0, cav: 0};
+
+        expect(playCard(G, context("0"), {cardId: "vq-013", asEvent: true, target: "sofia:ottoman"}))
+            .toBe("INVALID_MOVE");
+        expect(G.powers.ottoman.cards).toContain("vq-013");
+        expect(G.spaces.sofia.land.ottoman?.regular).toBe(2);
+    });
+
+    it("offers every Ottoman mercenary stack as a choice", () => {
+        const G = game();
+        G.powers.ottoman.cards = ["vq-013"];
+        G.spaces.sofia.land.ottoman = {regular: 0, merc: 2, cav: 0};
+        G.spaces.brussels.land.spain = {regular: 0, merc: 3, cav: 0};
+
+        const options = eventTargetOptions(G, "vq-013", "ottoman").map((option) => option.value);
+        expect(options).toContain("sofia:ottoman");
+        expect(options).toContain("brussels:spain");
+
+        const choice = eventBranchChoice(G, "vq-013", "ottoman", 6)!;
+        const branch = choice.branches[0];
+        // Blank second pick: both mercenaries come from the first stack.
+        const defaults = branchParamValues(branch);
+        expect(eventBranchTarget([branch], {[branch.id]: defaults})).toBe(defaults.first);
+        expect(defaults.second).toBe("");
+        const split = branchParamValues(branch, {first: "sofia:ottoman", second: "brussels:spain"});
+        expect(eventBranchTarget([branch], {[branch.id]: split})).toBe("sofia:ottoman|brussels:spain");
     });
 });

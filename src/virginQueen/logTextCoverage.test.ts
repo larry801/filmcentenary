@@ -59,6 +59,8 @@ const LINES: string[] = [
     "Knights of St. John take the Black Queen from the Ottoman.",
     "Knights of St. John deploy 2 regulars and a fortress in Malta.",
     "Holy League adds Spain +1, France +0 influence for Spain.",
+    "Reiters remove 2 mercenary unit(s) from the map.",
+    "Reiters place 4 mercenary unit(s) in Brussels.",
     "Treachery! forces an assault on Paris.",
     "City State Rebels: Spain must allocate 2 hit(s) in Paris.",
     "Army Mutiny strikes Spain in Paris.",

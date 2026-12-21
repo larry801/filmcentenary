@@ -1,4 +1,4 @@
-import {isPower, MinorPower, minorName, Power, powerName, POWERS, spaceHomes, VQGame} from "./constant/general";
+import {controllerName, isPower, MinorPower, minorName, Power, powerName, POWERS, spaceHomes, VQGame} from "./constant/general";
 import {cardById, cardName} from "./constant/cards";
 import {LEADER_BY_ID, leaderIsArmy, leaderName} from "./constant/leaders";
 import {MINOR_DIPLOMACY} from "./data/minorDiplomacy";
@@ -7,6 +7,7 @@ import {KEY_SPACES, SPACE_BY_ID, SPACES, spaceName} from "./mapData";
 import {isActivatedMajor, ownerOf} from "./ownership";
 import {patronById, seaCaptainById, seaCaptainName, patronName} from "./scenario";
 import {capitalSpacesFor, isFortifiedSpace, landNeighbors, losableHandCards, minorAvailable, ownersWithLand, rebellionTargets, retrievableFromDiscard, totalLand} from "./util";
+import {ottomanReiterStacks} from "./reiters";
 import {dutchConversionModes, unionArrasEligibleTargets} from "./unionArras";
 import {assassinationTargets, espionageAvailable, informantCutTargets, walsinghamRemovalOptions} from "./espionage";
 import {canPlayHolyLeague} from "./holyLeague";
@@ -208,6 +209,31 @@ export const eventBranchChoice = (G: VQGame, cardId: string, power: Power, numPl
     let mode: EventBranchChoice["mode"] = "single";
 
     switch (cardId) {
+        case "vq-013": {
+            // Ottoman: "eliminate any 2 mercenaries on the map (not necessarily
+            // of the same power)".  The two picks name stacks; one stack may
+            // also take both.  A non-Ottoman Reiters card places mercenaries
+            // and keeps its target list in `eventTargets.ts`.
+            if (power === "ottoman") {
+                const stacks = ottomanReiterStacks(G);
+                const labels = (): EventBranchOptionValue[] => stacks.map((stack) =>
+                    ({value: `${stack.space}:${stack.owner}`,
+                        label: `${spaceName(stack.space, locale())}${i18n.chain.vq.punct.openParen}${controllerName(stack.owner, locale())}${i18n.chain.vq.punct.comma}${i18n.chain.vq.board.merc} ${stack.merc}${i18n.chain.vq.punct.closeParen}`}));
+                if (stacks.length > 0) {
+                    // Default takes both mercenaries from the first stack ("any 2
+                    // mercenaries"); when a second stack exists the player may
+                    // split the losses one and one.
+                    const secondParam = stacks.length > 1
+                        ? [param("second", text("第 2 支雇佣兵（留空则从第 1 支再取 1）", "Second mercenary (blank takes both from the first)"),
+                            (values) => labels().filter((entry) => entry.value !== values.first), true)]
+                        : [];
+                    branches.push(branch("loss", text("消灭任意 2 支雇佣兵", "Eliminate any 2 mercenaries"),
+                        (values) => [values.first, values.second].filter((id) => id !== undefined && id !== "").join("|"),
+                        [param("first", text("第 1 支雇佣兵", "First mercenary"), labels), ...secondParam]));
+                }
+            }
+            break;
+        }
         case "vq-001": {
             if (recruitmentOptions(G).length > 0) {
                 branches.push(branch("recruit", text("招募 4 个单位", "Recruit 4 units"), () => "recruit",
