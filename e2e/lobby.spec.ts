@@ -35,6 +35,10 @@ test("home page shows the game navigation instead of the film lobby", async ({pa
     for (const section of ["宋金战争", "Imperial Elegy 帝国挽歌", "Virgin Queen 童贞女王"]) {
         await expect(page.getByRole("group", {name: section}).getByRole("link", {name: "卡表"})).toBeVisible();
     }
+    // Each game card keeps a single primary action (multiplayer / create match).
+    for (const section of ["电影百年", "宋金战争", "Imperial Elegy 帝国挽歌", "Virgin Queen 童贞女王"]) {
+        await expect(page.getByRole("group", {name: section}).getByTestId(/^hub-primary-/)).toHaveCount(1);
+    }
     // The film lobby's own content must not be rendered on the landing page.
     await expect(page.getByRole("heading", {name: "公开对局"})).toHaveCount(0);
     await expect(page.getByRole("button", {name: "创建游戏"})).toHaveCount(0);
