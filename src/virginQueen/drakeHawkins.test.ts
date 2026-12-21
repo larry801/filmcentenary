@@ -27,4 +27,16 @@ describe("Drake / Hawkins Expedition (card #106)", () => {
         expect(G.powers.england.seaCaptains).not.toContain("hawkins");
         expect(G.removed).toContain("vq-106");
     });
+
+    it("carries a companion's #43 Veteran Pilot marker into the joint expedition", () => {
+        const G = game();
+        G.powers.england.cards = ["vq-106"];
+        G.powers.england.seaCaptains = ["drake", "hawkins"];
+        G.worldCaptains = {};
+        G.veteranPilot = "hawkins";
+
+        expect(playCard(G, context(), {cardId: "vq-106", asEvent: true})).toBeUndefined();
+
+        expect(G.worldCaptains.drake.navigationBonus).toBe(2);
+    });
 });

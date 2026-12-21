@@ -228,7 +228,12 @@ import {
     warCost,
     zonePorts,
     declareOttomanTributeWar,
+    applyVeteranPilotMarker,
+    clearVeteranPilotMarker,
+    expeditionNavigation,
     losableHandCards,
+    veteranPilotHolder,
+    veteranPilotNavigation,
     ottomanTributeTargets,
     tributeAssets,
     canPlayHolyRomanIntercession,
@@ -959,6 +964,7 @@ const applyExpeditionDamage = (G: VQGame, captainId: string, hits: number): bool
                 expedition.companionDamaged = true;
             } else {
                 const companion = expedition.companion;
+                clearVeteranPilotMarker(G, companion);
                 delete expedition.companion;
                 delete expedition.companionDamaged;
                 pushLog(G, `${companion} is removed from the Drake/Hawkins expedition.`);
@@ -971,6 +977,7 @@ const applyExpeditionDamage = (G: VQGame, captainId: string, hits: number): bool
         }
         delete G.worldCaptains[captainId];
         G.powers[expedition.power].seaCaptains = G.powers[expedition.power].seaCaptains.filter((id) => id !== captainId);
+        clearVeteranPilotMarker(G, captainId);
         return false;
     }
     return true;
@@ -2092,7 +2099,9 @@ const resolveGenoeseBankers = (G: VQGame, ctx: Ctx, p: Power, target?: string): 
         // have constructed the Suez Canal they launch a damaged expedition
         // without a colony.
         const noColony = p === "ottoman" && !G.suezDone;
-        G.worldCaptains[captain.id] = {power: p, location: start, damaged: noColony, colony: !noColony, route: [start]};
+        const expedition = {power: p, location: start, damaged: noColony, colony: !noColony, route: [start]};
+        applyVeteranPilotMarker(G, captain.id, expedition);
+        G.worldCaptains[captain.id] = expedition;
         G.powers[p].cp += 3;
         pushLog(G, `Genoese Bankers launch ${captain.nameEn}'s colonist expedition and grant 3 CP.`);
         return;
@@ -3065,8 +3074,10 @@ export const canPlayDrakeHawkins = (G: VQGame): boolean => {
 
 const resolveDrakeHawkins = (G: VQGame): void => {
     if (!canPlayDrakeHawkins(G)) return;
-    G.worldCaptains.drake = {power: "england", location: "northAtlantic", damaged: false, companionDamaged: false,
-        colony: false, route: ["northAtlantic"], companion: "hawkins", treasureValues: [], drakeHawkins: true};
+    const expedition = {power: "england" as const, location: "northAtlantic", damaged: false, companionDamaged: false,
+        colony: false, route: ["northAtlantic"], companion: "hawkins", treasureValues: [] as Treasure[], drakeHawkins: true};
+    applyVeteranPilotMarker(G, "drake", expedition);
+    G.worldCaptains.drake = expedition;
     G.powers.england.seaCaptains = G.powers.england.seaCaptains.filter((id) => id !== "drake" && id !== "hawkins");
     G.seaCaptainsAvailable = G.seaCaptainsAvailable.filter((id) => id !== "drake" && id !== "hawkins");
     if (G.seaCaptainReturn !== undefined) {
@@ -4197,10 +4208,10 @@ const resolveNorthwestPassage = (G: VQGame, ctx: Ctx, target?: string): void => 
     // Card #62 checks the captain's Navigation rating, including modifiers
     // such as Experienced Navigator (#45) and any Navigation penalty.  For
     // the Drake/Hawkins expedition (FAQ #106) use the higher of the two.
-    let navigation = (expedition.navigationBonus ?? captain.navigation) - (expedition.navigationPenalty ?? 0);
+    let navigation = expeditionNavigation(G, target, expedition) - (expedition.navigationPenalty ?? 0);
     const companion = expedition.companion;
     const companionCaptain = companion !== undefined ? seaCaptainById(companion) : undefined;
-    if (companionCaptain !== undefined && expedition.navigationBonus === undefined) {
+    if (companionCaptain !== undefined && expedition.navigationBonus === undefined && G.veteranPilot === undefined) {
         navigation = Math.max(navigation, companionCaptain.navigation);
     }
     delete expedition.navigationPenalty;
@@ -4220,6 +4231,7 @@ const resolveNorthwestPassage = (G: VQGame, ctx: Ctx, target?: string): void => 
             if (roll >= 5) {
                 G.powers[expedition.power].seaCaptains = G.powers[expedition.power].seaCaptains.filter((captainId) => captainId !== id);
                 if (G.seaCaptainReturn !== undefined) delete G.seaCaptainReturn[id];
+                clearVeteranPilotMarker(G, id);
                 pushLog(G, `Northwest Passage: ${id} rolls ${roll} and dies.`);
             } else {
                 G.seaCaptainReturn = {...(G.seaCaptainReturn ?? {}), [id]: {power: expedition.power, turn: G.year + 1}};
@@ -4231,6 +4243,7 @@ const resolveNorthwestPassage = (G: VQGame, ctx: Ctx, target?: string): void => 
     const second = die(ctx, 6);
     if (second >= 5) {
         G.powers[expedition.power].seaCaptains = G.powers[expedition.power].seaCaptains.filter((id) => id !== target);
+        clearVeteranPilotMarker(G, target);
         pushLog(G, `Northwest Passage: ${captain.nameEn} rolls ${first} then ${second} and dies.`);
     } else {
         G.seaCaptainReturn = {...(G.seaCaptainReturn ?? {}), [target]: {power: expedition.power, turn: G.year + 1}};
@@ -4639,12 +4652,15 @@ const resolveExperiencedNavigator = (G: VQGame, target?: string): void => {
     const captain = seaCaptainById(target);
     if (captain === undefined) return;
     // Scenario Book card FAQ #43: the marker is unique.
-    if (Object.entries(G.worldCaptains).some(([id, expedition]) => id !== target && expedition.navigationBonus !== undefined)) {
+    const holder = veteranPilotHolder(G);
+    if (holder !== undefined && holder !== target) {
         pushLog(G, "Experienced Navigator: the Veteran Pilot marker is already in play.");
         return;
     }
-    G.worldCaptains[target].navigationBonus = Math.min(3, captain.navigation + 1);
-    pushLog(G, `${captain.nameEn} becomes an Experienced Navigator (Navigation ${G.worldCaptains[target].navigationBonus}).`);
+    G.veteranPilot = target;
+    const navigation = veteranPilotNavigation(target) ?? Math.min(3, captain.navigation + 1);
+    G.worldCaptains[target].navigationBonus = navigation;
+    pushLog(G, `${captain.nameEn} becomes an Experienced Navigator (Navigation ${navigation}).`);
 };
 
 const gouvernanteEligibleSpaces = (G: VQGame): string[] =>
@@ -5460,7 +5476,8 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
     }
     if (args.asEvent === true && cardHandler === "experiencedNavigator") {
         if (args.target === undefined || G.worldCaptains[args.target] === undefined) return INVALID_MOVE;
-        if (Object.entries(G.worldCaptains).some(([id, expedition]) => id !== args.target && expedition.navigationBonus !== undefined)) return INVALID_MOVE;
+        const holder = veteranPilotHolder(G);
+        if (holder !== undefined && holder !== args.target) return INVALID_MOVE;
     }
     // #34 was already validated above by `canPlayHolyRomanIntercession`, which
     // applies the same war/alliance rules to the chosen pair.
@@ -5928,15 +5945,17 @@ const finishNavigationResponse = (
         if (useCard) {
             if (!G.powers[pending.holder].cards.includes("vq-043")) return INVALID_MOVE;
             // The Veteran Pilot marker is unique while in play.
-            if (Object.entries(G.worldCaptains).some(([id, expedition]) =>
-                id !== pending.captain && expedition.navigationBonus !== undefined)) return INVALID_MOVE;
+            const holder = veteranPilotHolder(G);
+            if (holder !== undefined && holder !== pending.captain) return INVALID_MOVE;
             removeCardFromHand(G, pending.holder, "vq-043");
             discardCard(G, pending.holder, "vq-043", true);
             const captain = seaCaptainById(pending.captain);
             const expedition = G.worldCaptains[pending.captain];
             if (captain !== undefined && expedition !== undefined) {
-                expedition.navigationBonus = Math.min(3, captain.navigation + 1);
-                pushLog(G, `${captain.nameEn} becomes an Experienced Navigator (Navigation ${expedition.navigationBonus}).`);
+                G.veteranPilot = pending.captain;
+                const navigation = veteranPilotNavigation(pending.captain) ?? Math.min(3, captain.navigation + 1);
+                expedition.navigationBonus = navigation;
+                pushLog(G, `${captain.nameEn} becomes an Experienced Navigator (Navigation ${navigation}).`);
             }
         }
         eventsOf(ctx).endStage();
@@ -7268,7 +7287,9 @@ export const buildExpedition = (G: VQGame, ctx: Ctx, args: {captain: string; col
         G.powers[p].seaCaptains.push(args.captain);
         pushLog(G, `${powerLabel(p)} takes shared Sea Captain ${captain.nameEn} (first come, first served; 5.2/17.4).`);
     }
-    G.worldCaptains[args.captain] = {power: p, location: start, damaged: p === "ottoman" && !G.suezDone, colony: args.colony === true, route: [start]};
+    const expedition = {power: p, location: start, damaged: p === "ottoman" && !G.suezDone, colony: args.colony === true, route: [start]};
+    applyVeteranPilotMarker(G, args.captain, expedition);
+    G.worldCaptains[args.captain] = expedition;
     pushLog(G, `${powerLabel(p)} launches ${captain.nameEn}'s expedition from ${WORLD_SEA_ZONE_BY_ID[start].nameEn}${args.colony ? " with a colony" : ""}.`);
 };
 
