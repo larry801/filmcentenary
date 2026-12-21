@@ -58,7 +58,7 @@ import {MapPanel} from "./MapPanel";
 import {nextStep} from "./nextStep";
 import {beginGwImpulse} from "../engine/gwImpulse";
 import {createWarState} from "../engine/limitedWar";
-import {EXHAUSTION_CARD} from "../engine/characteristics";
+import {AU_NATIONALITIES, EXHAUSTION_CARD} from "../engine/characteristics";
 
 const testCtx = {
   random: {Die: () => 1, Number: () => 1, Shuffle: (a: unknown[]) => a},
@@ -512,9 +512,54 @@ describe("33.4 Austrian special actions", () => {
     const G = fresh("AU", 3);
     const tree = renderTree(G, "AU", moveBag("auAction"));
     expect(isDisabled(tree, "ie-au-citizenship")).toBe(true);
-    expect(titleOf(tree, "ie-au-citizenship")).toContain("does not have rights yet");
+    // With no rights granted, no nationality can be picked at all: the empty
+    // picker is a rule state, and the reason says so on the page.
+    expect(titleOf(tree, "ie-au-citizenship")).toContain("No nationality has rights yet");
+    expect(byTestId(tree, "ie-au-citizenship-reason")?.props.children).toContain("No nationality has rights yet");
     expect(isDisabled(tree, "ie-au-incorporate")).toBe(true);
     expect(titleOf(tree, "ie-au-incorporate")).toContain("eligible");
+  });
+
+  test("granted nationalities leave the target pickers", () => {
+    const G = fresh("AU", 3);
+    G.powers.AU.rights = ["Hungarians", "Czechs"];
+    G.powers.AU.citizenship = ["Hungarians"];
+    const tree = renderTree(G, "AU", moveBag("auAction"));
+    const options = (testId: string): string[] => {
+      const values: string[] = [];
+      walk(byTestId(tree, testId)!, (element) => {
+        if (element.type === "option") values.push(String(element.props.value));
+      });
+      return values;
+    };
+    const reform = options("ie-au-reform-target");
+    expect(reform).not.toContain("Hungarians");
+    expect(reform).not.toContain("Czechs");
+    expect(reform).toContain("Italians");
+    expect(reform).not.toContain("");
+    const citizen = options("ie-au-citizenship-target");
+    expect(citizen).toContain("Czechs");
+    expect(citizen).not.toContain("Hungarians");
+    expect(citizen).not.toContain("Italians");
+  });
+
+  test("with every nationality granted the pickers are empty and explain why", () => {
+    const G = fresh("AU", 3);
+    G.powers.AU.rights = [...AU_NATIONALITIES];
+    G.powers.AU.citizenship = [...AU_NATIONALITIES];
+    const tree = renderTree(G, "AU", moveBag("auAction"));
+    for (const id of ["ie-au-reform-target", "ie-au-citizenship-target"]) {
+      const values: string[] = [];
+      walk(byTestId(tree, id)!, (element) => {
+        if (element.type === "option") values.push(String(element.props.value));
+      });
+      expect(values).toEqual([""]);
+    }
+    expect(isDisabled(tree, "ie-au-reforms")).toBe(true);
+    expect(titleOf(tree, "ie-au-reforms")).toContain("All eight nationalities already hold rights");
+    expect(byTestId(tree, "ie-au-reforms-reason")?.props.children).toContain("All eight nationalities already hold rights");
+    expect(isDisabled(tree, "ie-au-citizenship")).toBe(true);
+    expect(titleOf(tree, "ie-au-citizenship")).toContain("already full citizens");
   });
 });
 

@@ -70,7 +70,8 @@ const ORDERS_KEYS = [
   // The map's right-click/long-press popover: rows for any space, not just the selection.
   "spaceActionRowsFor",
   "navalFrom", "setNavalFrom", "showNationalActions", "zouaveInPlay", "zouaveReason",
-  "auReformValue", "setAuReformTarget", "auReformDecision", "auReformReason", "auCitizenValue",
+  "auRightsEligible", "auReformValue", "setAuReformTarget", "auReformDecision", "auReformReason",
+  "auCitizenEligible", "auCitizenValue",
   "setAuCitizenTarget", "auCitizenDecision", "auCitizenRoll", "auCitizenReason", "auSacrifice", "setAuSacrifice",
   "auIncorporateCandidates", "auIncorporateValue", "setAuIncorporateTarget", "auIncorporate",
   "auIncorporateReason", "tsrrArmies", "tsrrUnitValue", "setTsrrUnitId", "tsrrDestinations",

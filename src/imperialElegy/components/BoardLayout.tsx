@@ -204,8 +204,8 @@ export const OrdersRegion = (props: OrdersSlice & {
     homeChoice,
     dealTarget, setDealTarget, dealGive, setDealGive, dealTake, setDealTake, dealPromises, setDealPromises,
     handCounts,
-    showNationalActions, zouaveInPlay, zouaveReason, auReformValue, setAuReformTarget, auReformDecision,
-    auReformReason, auCitizenValue, setAuCitizenTarget, auCitizenDecision, auCitizenRoll, auCitizenReason, auSacrifice,
+    showNationalActions, zouaveInPlay, zouaveReason, auRightsEligible, auReformValue, setAuReformTarget, auReformDecision,
+    auReformReason, auCitizenEligible, auCitizenValue, setAuCitizenTarget, auCitizenDecision, auCitizenRoll, auCitizenReason, auSacrifice,
     setAuSacrifice, auIncorporateCandidates, auIncorporateValue, setAuIncorporateTarget, auIncorporate,
     auIncorporateReason, tsrrArmies, tsrrUnitValue, setTsrrUnitId, tsrrDestinations, tsrrToValue,
     setTsrrTo, tsrrDecision, tsrrReason, easternAmbitionsPhase, easternAmbitionsTargets,
@@ -315,9 +315,55 @@ export const OrdersRegion = (props: OrdersSlice & {
         actions: (
           <>
             {actionsTopSlot}
-            {/* The unit chips come first: choosing a unit is the first click of
-                most actions and arms the map's rings, so it must not cost a page
-                switch. */}
+            {/* 33.x national actions need no space and the Actions page is the
+                default one, so they lead it: on the Influence page they were
+                found only by players who thought to look there. */}
+            <NationalActionsPanel
+              show={showNationalActions && viewer !== null}
+              viewer={viewer as Power}
+              locale={locale}
+              t={t}
+              cpBudget={cpBudget}
+              zouaveInPlay={zouaveInPlay}
+              zouaveReason={zouaveReason}
+              auRightsEligible={auRightsEligible}
+              auReformValue={auReformValue}
+              setAuReformTarget={setAuReformTarget}
+              auReformDecision={auReformDecision as never}
+              auReformReason={auReformReason}
+              auCitizenEligible={auCitizenEligible}
+              auCitizenValue={auCitizenValue}
+              setAuCitizenTarget={setAuCitizenTarget}
+              auCitizenDecision={auCitizenDecision as never}
+              auCitizenRoll={auCitizenRoll}
+              auCitizenReason={auCitizenReason}
+              auSacrifice={auSacrifice}
+              setAuSacrifice={setAuSacrifice}
+              auIncorporateCandidates={auIncorporateCandidates}
+              auIncorporateValue={auIncorporateValue}
+              setAuIncorporateTarget={setAuIncorporateTarget}
+              auIncorporate={auIncorporate as never}
+              auIncorporateReason={auIncorporateReason}
+              tsrrArmies={tsrrArmies}
+              tsrrUnitValue={tsrrUnitValue}
+              setTsrrUnitId={setTsrrUnitId}
+              tsrrDestinations={tsrrDestinations}
+              tsrrToValue={tsrrToValue}
+              setTsrrTo={setTsrrTo}
+              tsrrDecision={tsrrDecision as never}
+              tsrrReason={tsrrReason}
+              easternAmbitionsPhase={easternAmbitionsPhase}
+              easternAmbitionsTargets={easternAmbitionsTargets}
+              easternAmbitionsValue={easternAmbitionsValue}
+              setEasternAmbitionsTargetId={setEasternAmbitionsTargetId}
+              easternAmbitionsDecision={easternAmbitionsDecision}
+              easternAmbitionsReason={easternAmbitionsReason}
+              doAction={doAction}
+              moves={moves}
+            />
+            {/* The unit chips follow the national actions: choosing a unit is the
+                first click of most space actions and arms the map's rings, so it
+                must not cost a page switch. */}
             <SpaceUnitPicker
               G={G} selected={selected} viewer={viewer} me={me} locale={locale} t={t} phase={phase} canAct={canAct}
               selectedUnit={selectedUnit} setSelectedUnit={setSelectedUnit}
@@ -356,60 +402,17 @@ export const OrdersRegion = (props: OrdersSlice & {
           />
         ),
         influence: (
-          <>
-            <MpitPanel
-              // 8.0's marker is a 12.1 peacetime action: the engine refuses it in a war
-              // or Great War phase (15.2 / 27.5), so the matrix must not log it.
-              G={G} canAct={canAct && phase === "action"} viewer={viewer} me={me} cpBudget={cpBudget} canSpend={canSpend}
-              locale={locale} t={t} doAction={doAction} moves={moves} confirmActions={confirmActions}
-              lockedReason={canAct && phase !== "action"
-                ? bi(locale,
-                  "Influence markers are placed in the action phase only (8.0); wartime and Great War impulses use their own action lists.",
-                  "影响力标记只能在行动阶段放置（8.0）；战时与大战行动轮使用各自的行动列表。")
-                : undefined}
-            />
-            <NationalActionsPanel
-              show={showNationalActions && viewer !== null}
-              viewer={viewer as Power}
-              locale={locale}
-              t={t}
-              cpBudget={cpBudget}
-              zouaveInPlay={zouaveInPlay}
-              zouaveReason={zouaveReason}
-              auReformValue={auReformValue}
-              setAuReformTarget={setAuReformTarget}
-              auReformDecision={auReformDecision as never}
-              auReformReason={auReformReason}
-              auCitizenValue={auCitizenValue}
-              setAuCitizenTarget={setAuCitizenTarget}
-              auCitizenDecision={auCitizenDecision as never}
-              auCitizenRoll={auCitizenRoll}
-              auCitizenReason={auCitizenReason}
-              auSacrifice={auSacrifice}
-              setAuSacrifice={setAuSacrifice}
-              auIncorporateCandidates={auIncorporateCandidates}
-              auIncorporateValue={auIncorporateValue}
-              setAuIncorporateTarget={setAuIncorporateTarget}
-              auIncorporate={auIncorporate as never}
-              auIncorporateReason={auIncorporateReason}
-              tsrrArmies={tsrrArmies}
-              tsrrUnitValue={tsrrUnitValue}
-              setTsrrUnitId={setTsrrUnitId}
-              tsrrDestinations={tsrrDestinations}
-              tsrrToValue={tsrrToValue}
-              setTsrrTo={setTsrrTo}
-              tsrrDecision={tsrrDecision as never}
-              tsrrReason={tsrrReason}
-              easternAmbitionsPhase={easternAmbitionsPhase}
-              easternAmbitionsTargets={easternAmbitionsTargets}
-              easternAmbitionsValue={easternAmbitionsValue}
-              setEasternAmbitionsTargetId={setEasternAmbitionsTargetId}
-              easternAmbitionsDecision={easternAmbitionsDecision}
-              easternAmbitionsReason={easternAmbitionsReason}
-              doAction={doAction}
-              moves={moves}
-            />
-          </>
+          <MpitPanel
+            // 8.0's marker is a 12.1 peacetime action: the engine refuses it in a war
+            // or Great War phase (15.2 / 27.5), so the matrix must not log it.
+            G={G} canAct={canAct && phase === "action"} viewer={viewer} me={me} cpBudget={cpBudget} canSpend={canSpend}
+            locale={locale} t={t} doAction={doAction} moves={moves} confirmActions={confirmActions}
+            lockedReason={canAct && phase !== "action"
+              ? bi(locale,
+                "Influence markers are placed in the action phase only (8.0); wartime and Great War impulses use their own action lists.",
+                "影响力标记只能在行动阶段放置（8.0）；战时与大战行动轮使用各自的行动列表。")
+              : undefined}
+          />
         ),
         deals: (
           <DiplomacyPanel

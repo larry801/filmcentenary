@@ -1,7 +1,6 @@
 import React from "react";
 import {Power, SpaceId} from "../types";
 import {spaceLabel} from "../constant/spaces";
-import {AU_NATIONALITIES} from "../engine/characteristics";
 import {nationalityLabel} from "../engine/nationality";
 import {IEBadge, IEPanel} from "./theme";
 import {ieT} from "./i18n";
@@ -17,10 +16,13 @@ export interface NationalActionsPanelProps {
   zouaveInPlay: boolean;
   zouaveReason: string | undefined;
   // AU
+  /** The eight nationalities still open to a grant; the pickers list only these. */
+  auRightsEligible: string[];
   auReformValue: string;
   setAuReformTarget: (s: string) => void;
   auReformDecision: {allowed: boolean; reasons: string[]} | null;
   auReformReason: string | undefined;
+  auCitizenEligible: string[];
   auCitizenValue: string;
   setAuCitizenTarget: (s: string) => void;
   auCitizenDecision: {allowed: boolean; reasons: string[]} | null;
@@ -57,8 +59,8 @@ export const NationalActionsPanel = (props: NationalActionsPanelProps) => {
   const {
     show, viewer, locale, t, cpBudget,
     zouaveInPlay, zouaveReason,
-    auReformValue, setAuReformTarget, auReformDecision, auReformReason,
-    auCitizenValue, setAuCitizenTarget, auCitizenDecision, auCitizenRoll, auCitizenReason,
+    auRightsEligible, auReformValue, setAuReformTarget, auReformDecision, auReformReason,
+    auCitizenEligible, auCitizenValue, setAuCitizenTarget, auCitizenDecision, auCitizenRoll, auCitizenReason,
     auSacrifice, setAuSacrifice,
     auIncorporateCandidates, auIncorporateValue, setAuIncorporateTarget, auIncorporate, auIncorporateReason,
     easternAmbitionsPhase, easternAmbitionsTargets, easternAmbitionsValue, setEasternAmbitionsTargetId,
@@ -80,15 +82,22 @@ export const NationalActionsPanel = (props: NationalActionsPanelProps) => {
           <div data-testid="ie-au-actions">
             <div className="ie-inline">
               <span className="ie-section-title">{t.auTargetNationality}</span>
-              <select className="ie-select" data-testid="ie-au-reform-target" value={auReformValue} onChange={(e) => setAuReformTarget(e.target.value)}>
-                {AU_NATIONALITIES.map((nationality) => <option key={nationality} value={nationality}>{nationalityLabel(nationality, locale)}</option>)}
+              <select className="ie-select" data-testid="ie-au-reform-target" value={auReformValue} onChange={(e) => setAuReformTarget(e.target.value)} disabled={auRightsEligible.length === 0}>
+                {auRightsEligible.length === 0
+                  ? <option value="">{bi(locale, "No nationality is eligible", "没有符合条件的民族")}</option>
+                  : auRightsEligible.map((nationality) => <option key={nationality} value={nationality}>{nationalityLabel(nationality, locale)}</option>)}
               </select>
               <button className="ie-btn secondary" data-testid="ie-au-reforms" disabled={auReformDecision?.allowed !== true || cpBudget() < 3} title={auReformReason} onClick={() => doAction(() => moves.auAction("reforms", auReformValue), {label: t.auReforms, reason: auReformReason})}>{t.auReforms}</button>
             </div>
+            {auReformReason !== undefined && (auReformDecision?.allowed !== true || cpBudget() < 3) && (
+              <span className="ie-action-reason" data-testid="ie-au-reforms-reason">{auReformReason}</span>
+            )}
             <div className="ie-inline">
               <span className="ie-section-title">{t.auTargetNationality}</span>
-              <select className="ie-select" data-testid="ie-au-citizenship-target" value={auCitizenValue} onChange={(e) => setAuCitizenTarget(e.target.value)}>
-                {AU_NATIONALITIES.map((nationality) => <option key={nationality} value={nationality}>{nationalityLabel(nationality, locale)}</option>)}
+              <select className="ie-select" data-testid="ie-au-citizenship-target" value={auCitizenValue} onChange={(e) => setAuCitizenTarget(e.target.value)} disabled={auCitizenEligible.length === 0}>
+                {auCitizenEligible.length === 0
+                  ? <option value="">{bi(locale, "No nationality is eligible", "没有符合条件的民族")}</option>
+                  : auCitizenEligible.map((nationality) => <option key={nationality} value={nationality}>{nationalityLabel(nationality, locale)}</option>)}
               </select>
               <label className="ie-muted">
                 <input type="checkbox" data-testid="ie-au-sacrifice" checked={auSacrifice} onChange={(e) => setAuSacrifice(e.target.checked)}/> {t.auSacrificeStability}
@@ -106,6 +115,9 @@ export const NationalActionsPanel = (props: NationalActionsPanelProps) => {
                 </span>
               )}
             </div>
+            {auCitizenReason !== undefined && (auCitizenDecision?.allowed !== true || cpBudget() < 3) && (
+              <span className="ie-action-reason" data-testid="ie-au-citizenship-reason">{auCitizenReason}</span>
+            )}
             <div className="ie-inline">
               <span className="ie-section-title">{t.auTargetMinor}</span>
               <select className="ie-select" data-testid="ie-au-incorporate-target" value={auIncorporateValue} onChange={(e) => setAuIncorporateTarget(e.target.value)} disabled={auIncorporateCandidates.length === 0}>
@@ -115,6 +127,9 @@ export const NationalActionsPanel = (props: NationalActionsPanelProps) => {
               </select>
               <button className="ie-btn secondary" data-testid="ie-au-incorporate" disabled={auIncorporate?.allowed !== true || cpBudget() < 3} title={auIncorporateReason} onClick={() => doAction(() => moves.auAction("incorporate", auIncorporateValue), {label: t.auIncorporate, reason: auIncorporateReason})}>{t.auIncorporate}</button>
             </div>
+            {auIncorporateReason !== undefined && (auIncorporate?.allowed !== true || cpBudget() < 3) && (
+              <span className="ie-action-reason" data-testid="ie-au-incorporate-reason">{auIncorporateReason}</span>
+            )}
           </div>
         )}
 
