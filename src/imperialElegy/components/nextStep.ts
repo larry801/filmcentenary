@@ -1,6 +1,7 @@
 import {POWERS, type BattleState, type Power} from "../types";
 import {canPassWarImpulse, holdsWarImpulse, warAllPassed} from "../engine/limitedWar";
 import {EXHAUSTION_CARD} from "../engine/characteristics";
+import {cpChainLastCard} from "../engine/economy";
 import {negotiatingPowers} from "../engine/negotiation";
 import {actionHints} from "./actionHints";
 import {bi} from "./boardHelpers";
@@ -240,6 +241,12 @@ export const nextStep = (core: CoreSlice, interaction: InteractionSlice, {isBell
     if (budget > 0) return orders(say(`${budget} CP left. Choose an action`, `剩余 ${budget} CP，请选择行动`));
     if (core.actedThisImpulse) return act(say("Action complete", "本次行动已完成"), enabled("pass"));
     if (enabled("pass") && !core.me?.hand.length) return act(say("No cards left. Pass to continue", "手牌已用完，请停牌"), enabled("pass"), undefined, []);
+    if (viewer !== null && cpChainLastCard(G, viewer) !== null) {
+      return hand(say(
+        "Last card in hand — play it with the CP chain so the chained CP is not discarded",
+        "手牌只剩最后一张——请用 CP 链打出它，避免 CP 链作废",
+      ));
+    }
     return hand(say("Play a card for CP or its event", "出牌获取 CP 或触发事件"));
   }
   if (phase === "wartime" && war && isBelligerent) {

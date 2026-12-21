@@ -460,3 +460,25 @@ test("a held National Goal in the tray carries its live ranking hint", () => {
   expect(goal).toContain("稳定");
   expect(goal).toContain("当前 5 · 第 1 名（现得 3 VP）");
 });
+
+test("12.14 the tray warns when the last hand card should fund a usable CP chain", () => {
+  const G = game();
+  G.powers.GE.hand = ["IE-A029"];
+  G.powers.GE.cpChain = ["IE-A020"];
+  const chainProps = {chainNonEmpty: true, chainSpendable: 2, chainReady: true};
+  const last = renderToStaticMarkup(<HandTray {...props(G, true)} {...chainProps}/>);
+  expect(last).toContain('data-testid="ie-cp-chain-last-card-hint"');
+  expect(last).toContain("手牌只剩最后一张");
+  expect(last).toContain("使用 CP 链");
+
+  // Two hand cards: this is not the last-card warning yet.
+  G.powers.GE.hand = ["IE-A029", "IE-A018"];
+  const two = renderToStaticMarkup(<HandTray {...props(G, true)} {...chainProps}/>);
+  expect(two).not.toContain('data-testid="ie-cp-chain-last-card-hint"');
+
+  // A spent chain cannot be funded any more.
+  G.powers.GE.hand = ["IE-A029"];
+  G.powers.GE.flags.cpChainSpent = true;
+  const spent = renderToStaticMarkup(<HandTray {...props(G, true)} {...chainProps}/>);
+  expect(spent).not.toContain('data-testid="ie-cp-chain-last-card-hint"');
+});

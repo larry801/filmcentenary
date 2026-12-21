@@ -5,6 +5,7 @@ import {setupImperialElegy} from "./engine/setup";
 import {ALL_CARDS, cardById} from "./engine/deck";
 import {
   beginTurnDecade,
+  cpChainLastCard,
   cpChainResolution,
   CP_CHAIN_MAX_CARDS,
   CP_CHAIN_SINGLE_ACTION_CAP,
@@ -161,6 +162,44 @@ test("more than the two-card limit is flagged defensively", () => {
   expect(res.overLimit).toBe(true);
   expect(res.cpGranted).toBeGreaterThan(CP_CHAIN_SINGLE_ACTION_CAP);
   expect(res.cpSpendable).toBe(CP_CHAIN_SINGLE_ACTION_CAP);
+});
+
+test("the last-card CP chain reminder needs one fundable hand card and a usable chain", () => {
+  const G = fresh();
+  G.phase = "action";
+  const handCard = actionCard(1);
+  const chainCard = actionCard(2);
+  G.powers.GE.hand = [handCard.id];
+  G.powers.GE.cpChain = [chainCard.id];
+  expect(cpChainLastCard(G, "GE")).toBe(handCard.id);
+
+  // More than one hand card left: not the last-card warning yet.
+  G.powers.GE.hand = [handCard.id, actionCard(3).id];
+  expect(cpChainLastCard(G, "GE")).toBeNull();
+  G.powers.GE.hand = [handCard.id];
+
+  // The chain was already spent this phase.
+  G.powers.GE.flags.cpChainSpent = true;
+  expect(cpChainLastCard(G, "GE")).toBeNull();
+  delete G.powers.GE.flags.cpChainSpent;
+
+  // Empty chain.
+  G.powers.GE.cpChain = [];
+  expect(cpChainLastCard(G, "GE")).toBeNull();
+  G.powers.GE.cpChain = [chainCard.id];
+
+  // Only the action phase uses the chain.
+  G.phase = "prep";
+  expect(cpChainLastCard(G, "GE")).toBeNull();
+  G.phase = "action";
+
+  // Home cards and mandatory events cannot fund the chain.
+  const home = CARDS.home.find((c) => c.power === "GE")!;
+  G.powers.GE.hand = [home.id];
+  expect(cpChainLastCard(G, "GE")).toBeNull();
+  const mandatory = CARDS.actions.find((c) => c.type === "mandatory")!;
+  G.powers.GE.hand = [mandatory.id];
+  expect(cpChainLastCard(G, "GE")).toBeNull();
 });
 
 // --- Industrialization (12.13 / 20.6) --------------------------------------

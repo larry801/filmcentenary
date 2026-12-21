@@ -132,7 +132,15 @@ test.each(["cp", "chain", "industry"])("12.0 %s card play reopens a passed seat"
   expect(state.activePower).toBe("GE");
   const last = ctx();
   expect(pass(state, last)).toBeUndefined();
-  expect(last.events!.setPhase).toHaveBeenCalledWith("end");
+  if (mode === "chain") {
+    // 12.14: UK's empty hand still holds the chained card, so UK is not skipped.
+    expect(state.activePower).toBe("UK");
+    const ukLast = ctx("UK");
+    expect(pass(state, ukLast)).toBeUndefined();
+    expect(ukLast.events!.setPhase).toHaveBeenCalledWith("end");
+  } else {
+    expect(last.events!.setPhase).toHaveBeenCalledWith("end");
+  }
 });
 
 test("12.14 / 25.1 outbreak discards the parked chain and clears both spending windows", () => {
