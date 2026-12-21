@@ -6,7 +6,7 @@ import {WORLD_SETTLEMENTS} from "./data/world";
 import {KEY_SPACES, SPACE_BY_ID, SPACES, spaceName} from "./mapData";
 import {isActivatedMajor, ownerOf} from "./ownership";
 import {patronById, seaCaptainById, seaCaptainName, patronName} from "./scenario";
-import {capitalSpacesFor, isFortifiedSpace, landNeighbors, minorAvailable, ownersWithLand, rebellionTargets, retrievableFromDiscard, totalLand} from "./util";
+import {capitalSpacesFor, isFortifiedSpace, landNeighbors, losableHandCards, minorAvailable, ownersWithLand, rebellionTargets, retrievableFromDiscard, totalLand} from "./util";
 import {dutchConversionModes, unionArrasEligibleTargets} from "./unionArras";
 import {assassinationTargets, espionageAvailable, informantCutTargets, walsinghamRemovalOptions} from "./espionage";
 import {canPlayHolyLeague} from "./holyLeague";
@@ -151,7 +151,7 @@ const walsinghamRemovalChoices = (G: VQGame): EventBranchOptionValue[] =>
     });
 
 const nonHomeCards = (G: VQGame, power: Power): string[] =>
-    G.powers[power].cards.filter((id) => cardById(id).kind !== "home");
+    losableHandCards(G, power);
 
 const nonMandatoryCards = (G: VQGame, power: Power): string[] =>
     G.powers[power].cards.filter((id) => cardById(id).officialKind !== "mandatory");

@@ -68,4 +68,16 @@ describe("Tenth Penny (card #69)", () => {
         G.powers.spain.cardPlayed = false;
         expect(playCard(G, context("1"), {cardId: "vq-020", asEvent: true, target: "venice"})).toBe("INVALID_MOVE");
     });
+
+    it("never takes Selim II from the Protestant hand", () => {
+        const G = game();
+        G.powers.spain.cards = ["vq-069"];
+        G.powers.protestant.cards = ["vq-006", "vq-020"];
+
+        expect(playCard(G, context("1"), {cardId: "vq-069", asEvent: true})).toBeUndefined();
+
+        expect(G.powers.protestant.cards).toEqual(["vq-006"]);
+        expect(G.powers.spain.cards).toContain("vq-020");
+        expect(G.powers.spain.cards).not.toContain("vq-006");
+    });
 });

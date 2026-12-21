@@ -13,7 +13,7 @@ import {LEADER_BY_ID, isArmyKind, isNavalKind} from "./constant/leaders";
 import {SPACES, SPACE_BY_ID} from "./mapData";
 import {royalAvailable} from "./scenario";
 import {ownerOf, samePlayer} from "./ownership";
-import {allied, atWar, capitalSpacesFor, catholicLeagueDealsBlocked, clearWar, randomSelection, displaceNonFriendlyUnits, landAdjacent, landPoolRoom, peaceLockedThisTurn, powerLabel, pushLog, resolveImmediateBetrothals, seaPathBetweenPorts, warCost, takeNavalUnitsFromStack, addNavalUnitsWithSource, cleanupNaval} from "./util";
+import {allied, atWar, capitalSpacesFor, catholicLeagueDealsBlocked, clearWar, randomSelection, displaceNonFriendlyUnits, landAdjacent, landPoolRoom, losableHandCards, peaceLockedThisTurn, powerLabel, pushLog, resolveImmediateBetrothals, seaPathBetweenPorts, warCost, takeNavalUnitsFromStack, addNavalUnitsWithSource, cleanupNaval} from "./util";
 
 export type NegotiationTermKind =
     | "peace"
@@ -201,7 +201,7 @@ const royalById = (G: VQGame, id: string): RoyalDef | undefined =>
     G.royals.find((royal) => royal.id === id);
 
 const handAvailable = (G: VQGame, power: Power, options: NegotiationValidationOptions): number => {
-    const actual = G.powers[power].cards.filter((id) => cardById(id).kind !== "home").length;
+    const actual = losableHandCards(G, power).length;
     if (power === options.viewer || !options.approxResources || actual > 0) return actual;
     return G.handCounts?.[power] ?? 0;
 };
@@ -488,7 +488,7 @@ const applyTerm = (G: VQGame, ctx: Ctx, term: NegotiationTerm): void => {
             return;
         case "cards": {
             for (let i = 0; i < term.count; i++) {
-                const candidates = G.powers[term.from].cards.filter((id) => cardById(id).kind !== "home");
+                const candidates = losableHandCards(G, term.from);
                 const card = drawRandom(ctx, candidates);
                 if (card === undefined) throw new Error("no card");
                 G.powers[term.from].cards = G.powers[term.from].cards.filter((id) => id !== card);

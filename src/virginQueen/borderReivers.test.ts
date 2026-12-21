@@ -75,4 +75,18 @@ describe("Border Reivers (card #41)", () => {
 
         expect(G.powers.england.influence.scotland).toBe(4);
     });
+
+    it("never randomly takes Selim II from the Ottoman hand", () => {
+        const G = game();
+        G.powers.england.cards = ["vq-041"];
+        G.spaces.york.control = "england";
+        G.spaces.edinburgh.control = "ottoman";
+        G.powers.ottoman.cards = ["vq-006", "vq-020"];
+
+        expect(playCard(G, context(), {cardId: "vq-041", asEvent: true, target: "ottoman"})).toBeUndefined();
+
+        expect(G.powers.ottoman.cards).toEqual(["vq-006"]);
+        expect(G.powers.england.cards).toContain("vq-020");
+        expect(G.powers.england.cards).not.toContain("vq-006");
+    });
 });

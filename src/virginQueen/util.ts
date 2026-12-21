@@ -620,6 +620,15 @@ export const drawCards = (G: VQGame, ctx: Ctx, p: Power, n: number): string[] =>
 export const handCount = (G: VQGame, p: Power): number => G.powers[p].cards.length;
 
 /**
+ * Cards in a power's hand that may be randomly drawn, seized, exchanged,
+ * gifted or discarded.  Rule 6.1 makes Home Cards immune; Scenario Book
+ * card FAQ #6 says Selim II (#6) can never be chosen when a player is forced
+ * to discard.  It must also stay with the Ottoman so it can take the throne.
+ */
+export const losableHandCards = (G: VQGame, p: Power): string[] =>
+    G.powers[p].cards.filter((id) => cardById(id).kind !== "home" && id !== "vq-006");
+
+/**
  * Rule 6.3 "Mixed Hand of Cards and Treasures": events, ransom, Europe-map
  * piracy hits and espionage results all draw a "card" at random, but when the
  * hand mixes cards and treasures the draw may take either kind:
@@ -634,9 +643,7 @@ export const drawRandomMixedFromHand = (
     ctx: Ctx,
     p: Power,
 ): {kind: "card"; cardId: string} | {kind: "treasure"; value: Treasure} | undefined => {
-    // Scenario Book FAQ #6: Selim II can never be taken when a player is
-    // forced to discard.  Home cards are likewise immune (rule 6.1).
-    const cards = G.powers[p].cards.filter((id) => cardById(id).kind !== "home" && id !== "vq-006");
+    const cards = losableHandCards(G, p);
     const treasures = G.powers[p].treasures;
     const treasureFirst = treasures.length > 0 && treasures.length >= cards.length;
     if (treasureFirst) {
@@ -856,6 +863,52 @@ export const drawCount = (G: VQGame, p: Power): number => {
 export const worldCaptainDamaged = (expedition: {damaged: boolean; companionDamaged?: boolean}): boolean =>
     expedition.damaged || expedition.companionDamaged === true;
 
+/** Card #43 Experienced Navigator (Veteran Pilot) rating: +1, capped at 3. */
+export const veteranPilotNavigation = (captainId: string): number | undefined => {
+    const captain = seaCaptainById(captainId);
+    return captain === undefined ? undefined : Math.min(3, captain.navigation + 1);
+};
+
+/**
+ * Captain currently carrying the #43 Veteran Pilot marker, if any.  Older
+ * states and fixtures record the bonus only on an active expedition; treat
+ * that as holding the marker so uniqueness and persistence still apply.
+ */
+export const veteranPilotHolder = (G: VQGame): string | undefined =>
+    G.veteranPilot ?? Object.entries(G.worldCaptains).find(([, expedition]) => expedition.navigationBonus !== undefined)?.[0];
+
+/** Effective Navigation rating for an active expedition. */
+export const expeditionNavigation = (
+    G: VQGame,
+    captainId: string,
+    expedition: NonNullable<VQGame["worldCaptains"][string]>,
+): number => {
+    if (expedition.navigationBonus !== undefined) return expedition.navigationBonus;
+    if (G.veteranPilot !== undefined &&
+        (G.veteranPilot === captainId || G.veteranPilot === expedition.companion)) {
+        const bonus = veteranPilotNavigation(G.veteranPilot);
+        if (bonus !== undefined) return bonus;
+    }
+    return seaCaptainById(captainId)?.navigation ?? 0;
+};
+
+/** Apply the #43 marker to a newly launched expedition captained by its holder. */
+export const applyVeteranPilotMarker = (
+    G: VQGame,
+    captainId: string,
+    expedition: NonNullable<VQGame["worldCaptains"][string]>,
+): void => {
+    if (G.veteranPilot === undefined) return;
+    if (G.veteranPilot !== captainId && G.veteranPilot !== expedition.companion) return;
+    const bonus = veteranPilotNavigation(G.veteranPilot);
+    if (bonus !== undefined) expedition.navigationBonus = bonus;
+};
+
+/** Remove the #43 marker when its captain leaves the game. */
+export const clearVeteranPilotMarker = (G: VQGame, captainId: string): void => {
+    if (G.veteranPilot === captainId) delete G.veteranPilot;
+};
+
 /** Navigation Table check for a hazardous passage (16.4). */
 const navigationRollText = (captainName: string, dice: number[], navigation: number, mapProjection: number, total: number): string =>
     `Navigation (${captainName}): [${dice.join(",")}] + ${navigation}` +
@@ -877,6 +930,7 @@ export const applyNavigationOutcome = (G: VQGame, captainId: string, total: numb
                 return true;
             }
             pushLog(G, `${expedition.companion} is lost before ${captainId}; the companion is removed from the game.`);
+            clearVeteranPilotMarker(G, expedition.companion);
             delete expedition.companion;
             delete expedition.companionDamaged;
             return true;
@@ -887,6 +941,7 @@ export const applyNavigationOutcome = (G: VQGame, captainId: string, total: numb
             pushLog(G, "Murat Reis survives the elimination and returns to the Turn Track.");
         } else {
             G.powers[expedition.power].seaCaptains = G.powers[expedition.power].seaCaptains.filter((id) => id !== captainId);
+            clearVeteranPilotMarker(G, captainId);
             pushLog(G, `${captain.nameEn}'s expedition is eliminated; the captain is removed from the game.`);
             if (captainId === "leTestu") removeLeTestuScientist(G);
         }
@@ -976,7 +1031,7 @@ const runNavigationRoll = (G: VQGame, ctx: Ctx, captainId: string): boolean => {
     involve(ctx, expedition.power);
     const mapProjection = G.powers[expedition.power].scienceBonuses.includes("mapProjection") ? 1 : 0;
     const dice = roll(ctx, 2);
-    const navigation = (expedition.navigationBonus ?? captain.navigation) - (expedition.navigationPenalty ?? 0);
+    const navigation = expeditionNavigation(G, captainId, expedition) - (expedition.navigationPenalty ?? 0);
     delete expedition.navigationPenalty;
     const total = dice[0] + dice[1] + navigation + mapProjection;
     G.lastRolls = navigationRollText(captain.nameEn, dice, navigation, mapProjection, total);
@@ -1308,10 +1363,13 @@ export const dealYear = (G: VQGame, ctx: Ctx, deferColonies = false): void => {
         }
         ps.homeCardSetAside = [];
         ps.homeCardChoiceDone = false;
-        // Keep at most the ruler's admin rating of non-home cards.
+        // Keep at most the ruler's admin rating of non-home cards.  Scenario
+        // Book card FAQ #6: Selim II (#6) can never be forced to be discarded,
+        // so keep it ahead of ordinary cards even when the hand is full.
         const nonHome = ps.cards.filter((c) => cardById(c).kind !== "home");
         const keep = Math.min(nonHome.length, G.scenario === "tutorial" ? 2 : rulerStats(G, p).admin);
-        const dropped = nonHome.slice(keep);
+        const ordered = [...nonHome.filter((c) => c === "vq-006"), ...nonHome.filter((c) => c !== "vq-006")];
+        const dropped = ordered.slice(keep);
         for (const d of dropped) {
             ps.cards = ps.cards.filter((c) => c !== d);
             G.discard.push(d);
@@ -1858,7 +1916,7 @@ export const canPayOttomanTribute = (target: OttomanTributeTarget): target is Po
 
 /** The non-Home cards and treasures a power could hand over as tribute. */
 export const tributeAssets = (G: VQGame, power: Power): {cards: string[]; treasures: Treasure[]} => ({
-    cards: G.powers[power].cards.filter((id) => cardById(id).kind !== "home"),
+    cards: losableHandCards(G, power),
     treasures: G.powers[power].treasures,
 });
 
@@ -7233,6 +7291,7 @@ const removePatronFromPool = (G: VQGame, patronId: string): void => {
     // is eliminated.
     if (patronId === "leTestu") {
         G.powers.france.seaCaptains = G.powers.france.seaCaptains.filter((id) => id !== "leTestu");
+        clearVeteranPilotMarker(G, "leTestu");
         delete G.worldCaptains.leTestu;
         pushLog(G, "Le Testu's sea captain marker is removed from play with his scientific work.");
     }
@@ -8685,10 +8744,12 @@ export const returnWorldCaptains = (G: VQGame, ctx?: Ctx): void => {
             }
             continue;
         }
-        if (!entryReachable && colonyReachable && expedition.navigationBonus !== undefined) {
+        const markerHolder = G.veteranPilot === id || G.veteranPilot === expedition.companion ? G.veteranPilot : undefined;
+        if (!entryReachable && colonyReachable && (expedition.navigationBonus !== undefined || markerHolder !== undefined)) {
             // Scenario Book card FAQ #43: the marker is lost if the sea
             // captain winters in a colony.
             delete expedition.navigationBonus;
+            if (markerHolder !== undefined) delete G.veteranPilot;
             pushLog(G, `${id} winters in a colony and loses the Experienced Navigator marker.`);
         }
         if (!G.powers[expedition.power].seaCaptains.includes(id)) G.powers[expedition.power].seaCaptains.push(id);
@@ -9275,7 +9336,7 @@ const resolveOneEvent = (G: VQGame, ctx: Ctx, p: Power, e: EventEffect): void =>
             break;
         }
         case "discard": {
-            const hand = G.powers[p].cards.filter((id) => cardById(id).kind !== "home");
+            const hand = losableHandCards(G, p);
             const picked = shuffle(ctx, hand).slice(0, e.count);
             for (const id of picked) {
                 removeCardFromHand(G, p, id);

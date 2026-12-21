@@ -15,7 +15,7 @@ import {canPlayHolyLeague} from "./holyLeague";
 import {spanishRoadDestinations as spanishRoadDestinationsFor} from "./spanishRoad";
 import {
     addLand, addLandFromPool, atWar, capitalOf, captureLeaders, cleanupLand, cleanupNaval, declareOttomanTributeWar, defenderLandCount, discardCard, drawCards, ensureLand, friendlyControlled,
-    friendlyController, formationCapacity, hits, isCityRebelsTarget, isPort, minorAlly, moveLeaders, ottomanTributeTargets, ownersWithLand,
+    friendlyController, formationCapacity, hits, isCityRebelsTarget, isPort, losableHandCards, minorAlly, moveLeaders, ottomanTributeTargets, ownersWithLand,
     powerVp, pushLog, removeCardFromHand, resolveMajorDiplomacy, resolveMinorDiplomacy,
     ownersWithNaval, roll, setWar, shuffle, totalLand, totalNaval,
 } from "./util";
@@ -41,7 +41,7 @@ const unitName = (kind: string): string => {
     }
 };
 const effects = (G: VQGame) => G.tutorialEffects ?? {nextDraw: {}, skip: [], piracyVp: 0};
-const drawableCards = (G: VQGame, power: Power): string[] => G.powers[power].cards.filter((id) => cardById(id).kind !== "home");
+const drawableCards = (G: VQGame, power: Power): string[] => losableHandCards(G, power);
 const neighborsWithin = (from: string, distance: number): string[] => {
     let visited = [from];
     for (let index = 0; index < distance; index++) visited = [...new Set([...visited, ...visited.flatMap((id) => (LAND_NEIGHBORS[id] ?? []).map((neighbor) => neighbor.id))])];
@@ -193,7 +193,7 @@ export const tutorialEventOptions = (G: VQGame): TutorialEventOption[] => {
     if (pending.step === "acceptTribute") return [option("accept", i18n.chain.vq.engine.acceptTribute), option("reject", i18n.chain.vq.engine.rejectTribute)];
     if (pending.step === "payment") return [option("none", i18n.chain.vq.engine.noPayment), ...G.powers[pending.responding].cards.filter((id) => cardById(id).officialKind !== "mandatory")
         .map((id) => option(`card:${id}`, i18n.chain.vq.engine.payCard.replace("{card}", cardName(id, locale())).replace("{count}", String(cardById(id).cp * 2))))];
-    if (pending.step === "illness") return [option("discard", i18n.chain.vq.engine.discardRandomCard), option("skip", i18n.chain.vq.engine.skipAndRecallLeader)].filter((entry) => entry.id !== "discard" || G.powers[pending.responding].cards.some((id) => id !== "vq-006"));
+    if (pending.step === "illness") return [option("discard", i18n.chain.vq.engine.discardRandomCard), option("skip", i18n.chain.vq.engine.skipAndRecallLeader)].filter((entry) => entry.id !== "discard" || losableHandCards(G, pending.responding).length > 0);
     if (pending.step === "leader") return [option("none", i18n.chain.vq.engine.noLeaderMove), ...Object.values(G.leaders).filter((leader) => {
         const def = LEADER_BY_ID[leader.id];
         return def?.power === (pending.targetPower ?? power) && isArmyKind(def) && G.spaces[leader.location] &&
@@ -474,7 +474,7 @@ export const chooseTutorialEvent = (G: VQGame, ctx: Ctx, args: {choice: string})
         } else pending.remaining = 0;
     } else if (pending.step === "illness") {
         if (action === "discard") {
-            const id = shuffle(ctx, G.powers[pending.responding].cards.filter((id) => id !== "vq-006"))[0];
+            const id = shuffle(ctx, losableHandCards(G, pending.responding))[0];
             if (id) {removeCardFromHand(G, pending.responding, id); discardCard(G, pending.responding, id, false);}
             pending.remaining = 0;
         } else {

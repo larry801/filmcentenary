@@ -1,7 +1,7 @@
 import {Power, VQGame} from "./constant/general";
 import {cardById} from "./constant/cards";
 import {ownerOf, samePlayer} from "./ownership";
-import {allied, atWar, canDeclareWar, peaceLockedThisTurn, warCost} from "./util";
+import {allied, atWar, canDeclareWar, losableHandCards, peaceLockedThisTurn, warCost} from "./util";
 
 /**
  * UI-side legality for the three diplomatic state changes offered by the
@@ -173,7 +173,7 @@ export const giftState = (
     if (giftCount(G, p, target, kind) >= limit) return {ok: false, reason: "limit"};
     if (reciprocalGift(G, p, target, kind)) return {ok: false, reason: "reciprocal"};
     if (kind === "cards") {
-        return G.powers[p].cards.some((id) => cardById(id).kind !== "home")
+        return losableHandCards(G, p).length > 0
             ? GIFT_OK : {ok: false, reason: "unavailable"};
     }
     if (kind === "treasures") {

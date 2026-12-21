@@ -8,7 +8,7 @@ import {ownerOf} from "./ownership";
 import {cardById} from "./constant/cards";
 import i18n from "../constant/i18n";
 import {TUTORIAL_FORTRESSES, tutorialSpaceAllowed} from "./tutorial";
-import {addVp, atWar, bestPiracy, cleanupNaval, drawRandomMixedFromHand, eliminateArmada, hits, isSeaZone, leaderPower, offerDragutFalls, powerLabel, pushLog, recordNavalLoss, removeCardFromHand, roll, shuffle, takeNavalUnitsFromStack, zonePorts} from "./util";
+import {addVp, atWar, bestPiracy, cleanupNaval, drawRandomMixedFromHand, eliminateArmada, hits, isSeaZone, leaderPower, losableHandCards, offerDragutFalls, powerLabel, pushLog, recordNavalLoss, removeCardFromHand, roll, shuffle, takeNavalUnitsFromStack, zonePorts} from "./util";
 
 const stacks = (G: VQGame, location: string) => isSeaZone(location) ? G.seaZones[location as SeaZoneID].naval : G.spaces[location].naval;
 const adjacentLocations = (zone: SeaZoneID): string[] => [...zonePorts(zone).filter(tutorialSpaceAllowed), ...SEA_ZONE_BY_ID[zone].adjacent];
@@ -32,7 +32,7 @@ export const piracyOptions = (G: VQGame): {id: string; label: string}[] => {
     }
     // Rule 16.4 step 5b + 6.3: the random draw may take a card *or* a treasure,
     // depending on the mixed-hand counts.
-    const hasCardOrTreasure = G.powers[pending.target].cards.some((id) => cardById(id).kind !== "home") ||
+    const hasCardOrTreasure = losableHandCards(G, pending.target).length > 0 ||
         G.powers[pending.target].treasures.length > 0;
     if (hasCardOrTreasure) result.push({id: "card", label: i18n.chain.vq.engine.allowRandomDraw, reward: "card"});
     if (G.scenario === "tutorial") {

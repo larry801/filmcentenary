@@ -1,7 +1,9 @@
 import {Ctx} from "boardgame.io";
 import {VQGame} from "./constant/general";
-import {moveExpedition, playCard, respondNavigation} from "./moves";
-import {setupGame} from "./util";
+import {WORLD_HAZARDS, WORLD_SEA_ZONE_BY_ID} from "./data/world";
+import {eventTargetOptions} from "./eventTargets";
+import {buildExpedition, moveExpedition, playCard, respondNavigation, returnExpeditionHome} from "./moves";
+import {navigationCheck, returnSeaCaptains, returnWorldCaptains, setupGame} from "./util";
 
 const context = (values: number[] = []): Ctx => ({
     currentPlayer: "2",
@@ -47,5 +49,115 @@ describe("Experienced Navigator (card #43)", () => {
         // Frobisher's printed Navigation is 2; with the bonus, 2+2+3 = 7 damages instead of eliminating him.
         expect(moveExpedition(G, context([2, 2]), {captain: "frobisher", zone: "southAtlantic"})).toBeUndefined();
         expect(G.worldCaptains.frobisher.damaged).toBe(true);
+    });
+
+    it("keeps the marker when its captain returns to the pool at Winter and applies it to a new expedition", () => {
+        const G = game();
+        G.year = 10;
+        G.powers.england.cards = ["vq-043"];
+        G.powers.england.seaCaptains = ["frobisher"];
+        G.powers.england.cp = 10;
+        G.worldCaptains.frobisher = {power: "england", location: "northAtlantic", damaged: false, colony: false};
+
+        expect(playCard(G, context(), {cardId: "vq-043", asEvent: true, target: "frobisher"})).toBeUndefined();
+        expect(G.veteranPilot).toBe("frobisher");
+
+        returnWorldCaptains(G);
+        expect(G.worldCaptains.frobisher).toBeUndefined();
+        expect(G.veteranPilot).toBe("frobisher");
+        expect(G.log.join("\n")).not.toContain("loses the Experienced Navigator marker");
+
+        expect(buildExpedition(G, context(), {captain: "frobisher"})).toBeUndefined();
+        expect(G.worldCaptains.frobisher.navigationBonus).toBe(3);
+    });
+
+    it("keeps the marker when its captain returns home during the Action Phase", () => {
+        const G = game();
+        G.year = 10;
+        G.powers.england.cards = ["vq-043"];
+        G.powers.england.seaCaptains = ["frobisher"];
+        G.powers.england.cp = 10;
+        G.worldCaptains.frobisher = {power: "england", location: "northAtlantic", damaged: false, colony: false};
+
+        expect(playCard(G, context(), {cardId: "vq-043", asEvent: true, target: "frobisher"})).toBeUndefined();
+        expect(returnExpeditionHome(G, context(), {captain: "frobisher"})).toBeUndefined();
+
+        expect(G.worldCaptains.frobisher).toBeUndefined();
+        expect(G.veteranPilot).toBe("frobisher");
+        expect(G.seaCaptainReturn?.frobisher).toBeDefined();
+
+        G.year = 11;
+        returnSeaCaptains(G);
+        expect(G.powers.england.seaCaptains).toContain("frobisher");
+        expect(buildExpedition(G, context(), {captain: "frobisher"})).toBeUndefined();
+        expect(G.worldCaptains.frobisher.navigationBonus).toBe(3);
+    });
+
+    it("loses the marker when its captain winters in a colony", () => {
+        const hazards = WORLD_HAZARDS as unknown as Set<string>;
+        const added: string[] = [];
+        for (const next of WORLD_SEA_ZONE_BY_ID.indianOcean.adjacent) {
+            for (const edge of [`indianOcean|${next}`, `${next}|indianOcean`]) {
+                if (!hazards.has(edge)) {
+                    hazards.add(edge);
+                    added.push(edge);
+                }
+            }
+        }
+        try {
+            const G = game();
+            G.year = 10;
+            G.powers.england.cards = ["vq-043"];
+            G.powers.england.seaCaptains = ["frobisher"];
+            G.worldColonies.asiaColony = "england";
+            G.worldCaptains.frobisher = {power: "england", location: "indianOcean", damaged: false, colony: false};
+
+            expect(playCard(G, context(), {cardId: "vq-043", asEvent: true, target: "frobisher"})).toBeUndefined();
+            expect(G.veteranPilot).toBe("frobisher");
+
+            returnWorldCaptains(G);
+
+            expect(G.worldCaptains.frobisher).toBeUndefined();
+            expect(G.veteranPilot).toBeUndefined();
+            expect(G.log.join("\n")).toContain("winters in a colony and loses the Experienced Navigator marker");
+        } finally {
+            for (const edge of added) hazards.delete(edge);
+        }
+    });
+
+    it("keeps the marker unique after its holder returns to the pool", () => {
+        const G = game();
+        G.year = 10;
+        G.powers.england.cards = ["vq-043"];
+        G.powers.england.seaCaptains = ["frobisher", "drake"];
+        G.powers.england.cp = 10;
+        G.worldCaptains.frobisher = {power: "england", location: "northAtlantic", damaged: false, colony: false};
+        G.worldCaptains.drake = {power: "england", location: "northAtlantic", damaged: false, colony: false};
+
+        expect(playCard(G, context(), {cardId: "vq-043", asEvent: true, target: "frobisher"})).toBeUndefined();
+        returnWorldCaptains(G);
+        G.powers.england.cards = ["vq-043"];
+
+        expect(buildExpedition(G, context(), {captain: "drake"})).toBeUndefined();
+        expect(G.worldCaptains.drake.navigationBonus).toBeUndefined();
+        expect(eventTargetOptions(G, "vq-043", "england")).toEqual([]);
+        expect(playCard(G, context(), {cardId: "vq-043", asEvent: true, target: "drake"})).toBe("INVALID_MOVE");
+        expect(G.veteranPilot).toBe("frobisher");
+    });
+
+    it("removes the marker when its captain is eliminated from the game", () => {
+        const G = game();
+        G.year = 10;
+        G.powers.england.cards = ["vq-043"];
+        G.powers.england.seaCaptains = ["frobisher"];
+        G.worldCaptains.frobisher = {power: "england", location: "chileanCoast", damaged: false, colony: false};
+
+        expect(playCard(G, context(), {cardId: "vq-043", asEvent: true, target: "frobisher"})).toBeUndefined();
+        G.powers.england.cards = [];
+
+        expect(navigationCheck(G, context([1, 1]), "frobisher")).toBe(false);
+        expect(G.worldCaptains.frobisher).toBeUndefined();
+        expect(G.veteranPilot).toBeUndefined();
+        expect(G.powers.england.seaCaptains).not.toContain("frobisher");
     });
 });

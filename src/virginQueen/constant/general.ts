@@ -1444,6 +1444,8 @@ export interface VQGame {
     assassinationUsed: Power[];
     /** Sea captains currently on the World Map, with an optional colony aboard. */
     worldCaptains: Record<string, {power: Power; location: string; damaged: boolean; colony: boolean; movedImpulse?: number; route?: string[]; navigationBonus?: number; navigationPenalty?: number; companion?: string; companionDamaged?: boolean; treasureValues?: Treasure[]; drakeHawkins?: boolean}>;
+    /** Sea captain carrying the #43 Experienced Navigator (Veteran Pilot) marker, if any. */
+    veteranPilot?: string;
     /** Settlements already occupied by a permanent colony. */
     worldColonies: Partial<Record<string, Power>>;
     /** Colony Table results from the current Card Draw (rule 8.4). */
