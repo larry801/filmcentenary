@@ -1,0 +1,57 @@
+# Deployment for hkvps, where the Docker daemon runs with bridge networking,
+# iptables and IP forwarding disabled (/etc/docker/daemon.json). Every service
+# therefore uses `network_mode: host`; there is no compose network to proxy
+# over, so Caddy reaches the app on loopback and the app's :3000 is kept
+# off-host by the firewall rule in this directory (see README, hkvps section).
+#
+#   docker compose pull && docker compose up -d
+#
+# The image is built and pushed by release.yml on every push to master; nothing
+# on the host is compiled. Caddy terminates HTTPS (automatic Let's Encrypt
+# certificates and HTTP -> HTTPS redirects). watchtower polls every 2 minutes
+# and recreates only the labelled `web` container when `latest` changes; Caddy
+# has no watchtower label and is not auto-updated.
+services:
+  web:
+    image: ghcr.io/larry801/film-centenary:latest
+    # Host networking is required (the daemon has no bridge); Caddy on the same
+    # network reaches it via 127.0.0.1. The firewall script drops external :3000
+    # so traffic cannot bypass TLS.
+    network_mode: host
+    environment:
+      PORT: "3000"
+      DB_DIR: "/data"
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+    labels:
+      # With WATCHTOWER_LABEL_ENABLE set, watchtower only updates labelled
+      # containers, leaving itself and anything else on the host alone.
+      com.centurylinklabs.watchtower.enable: "true"
+
+  caddy:
+    image: caddy:2-alpine
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      DOMAIN: "${DOMAIN:-2-27-173-96.sslip.io}"
+      GAME_DOMAIN: "${GAME_DOMAIN:-game.021bad60.sslip.io}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy-data:/data
+      - ./caddy-config:/config
+
+  watchtower:
+    # containrrr/watchtower 1.7.1 fails against Docker 29 (client API 1.25 is
+    # below the daemon's 1.40 minimum); this maintained fork negotiates the
+    # current API version.
+    image: nickfedor/watchtower:latest
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      WATCHTOWER_POLL_INTERVAL: "120"
+      WATCHTOWER_CLEANUP: "true"
+      WATCHTOWER_LABEL_ENABLE: "true"
+      TZ: "Asia/Shanghai"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
