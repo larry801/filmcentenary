@@ -1,7 +1,7 @@
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {VQGame} from "./constant/general";
-import {loanNaval} from "./moves";
+import {loanNaval, moveNaval} from "./moves";
 import {bestBattle, returnLoanedNaval, setupGame} from "./util";
 
 const context = (player = "3", phase = "diplomacy"): Ctx => ({
@@ -42,6 +42,24 @@ describe("naval loans to an ally (rule 9.2)", () => {
         expect(G.spaces.marseille.naval.france?.galleon).toBe(1);
     });
 
+    it("returns a loaned ship from the location the borrower moved it to", () => {
+        const G = game();
+        prepare(G);
+        expect(loanNaval(G, context(), {target: "spain", fromPort: "marseille", toPort: "barcelona", kind: "galleon"})).toBeUndefined();
+
+        G.activePower = "spain";
+        G.powers.spain.cp = 4;
+        expect(moveNaval(G, context("1", "action"), {from: "barcelona", to: "gulfOfLyon"})).toBeUndefined();
+        expect(G.spaces.barcelona.naval.spain).toBeUndefined();
+        expect(G.seaZones.gulfOfLyon.naval.spain?.galleon).toBe(1);
+
+        returnLoanedNaval(G);
+
+        expect(G.loanedNaval).toEqual([]);
+        expect(G.seaZones.gulfOfLyon.naval.spain).toBeUndefined();
+        expect(G.spaces.marseille.naval.france?.galleon).toBe(1);
+    });
+
     it("loans a naval leader with the unit and returns it", () => {
         const G = game();
         G.powers.england.allies = ["spain"];
@@ -58,7 +76,10 @@ describe("naval loans to an ally (rule 9.2)", () => {
         expect(bestBattle(G, "corunna", ["spain"], "naval")).toBe(1);
 
         returnLoanedNaval(G);
-        expect(G.leaders.howard.location).toBe("london");
+        // Rule 20.4: the nearest English-controlled port to Corunna is Bristol.
+        expect(G.leaders.howard.location).toBe("bristol");
+        expect(G.spaces.bristol.naval.england?.galleon).toBe(1);
+        expect(G.spaces.london.naval.england).toBeUndefined();
         expect(G.leaders.howard.loanedTo).toBeUndefined();
     });
 

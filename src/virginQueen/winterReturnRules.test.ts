@@ -63,29 +63,40 @@ describe("winter return choice rules", () => {
         winter(G, context("3", "action"));
 
         expect(G.leaders.guise).toBeUndefined();
+        // Rule 20.10 eliminates only Guise; the land units still winter in Geneva.
+        expect(G.spaces.geneva.land.france?.regular).toBe(1);
         expect(G.log.join("\n")).toContain("Duke of Guise cannot leave the French religious struggle area");
     });
 
-    it("only offers destinations inside the area while Guise leads the stack", () => {
+    it("allows wintering outside the area and eliminates Guise only when that option is chosen", () => {
         const G = game();
         G.activePower = "france";
+        for (const space of SPACES) delete G.spaces[space.id].land.france;
         G.spaces.clermont.control = "france";
         G.spaces.clermont.land.france = {regular: 2, merc: 0, cav: 0};
         G.spaces.clermont.leaders = ["guise"];
         G.leaders.guise = {id: "guise", location: "clermont"};
+        // Put Lyon out of France's hands so Geneva ties as a nearest fortress
+        // outside the French religious struggle area.
+        G.spaces.lyon.control = "spain";
+        G.spaces.geneva.control = "france";
 
         winter(G, context("3", "action"));
 
-        // Paris is inside the area, so Guise may winter there or in another
-        // French home space; London is neither a legal destination nor inside
-        // the area.
+        // The automatic default chooses clean winter quarters inside the area.
         expect(G.leaders.guise).toBeDefined();
-        for (const record of (G.winterReturnChoices ?? []).filter((entry) => entry.power === "france")) {
-            for (const option of legalWinterLandReturnOptions(G, "france", record)) {
-                expect(inFrenchReligiousArea(option) || option === record.from).toBe(true);
-            }
-            expect(applyWinterLandReturnChoice(G, "france", record.id, "london")).toBe(false);
-        }
+        const record = (G.winterReturnChoices ?? []).find((entry) =>
+            entry.power === "france" && entry.from === "clermont")!;
+        expect(record).toBeDefined();
+        expect(inFrenchReligiousArea("geneva")).toBe(false);
+        expect(legalWinterLandReturnOptions(G, "france", record)).toContain("geneva");
+        expect(applyWinterLandReturnChoice(G, "france", record.id, "london")).toBe(false);
+
+        // Choosing the outside option sends the units there and eliminates only Guise.
+        expect(applyWinterLandReturnChoice(G, "france", record.id, "geneva")).toBe(true);
+        expect(G.leaders.guise).toBeUndefined();
+        expect(G.spaces.geneva.land.france?.regular).toBe(1);
+        expect(G.log.join("\n")).toContain("Duke of Guise cannot leave the French religious struggle area");
     });
 
     it("never offers a fortress that the returning stack would overfill", () => {
