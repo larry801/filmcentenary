@@ -53,6 +53,13 @@ import {
 import {impulseAlreadyUsed} from "../moves";
 import {ctxWithBotRandom} from "./botRandom";
 import {botProfileOf, isBotPower} from "../configuration";
+import {
+  homeCardPendingMove,
+  homeCardPreplayMove,
+  homeGrantMove,
+  specialHomeDeclarationMove,
+  ukBalanceOfPowerMove,
+} from "./botHomeCards";
 import {cardById, shuffle} from "./deck";
 import {dealsOf, negotiationDoneFor} from "./negotiation";
 import {SPACES, neighboursOf, isNavalBox} from "../constant/spaces";
@@ -69,7 +76,7 @@ import {
   warDeclarationEntitlement,
   warDeclarationPolicy,
 } from "./rules";
-import {canPassWarImpulse, holdsWarImpulse, warCapitalFallen, WarTarget, warTargetKey, isMinorWarTargetArg} from "./limitedWar";
+import {canPassWarImpulse, hasTruce, holdsWarImpulse, warCapitalFallen, WarTarget, warTargetKey, isMinorWarTargetArg} from "./limitedWar";
 import {AU_NATIONALITIES, canRecruitIn, pacificationCost, recruitmentLimits} from "./characteristics";
 import {
   buildEf as buildEfMove,
@@ -205,7 +212,10 @@ export const victoriaPreferredHomeCard = (G: ImperialElegyState, power: Power, c
     return die() <= VICTORIA_HOME_ROLLS.auKaiserreichMax ? has(VICTORIA_HOME_CARD.AU[1]) : has(VICTORIA_HOME_CARD.AU[0]);
   }
   if (power === "RU") {
-    return die() <= VICTORIA_HOME_ROLLS.ruRussianMax ? has(VICTORIA_HOME_CARD.RU[0]) : has(VICTORIA_HOME_CARD.RU[1]);
+    // p. 8: 1-3 Russian Wars, unless RU has a truce with OT; otherwise God Save the Tsar.
+    return die() <= VICTORIA_HOME_ROLLS.ruRussianMax && !hasTruce(G, "RU", "OT")
+      ? has(VICTORIA_HOME_CARD.RU[0])
+      : has(VICTORIA_HOME_CARD.RU[1]);
   }
   if (power === "OT") {
     if (G.powers.OT.industry < 3) return has(VICTORIA_HOME_CARD.OT[0]);
@@ -777,6 +787,11 @@ const victoriaActionPhase = (
     return {move: "playCard", args: [mandatory, "event"]};
   }
 
+  const preplay = homeCardPreplayMove(G, power, ctx, "victoria");
+  if (preplay !== null) return preplay;
+  const grant = homeGrantMove(G, power, ctx, "victoria");
+  if (grant !== null) return grant;
+
   const p1 = victoriaPriorityOne(G, power, ctx);
   if (p1 !== null) return p1;
 
@@ -1138,10 +1153,15 @@ export const victoriaDecision = (
   const pending = victoriaPendingMove(G, power, random);
   if (pending !== null) return pending;
 
+  const balanceOfPower = ukBalanceOfPowerMove(G, power);
+  if (balanceOfPower !== null) return balanceOfPower;
+
   const phase = G.phase;
   if (phase === "prep") return prepMove(G, power);
   if (phase === "diplomacy") return diplomacyMove(G, power, random);
   if (phase === "action") {
+    const special = specialHomeDeclarationMove(G, power, random, "victoria");
+    if (special !== null) return special;
     const declaration = victoriaDeclarationMove(G, power, random);
     if (declaration !== null) return declaration;
     return actionPhaseExitForPhase(G, victoriaActionPhase(G, power, random, shouldPacify));
@@ -1164,6 +1184,9 @@ export const victoriaPendingMove = (G: ImperialElegyState, power: Power, ctx?: C
   const pending = G.pending;
   if (!pending || pending.power !== power) return null;
   if (pending.options.length === 0) return null;
+
+  const homePending = homeCardPendingMove(G, power, ctx, "victoria");
+  if (homePending !== null) return homePending;
 
   if (pending.context?.special === "modernization") {
     const stage = String(pending.context.stage ?? "");

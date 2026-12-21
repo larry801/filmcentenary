@@ -61,6 +61,13 @@ import {ctxWithBotRandom} from "./botRandom";
 import {hasCounterFor} from "./counters";
 import {allyCallEligibility, canPassWarImpulse, hasTruce, holdsWarImpulse, spaceHeldBySide, truceRivals, validateWarAim, warBudgetCardIds, warCapitalFallen, warTargetKey} from "./limitedWar";
 import {pacificationProblem} from "./pacification";
+import {
+  homeCardPendingMove,
+  homeCardPreplayMove,
+  homeGrantMove,
+  specialHomeDeclarationMove,
+  ukBalanceOfPowerMove,
+} from "./botHomeCards";
 // A static import, not `require`: `botDecision` runs in the Vite-bundled board as
 // well as the server, and `require` is undefined there.  Neither module calls the
 // other at evaluation time, so the cycle is safe.
@@ -518,6 +525,9 @@ export const botPendingMove = (
   const pending = G.pending;
   if (!pending || pending.power !== power) return null;
   if (pending.options.length === 0) return null;
+
+  const homePending = homeCardPendingMove(G, power, ctx, "rule34");
+  if (homePending !== null) return homePending;
 
   // 12.13.1: offering is free (the giver draws a replacement), so the offer round
   // gives the cheapest card and the Ottoman seat accepts the highest CP offer.
@@ -1799,6 +1809,10 @@ const botDecisionInPhase = (G: ImperialElegyState, ctx: Ctx, power: Power, shoul
   const pendingMove = botPendingMove(G, power, ctx);
   if (pendingMove !== null) return pendingMove;
 
+  // UK's printed Balance of Power answer to a fresh war declaration (B1/v2 p. 8).
+  const balanceOfPower = ukBalanceOfPowerMove(G, power);
+  if (balanceOfPower !== null) return balanceOfPower;
+
   const phase = G.phase;
   const p = G.powers[power];
 
@@ -1885,6 +1899,15 @@ const botDecisionInPhase = (G: ImperialElegyState, ctx: Ctx, power: Power, shoul
     if (blocking !== undefined) {
       return {move: "playCard", args: [blocking.card, "cp"]};
     }
+
+    // Home-card branches: a CP-funded unification declaration, a pre-event
+    // fallback, and printed free-CP grants (Sun Never Sets / God Save the Tsar).
+    const specialDeclaration = specialHomeDeclarationMove(G, power, ctx, "rule34");
+    if (specialDeclaration !== null) return specialDeclaration;
+    const preplay = homeCardPreplayMove(G, power, ctx, "rule34");
+    if (preplay !== null) return preplay;
+    const grant = homeGrantMove(G, power, ctx, "rule34");
+    if (grant !== null) return grant;
 
     // Priority 1.
     const p1 = priorityOne(G, power, ctx);

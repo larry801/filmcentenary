@@ -24,6 +24,7 @@ import {gwActionAllowance, gwCardProblem, hasLiveGwImpulse} from "../../src/impe
 import {facedownGwCombatCards} from "../../src/imperialElegy/engine/combatCards";
 import {hasTruce, validateWarAim} from "../../src/imperialElegy/engine/limitedWar";
 import {outbreakGreatWar} from "../../src/imperialElegy/engine/greatWar";
+import {ukBalanceOfPowerOwed} from "../../src/imperialElegy/engine/botHomeCards";
 import {checkAll, formatViolation, formatViolations, type CheckLevel} from "../../src/imperialElegy/testing/invariants";
 
 export interface SimOptions {
@@ -117,6 +118,9 @@ export function actingSeatFor(G: ImperialElegyState, ctx: Ctx, states: Map<strin
   if (G.pending) {
     const owner = G.pending.power;
     return String(POWERS.indexOf(owner));
+  }
+  if (G.phase === "wartime" && ukBalanceOfPowerOwed(G, "UK")) {
+    return String(POWERS.indexOf("UK"));
   }
   if (G.phase === "end" || G.phase === "gwPlanning" || G.phase === "gwWinter") {
     // Sequential per-player turns: pick the first power that has not acted yet.
