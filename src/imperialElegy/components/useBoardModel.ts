@@ -473,10 +473,12 @@ export const useBoardModel = ({
   const decisionWasOwed = React.useRef(decisionOwed);
   const interruptedPage = React.useRef<{tab: MobileTab; trayOpen: boolean; trayExpanded: boolean} | null>(null);
   React.useEffect(() => {
-    // A reader parked on History keeps their page: the dock tab and the strip's
-    // "!" still name the owed decision, and nothing is forced, so no restore is
-    // remembered either.  Everywhere else the sheet still opens on Orders.
-    if (forcesDecisionPage(decisionOwed, decisionWasOwed.current, readingRef.current)) {
+    // Phone only: desktop's tray is the bottom hand bar, not the phone sheet, and
+    // a decision is answered in its dialog, so raising the hand under it would be
+    // a dead open.  A reader parked on History keeps their page on both shells: the
+    // dock tab and the strip's "!" still name the owed decision, and nothing is
+    // forced, so no restore is remembered either.
+    if (isPhone && forcesDecisionPage(decisionOwed, decisionWasOwed.current, readingRef.current)) {
       interruptedPage.current = pageSnapshot(mobileTab, trayOpen, trayExpanded);
       setTrayOpen(true);
       setTrayExpanded(false);

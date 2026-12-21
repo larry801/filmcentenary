@@ -44,8 +44,11 @@ test("the solo phase button stays visible and clickable in panorama", async ({pa
     await expect(ready).toBeInViewport({ratio: 1});
     await page.getByTestId("ie-panel-close").click();
     await expect(page.locator(".ie-table > .ie-next-bar").getByTestId("ie-finish-prep")).toBeInViewport({ratio: 1});
-    await page.getByTestId("ie-turn-tab-hand").click();
-    await expect(page.locator(".ie-turn-slot .ie-next-bar").getByTestId("ie-finish-prep")).toBeInViewport({ratio: 1});
+    // The hand is the board's bottom bar, so opening it takes a row off the map,
+    // not the archive column off the right; the guide still reads on screen.
+    await page.getByTestId("ie-tray-toggle").click();
+    await expect(page.getByTestId("ie-hand-bar")).toHaveAttribute("data-open", "true");
+    await expect(page.locator(".ie-table > .ie-next-bar").getByTestId("ie-finish-prep")).toBeInViewport({ratio: 1});
     await page.getByTestId("ie-map-fullscreen").click();
     await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
     await expect(ready).toBeInViewport({ratio: 1});
@@ -53,17 +56,22 @@ test("the solo phase button stays visible and clickable in panorama", async ({pa
     await expect(ready).toBeHidden();
 });
 
-test("hotseat changes clear the private card and return to orders", async ({page}) => {
+test("hotseat changes clear the private card and fold the hand bar", async ({page}) => {
     await page.addInitScript(() => localStorage.setItem("ie_map_view", "sheet"));
     await page.goto("/localIE");
-    await page.getByTestId("ie-turn-tab-hand").click();
+    await page.getByTestId("ie-tray-toggle").click();
     await page.locator(".ie-hand .ie-card-open").first().click();
     await expect(page.locator(".ie-hand .ie-card-zoom")).toBeVisible();
     for (const power of ["UK", "GE"]) {
+        // The seats live in the ☰ menu; a choice closes the menu and hands over.
+        await page.getByTestId("ie-menu-toggle").click();
         await page.getByTestId(`ie-seat-status-${power}`).click();
+        // The strip stays mounted (hidden) after the menu closes, so the selected
+        // tab still reads back through its test id.
         await expect(page.getByTestId(`ie-seat-status-${power}`)).toHaveAttribute("aria-selected", "true");
         await expect(page.getByTestId("ie-turn-panel-action")).toBeVisible();
-        await expect(page.getByTestId("ie-hand-tray")).toBeHidden();
+        // The next seat's hand starts folded, so the last reader's cards are gone.
+        await expect(page.getByTestId("ie-hand-bar")).toHaveAttribute("data-open", "false");
         await expect(page.locator(".ie-hand .ie-card-zoom")).toHaveCount(0);
     }
 });
@@ -88,7 +96,8 @@ for (const width of [390, 1440]) {
         await expectReadable(close);
         await close.click();
 
-        await board.getByTestId(width < 768 ? "ie-mobile-tab-hand" : "ie-turn-tab-hand").click();
+        if (width < 768) await board.getByTestId("ie-mobile-tab-hand").click();
+        else await board.getByTestId("ie-tray-toggle").click();
         await board.locator(".ie-hand .ie-card-open").first().press("Enter");
         await board.locator(".ie-hand .ie-card-zoom").first().press("Enter");
         await expectReadable(board.getByTestId("ie-card-inspector-close"));
@@ -111,7 +120,8 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 64
             if (locale === "en") {
                 await page.getByTestId("ie-menu-toggle").click();
                 await page.getByTestId("ie-site-locale").click();
-                await expect(tabs("hand")).toContainText("Hand");
+                if (phone) await expect(tabs("hand")).toContainText("Hand");
+                else await expect(page.getByTestId("ie-hand-tray")).toContainText("Hand");
             }
             if (phone) {
                 await expect(page.getByTestId("ie-desktop-nav")).toHaveCount(0);
@@ -129,15 +139,24 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 64
                 await expect(page.getByTestId("ie-track-wtt")).toBeInViewport({ratio: 1});
                 await expect(page.getByTestId("ie-command-cp")).toBeInViewport({ratio: 1});
                 await expectReadable(actions);
-                await expectReadable(tabs("hand"));
+                // The hand is the board's bottom bar with its own fold control; there
+                // is no Hand rail entry, and the six seats live in the ☰ menu.
+                await expect(rail.getByTestId("ie-turn-tab-hand")).toHaveCount(0);
+                await expectReadable(page.getByTestId("ie-tray-toggle"));
+                await expect(page.getByTestId("ie-menu-seats")).toHaveCount(1);
                 await expect(rail.getByTestId("ie-nav-rules")).toBeInViewport({ratio: 1});
                 const navigation = (await rail.boundingBox())!;
                 const center = (await map.boundingBox())!;
                 const archive = (await page.locator(".ie-turn-slot").boundingBox())!;
+                const bar = (await page.getByTestId("ie-hand-bar").boundingBox())!;
                 expect(navigation.width).toBe(72);
                 expect(center.x).toBe(navigation.x + navigation.width);
                 expect(center.width).toBeCloseTo(width - navigation.width - archive.width, 0);
+                // The bar is the board's own third row, below the table (one
+                // grid gap away): the rail and the archive still span the
+                // table's height, not the page's.
                 expect(center.height).toEqual(navigation.height);
+                expect(bar.y).toBeGreaterThanOrEqual(center.y + center.height);
                 expect(center.x + center.width).toBeCloseTo(archive.x, 0);
             }
             await expect(guide).toHaveCount(1);
@@ -149,12 +168,21 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 64
             await expectReadable(guide.getByTestId("ie-dock-summary"));
             await page.screenshot({path: testInfo.outputPath(`archive-${width}-${locale}.png`)});
             const before = await map.boundingBox();
-            await tabs("hand").press("Enter");
+            if (phone) await tabs("hand").press("Enter");
+            else await page.getByTestId("ie-tray-toggle").click();
             await expect(page.getByTestId("ie-hand-tray")).toBeVisible();
             await expect(ready).toBeInViewport({ratio: 1});
-            await tabs("hand").press("ArrowRight");
-            await expect(tabs(phone ? "panel" : "war")).toHaveAttribute("aria-selected", "true");
-            expect(await map.boundingBox()).toEqual(before);
+            if (phone) {
+                await tabs("hand").press("ArrowRight");
+                await expect(tabs("panel")).toHaveAttribute("aria-selected", "true");
+                expect(await map.boundingBox()).toEqual(before);
+            } else {
+                // The bar takes a row from the map, so the map shrinks; the reader
+                // folds it back and the map returns to its exact box.
+                expect((await page.getByTestId("ie-hand-bar").boundingBox())!.height).toBeGreaterThan(100);
+                await page.getByTestId("ie-tray-toggle").click();
+                expect(await map.boundingBox()).toEqual(before);
+            }
             await expect(ready).toBeInViewport({ratio: 1});
             await expectReadable(ready);
             expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&

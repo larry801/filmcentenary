@@ -74,6 +74,32 @@ test.describe("the strip menu", () => {
         await page.getByTestId("ie-track-strip").click({position: {x: 4, y: 22}});
         await expect(menuPanel(page)).toBeHidden();
     });
+
+    test("the six seats live in the menu and a choice closes it", async ({page}) => {
+        await openMenu(page);
+        // The desktop board's bottom row is the hand bar, so the strip is here on
+        // both shells: one menu row of six 44 px seat tabs.
+        await expect(page.getByTestId("ie-menu-seats")).toBeVisible();
+        for (const power of ["GE", "UK", "FR", "AU", "RU", "OT"]) {
+            const seat = page.getByTestId(`ie-seat-status-${power}`);
+            await expect(seat).toBeVisible();
+            const box = (await seat.boundingBox())!;
+            expect(box.height).toBeGreaterThanOrEqual(40);
+            expect(box.width).toBeGreaterThan(60);
+        }
+        await page.getByTestId("ie-seat-status-UK").click();
+        await expect(menuPanel(page)).toBeHidden();
+        await expect(page.getByTestId("ie-seat-status-UK")).toHaveAttribute("aria-selected", "true");
+    });
+
+    test("1–6 still switch seats with the menu shut", async ({page}) => {
+        await page.goto("/localIE");
+        await expect(menuPanel(page)).toBeHidden();
+        await page.keyboard.press("2");
+        await expect(page.getByTestId("ie-seat-UK")).toHaveAttribute("data-active", "true");
+        await page.keyboard.press("[");
+        await expect(page.getByTestId("ie-seat-GE")).toHaveAttribute("data-active", "true");
+    });
 });
 
 test.describe("on a phone", () => {
