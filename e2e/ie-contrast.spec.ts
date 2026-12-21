@@ -66,7 +66,9 @@ test("hotseat changes clear the private card and fold the hand bar", async ({pag
         // The seats live in the ☰ menu; a choice closes the menu and hands over.
         await page.getByTestId("ie-menu-toggle").click();
         await page.getByTestId(`ie-seat-status-${power}`).click();
-        await expect(page.getByTestId("ie-seat-status-${power}")).toHaveAttribute("aria-selected", "true");
+        // The strip stays mounted (hidden) after the menu closes, so the selected
+        // tab still reads back through its test id.
+        await expect(page.getByTestId(`ie-seat-status-${power}`)).toHaveAttribute("aria-selected", "true");
         await expect(page.getByTestId("ie-turn-panel-action")).toBeVisible();
         // The next seat's hand starts folded, so the last reader's cards are gone.
         await expect(page.getByTestId("ie-hand-bar")).toHaveAttribute("data-open", "false");
