@@ -412,6 +412,12 @@ export const EXTRA_NON_PLAYER_LABELS: Record<string, {en: string; zh: string}> =
   "United States": {en: "United States", zh: "美国"},
   Japan: {en: "Japan", zh: "日本"},
   "Qing China": {en: "Qing China", zh: "清帝国"},
+  // The Italian states are named by their printed power, not by their home city
+  // (Naples, Piedmont, Rome); `MINOR_POWER_HOMES` would otherwise print the city.
+  "Sardinia-Piedmont": {en: "Sardinia-Piedmont", zh: "撒丁-皮埃蒙特"},
+  "Two Sicilies": {en: "Two Sicilies", zh: "两西西里"},
+  Tuscany: {en: "Tuscany", zh: "托斯卡纳"},
+  "Papal States": {en: "Papal States", zh: "教皇国"},
   "German minors": {en: "the German minors", zh: "德意志诸小国"},
   // Independence movements and rebels print these names, and the engine also
   // stores them as non-player control markers when a space becomes independent.

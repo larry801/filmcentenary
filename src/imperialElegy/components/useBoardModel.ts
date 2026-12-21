@@ -594,6 +594,15 @@ export const useBoardModel = ({
         disabled: !gate.enabled,
         title: !gate.enabled ? reason : undefined,
         confirm: true,
+        // 12.17.2: finishing the setup closes 13.7's budget card, the defended calls
+        // of 14.0 and 13.6's surrender, so the armed label says what the click ends.
+        ...(key === "finishWarDefense"
+          ? {
+              confirmLabel: bi(actualLocale,
+                "Confirm: close this war's 13.7 budget card, the defender's 14.0 calls and 13.6 surrender, then the attacker starts maneuver.",
+                "确认：关闭本战的 13.7 预算牌、防守方 14.0 召集盟友与 13.6 投降窗口，随后由进攻方开始机动。"),
+            }
+          : {}),
         onClick: () => doAction(move, {label, reason}),
       }];
     }),

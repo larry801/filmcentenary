@@ -14,7 +14,7 @@ import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {ALL_CARDS} from "./engine/deck";
 import {spendCpFor} from "./engine/rules";
-import {cpChain, pass, useCpChain} from "./moves";
+import {cpChain, pass, playCard, useCpChain} from "./moves";
 
 const makeCtx = (playerID: string | null = "0"): Ctx => ({
   playerID,
@@ -138,5 +138,79 @@ describe("12.14 spending the CP chain", () => {
     expect(G.flags.cpChainActive).toBeUndefined();
     expect(G.flags.cpChainActionUsed).toBeUndefined();
     expect(G.powers.GE.flags.cpChainSpent).toBe(true);
+  });
+});
+
+describe("12.14 a CP chain keeps the seat in the impulse order", () => {
+  test("chaining the last hand card does not skip the seat", () => {
+    const G = fresh();
+    for (const power of POWERS) G.powers[power].hand = [];
+    const card = actionCard(2);
+    give(G, card);
+    const ctx = makeCtx();
+    const setPhase = jest.fn();
+    (ctx.events as unknown as {setPhase: (phase: string) => void}).setPhase = setPhase;
+
+    expect(cpChain(G, ctx, card)).toBeUndefined();
+    expect(G.powers.GE.hand).toEqual([]);
+    expect(G.powers.GE.cpChain).toEqual([card]);
+    // 12.14: the faceup chain card still counts as a card in hand-over, so GE
+    // keeps the impulse instead of the action phase ending under it.
+    expect(G.activePower).toBe("GE");
+    expect(setPhase).not.toHaveBeenCalled();
+
+    // With no hand card the chain cannot fund an action, but the seat can pass;
+    // all-passed then ends the phase and discards the chain.
+    expect(pass(G, ctx)).toBeUndefined();
+    expect(setPhase).toHaveBeenCalledWith("end");
+    expect(G.powers.GE.cpChain).toEqual([]);
+    expect(G.discard).toContain(card);
+  });
+
+  test("another seat's hand-over does not skip an empty hand holding a chained card", () => {
+    const G = fresh();
+    for (const power of POWERS) G.powers[power].hand = [];
+    const chained = actionCard(2);
+    G.powers.GE.cpChain = [chained];
+    G.deck = G.deck.filter((id) => id !== chained);
+    G.discard = G.discard.filter((id) => id !== chained);
+    G.powers.GE.hand = [];
+    const fund = actionCard(1);
+    give(G, fund);
+    G.powers.GE.hand = [];
+    G.powers.FR.hand = [fund];
+    G.activePower = "FR";
+    G.cpRemaining = 0;
+    const frCtx = makeCtx("2");
+    const setPhase = jest.fn();
+    (frCtx.events as unknown as {setPhase: (phase: string) => void}).setPhase = setPhase;
+
+    expect(playCard(G, frCtx, fund, "cp")).toBeUndefined();
+    expect(spendCpFor(G, "FR", 1)).toBe(true);
+    expect(pass(G, frCtx)).toBeUndefined();
+    // AU/RU/OT are empty-handed and skipped; GE has only its chain card and is
+    // the next active seat.
+    expect(G.activePower).toBe("GE");
+    expect(setPhase).not.toHaveBeenCalled();
+    expect(G.powers.GE.cpChain).toEqual([chained]);
+  });
+
+  test("an empty hand with no CP chain is still skipped", () => {
+    const G = fresh();
+    for (const power of POWERS) G.powers[power].hand = [];
+    const fund = actionCard(1);
+    give(G, fund);
+    G.powers.GE.hand = [];
+    G.powers.FR.hand = [fund];
+    G.activePower = "FR";
+    G.cpRemaining = 0;
+    const frCtx = makeCtx("2");
+    const setPhase = jest.fn();
+    (frCtx.events as unknown as {setPhase: (phase: string) => void}).setPhase = setPhase;
+
+    expect(playCard(G, frCtx, fund, "cp")).toBeUndefined();
+    expect(spendCpFor(G, "FR", 1)).toBe(true);
+    expect(pass(G, frCtx)).toBeUndefined();
+    expect(setPhase).toHaveBeenCalledWith("end");
   });
 });

@@ -5,6 +5,7 @@ import {CardDef} from "../constant/cards";
 import {GoalDef} from "../constant/goals";
 import {GOALS_BY_ID} from "../constant/goals";
 import {cardById} from "../engine/deck";
+import {cpChainLastCard} from "../engine/economy";
 import {IEChip} from "./theme";
 import {ieT} from "./i18n";
 import {RESPONSE_REASON_TEXT, bi, gwImpulseReasonText} from "./boardHelpers";
@@ -227,6 +228,9 @@ export const HandTray = (props: HandTrayProps) => {
   const chainReason = chainDisabledReason ?? (!selectedChainCard
     ? bi(locale, "No non-mandatory card in hand can fund the chain.", "手中没有可用于 CP 链的非强制牌。")
     : undefined);
+  // 12.14: warn before the last hand card is spent without the chain, or the
+  // chained CP can no longer be funded and is discarded at action-phase end.
+  const lastCardChainReminder = phase === "action" && viewer !== null && chainReady && cpChainLastCard(G, viewer) !== null;
 
   /**
    * Whether a card has any operation to offer — legal now or merely blocked. A
@@ -538,30 +542,39 @@ export const HandTray = (props: HandTrayProps) => {
             })()}
 
             {!gwActive && (
-              <div className="ie-cp-chain" data-testid="ie-cp-chain">
-                <span className="ie-tray-chain-title">{t.cpChain}</span>
-                <span className="ie-cp-chain-total" data-testid="ie-cp-chain-total">{chainSpendable}/{chainCap}</span>
-                <span className="ie-tray-chain-cards">
-                  {chainNonEmpty
-                    ? me.cpChain.map((id) => <IEChip key={id}>{homeCardTitle(id)}</IEChip>)
-                    : <span className="ie-muted">{bi(locale, "No chained cards.", "CP 链中没有牌。")}</span>}
-                </span>
-                {chainReady && chainCardChoices.length > 0 && (
-                  <select
-                    className="ie-cp-chain-select"
-                    data-testid="ie-cp-chain-card"
-                    aria-label={bi(locale, "Card to play for CP with the chain", "用于支付 CP 链的牌")}
-                    value={selectedChainCard}
-                    onChange={(event) => setChainCard(event.target.value)}
-                  >
-                    {chainCardChoices.map((id) => <option key={id} value={id}>{homeCardTitle(id)}</option>)}
-                  </select>
+              <>
+                <div className="ie-cp-chain" data-testid="ie-cp-chain">
+                  <span className="ie-tray-chain-title">{t.cpChain}</span>
+                  <span className="ie-cp-chain-total" data-testid="ie-cp-chain-total">{chainSpendable}/{chainCap}</span>
+                  <span className="ie-tray-chain-cards">
+                    {chainNonEmpty
+                      ? me.cpChain.map((id) => <IEChip key={id}>{homeCardTitle(id)}</IEChip>)
+                      : <span className="ie-muted">{bi(locale, "No chained cards.", "CP 链中没有牌。")}</span>}
+                  </span>
+                  {chainReady && chainCardChoices.length > 0 && (
+                    <select
+                      className="ie-cp-chain-select"
+                      data-testid="ie-cp-chain-card"
+                      aria-label={bi(locale, "Card to play for CP with the chain", "用于支付 CP 链的牌")}
+                      value={selectedChainCard}
+                      onChange={(event) => setChainCard(event.target.value)}
+                    >
+                      {chainCardChoices.map((id) => <option key={id} value={id}>{homeCardTitle(id)}</option>)}
+                    </select>
+                  )}
+                  <button className="ie-btn secondary ie-btn-xs" data-testid="ie-use-cp-chain" disabled={!chainReady || !selectedChainCard} title={chainReason} onClick={() => doAction(() => moves.useCpChain(selectedChainCard), {label: bi(locale, "Use the CP chain", "使用 CP 链"), reason: chainReason})}>
+                    {bi(locale, "Use CP chain", "使用 CP 链")}
+                  </button>
+                  {(!chainReady || !selectedChainCard) && chainReason && <span className="ie-muted ie-tray-chain-reason" data-testid="ie-cp-chain-reason">{chainReason}</span>}
+                </div>
+                {lastCardChainReminder && (
+                  <div className="ie-hint ie-warn ie-cp-chain-last-card" data-testid="ie-cp-chain-last-card-hint">
+                    {bi(locale,
+                      "Last card in hand: play it with the CP chain, or the chained CP is discarded at the end of the action phase.",
+                      "手牌只剩最后一张：请用「使用 CP 链」打出它，否则 CP 链上的牌会在行动阶段结束时弃掉。")}
+                  </div>
                 )}
-                <button className="ie-btn secondary ie-btn-xs" data-testid="ie-use-cp-chain" disabled={!chainReady || !selectedChainCard} title={chainReason} onClick={() => doAction(() => moves.useCpChain(selectedChainCard), {label: bi(locale, "Use the CP chain", "使用 CP 链"), reason: chainReason})}>
-                  {bi(locale, "Use CP chain", "使用 CP 链")}
-                </button>
-                {(!chainReady || !selectedChainCard) && chainReason && <span className="ie-muted ie-tray-chain-reason" data-testid="ie-cp-chain-reason">{chainReason}</span>}
-              </div>
+              </>
             )}
 
             <div className="ie-hand">

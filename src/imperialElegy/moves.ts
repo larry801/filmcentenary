@@ -545,6 +545,10 @@ const endActionPhase = (G: ImperialElegyState, ctx: Ctx): void => {
   eventsOf(ctx).setPhase("end");
 };
 
+/** 12.14: cards faceup in the CP chain stay held until the action phase ends, so a seat with an empty hand still has cards while its chain is non-empty. */
+const hasActionCards = (G: ImperialElegyState, power: Power): boolean =>
+  G.powers[power].hand.length > 0 || G.powers[power].cpChain.length > 0;
+
 const finishImpulse = (G: ImperialElegyState, ctx: Ctx): void => {
   if (G.phase === "action") {
     if (G.pending !== null) return;
@@ -573,7 +577,7 @@ const finishImpulse = (G: ImperialElegyState, ctx: Ctx): void => {
     // victory, 22.1.3 Internal Italian War, 22.1.4 Nationalist Wave); there is
     // no impulse-end re-check here.
     if (resolveAutoVictory(G)) return;
-    const withCards = POWERS.filter((p) => G.powers[p].hand.length > 0 && !G.passed.includes(p));
+    const withCards = POWERS.filter((p) => hasActionCards(G, p) && !G.passed.includes(p));
     if (G.passed.length >= POWERS.length || withCards.length === 0) {
       endActionPhase(G, ctx);
       return;
@@ -581,7 +585,7 @@ const finishImpulse = (G: ImperialElegyState, ctx: Ctx): void => {
     let index = POWERS.indexOf(G.activePower);
     for (let i = 1; i <= POWERS.length; i += 1) {
       const next = POWERS[(index + i) % POWERS.length];
-      if (!G.passed.includes(next) && G.powers[next].hand.length > 0) {
+      if (!G.passed.includes(next) && hasActionCards(G, next)) {
         G.activePower = next;
         // 9.1.3: a response card is played at the start of another power's impulse
         // (A54/A41/A98 are printed for one power but may be held by any seat), and
@@ -4302,6 +4306,11 @@ export const chooseWarPrimary = (G: ImperialElegyState, ctx: Ctx, primary: WarTa
   const co = (war.coDefenders ?? []).find((candidate) => candidate === primary);
   if (co === undefined || !war.defenderAllies.includes(co)) return INVALID_MOVE;
 
+  // 8.2 belongs to the power that was attacked, and `chooseAllianceShift` only accepts
+  // the live primary: settle the old primary's open both-neutral choice before the
+  // records travel with the primacy, or it would become unanswerable.
+  settleDefenderShiftChoice(G, war);
+
   const oldPrimary = war.defender;
   war.defender = co;
   war.coDefenders = [oldPrimary];
@@ -4507,6 +4516,12 @@ export const finishWarDefenseSetup = (G: ImperialElegyState, ctx: Ctx): string |
     war.status !== "alliance" || war.defender !== power || G.pending !== null ||
     G.battle !== null || war.defenderSetupDone !== false
   ) return INVALID_MOVE;
+  // 12.17.2: 14.2's alliance shift is mandatory and comes before the maneuver; closing
+  // the setup with the both-neutral choice still open would default it silently.
+  if (war.defenderShift?.choice === true) {
+    log(G, power, "warDefenseRefused", {reason: "alliance-shift-open"});
+    return INVALID_MOVE;
+  }
   war.defenderSetupDone = true;
   log(G, power, "warDefenseSetupFinished", {attacker: war.attacker});
   return undefined;
@@ -8465,6 +8480,10 @@ const resolveBalanceOfPower = (
   }
   // 14.1: the UK becomes the defending primary if the defender accepts; the original defender stays as an ally, so the settlement helpers keep their invariants.
   if (joinBreaksTruce(G, war, "UK", "defender")) return INVALID_MOVE;
+  // 14.2.1: only the initially attacked power shifts, so its 8.2 choice is settled
+  // under its own name before primacy moves to the UK (otherwise the open choice would
+  // sit with an ally that `chooseAllianceShift` never accepts).
+  settleDefenderShiftChoice(G, war);
   war.defenderAllies = [defender, ...war.defenderAllies.filter((power) => power !== defender)];
   war.defender = "UK";
   war.defenderSetupDone = false;

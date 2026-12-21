@@ -142,6 +142,19 @@ describe("war page ordered by stage", () => {
     expect(defender).not.toContain("ie-war-move-console");
   });
 
+  test("the printed 13.7 → 14.0 → 14.2 order is stated, and the open shift disables the close", () => {
+    const G = warGame("alliance");
+    G.war!.defenderSetupDone = false;
+    G.war!.defenderShift = {from: "neutral", to: null, steps: 0, forced: false, choice: true};
+    const defender = html(G, "FR");
+    expect(defender).toContain('data-testid="ie-war-prep-order"');
+    expect(defender).toContain("13.7");
+    expect(defender).toContain("14.2");
+    // The finish button renders disabled with the reason, and the 8.2 choice is offered.
+    expect(defender).toContain("ie-war-finish-defense");
+    expect(defender).toContain("disabled");
+  });
+
   test("a non-belligerent sees the waiting seat and no war controls", () => {
     const G = warGame("alliance");
     G.war!.defenderSetupDone = false;

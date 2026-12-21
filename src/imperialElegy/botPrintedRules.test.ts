@@ -322,4 +322,43 @@ describe("34.4.3 bot war-budget card", () => {
     const move = botDecision(G, makeCtx([1], seat("FR")), "FR");
     expect(move).toEqual({move: "playWarBudgetCard", args: [eventCard]});
   });
+
+  test("a defending bot answers the mandatory 8.2 box before finishing setup", () => {
+    const G = fresh();
+    G.phase = "wartime";
+    G.activePower = "GE";
+    G.pending = null;
+    G.cpRemaining = 0;
+    G.wtt = 1;
+    G.war = createWarState(G, "GE", "FR", "conquest", ["alsace-lorraine"], 2);
+    G.war.status = "alliance";
+    // Both chits neutral: 8.2 asks the defending power for its box, and 12.17.2 keeps
+    // the setup open until it answers.
+    G.war.defenderShift = {from: "neutral", to: null, steps: 0, forced: false, choice: true};
+    G.powers.FR.hand = [];
+    expect(botDecision(G, makeCtx([1], seat("FR")), "FR")).toEqual({move: "chooseAllianceShift", args: ["te"]});
+
+    // A full Entente (rule 8.4) sends the bot to the other box.
+    for (const power of ["UK", "AU", "RU"] as const) G.powers[power].alliance = "teAligned";
+    expect(botDecision(G, makeCtx([1], seat("FR")), "FR")).toEqual({move: "chooseAllianceShift", args: ["ta"]});
+
+    // An attacker already on the Entente side can never receive the chit (8.1.2).
+    G.powers.GE.alliance = "teAligned";
+    for (const power of ["UK", "AU", "RU"] as const) G.powers[power].alliance = "neutral";
+    expect(botDecision(G, makeCtx([1], seat("FR")), "FR")).toEqual({move: "chooseAllianceShift", args: ["ta"]});
+  });
+
+  test("once the box is chosen the defending bot finishes its setup", () => {
+    const G = fresh();
+    G.phase = "wartime";
+    G.activePower = "GE";
+    G.pending = null;
+    G.cpRemaining = 0;
+    G.wtt = 1;
+    G.war = createWarState(G, "GE", "FR", "conquest", ["alsace-lorraine"], 2);
+    G.war.status = "alliance";
+    G.war.defenderShift = {from: "neutral", to: "taAligned", steps: 1, forced: false, choice: false};
+    G.powers.FR.hand = [];
+    expect(botDecision(G, makeCtx([1], seat("FR")), "FR")).toEqual({move: "finishWarDefenseSetup"});
+  });
 });

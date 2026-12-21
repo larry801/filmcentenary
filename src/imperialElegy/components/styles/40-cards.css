@@ -94,6 +94,8 @@
 
 .ie-tray-chain-reason { display: none; }
 
+.ie-tray-scroll > .ie-cp-chain-last-card { align-self: stretch; max-width: 300px; margin: 0 0 4px; border-left-color: var(--ie-warn); color: var(--ie-warn-text-dark); }
+
 .ie-cp-chain .ie-btn { margin: 0; }
 
 .ie-cp-chain-select {

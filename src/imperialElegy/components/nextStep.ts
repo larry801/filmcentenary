@@ -1,6 +1,7 @@
 import {POWERS, type BattleState, type Power} from "../types";
 import {canPassWarImpulse, holdsWarImpulse, warAllPassed} from "../engine/limitedWar";
 import {EXHAUSTION_CARD} from "../engine/characteristics";
+import {cpChainLastCard} from "../engine/economy";
 import {negotiatingPowers} from "../engine/negotiation";
 import {actionHints} from "./actionHints";
 import {bi} from "./boardHelpers";
@@ -68,6 +69,10 @@ export const nextStep = (core: CoreSlice, interaction: InteractionSlice, {isBell
     }
     if (op.kind === "limited" && op.stage === "warAim") return say("set the war aim and objectives", "设定战争目的与目标");
     if (op.kind === "limited" && op.stage === "alliance") {
+      // 12.17.2: 14.2's alliance shift is mandatory; the setup cannot close first.
+      if (war?.defenderShift?.choice === true) {
+        return say("choose the defender's alliance box (8.2)", "为防守方选择同盟框（8.2）");
+      }
       return op.defenderSetupOpen
         ? say("finish defense setup", "完成防守准备")
         : say("start maneuver", "开始机动");
@@ -88,6 +93,9 @@ export const nextStep = (core: CoreSlice, interaction: InteractionSlice, {isBell
       if (op.kind === "limited") {
         if (op.stage === "warAim") return say(`Waiting for ${name(power)} to set the war aim`, `等待${name(power)}设定战争目的`);
         if (op.stage === "alliance") {
+          if (war?.defenderShift?.choice === true) {
+            return say(`Waiting for ${name(power)} to choose its alliance box`, `等待${name(power)}选择同盟框`);
+          }
           return op.defenderSetupOpen
             ? say(`Waiting for ${name(power)} to finish defense setup`, `等待${name(power)}完成防守准备`)
             : say(`Waiting for ${name(power)} to move on to the next step`, `等待${name(power)}推进下一步`);
@@ -233,17 +241,25 @@ export const nextStep = (core: CoreSlice, interaction: InteractionSlice, {isBell
     if (budget > 0) return orders(say(`${budget} CP left. Choose an action`, `剩余 ${budget} CP，请选择行动`));
     if (core.actedThisImpulse) return act(say("Action complete", "本次行动已完成"), enabled("pass"));
     if (enabled("pass") && !core.me?.hand.length) return act(say("No cards left. Pass to continue", "手牌已用完，请停牌"), enabled("pass"), undefined, []);
+    if (viewer !== null && cpChainLastCard(G, viewer) !== null) {
+      return hand(say(
+        "Last card in hand — play it with the CP chain so the chained CP is not discarded",
+        "手牌只剩最后一张——请用 CP 链打出它，避免 CP 链作废",
+      ));
+    }
     return hand(say("Play a card for CP or its event", "出牌获取 CP 或触发事件"));
   }
   if (phase === "wartime" && war && isBelligerent) {
     if (warSetup) {
       const defenderSetupOpen = war.status === "alliance" && op.defenderSetupOpen;
       if (viewer !== actor) {
-        const todo = defenderSetupOpen
-          ? say("finish defense setup", "完成防守准备")
-          : war.status === "warAim"
-            ? say("set the war aim and objectives", "设定战争目标与目的")
-            : say("start maneuver", "开始机动");
+        const todo = war.status === "alliance" && war.defenderShift?.choice === true
+          ? say("choose its alliance box (8.2)", "选择同盟框（8.2）")
+          : defenderSetupOpen
+            ? say("finish defense setup", "完成防守准备")
+            : war.status === "warAim"
+              ? say("set the war aim and objectives", "设定战争目标与目的")
+              : say("start maneuver", "开始机动");
         const details = [
           ...warRestrictionLine(),
           ...hints(),
@@ -258,6 +274,13 @@ export const nextStep = (core: CoreSlice, interaction: InteractionSlice, {isBell
           enabled("startWarManeuver"), warShortcut, [...warRestrictionLine(), ...hints()]);
       }
       if (defenderSetupOpen) {
+        // 12.17.2: the mandatory 14.2 shift comes before the setup closes, so this is
+        // an acting step whose answer is on the War page, not the (disabled) finish
+        // button.
+        if (war.defenderShift?.choice === true) {
+          return act(say("Choose the defender's alliance box (8.2)", "为防守方选择同盟框（8.2）"),
+            undefined, warShortcut, [...warRestrictionLine(), ...hints()]);
+        }
         return act(say("Finish defense setup", "完成防守准备"), enabled("finishWarDefense"), warShortcut,
           [...warRestrictionLine(), ...hints()]);
       }

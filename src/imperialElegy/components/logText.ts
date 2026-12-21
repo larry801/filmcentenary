@@ -3456,6 +3456,11 @@ const FORMATTERS: Record<string, Formatter> = {
       ? withActor(entry, locale, "cannot begin maneuver until the defender closes its setup choices.", "防守方完成准备决策前不能开始机动。")
       : withActor(entry, locale, "cannot advance the war past its aim and alliance steps: only the attacker opens the maneuver.", "只有进攻方可以宣布战争目标并开始机动。"),
 
+  warDefenseRefused: (entry, locale) =>
+    withActor(entry, locale,
+      "cannot finish defense setup while the alliance shift is still open (8.2).",
+      "同盟转换（8.2）尚未确定，不能完成防守准备。"),
+
   warPassRefused: (entry, locale) =>
     withActor(entry, locale, "cannot pass the war impulse now.", "当前无法战争停牌。"),
 

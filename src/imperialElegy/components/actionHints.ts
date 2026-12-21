@@ -8,6 +8,7 @@
  */
 import {ImperialElegyState, Power} from "../types";
 import {cpBudgetFor, freeGrantCp} from "../engine/rules";
+import {cpChainLastCard} from "../engine/economy";
 import {hasActedThisImpulse} from "../moves";
 import {CARD_BY_ID} from "../engine/deck";
 import {currentGwImpulse, gwFinishImpulseProblem} from "../engine/gwImpulse";
@@ -143,9 +144,15 @@ export const actionHints = (
       push("actionEnd", "No CP left. Press “End impulse” to hand over.", "CP 已用尽，点「结束行动轮」交给下一位。");
       return out;
     } else if (budget <= 0) {
-      push("actionPlayCard",
-        "Play a card from the hand tray for its CP (or event) to open this impulse.",
-        "从手牌区打出一张牌换取 CP（或打出事件）开始本次行动。");
+      if (cpChainLastCard(G, viewer) !== null) {
+        push("cpChainLastCard",
+          "Last card in hand: use the CP chain in the hand tray to play it for CP, or the chained CP is discarded at the end of the action phase.",
+          "手牌只剩最后一张：在手牌区用「使用 CP 链」打出它，否则 CP 链上的牌会在行动阶段结束时弃掉。");
+      } else {
+        push("actionPlayCard",
+          "Play a card from the hand tray for its CP (or event) to open this impulse.",
+          "从手牌区打出一张牌换取 CP（或打出事件）开始本次行动。");
+      }
     } else {
       push("actionSpendCp",
         `Spend the ${budget} CP left: pick a space on the map, then an action in Orders.`,
