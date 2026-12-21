@@ -28,6 +28,19 @@ describe("Genoese Bankers (card #22)", () => {
         expect(G.powers.england.cp).toBe(3);
     });
 
+    it("carries a captain's #43 Veteran Pilot bonus into the launched expedition", () => {
+        const G = game();
+        G.powers.england.cards = ["vq-022"];
+        G.powers.england.seaCaptains = ["hawkins"];
+        G.worldCaptains = {};
+        G.veteranPilot = "hawkins";
+        const englandContext = {...context(), currentPlayer: "2", playerID: "2"} as Ctx;
+
+        expect(playCard(G, englandContext, {cardId: "vq-022", asEvent: true, target: "hawkins"})).toBeUndefined();
+
+        expect(G.worldCaptains.hawkins.navigationBonus).toBe(2);
+    });
+
     it("draws two and penalizes next year's draw", () => {
         const G = game();
         G.powers.france.cards = ["vq-022"];

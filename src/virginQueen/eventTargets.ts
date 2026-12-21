@@ -6,7 +6,7 @@ import {WORLD_SETTLEMENT_BY_ID} from "./data/world";
 import {KEY_SPACES, SPACES, SPACE_BY_ID, spaceName} from "./mapData";
 import {ownerOf} from "./ownership";
 import {patronById, seaCaptainById, seaCaptainName, patronName} from "./scenario";
-import {atWar, allied, defenderLandCount, friendlyControlled, isCityRebelsTarget, isFortifiedSpace, knightsOfStJohnCanStrikeOttoman, knightsOfStJohnOnMap, landNeighbors, losableHandCards, minorAvailable, ottomanTributeTargets, ownersWithLand, ownersWithNaval, rebellionTargets, totalLand, totalNaval, zonePorts} from "./util";
+import {atWar, allied, defenderLandCount, friendlyControlled, isCityRebelsTarget, isFortifiedSpace, knightsOfStJohnCanStrikeOttoman, knightsOfStJohnOnMap, landNeighbors, losableHandCards, minorAvailable, ottomanTributeTargets, ownersWithLand, ownersWithNaval, rebellionTargets, totalLand, totalNaval, veteranPilotHolder, zonePorts} from "./util";
 import {inlandPortLink} from "./mapData";
 import i18n from "../constant/i18n";
 import {spanishRoadLeaderTargets, spanishRoadMilanIssue} from "./spanishRoad";
@@ -156,7 +156,10 @@ export const eventTargetOptions = (G: VQGame, cardId: string, power: Power): Eve
             return options;
         }
         case "vq-043": {
-            return Object.keys(G.worldCaptains).map(captainOption);
+            const holder = veteranPilotHolder(G);
+            return Object.keys(G.worldCaptains)
+                .filter((id) => holder === undefined || holder === id)
+                .map(captainOption);
         }
         case "vq-045": {
             if (G.pendingNavigation !== undefined) {

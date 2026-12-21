@@ -32,6 +32,7 @@ import {abjurationOffers} from "../../src/virginQueen/abjuration";
 import {
     catholicLeagueSpaceOptions, eligibleScienceBonuses, homeCardChoiceRequired, hreReligiousPreferenceRequired, landNeighbors, legalTargets,
     legalWinterLandReturnOptions, legalWinterLandReturnUnits, rebellionTargets, conversionAllocationChoices, interceptLeaders, fieldCardChoices, assaultCardChoices,
+    veteranPilotHolder,
 } from "../../src/virginQueen/util";
 import {passBlockReasons} from "../../src/virginQueen/moves";
 import {defaultFormation, landMoveIssue, springMoveIssue, transportMoveIssue} from "../../src/virginQueen/movement";
@@ -195,9 +196,9 @@ const stageDecision = (
             const pending = G.pendingNavigation;
             if (pending === undefined) return undefined;
             const card = pending.kind === "experiencedNavigator" ? "vq-043" : "vq-045";
+            const holder = veteranPilotHolder(G);
             const markerConflict = pending.kind === "experiencedNavigator" &&
-                Object.entries(G.worldCaptains).some(([id, expedition]) =>
-                    id !== pending.captain && expedition.navigationBonus !== undefined);
+                holder !== undefined && holder !== pending.captain;
             const canPlay = G.powers[pending.holder].cards.includes(card) && !markerConflict;
             const useCard = canPlay && chaos > 0 && rng() < chaos;
             return useCard

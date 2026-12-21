@@ -863,6 +863,52 @@ export const drawCount = (G: VQGame, p: Power): number => {
 export const worldCaptainDamaged = (expedition: {damaged: boolean; companionDamaged?: boolean}): boolean =>
     expedition.damaged || expedition.companionDamaged === true;
 
+/** Card #43 Experienced Navigator (Veteran Pilot) rating: +1, capped at 3. */
+export const veteranPilotNavigation = (captainId: string): number | undefined => {
+    const captain = seaCaptainById(captainId);
+    return captain === undefined ? undefined : Math.min(3, captain.navigation + 1);
+};
+
+/**
+ * Captain currently carrying the #43 Veteran Pilot marker, if any.  Older
+ * states and fixtures record the bonus only on an active expedition; treat
+ * that as holding the marker so uniqueness and persistence still apply.
+ */
+export const veteranPilotHolder = (G: VQGame): string | undefined =>
+    G.veteranPilot ?? Object.entries(G.worldCaptains).find(([, expedition]) => expedition.navigationBonus !== undefined)?.[0];
+
+/** Effective Navigation rating for an active expedition. */
+export const expeditionNavigation = (
+    G: VQGame,
+    captainId: string,
+    expedition: NonNullable<VQGame["worldCaptains"][string]>,
+): number => {
+    if (expedition.navigationBonus !== undefined) return expedition.navigationBonus;
+    if (G.veteranPilot !== undefined &&
+        (G.veteranPilot === captainId || G.veteranPilot === expedition.companion)) {
+        const bonus = veteranPilotNavigation(G.veteranPilot);
+        if (bonus !== undefined) return bonus;
+    }
+    return seaCaptainById(captainId)?.navigation ?? 0;
+};
+
+/** Apply the #43 marker to a newly launched expedition captained by its holder. */
+export const applyVeteranPilotMarker = (
+    G: VQGame,
+    captainId: string,
+    expedition: NonNullable<VQGame["worldCaptains"][string]>,
+): void => {
+    if (G.veteranPilot === undefined) return;
+    if (G.veteranPilot !== captainId && G.veteranPilot !== expedition.companion) return;
+    const bonus = veteranPilotNavigation(G.veteranPilot);
+    if (bonus !== undefined) expedition.navigationBonus = bonus;
+};
+
+/** Remove the #43 marker when its captain leaves the game. */
+export const clearVeteranPilotMarker = (G: VQGame, captainId: string): void => {
+    if (G.veteranPilot === captainId) delete G.veteranPilot;
+};
+
 /** Navigation Table check for a hazardous passage (16.4). */
 const navigationRollText = (captainName: string, dice: number[], navigation: number, mapProjection: number, total: number): string =>
     `Navigation (${captainName}): [${dice.join(",")}] + ${navigation}` +
@@ -884,6 +930,7 @@ export const applyNavigationOutcome = (G: VQGame, captainId: string, total: numb
                 return true;
             }
             pushLog(G, `${expedition.companion} is lost before ${captainId}; the companion is removed from the game.`);
+            clearVeteranPilotMarker(G, expedition.companion);
             delete expedition.companion;
             delete expedition.companionDamaged;
             return true;
@@ -894,6 +941,7 @@ export const applyNavigationOutcome = (G: VQGame, captainId: string, total: numb
             pushLog(G, "Murat Reis survives the elimination and returns to the Turn Track.");
         } else {
             G.powers[expedition.power].seaCaptains = G.powers[expedition.power].seaCaptains.filter((id) => id !== captainId);
+            clearVeteranPilotMarker(G, captainId);
             pushLog(G, `${captain.nameEn}'s expedition is eliminated; the captain is removed from the game.`);
             if (captainId === "leTestu") removeLeTestuScientist(G);
         }
@@ -983,7 +1031,7 @@ const runNavigationRoll = (G: VQGame, ctx: Ctx, captainId: string): boolean => {
     involve(ctx, expedition.power);
     const mapProjection = G.powers[expedition.power].scienceBonuses.includes("mapProjection") ? 1 : 0;
     const dice = roll(ctx, 2);
-    const navigation = (expedition.navigationBonus ?? captain.navigation) - (expedition.navigationPenalty ?? 0);
+    const navigation = expeditionNavigation(G, captainId, expedition) - (expedition.navigationPenalty ?? 0);
     delete expedition.navigationPenalty;
     const total = dice[0] + dice[1] + navigation + mapProjection;
     G.lastRolls = navigationRollText(captain.nameEn, dice, navigation, mapProjection, total);
@@ -7243,6 +7291,7 @@ const removePatronFromPool = (G: VQGame, patronId: string): void => {
     // is eliminated.
     if (patronId === "leTestu") {
         G.powers.france.seaCaptains = G.powers.france.seaCaptains.filter((id) => id !== "leTestu");
+        clearVeteranPilotMarker(G, "leTestu");
         delete G.worldCaptains.leTestu;
         pushLog(G, "Le Testu's sea captain marker is removed from play with his scientific work.");
     }
@@ -8695,10 +8744,12 @@ export const returnWorldCaptains = (G: VQGame, ctx?: Ctx): void => {
             }
             continue;
         }
-        if (!entryReachable && colonyReachable && expedition.navigationBonus !== undefined) {
+        const markerHolder = G.veteranPilot === id || G.veteranPilot === expedition.companion ? G.veteranPilot : undefined;
+        if (!entryReachable && colonyReachable && (expedition.navigationBonus !== undefined || markerHolder !== undefined)) {
             // Scenario Book card FAQ #43: the marker is lost if the sea
             // captain winters in a colony.
             delete expedition.navigationBonus;
+            if (markerHolder !== undefined) delete G.veteranPilot;
             pushLog(G, `${id} winters in a colony and loses the Experienced Navigator marker.`);
         }
         if (!G.powers[expedition.power].seaCaptains.includes(id)) G.powers[expedition.power].seaCaptains.push(id);
