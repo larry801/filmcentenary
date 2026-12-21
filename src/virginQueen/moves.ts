@@ -101,11 +101,13 @@ import {
     atWar,
     atWarWithMinor,
     applyMoriscoUnrestChoice,
+    applyWinterCaptainReturnChoice,
     applyWinterLandReturnChoice,
     applyWinterNavalReturnChoice,
     autoPlaceNavalLeaderArrivals,
     autoResolveMoriscoUnrest,
     autoResolveOrangeArrival,
+    autoResolveWinterCaptainChoices,
     autoResolveWinterLossChoices,
     autoResolveWinterNavalLossChoices,
     autoResolveWinterReturnChoices,
@@ -6065,6 +6067,7 @@ export const endPhaseTurn = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE =>
         autoResolveWinterLossChoices(G, power(G, ctx));
         autoResolveWinterNavalLossChoices(G, power(G, ctx));
         autoResolveWinterReturnChoices(G, power(G, ctx));
+        autoResolveWinterCaptainChoices(G, power(G, ctx));
         autoResolveMoriscoUnrest(G, power(G, ctx));
     }
     eventsOf(ctx).endTurn();
@@ -6386,6 +6389,22 @@ export const chooseWinterNavalReturn = (
     const p = power(G, ctx);
     if (ctx.playerID !== undefined && ctx.playerID !== null && ownerOf(G, p) !== ctx.playerID) return INVALID_MOVE;
     if (!applyWinterNavalReturnChoice(G, p, Number(args.id), args.port)) return INVALID_MOVE;
+    if (!winterLossChoicesRemain(G, p)) eventsOf(ctx).endStage();
+};
+
+/**
+ * Card Draw revision of a Rule 20.4 World Map winter return: switch an
+ * expedition between its entry zone and a reachable colony.  Ending the Card
+ * Draw turn instead keeps the automatic destination.
+ */
+export const chooseWinterCaptainReturn = (
+    G: VQGame, ctx: Ctx, args: {id: number; destination: string},
+): void | typeof INVALID_MOVE => {
+    if (ctx.phase !== "cardDraw") return INVALID_MOVE;
+    if (moveError(G, "chooseWinterCaptainReturn", args)) return INVALID_MOVE;
+    const p = power(G, ctx);
+    if (ctx.playerID !== undefined && ctx.playerID !== null && ownerOf(G, p) !== ctx.playerID) return INVALID_MOVE;
+    if (!applyWinterCaptainReturnChoice(G, p, Number(args.id), args.destination)) return INVALID_MOVE;
     if (!winterLossChoicesRemain(G, p)) eventsOf(ctx).endStage();
 };
 
@@ -7353,6 +7372,7 @@ export const moveExpedition = (G: VQGame, ctx: Ctx, args: {captain: string; zone
     const from = expedition.location;
     expedition.location = args.zone;
     expedition.movedImpulse = G.impulse;
+    delete expedition.colonyWinter;
     expedition.route = [...(expedition.route ?? [from]), args.zone];
     pushLog(G, `${args.captain} sails to ${WORLD_SEA_ZONE_BY_ID[args.zone].nameEn}.`);
     checkCircumnavigation(G, args.captain, from, args.zone);
@@ -7740,6 +7760,7 @@ export const settleColony = (G: VQGame, ctx: Ctx, args: {captain: string; settle
     G.worldColonies[settlement.id] = p;
     G.worldControls[settlement.id] = p;
     expedition.colony = false;
+    delete expedition.colonyWinter;
     pushLog(G, `${powerLabel(p)} establishes a colony at ${settlement.nameEn}.`);
 };
 

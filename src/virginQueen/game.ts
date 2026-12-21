@@ -11,7 +11,7 @@ import {chooseNavalAfterRollCard, chooseNavalCombatCard} from "./navalCombat";
 import {chooseTutorialEvent} from "./tutorialEvents";
 import {choosePiracy} from "./piracy";
 import {chooseInterception} from "./interception";
-import {arriveLeaders, autoResolveMinorIntervention, autoResolveMinorWarDeclarations, autoResolveMoriscoUnrest, autoResolvePendingConversion, autoResolveWinterLossChoices, autoResolveWinterNavalLossChoices, autoResolveWinterReturnChoices, checkImmediateVictory, checkVictory, chooseAssaultCard, chooseFieldBattleCard, chooseReliefSplit, chooseReliefWithhold, dealYear, pushLog, resolvePendingCatholicLeague, resolvePendingHreReplacement, restorePatrons, setupGame, winter} from "./util";
+import {arriveLeaders, autoResolveMinorIntervention, autoResolveMinorWarDeclarations, autoResolveMoriscoUnrest, autoResolvePendingConversion, autoResolveWinterCaptainChoices, autoResolveWinterLossChoices, autoResolveWinterNavalLossChoices, autoResolveWinterReturnChoices, checkImmediateVictory, checkVictory, chooseAssaultCard, chooseFieldBattleCard, chooseReliefSplit, chooseReliefWithhold, dealYear, pushLog, resolvePendingCatholicLeague, resolvePendingHreReplacement, restorePatrons, setupGame, winter} from "./util";
 import {
     assault,
     autoInterceptionOrder,
@@ -41,6 +41,7 @@ import {
     chooseWinterNavalLoss,
     chooseWinterReturn,
     chooseWinterNavalReturn,
+    chooseWinterCaptainReturn,
     chooseMoriscoUnrest,
     chooseDonJohnReturn,
     chooseHreReplacement,
@@ -160,7 +161,8 @@ const beginPowerTurn = (G: VQGame, ctx: Ctx): void => {
         ((G.winterLossChoices?.some((entry) => entry.power === G.activePower) ||
             G.winterNavalLossChoices?.some((entry) => entry.power === G.activePower)) ||
             (G.winterReturnChoices?.some((entry) => entry.power === G.activePower) ||
-                G.winterNavalReturnChoices?.some((entry) => entry.power === G.activePower)) ||
+                G.winterNavalReturnChoices?.some((entry) => entry.power === G.activePower) ||
+                G.winterCaptainChoices?.some((entry) => entry.power === G.activePower)) ||
             G.pendingMoriscoUnrest?.power === G.activePower ||
             (G.pendingDonJohnReturn !== undefined && G.activePower === "spain"))) {
         // Winter attrition, no-port naval losses, winter ports, return
@@ -353,7 +355,7 @@ const choiceStages = reviewedStages({
     // keeps every automatic result.
     winterLossChoice: {moves: {...conversionChoiceMoves,
         chooseWinterLoss, chooseWinterNavalLoss,
-        chooseWinterReturn, chooseWinterNavalReturn,
+        chooseWinterReturn, chooseWinterNavalReturn, chooseWinterCaptainReturn,
         // Rule 20.1: the Ottoman's owner places the winter Morisco unrest.
         chooseMoriscoUnrest,
         // Rule 20.4: Don John's naval-to-army switch.
@@ -476,6 +478,7 @@ export const VirginQueenGameDef: Game<VQGame> = {
                 autoResolveWinterLossChoices(G);
                 autoResolveWinterNavalLossChoices(G);
                 autoResolveWinterReturnChoices(G);
+                autoResolveWinterCaptainChoices(G);
                 autoResolveMoriscoUnrest(G);
                 G.peaceMadeThisPhase = [];
                 G.diplomacyGifts = {};
@@ -516,6 +519,7 @@ export const VirginQueenGameDef: Game<VQGame> = {
                 autoResolveWinterLossChoices(G);
                 autoResolveWinterNavalLossChoices(G);
                 autoResolveWinterReturnChoices(G);
+                autoResolveWinterCaptainChoices(G);
                 autoResolveMoriscoUnrest(G);
                 // Clear anything left over from an interrupted Spring, then let
                 // naval leaders returning from the pool pick a home port.
