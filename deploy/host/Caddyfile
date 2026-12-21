@@ -1,0 +1,6 @@
+# hkvps shares the host network between containers, so Caddy proxies to the
+# app on loopback rather than to a compose-network service name.
+{$DOMAIN}, {$GAME_DOMAIN} {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:3000
+}

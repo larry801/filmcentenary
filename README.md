@@ -53,9 +53,14 @@ CI 有两个 workflow：
 
 ## 部署（VPS）
 
-VPS 上只跑镜像，不在主机编译。部署文件是 `deploy/docker-compose.yml` 和 `deploy/Caddyfile`：Caddy 作为对外入口，自动申请并续期 Let's Encrypt 证书，把 HTTPS 请求反向代理到 compose 网络内的 `web:3000`，并把 HTTP 自动重定向到 HTTPS。`web` 不再向宿主机发布 3000 端口，只通过 Caddy 暴露 80/443；`watchtower` 每 2 分钟检查并升级 `web` 镜像，对局数据通过 `./data` 挂载（boardgame.io FlatFile，不走数据库）。
+VPS 上只跑镜像，不在主机编译。共有两份部署文件，按宿主机的 Docker 网络配置选择：
 
-首次部署：
+- `deploy/docker-compose.yml` + `deploy/Caddyfile`：标准 Docker 守护进程（bridge 网络可用）。Caddy 作为对外入口，自动申请并续期 Let's Encrypt 证书，把 HTTPS 请求反向代理到 compose 网络内的 `web:3000`，并把 HTTP 自动重定向到 HTTPS。`web` 不向宿主机发布 3000 端口，只通过 Caddy 暴露 80/443。
+- `deploy/host/docker-compose.yml` + `deploy/host/Caddyfile`：Docker 关闭了 bridge/iptables/forward（hkvps 的 `/etc/docker/daemon.json` 即如此）。所有服务 `network_mode: host`，Caddy 反向代理到 `127.0.0.1:3000`；配套的 `deploy/host/guard-3000.sh` 用 iptables 丢弃来自非 loopback 的 3000 端口流量，防止绕过 TLS。
+
+两份文件里 `watchtower` 都每 2 分钟检查并升级带 label 的 `web` 镜像（Caddy 不加 label、不自动更新），对局数据通过 `./data` 挂载（boardgame.io FlatFile，不走数据库）。
+
+首次部署（标准 compose）：
 
 ```shell
 mkdir -p /opt/filmcentenary/data      # 首次部署，放入已有对局数据
@@ -68,10 +73,33 @@ EOF
 docker compose pull && docker compose up -d
 ```
 
-访问地址：
+首次部署（hkvps，host 网络）：
+
+```shell
+mkdir -p /opt/filmcentenary/{data,caddy-data,caddy-config}
+cp deploy/host/docker-compose.yml deploy/host/Caddyfile /opt/filmcentenary/
+cp deploy/host/guard-3000.sh /etc/local.d/guard-3000.start   # OpenRC 启动钩子
+chmod +x /etc/local.d/guard-3000.start
+sh /etc/local.d/guard-3000.start
+cd /opt/filmcentenary
+cat > .env <<'EOF'
+DOMAIN=2-27-173-96.sslip.io
+GAME_DOMAIN=game.021bad60.sslip.io
+EOF
+docker compose pull && docker compose up -d
+```
+
+hkvps 的两份 .env 与标准部署不同：它的公网地址是 `2.27.173.96`，sslip.io 的域名写作 `2-27-173-96.sslip.io`（点换成横线），八位十六进制写法是 `021bad60.sslip.io`（`0x021bad60` = `2.27.173.96`）。
+
+访问地址（标准部署）：
 
 - <https://103-43-75-61.sslip.io>
 - <https://game.672b4b3d.sslip.io>（`672b4b3d` 是 `103.43.75.61` 的八位十六进制写法，sslip.io 同样解析到 `103.43.75.61`）
+
+访问地址（hkvps）：
+
+- <https://2-27-173-96.sslip.io>
+- <https://game.021bad60.sslip.io>
 
 sslip.io 会从域名中提取 IP，无需操作 DNS。Caddy 会为两个域名分别完成 ACME 验证并自动申请、续期 Let's Encrypt 证书。Caddy 的证书数据保存在 `./caddy-data`，配置数据保存在 `./caddy-config`，重启后自动续期的证书不会丢失。
 
@@ -81,6 +109,8 @@ sslip.io 会从域名中提取 IP，无需操作 DNS。Caddy 会为两个域名�
 ufw allow 80/tcp && ufw allow 443/tcp && ufw allow 443/udp
 ufw delete allow 3000/tcp
 ```
+
+hkvps 用的是 iptables + OpenRC 的 Alpine，启动钩子在 `/etc/local.d/` 里执行（`guard-3000.sh` 已经装成 `guard-3000.start`），所以重启后 3000 端口的屏蔽规则会自动恢复，无需 ufw。
 
 发布新版本：`release.yml` 推送 `latest` 后，watchtower 会在一个轮询周期内自动拉取新镜像并重建 `web`，无需手工操作。Caddy 未加 watchtower label，不会被自动更新。
 
