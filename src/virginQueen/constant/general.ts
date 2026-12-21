@@ -428,6 +428,12 @@ export interface WinterReturnChoice {
      */
     leaders: string[];
     /**
+     * Leaders eliminated by the automatic move under rule 20.10 (Guise forced
+     * outside the French religious struggle area).  A revised destination may
+     * bring them back if it is inside the area.
+     */
+    autoEliminated?: string[];
+    /**
      * Minimum units that must leave the origin.  An overstacked fortress may
      * send only its excess, so the origin keeps at most 4 units; any other
      * stack must leave in full.
@@ -477,9 +483,12 @@ export interface WinterCaptainChoice {
 
 /**
  * A naval squadron the Winter Phase returned to port (rule 20.4) whose owner
- * may still pick another equidistant port.  The whole squadron already sits in
- * the automatic port, so skipping the choice keeps it.
+ * may still pick between equidistant ports, including splitting the squadron
+ * among several of them.  The current board placement is kept in `allocation`;
+ * skipping the choice keeps it.
  */
+export type WinterNavalAllocation = Record<string, Partial<Record<NavalKind, number>>>;
+
 export interface WinterNavalReturnChoice {
     id: number;
     power: Power;
@@ -495,6 +504,10 @@ export interface WinterNavalReturnChoice {
     auto: string;
     /** Naval leaders that accompanied this squadron, so they can follow it. */
     leaders: string[];
+    /** Current distribution of the returning squadron by port (with provenance). */
+    allocation?: Record<string, NavalStack>;
+    /** Original counter provenance, kept so a redistribution preserves origins. */
+    provenance?: NavalSource[];
 }
 
 /**
@@ -1699,7 +1712,7 @@ export interface VQGame {
      * automatic result keeps him as a naval leader; the Card Draw choice may
      * switch him, and skipping keeps the automatic result.
      */
-    pendingDonJohnReturn?: {zone: string; port: string; capitals: string[]};
+    pendingDonJohnReturn?: {zone: string; port?: string; capitals: string[]};
     /**
      * Rule 22.2: a modified 10-12 or 13-14 lets the player choose how to split
      * the scientist award between VP and a science bonus.  Unset keeps the

@@ -51,6 +51,7 @@ import {
     WinterLossChoice,
     WinterCaptainChoice,
     WorldExpedition,
+    WinterNavalAllocation,
     WinterNavalLossChoice,
     WinterNavalReturnChoice,
     WinterReturnChoice,
@@ -7714,6 +7715,171 @@ const winterLeadersHome = (G: VQGame, from: string, p: Power, leaders: string[])
     pushLog(G, `${powerLabel(p)} returns ${moving.length} leader(s) home for the winter.`);
 };
 
+export const encodeWinterNavalAllocation = (allocation: Record<string, Partial<Record<NavalKind, number>>>): string =>
+    Object.keys(allocation)
+        .filter((port) => WINTER_NAVAL_KINDS.some((kind) => (allocation[port]?.[kind] ?? 0) > 0))
+        .sort()
+        .map((port) => `${port}=${WINTER_NAVAL_KINDS
+            .filter((kind) => (allocation[port]?.[kind] ?? 0) > 0)
+            .map((kind) => `${kind}:${allocation[port]?.[kind]}`).join(",")}`)
+        .join(";");
+
+/** Parse the review-panel encoding produced by {@link encodeWinterNavalAllocation}. */
+export const parseWinterNavalAllocation = (value: string): WinterNavalAllocation | undefined => {
+    if (typeof value !== "string" || value.length === 0) return undefined;
+    const result: WinterNavalAllocation = {};
+    for (const part of value.split(";")) {
+        if (part.length === 0) return undefined;
+        const eq = part.indexOf("=");
+        if (eq <= 0 || eq === part.length - 1) return undefined;
+        const port = part.slice(0, eq);
+        if (Object.prototype.hasOwnProperty.call(result, port)) return undefined;
+        const counts: Partial<Record<NavalKind, number>> = {};
+        for (const token of part.slice(eq + 1).split(",")) {
+            const colon = token.indexOf(":");
+            if (colon <= 0 || colon === token.length - 1) return undefined;
+            const kind = token.slice(0, colon) as NavalKind;
+            const raw = token.slice(colon + 1);
+            if (!WINTER_NAVAL_KINDS.includes(kind) || counts[kind] !== undefined || !/^\d+$/.test(raw)) return undefined;
+            const count = Number(raw);
+            if (!Number.isInteger(count) || count <= 0) return undefined;
+            counts[kind] = count;
+        }
+        result[port] = counts;
+    }
+    return Object.keys(result).length > 0 ? result : undefined;
+};
+
+export const navalReturnAllocation = (record: WinterNavalReturnChoice): Record<string, NavalStack> => {
+    if (record.allocation !== undefined) return record.allocation;
+    return {[record.auto]: copyNaval(record.units)};
+};
+
+const allocationTotal = (stack: Partial<NavalStack> | undefined): number =>
+    (stack?.galley ?? 0) + (stack?.galleon ?? 0) + (stack?.racebuilt ?? 0) + (stack?.corsair ?? 0);
+
+/**
+ * Validate a proposed port distribution against the original squadron and
+ * rebuild it with the original provenance divided among the ports.
+ */
+const buildNavalReturnAllocation = (
+    record: WinterNavalReturnChoice, counts: WinterNavalAllocation,
+): Record<string, NavalStack> | undefined => {
+    if (counts === null || typeof counts !== "object" || Array.isArray(counts)) return undefined;
+    const ports = Object.keys(counts);
+    if (ports.length === 0 || ports.some((port) => !record.options.includes(port))) return undefined;
+    const wanted: Record<NavalKind, number> = {galley: 0, galleon: 0, racebuilt: 0, corsair: 0};
+    for (const port of ports) {
+        const entry = counts[port];
+        if (entry === null || typeof entry !== "object" || Array.isArray(entry)) return undefined;
+        for (const kind of WINTER_NAVAL_KINDS) {
+            const value = entry[kind] ?? 0;
+            if (typeof value !== "number" || !Number.isInteger(value) || value < 0) return undefined;
+            wanted[kind] += value;
+        }
+    }
+    if (WINTER_NAVAL_KINDS.some((kind) => wanted[kind] !== record.units[kind])) return undefined;
+    const pool = (record.provenance ?? navalSourcesOfStack(record.zone, record.controller, record.units))
+        .map((source) => ({...source}));
+    for (const kind of WINTER_NAVAL_KINDS) {
+        if (pool.reduce((sum, source) => sum + source[kind], 0) !== record.units[kind]) return undefined;
+    }
+    const allocation: Record<string, NavalStack> = {};
+    for (const port of record.options.filter((id) => ports.includes(id))) {
+        const entry = counts[port];
+        if (entry === undefined || allocationTotal(entry) === 0) continue;
+        const remaining: Record<NavalKind, number> = {
+            galley: entry.galley ?? 0, galleon: entry.galleon ?? 0,
+            racebuilt: entry.racebuilt ?? 0, corsair: entry.corsair ?? 0,
+        };
+        const sources: NavalSource[] = [];
+        for (const source of pool) {
+            const chunk = emptyNavalSource(source.owner, source.origin);
+            for (const kind of WINTER_NAVAL_KINDS) {
+                const take = Math.min(remaining[kind], source[kind]);
+                if (take <= 0) continue;
+                source[kind] -= take;
+                remaining[kind] -= take;
+                chunk[kind] += take;
+            }
+            mergeNavalSourceInto(sources, chunk);
+        }
+        if (WINTER_NAVAL_KINDS.some((kind) => remaining[kind] !== 0)) return undefined;
+        const stack = emptyNaval();
+        for (const kind of WINTER_NAVAL_KINDS) stack[kind] = entry[kind] ?? 0;
+        if (sources.length > 0 && !(sources.length === 1 &&
+            sources[0].owner === record.controller && sources[0].origin === undefined)) {
+            stack.sources = sources;
+        }
+        allocation[port] = stack;
+    }
+    return Object.keys(allocation).length > 0 ? allocation : undefined;
+};
+
+const addNavalAllocationToPort = (
+    G: VQGame, port: string, controller: Controller, allocation: NavalStack,
+): void => {
+    if (allocation.sources !== undefined) {
+        for (const source of allocation.sources) {
+            for (const kind of WINTER_NAVAL_KINDS) {
+                if (source[kind] > 0) addNavalUnitsWithSource(G, port, controller, kind, source[kind], source.owner, source.origin);
+            }
+        }
+        return;
+    }
+    for (const kind of WINTER_NAVAL_KINDS) {
+        if (allocation[kind] > 0) addNavalUnitsWithSource(G, port, controller, kind, allocation[kind], controller);
+    }
+};
+
+const removeNavalAllocationFromPort = (
+    G: VQGame, port: string, controller: Controller, allocation: NavalStack,
+): boolean => {
+    const state = G.spaces[port];
+    const stack = state?.naval[controller];
+    if (stack === undefined || WINTER_NAVAL_KINDS.some((kind) => stack[kind] < allocation[kind])) return false;
+    if (allocation.sources !== undefined && stack.sources !== undefined) {
+        for (const source of allocation.sources) {
+            const target = stack.sources.find((entry) => entry.owner === source.owner && entry.origin === source.origin);
+            if (target === undefined || WINTER_NAVAL_KINDS.some((kind) => target[kind] < source[kind])) return false;
+        }
+        for (const source of allocation.sources) {
+            const target = stack.sources.find((entry) => entry.owner === source.owner && entry.origin === source.origin)!;
+            for (const kind of WINTER_NAVAL_KINDS) {
+                target[kind] -= source[kind];
+                stack[kind] -= source[kind];
+            }
+        }
+        writeNavalSources(stack, controller, stack.sources);
+    } else if (allocation.sources !== undefined) {
+        for (const kind of WINTER_NAVAL_KINDS) stack[kind] -= allocation[kind];
+    } else {
+        for (const kind of WINTER_NAVAL_KINDS) {
+            if (allocation[kind] > 0) takeNavalUnitsFromStack(G, port, controller, kind, allocation[kind]);
+        }
+    }
+    cleanupNaval(G, port, controller);
+    return true;
+};
+
+const reparkReturningNavalLeaders = (
+    G: VQGame, record: WinterNavalReturnChoice, allocation: Record<string, NavalStack>,
+): void => {
+    const populated = record.options.filter((port) => allocationTotal(allocation[port]) > 0);
+    if (populated.length === 0) return;
+    for (const id of record.leaders) {
+        const state = G.leaders[id];
+        if (state === undefined || populated.includes(state.location)) continue;
+        const destination = populated[0];
+        if (G.spaces[state.location] !== undefined || G.seaZones[state.location as SeaZoneID] !== undefined) {
+            moveLeaders(G, state.location, destination, [id]);
+        } else {
+            G.leaders[id] = {...state, location: destination};
+            if (!G.spaces[destination].leaders.includes(id)) G.spaces[destination].leaders.push(id);
+        }
+    }
+};
+
 const winterReturnNaval = (G: VQGame): void => {
     // A stale Don John record from an abandoned earlier phase is superseded by
     // this Winter's fleet movement.
@@ -7768,6 +7934,7 @@ const winterReturnNaval = (G: VQGame): void => {
                 continue;
             }
             const provenance = navalSourcesOfStack(zoneDef.id, c, stack).map((source) => ({...source}));
+            const units = copyNaval(stack);
             delete zone.naval[c];
             for (const source of provenance) {
                 for (const kind of ["galley", "galleon", "racebuilt", "corsair"] as const) {
@@ -7778,38 +7945,50 @@ const winterReturnNaval = (G: VQGame): void => {
             pushLog(G, `${controllerLabel(c)} fleet returns from ${zoneDef.name} to ${SPACE_BY_ID[bestPort].name}.`);
             const owner = isPower(c) ? c : minorAlly(G, c as MinorPower);
             if (owner !== undefined && candidates.length > 1) {
-                // The owner may still pick a different legal port during
-                // Card Draw; the automatic port is already on the board.
+                // The owner may still pick another equidistant port, or split
+                // the squadron between them, during Card Draw.
                 const followers = zone.leaders.filter((id) => {
                     const def = LEADER_BY_ID[id];
                     return isNavalKind(def) && def.power === owner;
                 });
-                G.winterNavalReturnChoices = [...(G.winterNavalReturnChoices ?? []), {
+                const base: WinterNavalReturnChoice = {
                     id: nextWinterChoiceId(G),
                     power: owner,
                     controller: c,
                     zone: zoneDef.id,
                     options: candidates,
-                    units: copyNaval(stack),
+                    units,
                     auto: bestPort,
                     leaders: followers,
+                    provenance,
+                };
+                const allocation = buildNavalReturnAllocation(base, {
+                    [bestPort]: {galley: units.galley, galleon: units.galleon, racebuilt: units.racebuilt, corsair: units.corsair},
+                });
+                G.winterNavalReturnChoices = [...(G.winterNavalReturnChoices ?? []), {
+                    ...base,
+                    ...(allocation !== undefined ? {allocation} : {}),
                 }];
             }
         }
         // A naval leader must return to a port with one of the units that
-        // started the phase in this sea zone (rule 20.4).
+        // started the phase in this sea zone (rule 20.4).  This includes a
+        // controlled minor's squadron treated as the major's own units.
         for (const id of [...zone.leaders]) {
             const def = LEADER_BY_ID[id];
             if (def === undefined || !isNavalKind(def)) continue;
-            const port = destinations[def.power];
-            if (id === "donJohn" && port !== undefined) {
+            const leaderPorts = controllers
+                .filter((c) => (isPower(c) ? c : minorAlly(G, c as MinorPower)) === def.power && destinations[c] !== undefined)
+                .map((c) => destinations[c]!)
+                .sort((a, b) => winterPortRank(G, def.power, a) - winterPortRank(G, def.power, b) || a.localeCompare(b));
+            const port = leaderPorts[0];
+            if (id === "donJohn") {
                 // Rule 20.4: Don John "also has the option to switch into an
-                // Army Leader and return to either Spanish capital."
-                // Rule 20.4 names "either Spanish capital" without a control
-                // condition, so both printed capitals are offered.
+                // Army Leader and return to either Spanish capital."  This
+                // option exists even if his fleet has no port and is destroyed.
                 const capitals = [...CAPITAL_SPACES.spain];
                 if (capitals.length > 0) {
-                    G.pendingDonJohnReturn = {zone: zoneDef.id, port, capitals};
+                    G.pendingDonJohnReturn = {zone: zoneDef.id, ...(port !== undefined ? {port} : {}), capitals};
                 }
             }
             if (port !== undefined) {
@@ -7817,13 +7996,12 @@ const winterReturnNaval = (G: VQGame): void => {
                 pushLog(G, `${def.name} returns to ${SPACE_BY_ID[port].name} with the fleet.`);
                 continue;
             }
-            const hadFleet = controllers.some((c) =>
-                (isPower(c) ? c : minorAlly(G, c as MinorPower)) === def.power);
-            if (hadFleet) {
-                const capital = CAPITAL_SPACES[def.power].find((cap) => G.spaces[cap]?.control === def.power);
-                moveLeaders(G, zoneDef.id, capital ?? "pool", [id]);
-                pushLog(G, `${def.name} loses the fleet and returns home.`);
-            }
+            // No friendly port survived for the fleet: the leader is stranded
+            // with a destroyed fleet and returns on the next turn's Turn Track
+            // (8.1 / 16.2 step 10), not to a capital immediately.
+            moveLeaders(G, zoneDef.id, "pool", [id]);
+            G.leaders[id].returnTurn = G.year + 1;
+            pushLog(G, `${def.name} is placed on the Turn Track after his fleet is destroyed.`);
         }
     }
     if (G.armada !== undefined && isSeaZone(G.armada.location)) {
@@ -7906,6 +8084,8 @@ interface WinterLandMove {
     lost: LandStack;
     /** Id of the return record created for this move, when the owner has one. */
     id?: number;
+    /** Leaders eliminated by rule 20.10 on this move (Guise). */
+    eliminated?: string[];
 }
 
 /**
@@ -7929,16 +8109,18 @@ const applyWinterLandMove = (
     // Rule 20.4 step 3: an army leader in a space that is vacated must
     // accompany the units leaving or return to the capital.  A space that
     // keeps units (an overstacked fortress) keeps its leaders.
+    let eliminated: string[] = [];
     if (vacated) {
         const moving = winterEliminateGuise(G, from, controller, leaders, to);
+        eliminated = leaders.filter((id) => !moving.includes(id));
         if (moving.length > 0) moveLeaders(G, from, to, moving);
     }
     const id = recordWinterLandReturn(G, p, controller, from, to, before, move, lost, options,
-        vacated ? leaders : [], origin);
+        vacated ? leaders : [], origin, false, eliminated);
     if (landCount(lost) > 0 && landCount(settled) > 0) {
         recordWinterLossChoice(G, p, to, lost, {returnId: id, controller, origin});
     }
-    return {settled, lost, id};
+    return {settled, lost, id, ...(eliminated.length > 0 ? {eliminated} : {})};
 };
 
 /**
@@ -7960,6 +8142,16 @@ const undoWinterLandReturn = (G: VQGame, record: WinterReturnChoice): void => {
         origin[kind] += record.autoMoved[kind];
     }
     cleanupLand(G, record.autoTo, controller);
+    // Rule 20.10: an automatic move outside the French religious struggle
+    // area eliminated Guise; revisiting the record with an inside destination
+    // must bring him back to the origin so the new move can carry him.
+    for (const id of record.autoEliminated ?? []) {
+        if (G.leaders[id] !== undefined || LEADER_BY_ID[id] === undefined) continue;
+        const space = G.spaces[record.from];
+        if (space === undefined) continue;
+        if (!space.leaders.includes(id)) space.leaders.push(id);
+        G.leaders[id] = {id, location: record.from};
+    }
     if (record.leaders.length > 0) {
         const back = record.leaders.filter((id) => G.leaders[id]?.location === record.autoTo);
         if (back.length > 0) moveLeaders(G, record.autoTo, record.from, back);
@@ -8064,42 +8256,74 @@ export const applyWinterLandReturnChoice = (
 };
 
 /**
- * Apply the owner's decision for a winter naval return: move the whole
- * squadron, and any of its naval leaders, to another equidistant port.
+ * Apply the owner's decision for a winter naval return (rule 20.4).  A port
+ * string moves the whole squadron there; an allocation splits it between any
+ * equidistant ports.  The record stays until Card Draw ends so the owner may
+ * revise the distribution, matching winter land returns.  Returns false when
+ * the choice is not legal, leaving the board untouched.
  */
 export const applyWinterNavalReturnChoice = (
-    G: VQGame, p: Power, id: number, port: string,
+    G: VQGame, p: Power, id: number, choice: string | WinterNavalAllocation,
 ): boolean => {
     const record = (G.winterNavalReturnChoices ?? []).find((entry) => entry.id === id && entry.power === p);
-    if (record === undefined || !record.options.includes(port)) return false;
-    const current = G.spaces[record.auto]?.naval[record.controller];
-    const moving = copyNaval(record.units);
-    if (current !== undefined) {
-        for (const kind of WINTER_NAVAL_KINDS) {
-            if (moving[kind] <= 0) continue;
-            const chunks = takeNavalUnitsFromStack(G, record.auto, record.controller, kind, moving[kind]);
-            for (const chunk of chunks) {
-                addNavalUnitsWithSource(G, port, record.controller, kind, chunk[kind], chunk.owner, chunk.origin);
-            }
-        }
-        cleanupNaval(G, record.auto, record.controller);
-    } else {
-        if (moving.sources !== undefined) {
-            for (const source of moving.sources) {
-                for (const kind of WINTER_NAVAL_KINDS) {
-                    if (source[kind] > 0) addNavalUnitsWithSource(G, port, record.controller, kind, source[kind], source.owner, source.origin);
-                }
-            }
+    if (record === undefined) return false;
+    let counts: WinterNavalAllocation;
+    if (typeof choice === "string") {
+        if (choice.includes("=")) {
+            const parsed = parseWinterNavalAllocation(choice);
+            if (parsed === undefined) return false;
+            counts = parsed;
         } else {
-            const target = ensureNaval(G, port, record.controller);
-            for (const kind of WINTER_NAVAL_KINDS) target[kind] += moving[kind];
+            if (!record.options.includes(choice)) return false;
+            counts = {[choice]: {galley: record.units.galley, galleon: record.units.galleon,
+                racebuilt: record.units.racebuilt, corsair: record.units.corsair}};
         }
+    } else if (choice !== null && typeof choice === "object" && !Array.isArray(choice)) {
+        counts = choice;
+    } else {
+        return false;
     }
-    const leaders = record.leaders.filter((leader) => G.leaders[leader]?.location === record.auto);
-    if (leaders.length > 0) moveLeaders(G, record.auto, port, leaders);
-    pushLog(G, `${controllerLabel(record.controller)} fleet moves from ${SPACE_BY_ID[record.auto].name} to ${SPACE_BY_ID[port].name} for the winter.`);
-    G.winterNavalReturnChoices = (G.winterNavalReturnChoices ?? []).filter((entry) => entry !== record);
-    if (G.winterNavalReturnChoices.length === 0) delete G.winterNavalReturnChoices;
+    const next = buildNavalReturnAllocation(record, counts);
+    if (next === undefined) return false;
+    const current = navalReturnAllocation(record);
+    if (encodeWinterNavalAllocation(current) === encodeWinterNavalAllocation(next)) return true;
+    for (const [port, stack] of Object.entries(current)) {
+        if (navalCount(stack) > 0 && !removeNavalAllocationFromPort(G, port, record.controller, stack)) return false;
+    }
+    for (const [port, stack] of Object.entries(next)) addNavalAllocationToPort(G, port, record.controller, stack);
+    record.allocation = next;
+    reparkReturningNavalLeaders(G, record, next);
+    const ports = record.options.filter((port) => allocationTotal(next[port]) > 0);
+    if (ports.length === 1) {
+        pushLog(G, `${controllerLabel(record.controller)} fleet moves from ${SPACE_BY_ID[record.auto].name} to ${SPACE_BY_ID[ports[0]].name} for the winter.`);
+    } else {
+        pushLog(G, `${controllerLabel(record.controller)} fleet splits between ${ports.map((port) => SPACE_BY_ID[port].name).join(", ")} for the winter.`);
+    }
+    return true;
+};
+
+/**
+ * Rule 20.4: Don John may switch to an Army Leader and return to either
+ * Spanish capital instead of wintering with his fleet (or on the Turn Track
+ * when no port survives).
+ */
+export const applyDonJohnReturn = (G: VQGame, capital: string): boolean => {
+    const pending = G.pendingDonJohnReturn;
+    const state = G.leaders.donJohn;
+    if (pending === undefined || !pending.capitals.includes(capital) || state === undefined) return false;
+    for (const location of [state.location, pending.port]) {
+        if (location === undefined) continue;
+        const space = G.spaces[location];
+        if (space !== undefined) space.leaders = space.leaders.filter((id) => id !== "donJohn");
+        const zone = G.seaZones[location as keyof VQGame["seaZones"]];
+        if (zone !== undefined) zone.leaders = zone.leaders.filter((id) => id !== "donJohn");
+    }
+    const next = {...state, location: capital};
+    delete next.returnTurn;
+    delete next.capturedBy;
+    G.leaders.donJohn = next;
+    if (!G.spaces[capital].leaders.includes("donJohn")) G.spaces[capital].leaders.push("donJohn");
+    delete G.pendingDonJohnReturn;
     return true;
 };
 
@@ -8127,10 +8351,15 @@ export const autoResolveWinterReturnChoices = (G: VQGame, p?: Power): void => {
         if (remaining.length === 0) delete G.winterNavalReturnChoices;
         else G.winterNavalReturnChoices = remaining;
     }
-    // Rule 20.4: Don John keeps his automatic naval berth when the choice is
+    // Rule 20.4: Don John keeps his automatic winter berth (his fleet's port,
+    // or the Turn Track when the fleet was destroyed) when the choice is
     // skipped, so the record is simply dropped.
     if (G.pendingDonJohnReturn !== undefined && (p === undefined || p === "spain")) {
-        if (p !== undefined) pushLog(G, "Spain keeps Don John with his fleet for the winter.");
+        if (p !== undefined) {
+            pushLog(G, G.pendingDonJohnReturn.port !== undefined
+                ? "Spain keeps Don John with his fleet for the winter."
+                : "Spain keeps Don John on the Turn Track after his fleet is destroyed.");
+        }
         delete G.pendingDonJohnReturn;
     }
 };
@@ -8144,6 +8373,7 @@ export const autoResolveWinterReturnChoices = (G: VQGame, p?: Power): void => {
 const recordWinterLandReturn = (
     G: VQGame, p: Power, controller: Controller, from: string, to: string, before: LandStack, move: LandStack,
     lost: LandStack, options: string[], leaders: string[], origin?: ProtestantOrigin, force = false,
+    eliminated: string[] = [],
 ): number | undefined => {
     const destinations = [...new Set([to, ...options])];
     const compositionChoice = landCount(move) > 0 && landCount(move) < landCount(before) &&
@@ -8162,6 +8392,7 @@ const recordWinterLandReturn = (
         autoMoved: copyLand(move),
         autoLost: copyLand(lost),
         leaders: [...leaders],
+        ...(eliminated.length > 0 ? {autoEliminated: [...eliminated]} : {}),
         minMove: landCount(move),
     }];
     return id;
@@ -8186,14 +8417,11 @@ const winterReturnLand = (
         const before = copyLand(stack);
         const excess = Math.max(0, landCount(before) - 4);
         const leaders = winterArmyLeaders(G, id, controller);
-        const bound = controller === "france" && leaders.includes("guise");
-        const allCapitals = winterHomeCapitals(G, p, controller, origin)
+        const capitals = winterHomeCapitals(G, p, controller, origin)
             .map((cap) => ({id: cap, distance: winterDistance(id, cap)}))
             .filter((candidate): candidate is {id: string; distance: number} => candidate.distance !== undefined)
             .sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id))
             .map((candidate) => candidate.id);
-        const inArea = allCapitals.filter((capital) => inFrenchReligiousArea(capital));
-        const capitals = bound && inArea.length > 0 ? inArea : allCapitals;
         if (excess === 0) {
             // Rule 20.4 step 1: units in a friendly fortified non-capital space
             // may voluntarily return to the home capital (or a controlled

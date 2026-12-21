@@ -6,7 +6,7 @@ import {VirginQueenGameDef} from "./game";
 import {adjustSettlement, openReview, resetSettlementAdjustment, settlementRules, SettlementKind} from "./settlement";
 import {confirmSettlement, reviewedMoves} from "./settlementFlow";
 import {deferStep} from "./settlementSteps";
-import {captureLeaders, checkVictory, die, powerVp, randomSelection, resolveEvent, setupGame, winterRules} from "./util";
+import {captureLeaders, checkVictory, die, encodeWinterNavalAllocation, powerVp, randomSelection, resolveEvent, setupGame, winterRules} from "./util";
 import {startPiracy} from "./piracy";
 import {fightForeignWar} from "./moves";
 import {TUTORIAL_KEYS} from "./tutorial";
@@ -254,4 +254,34 @@ test.each(Object.keys(settlementRules) as SettlementKind[])("%s retains a public
     expect(review.rule).toBeTruthy();
     expect(review.dice).toEqual([2, 6]);
     expect(review.fields.some(field => field.id === "unrest.paris")).toBe(true);
+});
+
+test("winter port review can split a returned squadron between equidistant ports", () => {
+    const state = setupGame(context("0"));
+    state.activePower = "england";
+    state.seaZones.northSea.naval.england = {galley: 0, galleon: 2, racebuilt: 0, corsair: 0};
+    winterRules.ports(state, context("0"));
+    const record = state.winterNavalReturnChoices?.find(entry => entry.power === "england");
+    expect(record).toBeDefined();
+    if (record === undefined) return;
+    expect(record.options.length).toBeGreaterThan(1);
+    const alternative = record.options.find(port => port !== record.auto)!;
+    const autoBefore = state.spaces[record.auto].naval.england?.galleon ?? 0;
+    const altBefore = state.spaces[alternative].naval.england?.galleon ?? 0;
+    const before = copy(state);
+    openReview(before, state, context("2"), "ports", {dice: [], involved: ["england"], next: []}, ["Ruling"], true);
+    const review = state.settlementReviews![0];
+    const field = review.fields.find(entry => entry.id.startsWith("port."))!;
+    expect(field.navalSplit?.ports).toEqual(record.options);
+    expect(field.original).toBe(encodeWinterNavalAllocation({[record.auto]: {galleon: 2}}));
+
+    expect(adjustSettlement(state, context("2"), review.id, 0, {[field.id]: "invalid"})).toBe(INVALID_MOVE);
+    const split = encodeWinterNavalAllocation({
+        [record.auto]: {galleon: 1}, [alternative]: {galleon: 1},
+    });
+    expect(adjustSettlement(state, context("2"), review.id, 0, {[field.id]: split})).toBeUndefined();
+    approve(state);
+    expect(state.winterNavalReturnChoices).toBeUndefined();
+    expect(state.spaces[record.auto].naval.england?.galleon).toBe(autoBefore - 1);
+    expect(state.spaces[alternative].naval.england?.galleon).toBe(altBefore + 1);
 });

@@ -3,9 +3,9 @@ import {INVALID_MOVE} from "boardgame.io/core";
 import {Controller, isPower, LandKind, LandStack, landCount, MinorPower, MINOR_POWERS, NavalKind, NavalStack, navalCount, Power, POWERS, PROTESTANT_LAND_LIMITS, PROTESTANT_NAVAL_LIMITS, ReligionArea, SeaZoneID, SiegeState, VQGame} from "./constant/general";
 import {LEADER_BY_ID} from "./constant/leaders";
 import {ownerOf, playerCount} from "./ownership";
-import {applyMoriscoUnrestChoice, applyWinterLandReturnChoice, applyWinterNavalReturnChoice, besiegerOwners, checkVictory, defenderLandCount,
-    isFortifiedSpace, landForceCountController, landPoolLimit, legalWinterLandReturnOptions, legalWinterLandReturnUnits,
-    minorAlly, moriscoUnrestOptions, moveLeaders, navalPoolLimit, navalPoolUsed, protestantLandCountByOrigin,
+import {applyDonJohnReturn, applyMoriscoUnrestChoice, applyWinterLandReturnChoice, applyWinterNavalReturnChoice, besiegerOwners, checkVictory, defenderLandCount,
+    encodeWinterNavalAllocation, isFortifiedSpace, landForceCountController, landPoolLimit, legalWinterLandReturnOptions, legalWinterLandReturnUnits,
+    minorAlly, moriscoUnrestOptions, moveLeaders, navalPoolLimit, navalPoolUsed, navalReturnAllocation, parseWinterNavalAllocation, protestantLandCountByOrigin,
     protestantNavalCountByOrigin, pushLog, recordNavalLoss, restoreRetainedNavalUnit, totalLand, vpBreakdown} from "./util";
 import type {SettlementStep, StepTrace} from "./settlementSteps";
 
@@ -18,6 +18,10 @@ export const settlementRules = {
 };
 export type SettlementKind = keyof typeof settlementRules;
 export type SettlementValue = string | number | boolean;
+export interface NavalSplitField {
+    ports: string[];
+    units: Record<NavalKind, number>;
+}
 export interface ReviewField {
     id: string;
     before: SettlementValue;
@@ -27,6 +31,8 @@ export interface ReviewField {
     max?: number;
     previousSiege?: SiegeState;
     previousCaptive?: Power;
+    /** Rule 20.4: this field is a naval squadron distribution among equal ports. */
+    navalSplit?: NavalSplitField;
 }
 export interface SettlementReview {
     id: string;
@@ -93,7 +99,16 @@ const winterFields = (state: VQGame, kind: SettlementKind, fields: ReviewField[]
     if (kind === "ports") {
         for (const record of state.winterNavalReturnChoices ?? []) {
             affected.add(record.power);
-            fields.push({id: `port.${record.id}.${record.power}.${record.zone}`, before: record.zone, original: record.auto, choices: record.options});
+            fields.push({
+                id: `port.${record.id}.${record.power}.${record.zone}`,
+                before: record.zone,
+                original: encodeWinterNavalAllocation(navalReturnAllocation(record)),
+                navalSplit: {
+                    ports: record.options,
+                    units: {galley: record.units.galley, galleon: record.units.galleon,
+                        racebuilt: record.units.racebuilt, corsair: record.units.corsair},
+                },
+            });
         }
         for (const loss of state.winterNavalLossChoices ?? []) {
             affected.add(loss.power);
@@ -277,17 +292,19 @@ const applyField = (state: VQGame, field: ReviewField, value: SettlementValue): 
     const space = state.spaces[key];
     switch (group) {
         case "morisco": return applyMoriscoUnrestChoice(state, power, String(value).split(" "));
-        case "winterLeader": {
-            if (!state.pendingDonJohnReturn?.capitals.includes(String(value)) || !state.leaders.donJohn) return false;
-            moveLeaders(state, state.leaders.donJohn.location, String(value), ["donJohn"]);
-            delete state.pendingDonJohnReturn;
-            break;
-        }
+        case "winterLeader": return applyDonJohnReturn(state, String(value));
         case "return": {
             const [to, regular, merc, cav] = String(value).split(" ");
             return applyWinterLandReturnChoice(state, other, Number(key), to, {regular: +regular, merc: +merc, cav: +cav});
         }
-        case "port": return applyWinterNavalReturnChoice(state, other, Number(key), String(value));
+        case "port": {
+            const text = String(value);
+            if (text.includes("=")) {
+                const allocation = parseWinterNavalAllocation(text);
+                return allocation !== undefined && applyWinterNavalReturnChoice(state, other, Number(key), allocation);
+            }
+            return applyWinterNavalReturnChoice(state, other, Number(key), text);
+        }
         case "fleetLoss": {
             const loss = state.winterNavalLossChoices?.find(entry => entry.power === power && entry.zone === target);
             if (!loss || !loss.removed[value as NavalKind]) return false;
@@ -424,8 +441,9 @@ export const applyProposal = (state: VQGame, review: SettlementReview): boolean 
             units.set(key, count);
         }
         if (value === field.original) continue;
-        if (field.choices ? !field.choices.includes(value) : field.min === undefined || field.max === undefined ||
-            typeof value !== "number" || !Number.isInteger(value) || value < field.min || value > field.max) return false;
+        if (field.navalSplit === undefined &&
+            (field.choices ? !field.choices.includes(value) : field.min === undefined || field.max === undefined ||
+                typeof value !== "number" || !Number.isInteger(value) || value < field.min || value > field.max)) return false;
         if (!applyField(state, field, value)) return false;
         if (state.spaces[location]) locations.add(location);
         if (group === "land" || group === "naval") affected.add(owner as Controller);
@@ -491,7 +509,8 @@ export const adjustSettlement = (state: VQGame, ctx: Ctx, id: string, revision: 
     const proposal = {...review.proposal};
     for (const [key, value] of Object.entries(changes)) {
         const field = review.fields.find(entry => entry.id === key);
-        if (!field || (!field.choices && field.min === undefined) || !["string", "number", "boolean"].includes(typeof value)) return INVALID_MOVE;
+        if (!field || (!field.choices && field.min === undefined && field.navalSplit === undefined) ||
+            !["string", "number", "boolean"].includes(typeof value)) return INVALID_MOVE;
         if (value === field.original) delete proposal[key];
         else proposal[key] = value;
     }
