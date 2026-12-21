@@ -61,7 +61,7 @@ body.ie-chrome-merged .ie-board {
   box-shadow: inset 0 -2px var(--ie-gilt);
   font-weight: 700;
 }
-.ie-board .ie-track-step button:focus-visible, .ie-board > .ie-seat-strip button:focus-visible { outline: 2px solid var(--ie-paper); outline-offset: -3px; }
+.ie-board .ie-track-step button:focus-visible { outline: 2px solid var(--ie-paper); outline-offset: -3px; }
 .ie-track-strip .ie-track-status { flex: 0 0 auto; }
 .ie-track-strip .ie-track-cp { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .ie-track-strip .ie-track-cp b { font-size: 18px; }
@@ -155,37 +155,58 @@ body.ie-chrome-merged .ie-board {
 .ie-board .ie-budget.active { border: 2px solid var(--ie-overprint); }
 .ie-turn-body .ie-score-grid { grid-template-columns: 1fr; }
 .ie-public-figures { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
-.ie-board > .ie-seat-strip {
+/* The six seats, in the ☰ menu on both shells (the desktop board's bottom row
+   is the hand bar now). Two columns of 44 px rows: the coloured pip and "P1 · GE 德国" in each; the seat's state word is the accessible name, and its figures
+   live on the strip's own status block and the player panel's overview. */
+.ie-track-menu .ie-seat-strip {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  border: none;
-  border-top: 1px solid var(--ie-gilt);
-  height: 48px;
-  gap: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  height: auto;
+  flex: 0 0 auto;
+  gap: 2px;
   padding: 0;
-  background: var(--ie-felt);
+  border: 0;
+  background: transparent;
+  overflow: visible;
 }
-.ie-board > .ie-seat-strip .ie-seat-tab {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  grid-template-rows: 1fr 1fr;
+/* A row, not the strip's two-line grid: the pip, "GE", the seat's name, its dot
+   and a responsible-seat todo line up left to right and wrap only if they must. */
+.ie-track-menu .ie-seat-tab {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   min-width: 0;
-  padding: 3px 12px;
-  gap: 0 6px;
-  color: var(--ie-paper);
-  text-align: left;
-  border-right: 1px solid var(--ie-felt-2);
+  min-height: 44px;
+  height: auto;
+  padding: 3px 6px;
+  gap: 2px 6px;
+  white-space: normal;
 }
-.ie-board > .ie-seat-strip .ie-seat-tab::before { content: ''; grid-row: 1 / 3; width: 9px; height: 27px; background: var(--seat-color); border: 1px solid var(--ie-paper-3); }
-.ie-board > .ie-seat-strip .ie-seat-name { font: 600 15px var(--ie-font-display); overflow: hidden; text-overflow: ellipsis; }
-.ie-board > .ie-seat-strip .ie-seat-dot { color: var(--ie-paper); }
-.ie-board > .ie-seat-strip .ie-seat-code { display: none; }
-.ie-board > .ie-seat-strip .ie-seat-figures { grid-row: 2; grid-column: 2 / -1; color: var(--ie-paper-2); }
-.ie-board > .ie-seat-strip .ie-seat-tab:hover, .ie-board > .ie-seat-strip .ie-seat-tab[aria-selected="true"] { background: var(--ie-felt-2); box-shadow: inset 0 -3px var(--ie-gilt); }
-.ie-board > .ie-seat-strip [data-acting="true"] .ie-seat-name { text-decoration: underline; text-underline-offset: 3px; }
-.ie-board > .ie-seat-strip :is(.ie-seat-tab-pending, .ie-seat-tab-decide) .ie-seat-state { background: var(--ie-overprint); padding: 2px 4px; }
-body.ie-map-fullscreen .ie-board > .ie-seat-strip { display: none; }
+/* `position: static` undoes the phone strip's absolute 8 px pip: in the menu the
+   pip is a grid column of its own, not an overlay. */
+.ie-track-menu .ie-seat-tab::before {
+  content: '';
+  position: static;
+  width: 9px;
+  height: 22px;
+  background: var(--seat-color);
+  border: 1px solid var(--ie-paper-3);
+}
+.ie-track-menu :is(.ie-seat-index, .ie-seat-state, .ie-seat-figures) { display: none; }
+/* The strip row's clipped name comes back here: the menu's two-column grid has
+   the width, and a seat reads as "FR 法国" rather than a bare code. */
+.ie-track-menu .ie-seat-name {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+  border: 0;
+}
 @media (min-width: 768px) {
   .ie-board .ie-table[data-orders-open] {
     --ie-nav-width: 72px;
@@ -286,10 +307,36 @@ body.ie-map-fullscreen .ie-board > .ie-seat-strip { display: none; }
   body.ie-map-fullscreen .ie-table[data-orders-open="false"] { --ie-nav-width: 0px; }
   body.ie-map-fullscreen .ie-table[data-orders-open="false"] .ie-desktop-nav { display: none; }
   .ie-table .ie-map-hud { top: 62px; bottom: auto; }
+  /* The board's hand bar: the seat's own hand across the table's bottom edge.
+     Folded it is the tray's 48 px header; open it takes the map's bottom band
+     and scrolls inside itself, so the whole page stays one viewport. */
+  .ie-board > .ie-hand-bar {
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    height: 48px;
+    overflow: hidden;
+  }
+  .ie-board > .ie-hand-bar[data-open="true"] { height: clamp(220px, 34dvh, 360px); }
+  /* Full screen gives the bar the map's bottom edge and no gap above it. */
+  body.ie-map-fullscreen .ie-board > .ie-hand-bar[data-open="true"] { height: clamp(200px, 32dvh, 320px); }
+  .ie-board > .ie-hand-bar > .ie-hand-tray {
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    border-radius: 0;
+    border-inline: 0;
+  }
+  /* Folded, the header is the whole bar: it fills the row so no strip of empty
+     panel shows under the 40 px head. */
+  .ie-board > .ie-hand-bar[data-open="false"] .ie-tray-head { flex: 1 1 auto; }
+  /* Two states only: the header toggle folds and opens it. The tray's own
+     "full-height" control belongs to the phone sheet. */
+  .ie-board > .ie-hand-bar .ie-tray-expand { display: none; }
 }
 @media (max-width: 1240px) {
-  .ie-board > .ie-seat-strip .ie-seat-state { display: none; }
-  .ie-board > .ie-seat-strip .ie-seat-tab { padding: 2px 6px; }
+  .ie-track-menu .ie-seat-tab { padding: 2px 4px; }
 }
 @media (max-width: 1020px) {
   .ie-track-strip .ie-track-wtt-pips, .ie-track-strip .ie-track-war, .ie-masthead { display: none; }

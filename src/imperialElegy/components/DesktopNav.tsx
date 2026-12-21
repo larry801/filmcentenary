@@ -11,8 +11,6 @@ interface DesktopNavProps {
   open: boolean;
   decision: boolean;
   ownDecision: boolean;
-  privateSeat: boolean;
-  handCount?: number;
   declarationWaiting: boolean;
   /** The player panel occupies the right column while open. */
   panelOpen: boolean;
@@ -24,7 +22,7 @@ interface DesktopNavProps {
 }
 
 interface Entry {
-  key: OrdersTab | "action" | "hand" | "war" | "log";
+  key: OrdersTab | "action" | "war" | "log";
   section: "orders" | "turn";
   label: string;
   icon: IconName;
@@ -34,7 +32,7 @@ interface Entry {
 }
 
 export const DesktopNav = ({
-  orders, page, open, decision, ownDecision, privateSeat, handCount, declarationWaiting,
+  orders, page, open, decision, ownDecision, declarationWaiting,
   panelOpen, onTogglePanel, onOpen, onCollapse, onClear, onReference,
 }: DesktopNavProps) => {
   const {locale, t, navalVisible, dealsVisible, influenceVisible, interceptVisible, pendingDeals} = orders;
@@ -61,9 +59,6 @@ export const DesktopNav = ({
         },
       });
     }
-  }
-  if (privateSeat) {
-    entries.push({key: "hand", section: "turn", label: t.hand, icon: "cards", count: handCount, open: () => onOpen("hand")});
   }
   entries.push({
     key: "war", section: "turn", label: bi(locale, "War", "战局"), icon: "crossed-sabres",

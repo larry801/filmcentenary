@@ -461,10 +461,14 @@ export const useBoardModel = ({
   const interruptedPage = React.useRef<{tab: MobileTab; trayOpen: boolean; trayExpanded: boolean} | null>(null);
   React.useEffect(() => {
     if (decisionOwed && !decisionWasOwed.current) {
-      interruptedPage.current = pageSnapshot(mobileTab, trayOpen, trayExpanded);
-      setTrayOpen(true);
-      setTrayExpanded(false);
-      setMobileTab("orders");
+      // Desktop's tray is the bottom hand bar, not the phone sheet: a decision is
+      // answered in its dialog, so raising the hand under it would be a dead open.
+      if (isPhone) {
+        interruptedPage.current = pageSnapshot(mobileTab, trayOpen, trayExpanded);
+        setTrayOpen(true);
+        setTrayExpanded(false);
+        setMobileTab("orders");
+      }
     } else if (!decisionOwed && decisionWasOwed.current && interruptedPage.current !== null) {
       const saved = interruptedPage.current;
       interruptedPage.current = null;

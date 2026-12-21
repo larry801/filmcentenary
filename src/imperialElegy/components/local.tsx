@@ -151,7 +151,18 @@ const LocalImperialElegy = () => {
     if (index < 0) return;
     setTab(index);
     window.setTimeout(() => {
-      document.querySelector<HTMLElement>(`[data-testid="ie-seat-status-${power}"]`)?.focus();
+      // The seat strip lives in the ☰ menu now. A chosen seat closes the menu,
+      // which would drop focus to the body; the menu button takes it back. A
+      // 1–6 / [ ] switch from the board leaves focus where the reader had it.
+      const strip = document.querySelector<HTMLElement>('[data-testid="ie-seat-strip"]');
+      if (strip !== null && strip.getClientRects().length > 0) {
+        document.querySelector<HTMLElement>(`[data-testid="ie-seat-status-${power}"]`)?.focus();
+        return;
+      }
+      const menu = document.querySelector<HTMLElement>('[data-testid="ie-menu-toggle"]');
+      // Only reclaim it if the reader was inside the menu a moment ago; a key
+      // switch from elsewhere must not pull focus to the strip button.
+      if (menu !== null && document.activeElement === document.body) menu.focus();
     }, 0);
   }, []);
 

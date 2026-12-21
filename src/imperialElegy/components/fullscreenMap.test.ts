@@ -102,14 +102,18 @@ describe("full-screen map: the body class carries the mode", () => {
     expect(rule!.declarations).toContainEqual({property: "height", value: "100dvh"});
   });
 
-  test("the hand keeps its place in the archive in full screen", () => {
-    expect(rules(shell).filter((entry) => entry.selector.includes(".ie-hand-tray"))).toEqual([]);
+  test("the bottom hand bar folds away rather than keeping a row", () => {
+    // Folded, the bar is out of the grid entirely; the HUD's Hand button opens it.
+    expect(ruleFor(shell, 'body.ie-map-fullscreen .ie-board > .ie-hand-bar[data-open="false"]'))
+      .toContainEqual({property: "display", value: "none"});
     // Only the spectator row needs the mode to step aside.
     expect(ruleFor(shell, "body.ie-map-fullscreen .ie-private-info"))
       .toContainEqual({property: "display", value: "none"});
   });
 
-  test("the table collapses to the map alone", () => {
+  test("the board keeps a row for the open hand bar", () => {
+    expect(ruleFor(shell, "body.ie-map-fullscreen .ie-board"))
+      .toContainEqual({property: "grid-template-rows", value: "minmax(0, 1fr) auto"});
     expect(ruleFor(shell, "body.ie-map-fullscreen .ie-table"))
       .toContainEqual({property: "grid-template-rows", value: "minmax(0, 1fr)"});
   });
