@@ -246,24 +246,9 @@
   .ie-track-decade-turn { display: none; }
   .ie-track-strip .ie-track-cp { font-size: 12px; gap: 2px; padding: 0 3px; }
   .ie-track-strip .ie-track-cp b { font-size: 14px; }
-  /* `flex: none` matters: the strip is a flex item of the scrolling ☰ menu and
-     with its default `0 1 auto` it shrank to 6 px, clipping all six 44 px seats. */
-  .ie-track-menu .ie-seat-strip { display: grid; grid-template-columns: 1fr 1fr; height: auto; flex: none; }
-  .ie-track-menu .ie-seat-tab { min-height: 44px; padding: 3px 6px; white-space: normal; }
-  .ie-track-menu :is(.ie-seat-index, .ie-seat-state, .ie-seat-figures) { display: none; }
-  /* The strip row's clipped name comes back here: the menu's two-column grid
-     has the width, and a seat reads as "FR 法国" rather than a bare code. */
-  .ie-track-menu .ie-seat-name {
-    position: static;
-    width: auto;
-    height: auto;
-    margin: 0;
-    padding: 0;
-    overflow: visible;
-    clip-path: none;
-    white-space: normal;
-    border: 0;
-  }
+  /* The ☰ menu's seat grid is shared with the desktop (70-archive.css): one
+     two-column block for both shells, so a seat reads as "FR 法国" rather than
+     a bare code wherever the menu opens. */
   .ie-mobile-body .ie-turn-panel { flex: 1 1 auto; }
   .ie-table .ie-mobile-bar .ie-mobile-tab { min-width: 44px; min-height: 44px; padding: 0 1px; font-size: 12px; }
   .ie-table .ie-mobile-body .ie-turn-body { scrollbar-gutter: auto; }

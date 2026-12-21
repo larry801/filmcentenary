@@ -20,7 +20,9 @@
   height: calc(100dvh - 48px - env(safe-area-inset-top, 0px));
   min-height: 0;
   display: grid;
-  grid-template-rows: 56px minmax(0, 1fr) 48px;
+  /* The third row is the hand bar: 48 px folded, its own height opened. A
+     spectator or a bot seat mounts no bar, so `auto` collapses to nothing. */
+  grid-template-rows: 56px minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   /* `clip`, not `hidden`: `hidden` makes this element a scroll container, and
@@ -69,7 +71,12 @@ body.ie-map-fullscreen .ie-local {
 
 body.ie-map-fullscreen .ie-track-strip { display: none; }
 
-body.ie-map-fullscreen .ie-board { grid-template-rows: minmax(0, 1fr); }
+/* The bottom hand bar survives the mode: folded it steps aside (the HUD's Hand
+   button is the route), open it takes the map's bottom edge as a second row.
+   A phone's hand lives in its dock, which the mode leaves alone. */
+body.ie-map-fullscreen .ie-board { grid-template-rows: minmax(0, 1fr) auto; }
+
+body.ie-map-fullscreen .ie-board > .ie-hand-bar[data-open="false"] { display: none; }
 
 body.ie-map-fullscreen .ie-table {
   grid-template-rows: minmax(0, 1fr);

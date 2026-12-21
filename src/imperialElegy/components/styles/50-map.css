@@ -38,7 +38,7 @@
   .ie-table .ie-map-footer > :not(.ie-space-card),
   .ie-table .ie-space-card:not(:has(.ie-space-card-title)) { display: none; }
   .ie-table .ie-map-stage { border-radius: var(--ie-radius-md); }
-  .ie-table[data-lifting] :is(.ie-turn-slot, .ie-hand-tray, .ie-table-history, .ie-table-phase, .ie-mode-pill, .ie-map-hud, .ie-map-footer, .ie-stack-popover-anchor) {
+  .ie-table[data-lifting] :is(.ie-turn-slot, .ie-hand-bar, .ie-hand-tray, .ie-table-history, .ie-table-phase, .ie-mode-pill, .ie-map-hud, .ie-map-footer, .ie-stack-popover-anchor) {
     pointer-events: none;
     opacity: 0.15;
   }
