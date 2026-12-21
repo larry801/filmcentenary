@@ -629,14 +629,17 @@ export const playCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardId, mode: 
   const power = requireActive(G, ctx, playerID);
   if (power === INVALID_MOVE) return INVALID_MOVE;
   const p = G.powers[power];
-  const card = cardById(cardId);
   const inHand = p.hand.includes(cardId);
+  // Refuse unknown cards before `cardById` throws, as the hand-only path did.
+  if (!inHand && !p.homeCards.includes(cardId)) return INVALID_MOVE;
+  if (!isCardId(cardId)) return INVALID_MOVE;
+  const card = cardById(cardId);
   // Bot home-card branches (B1/B2 and Victoria v2 p. 8-9): a bot may switch to a
   // different home card from its pool before the selected card is played.  The
   // human path keeps the printed hand-only rule.
   const activeHome = p.selectedHomeCard !== null
     ? p.selectedHomeCard
-    : p.hand.find((id) => cardById(id).kind === "home") ?? null;
+    : p.hand.find((id) => isCardId(id) && cardById(id).kind === "home") ?? null;
   const reserveHome = !inHand
     && card.kind === "home"
     && p.homeCards.includes(cardId)
