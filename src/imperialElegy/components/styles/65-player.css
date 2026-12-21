@@ -240,6 +240,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+.ie-mat-stat-note {
+  font-size: var(--ie-font-xs);
+  line-height: 1.25;
+  color: var(--ie-on-dark-muted);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
 .ie-mat-stat-primary {
   border-color: var(--ie-rule-strong);
   background: var(--ie-panel-3);

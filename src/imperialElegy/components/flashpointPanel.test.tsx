@@ -10,6 +10,7 @@ import {SpaceDetailPanel} from "./SpacePanel";
 import {DashboardPanel} from "./DashboardPanel";
 import {ieT} from "./i18n";
 import {setupImperialElegy} from "../engine/setup";
+import {placeUnit} from "../engine/effects";
 import type {ImperialElegyState} from "../types";
 
 // The panels sit on the themed surface; Jest does not parse the stylesheet, so
@@ -100,6 +101,29 @@ test("the dashboard translates alliance-box codes", () => {
   );
   expect(html).toContain("协约国倾向框");
   expect(html).not.toContain("teAligned");
+});
+
+test("the dashboard reserve metric sums full and reduced counters", () => {
+  const G = fresh();
+  G.powers.GE.reserves = [];
+  const full = placeUnit(G, "GE", "reserveArmy", null, 2);
+  const reduced = placeUnit(G, "GE", "reserveArmy", null, 1);
+  G.powers.GE.reserves.push(full.id, reduced.id);
+  const html = renderToStaticMarkup(
+    <DashboardPanel
+      G={G}
+      active="GE"
+      viewer="GE"
+      locale="zh_CN"
+      t={ieT()}
+      handCounts={{}}
+      goalCounts={{}}
+      homeCardTitle={(id) => id}
+      minorMarkerRows={[]}
+    />,
+  );
+  expect(html).toContain('data-testid="ie-dash-reserves-GE" data-full="1" data-reduced="1"');
+  expect(html).toContain("2<span class=\"ie-power-metric-sub\">（满编 1 · 减员 1）</span>");
 });
 
 test("the dashboard prints all six public projection tracks", () => {

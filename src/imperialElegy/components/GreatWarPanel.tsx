@@ -13,6 +13,8 @@ import {RuleLink} from "./RuleRef";
 import {ConfirmButton} from "./ConfirmButton";
 import {gwNonPlayerWarTargets, type GwNonPlayerTargetInfo} from "../engine/gwNonPlayerWar";
 import {offMapControlMarkers} from "../engine/scenario";
+import {deployReserveLimit} from "../engine/limitedWar";
+import {deployReserveHint} from "./reserveSummary";
 
 export interface GreatWarPanelProps {
   gw: NonNullable<ImperialElegyState["gw"]>;
@@ -102,6 +104,9 @@ export const GreatWarPanel = (props: GreatWarPanelProps) => {
     ? gwWarTarget
     : gwTargets[0]?.power ?? "";
   const selectedGwTarget = gwTargets.find((target) => target.power === gwWarTargetValue) ?? gwTargets[0];
+  const gwDeployHint = viewer !== null && selected !== null
+    ? deployReserveHint(G, viewer, selected, deployReserveLimit(G, viewer), locale)
+    : undefined;
   const gwTargetLabel = (target: GwNonPlayerTargetInfo): string => {
     if (target.power === "IT") return bi(locale, "Italy", "意大利");
     const home = MINOR_POWER_HOMES[target.power];
@@ -205,6 +210,7 @@ export const GreatWarPanel = (props: GreatWarPanelProps) => {
               onClick={() => doAction(() => moves.gwDraft(selected!), {label: `${t.gwDraft}${selected ? ` · ${spaceLabel(selected, locale)}` : ""}`})}>{t.gwDraft}{selected ? ` · ${spaceLabel(selected, locale)}` : ""}</button>
             <button className="ie-btn" data-testid="ie-gw-deploy" title={bi(locale, "Deploy reserves here for 1 CP: up to half your industry, three at most (15.2.3/27.5).", "在此部署预备军（1 CP）：最多为工业值的一半，上限 3 支（15.2.3/27.5）。")} disabled={!canGwDeployHere}
               onClick={() => doAction(() => moves.gwDeploy(selected!), {label: t.gwDeploy})}>{t.gwDeploy}</button>
+            {gwDeployHint !== undefined && <span className="ie-hint" data-testid="ie-gw-deploy-hint">{gwDeployHint}</span>}
             {canGwReveal && (
               <button className="ie-btn secondary" data-testid="ie-gw-reveal" onClick={() => doAction(() => moves.gwRevealCombat(), {label: t.gwReveal})}>{t.gwReveal}</button>
             )}

@@ -25,6 +25,7 @@ import {industryTarget, reserveAllowance} from "../engine/economy";
 import {displayAnchor} from "./ChartLightbox";
 import {ieT} from "./i18n";
 import {bi} from "./boardHelpers";
+import {reserveStrength, reserveStrengthLabel} from "./reserveSummary";
 import {cardDisplayNameById} from "./cardDisplay";
 import {AU_NATIONALITIES} from "../engine/characteristics";
 import {nationalityLabel} from "../engine/nationality";
@@ -66,6 +67,8 @@ interface Figure {
   label: string;
   value: React.ReactNode;
   title?: string;
+  /** Secondary line under the count (reserve full/reduced split). */
+  note?: string;
 }
 
 /** One printed box of a track: its printed number, the value under it, and whether the marker is here. */
@@ -136,6 +139,8 @@ export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, on
   const hasSecondaryManpower = def.secondaryKeyManpower !== undefined;
   const arabKeys = viewer === "OT" ? me.arabKeys : undefined;
   const reserves = me.reserves.length;
+  const reserveBalance = reserveStrength(G, viewer);
+  const reserveNote = reserves > 0 ? reserveStrengthLabel(locale, reserveBalance) : undefined;
   // 7.3: the printed holding box prints its own formula, so the limit is the
   // engine's `reserveAllowance`, not a second guess at it.
   const reserveCap = reserveAllowance(G, viewer);
@@ -244,7 +249,7 @@ export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, on
     {key: "projection", label: bi(locale, "Power projection", "力量投射"), value: projection.value, title: projection.detail},
     {key: "vp", label: t.vp, value: me.vp, title: bi(locale, "Victory points", "胜利点")},
     {key: "draw", label: bi(locale, "Draw", "抽牌"), value: cardsLabel(draw), title: bi(locale, "10.2: cards drawn each turn", "10.2：每回合抽牌数")},
-    {key: "reserves", label: t.reserves, value: `${reserves}/${reserveCap}`, title: reserveFormulaNote},
+    {key: "reserves", label: t.reserves, value: `${reserves}/${reserveCap}`, title: reserveFormulaNote, note: reserveNote},
   ];
 
   /**
@@ -341,10 +346,20 @@ export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, on
             key={figure.key}
             className={`ie-mat-stat${PRIMARY_KEYS.has(figure.key) ? " ie-mat-stat-primary" : ""}`}
             data-figure={figure.key}
+            data-full={figure.key === "reserves" ? reserveBalance.full : undefined}
+            data-reduced={figure.key === "reserves" ? reserveBalance.reduced : undefined}
             title={figure.title}
           >
             <dt>{figure.label}</dt>
             <dd>{figure.value}</dd>
+            {figure.note !== undefined && (
+              <span
+                className="ie-mat-stat-note"
+                data-testid={figure.key === "reserves" ? "ie-mat-reserve-strength" : undefined}
+              >
+                {figure.note}
+              </span>
+            )}
           </div>
         ))}
       </dl>
@@ -462,6 +477,16 @@ export const PlayerMat = ({G, viewer, me, active, locale, t, onOpenReference, on
             >
               <span className="ie-mat-figure-label">{t.reserves}</span>
               <span className="ie-mat-hintnote">{reserveFormulaNote}</span>
+              {reserveNote !== undefined && (
+                <span
+                  className="ie-mat-hintnote"
+                  data-testid="ie-mat-reserves-strength"
+                  data-full={reserveBalance.full}
+                  data-reduced={reserveBalance.reduced}
+                >
+                  {reserveNote}
+                </span>
+              )}
             </button>
 
             {/* --- 10.2: the cards this seat draws each turn. */}
