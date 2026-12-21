@@ -583,7 +583,12 @@ const finishImpulse = (G: ImperialElegyState, ctx: Ctx): void => {
       const next = POWERS[(index + i) % POWERS.length];
       if (!G.passed.includes(next) && G.powers[next].hand.length > 0) {
         G.activePower = next;
-        eventsOf(ctx).setActivePlayers({value: {[String(POWERS.indexOf(next))]: "play"}});
+        // 9.1.3: a response card is played at the start of another power's impulse
+        // (A54/A41/A98 are printed for one power but may be held by any seat), and
+        // boardgame.io dispatches moves only for active players — so the impulse
+        // must keep every seat dispatchable, as the phase turn's `onBegin` and
+        // `openDecision` already do.  The rules stay with each move's own gate.
+        eventsOf(ctx).setActivePlayers({all: "play"});
         // 5.5.3 / 5.6.2: the incoming player's start-of-impulse penalties.
         beginImpulseUpkeep(G, ctx, next);
         return;
@@ -974,7 +979,9 @@ const enterActionPhase = (G: ImperialElegyState, ctx: Ctx): string | void => {
   clearActionImpulseSpend(G);
   eventsOf(ctx).setPhase("action");
   log(G, undefined, "actionPhaseStarted", {});
-  eventsOf(ctx).setActivePlayers({value: {"0": "play"}});
+  // Same widened dispatch as `finishImpulse`: the first impulse is also a valid
+  // response window for every seat that holds a response card.
+  eventsOf(ctx).setActivePlayers({all: "play"});
   return startFirstActionImpulse(G, ctx);
 };
 
@@ -2477,6 +2484,9 @@ export const industrialize = (G: ImperialElegyState, ctx: Ctx, cardId: CardId): 
   const playerID = ctx.playerID ?? null;
   const power = actor(G, playerID);
   if (power === null || G.phase !== "action") return INVALID_MOVE;
+  // 12.13: industrialization is the impulse's own card play, so only the seat
+  // holding it may send this; every seat is dispatchable for response cards.
+  if (power !== G.activePower) return INVALID_MOVE;
   const p = G.powers[power];
   if (G.pending !== null || p.industryCard !== null) return INVALID_MOVE;
   // 12.0 / 12.13: the industrialization card is the impulse's own card play, so it cannot follow another card (which would also throw an open Bismarck declaration to `finishImpulse`).
@@ -2714,6 +2724,9 @@ export const cpChain = (G: ImperialElegyState, ctx: Ctx, cardId: CardId): string
   const playerID = ctx.playerID ?? null;
   const power = actor(G, playerID);
   if (power === null || G.phase !== "action" || G.pending !== null) return INVALID_MOVE;
+  // 12.14: the chain funds the impulse's own card play, so only its holder may
+  // send this; every seat is dispatchable for response cards.
+  if (power !== G.activePower) return INVALID_MOVE;
   const p = G.powers[power];
   // 12.0 / 12.14: a chained card is the impulse's own card play, so it cannot follow another card (which would also throw an open Bismarck declaration to `finishImpulse`).
   if (impulseAlreadyUsed(G, power)) return INVALID_MOVE;
