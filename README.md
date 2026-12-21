@@ -114,6 +114,8 @@ hkvps 用的是 iptables + OpenRC 的 Alpine，启动钩子在 `/etc/local.d/` �
 
 发布新版本：`release.yml` 推送 `latest` 后，watchtower 会在一个轮询周期内自动拉取新镜像并重建 `web`，无需手工操作。Caddy 未加 watchtower label，不会被自动更新。
 
+两套部署目前各自独立，不共享对局数据。让两个入口续玩同一局需要哪些改动、共用一套 Redis 会出什么问题，见 [`docs/deployment/TOPOLOGY.md`](docs/deployment/TOPOLOGY.md)。
+
 ## 部署（Nodaroo）
 
 Nodaroo 使用 Pterodactyl 类面板，没有 Dockerfile：面板先跑 `npm install`，再用 `node` 启动 `MAIN_FILE`。部署产物是零依赖的单文件服务端 `build/server.js`（`server.ts` 连同引用的 TS/JS 代码和全部 npm 包打包内联）。
