@@ -1609,7 +1609,7 @@ const en = {
             winterReturns: "Winter return: choose destinations and units",
             winterReturnsDesc: "The engine already returned the units to the nearest legal destination under 20.4; here you may switch to the home capital or another equidistant fortified space and choose which kinds an overstacked fortress sends. Leaving it unset keeps the automatic result.",
             winterNavalReturns: "Winter ports: choose between equidistant ports",
-            winterNavalReturnsDesc: "The fleet already returned to the nearest legal port; an equidistant port may be chosen instead. Either way it does not move again. Leaving it unset keeps the automatic result.",
+            winterNavalReturnsDesc: "The fleet already returned to the nearest legal port; an equidistant port may be chosen instead, or the ships split among equidistant ports. Either way it does not move again. Leaving it unset keeps the automatic result.",
             winterCaptainReturns: "World Map wintering: entry zone or colony",
             winterCaptainReturnsDesc: "Rule 20.4: the expedition was already sent to its entry zone (off the map, treasures to hand) or a colony (stays on the map in the adjacent ocean zone, keeps its treasures and unplaced colony, and loses the Experienced Navigator marker if carried). Here you may switch to another legal destination; leaving it unset keeps the automatic result.",
             winterCaptainEntry: "entry zone (return off the map)",

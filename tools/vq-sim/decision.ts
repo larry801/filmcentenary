@@ -452,6 +452,18 @@ const winterLossDecision = (G: VQGame, power: Power, chaos: number, rng: () => n
     }
     const navalReturn = (G.winterNavalReturnChoices ?? []).find((entry) => entry.power === power);
     if (navalReturn !== undefined && chaos > 0 && rng() < chaos / 2) {
+        const allocation: Record<string, Partial<Record<"galley" | "galleon" | "racebuilt" | "corsair", number>>> = {};
+        for (const kind of ["galley", "galleon", "racebuilt", "corsair"] as const) {
+            for (let i = 0; i < navalReturn.units[kind]; i++) {
+                const port = pick(navalReturn.options, chaos, rng) ?? navalReturn.auto;
+                if (port === undefined) continue;
+                const counts = allocation[port] ?? (allocation[port] = {});
+                counts[kind] = (counts[kind] ?? 0) + 1;
+            }
+        }
+        if (Object.keys(allocation).length > 0) {
+            return {move: "chooseWinterNavalReturn", args: [{id: navalReturn.id, allocation}]};
+        }
         const port = pick(navalReturn.options, chaos, rng) ?? navalReturn.auto;
         return {move: "chooseWinterNavalReturn", args: [{id: navalReturn.id, port}]};
     }

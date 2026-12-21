@@ -204,7 +204,7 @@ describe("winter naval returns (rule 20.4)", () => {
         expect(navalCount(G.spaces[record.auto].naval.england)).toBeGreaterThanOrEqual(2);
     });
 
-    it("moves the squadron to the chosen equidistant port", () => {
+    it("moves the squadron to the chosen equidistant port and keeps the record for revisions", () => {
         const G = returnGame();
         const record = navalReturnsFor(G, "england")[0];
         if (record === undefined) return;
@@ -216,8 +216,85 @@ describe("winter naval returns (rule 20.4)", () => {
 
         expect(navalCount(G.spaces[record.auto].naval.england)).toBe(autoBefore - 2);
         expect(navalCount(G.spaces[alternative].naval.england)).toBe(altBefore + 2);
-        expect(G.winterNavalReturnChoices).toBeUndefined();
+        const revised = navalReturnsFor(G, "england")[0];
+        expect(revised).toBeDefined();
+        expect(revised.allocation?.[alternative]?.galleon).toBe(2);
+        expect(revised.allocation?.[record.auto]).toBeUndefined();
         expect(G.log.join("\n")).toContain("fleet moves from");
+    });
+
+    it("splits a squadron between equidistant ports and allows revising the split", () => {
+        const G = returnGame();
+        const record = navalReturnsFor(G, "england")[0];
+        if (record === undefined) return;
+        const alternative = record.options.find((port) => port !== record.auto)!;
+        const autoBefore = navalCount(G.spaces[record.auto].naval.england);
+        const altBefore = navalCount(G.spaces[alternative].naval.england);
+
+        expect(chooseWinterNavalReturn(G, context("2"), {
+            id: record.id,
+            allocation: {[record.auto]: {galleon: 1}, [alternative]: {galleon: 1}},
+        })).toBeUndefined();
+
+        expect(navalCount(G.spaces[record.auto].naval.england)).toBe(autoBefore - 1);
+        expect(navalCount(G.spaces[alternative].naval.england)).toBe(altBefore + 1);
+        const split = navalReturnsFor(G, "england")[0];
+        expect(split.allocation?.[record.auto]?.galleon).toBe(1);
+        expect(split.allocation?.[alternative]?.galleon).toBe(1);
+        expect(G.log.join("\n")).toContain("fleet splits between");
+
+        // Revisiting the record moves the remaining ship as well.
+        expect(chooseWinterNavalReturn(G, context("2"), {
+            id: record.id, allocation: {[alternative]: {galleon: 2}},
+        })).toBeUndefined();
+        expect(navalCount(G.spaces[record.auto].naval.england)).toBe(autoBefore - 2);
+        expect(navalCount(G.spaces[alternative].naval.england)).toBe(altBefore + 2);
+        expect(navalReturnsFor(G, "england")[0].allocation?.[record.auto]).toBeUndefined();
+    });
+
+    it("preserves counter provenance when splitting the squadron", () => {
+        const G = game();
+        G.activePower = "england";
+        G.seaZones.northSea.naval.england = {
+            galley: 0, galleon: 2, racebuilt: 0, corsair: 0,
+            sources: [{owner: "protestant", origin: "dutch", galley: 0, galleon: 2, racebuilt: 0, corsair: 0}],
+        };
+        winter(G, context("2", "action"));
+        const record = navalReturnsFor(G, "england")[0];
+        if (record === undefined) return;
+        const alternative = record.options.find((port) => port !== record.auto)!;
+
+        expect(chooseWinterNavalReturn(G, context("2"), {
+            id: record.id, allocation: {[record.auto]: {galleon: 1}, [alternative]: {galleon: 1}},
+        })).toBeUndefined();
+
+        for (const port of [record.auto, alternative]) {
+            const sources = G.spaces[port].naval.england?.sources ?? [];
+            expect(sources.some((source) =>
+                source.owner === "protestant" && source.origin === "dutch" && source.galleon === 1)).toBe(true);
+        }
+    });
+
+    it("rejects a split that does not match the original squadron", () => {
+        const G = returnGame();
+        const record = navalReturnsFor(G, "england")[0];
+        if (record === undefined) return;
+        const alternative = record.options.find((port) => port !== record.auto)!;
+        const autoBefore = navalCount(G.spaces[record.auto].naval.england);
+        const altBefore = navalCount(G.spaces[alternative].naval.england);
+
+        expect(chooseWinterNavalReturn(G, context("2"), {
+            id: record.id, allocation: {[record.auto]: {galleon: 3}},
+        })).toBe(INVALID_MOVE);
+        expect(chooseWinterNavalReturn(G, context("2"), {
+            id: record.id, allocation: {[record.auto]: {galleon: 1}},
+        })).toBe(INVALID_MOVE);
+        expect(chooseWinterNavalReturn(G, context("2"), {
+            id: record.id, allocation: {adriatic: {galleon: 2}},
+        })).toBe(INVALID_MOVE);
+        expect(navalCount(G.spaces[record.auto].naval.england)).toBe(autoBefore);
+        expect(navalCount(G.spaces[alternative].naval.england)).toBe(altBefore);
+        expect(navalReturnsFor(G, "england")[0].allocation?.[record.auto]?.galleon).toBe(2);
     });
 
     it("rejects a port the record does not offer", () => {

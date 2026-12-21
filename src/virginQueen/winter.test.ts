@@ -66,6 +66,45 @@ describe("winter return home (rule 20.4)", () => {
         expect(G.log.join("\n")).toContain("神圣罗马帝国 fleet in Tyrrhenian Sea has no port");
     });
 
+    it("places a naval leader on the Turn Track when his fleet has no winter port", () => {
+        const G = game();
+        const yearBefore = G.year;
+        for (const space of SPACES) {
+            if (space.ports !== undefined && G.spaces[space.id].control === "england") {
+                G.spaces[space.id].control = "spain";
+            }
+            G.spaces[space.id].leaders = G.spaces[space.id].leaders.filter((id) => id !== "howard");
+        }
+        G.seaZones.northSea.naval.england = {galley: 0, galleon: 1, racebuilt: 0, corsair: 0};
+        G.seaZones.northSea.leaders.push("howard");
+        G.leaders.howard = {id: "howard", location: "northSea"};
+
+        winter(G, context());
+
+        expect(navalCount(G.seaZones.northSea.naval.england)).toBe(0);
+        expect(G.seaZones.northSea.leaders).not.toContain("howard");
+        expect(G.leaders.howard.location).toBe("pool");
+        expect(G.leaders.howard.returnTurn).toBe(yearBefore + 1);
+        expect(G.log.join("\n")).toContain("placed on the Turn Track after his fleet is destroyed");
+    });
+
+    it("places a stranded naval leader with no fleet on the Turn Track", () => {
+        const G = game();
+        const yearBefore = G.year;
+        for (const space of SPACES) {
+            G.spaces[space.id].leaders = G.spaces[space.id].leaders.filter((id) => id !== "howard");
+        }
+        delete G.seaZones.northSea.naval.england;
+        G.seaZones.northSea.leaders.push("howard");
+        G.leaders.howard = {id: "howard", location: "northSea"};
+
+        winter(G, context());
+
+        expect(G.seaZones.northSea.leaders).not.toContain("howard");
+        expect(G.leaders.howard.location).toBe("pool");
+        expect(G.leaders.howard.returnTurn).toBe(yearBefore + 1);
+    });
+
     it("loses half of a land stack, rounded up, when no clean winter path exists", () => {
         const G = game();
         G.spaces.clermont.land.england = {regular: 3, merc: 0, cav: 0};

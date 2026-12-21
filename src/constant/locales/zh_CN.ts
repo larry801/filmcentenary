@@ -1696,7 +1696,7 @@ const zh_CN: Locale = {
             winterReturns: "冬季返营：选择目的地与部队",
             winterReturnsDesc: "程序已按 20.4 把部队撤到最近的合法目的地；此处可改为本国首都或同距离的其他设防地区，并决定超编要塞带走的兵种。不选择则保留自动结果。",
             winterNavalReturns: "冬季返港：选择同距离港口",
-            winterNavalReturnsDesc: "舰队已返回最近的合法港口；同距离港口可改选，返回后不会再移动。不选择则保留自动结果。",
+            winterNavalReturnsDesc: "舰队已返回最近的合法港口；同距离港口可改选，也可将舰船分驻多个同距离港口。返回后不会再移动。不选择则保留自动结果。",
             winterCaptainReturns: "世界地图过冬：入口海域或殖民地",
             winterCaptainReturnsDesc: "规则 20.4：远征队已自动返回入口海域（离图、宝藏入手）或殖民地（留在相邻海域，保留宝藏与未建立殖民地；若携带老练领航员标记则失去）。此处可改选其他合法目的地，不选择则保留自动结果。",
             winterCaptainEntry: "入口海域（离图回池）",
