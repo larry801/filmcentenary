@@ -28,7 +28,7 @@ yarn ie:table:check   # 3D 派生纹理校验和
 ## 4. 版面
 
 - `70-archive.css` 定义共享棋盘与桌面档案栏；`90-phone.css` 在 768 px 以下接管手机布局。样式按有序层拆分，`imperial-elegy.css` 是唯一导入点。
-- 桌面：72 px 左侧导航（`DesktopNav.tsx`）打开右侧栏（`TurnPanel.tsx`），地图占中间；侧栏宽度 `clamp(320px, 27vw, 420px)`，可折叠收起。顶部时间线 56 px、席位行 48 px；两行在 1440×900、1280×720、1024×640 下不产生整页滚动条。状态行（`TrackStrip.tsx`）44 px 是唯一常驻框架：回合与年代、当前步骤与行动方（步骤标签的 `?` 打开对应规则）、热座席位标签、本方 VP/稳定/人力/工业、世界紧张点与“3：禁战”、五个同盟框、当前有限战争、手机 CP 徽标、`?` 与菜单；大战爆发后改为 `GW n`，隐去紧张点与同盟框。
+- 桌面：72 px 左侧导航（`DesktopNav.tsx`）打开右侧栏（`TurnPanel.tsx`），地图占中间；侧栏宽度 `clamp(320px, 27vw, 420px)`，可折叠收起。顶部时间线 56 px、底部手牌横栏（`ie-hand-bar`，收起 48 px、展开 `clamp(220px, 34dvh, 360px)`，内部滚动；只对私席渲染，观战者/机器人席位无此行）；两行在 1440×900、1280×720、1024×640 下不产生整页滚动条。右栏只有 Orders / War / Log 三页（Hand 不再是档案页）：手牌只从底部横栏进出，`ie-tray-toggle` 开合，`Esc` 先收横栏。六国席位条 `ie-seat-strip` 在 ☰ 菜单的「席位」小节（两列网格，选中后菜单关闭），键盘 `1–6`、`[` `]` 照常切席。状态行（`TrackStrip.tsx`）44 px 是唯一常驻框架：回合与年代、当前步骤与行动方（步骤标签的 `?` 打开对应规则）、本方 VP/稳定/人力/工业、世界紧张点与“3：禁战”、五个同盟框、当前有限战争、手机 CP 徽标、`?` 与菜单；大战爆发后改为 `GW n`，隐去紧张点与同盟框。
 - 只有一个回合引导：桌面在国势摘要下，手机在地图上（`ie-next-bar`）；折叠档案或全景时仍可用，无第二排阶段按钮。
 - 手机：单列布局，44 px 状态行 + 地图 + 唯一底部 dock `ie-mobile-dock`（`data-open`/`data-expanded`/`data-tab`/`data-decision`；关闭 44 px、有待决 56 px、半屏 40 dvh、全屏 `calc(100dvh - 140px)`，短屏 ≤699 px 高为 44 dvh / `100dvh - 120px`）。dock 页签 `orders|hand|panel|log`（战时加 `war`），各页保持挂载。拖拽 dock 顶栏上下各 40 px 落一档（关→半屏→全屏，反之亦然；有待决时封顶半屏，`data-dragging` 期间取消高度过渡），抽屉正文左右滑 56 px 且水平位移大于垂直两倍时前后翻一页，首尾不循环；两者都只是按钮（收起/全屏、页签）之外的附加通道，手势落点若落在表单控件、按钮或可横向滚动的行上则不启动。
 - 开局设置页（`/localIE` 的新游戏屏与 `/localIE/solo`）同属手机布局：机器人席位两列（≤360 px 单列）、列强与难度各一整行、剧本与 “No GW” 整行，条目与开始按钮均 ≥44 px；320 px 无横向滚动。
@@ -43,7 +43,7 @@ yarn ie:table:check   # 3D 派生纹理校验和
 - 主操作至少 44×44 px，长标签换行。二次确认由 `ConfirmButton.tsx` 两次点击（出 CP、事件、停牌/结束、结束外交、继续、宣战）；投降独立确认；其他操作读取 `confirmActions`（默认开启，失焦、Esc 或 5 秒解除）。
 - 所有拒绝经 `doAction` 包装提示 `ie-toast`（`role="status"`、`aria-live`）；本地等 400 ms、远程等 4 s 看 `_stateID` 是否推进，避免静默失败。
 - `?` 打开规则参考（`referenceShortcut.ts`）：桌面就地展开、手机打开对话框；参考抽屉（`ReferenceDrawer.tsx`）只含 CRT/费用/流程表、分数、图表与日志，不再含玩家面板；`ie-chart-<id>` 打开全屏灯箱（`ie-chart-image`、`ie-chart-close`），焦点初始在关闭按钮并困在框内。
-- 桌面导航是纵向 `tablist`，支持方向键与 Home/End；席位条整体只占一个 tab 停靠点（roving tablist）。地图画布只在存在合法目标时是 tab 停靠点，合法目标以屏外按钮（`ie-space-*`）暴露给读屏器，避免上百个 Tab 停留点。
+- 桌面导航是纵向 `tablist`，支持方向键与 Home/End；☰ 菜单里的席位条整体只占一个 tab 停靠点（roving tablist），选中一个席位即关闭菜单并把焦点交回该席。地图画布只在存在合法目标时是 tab 停靠点，合法目标以屏外按钮（`ie-space-*`）暴露给读屏器，避免上百个 Tab 停留点。
 
 ## 6. 棋盘界面
 
@@ -81,7 +81,7 @@ yarn ie:table:check   # 3D 派生纹理校验和
 - 绘制：纸面扫描 `maps/world-table.jpg` 1:1 铺在桌面上，纸边是两个平行平面并用高度与 `polygonOffsetUnits` 分开，避免闪烁；六张面板三上三下、影响力图表在右侧，实时标记覆盖印刷框（`panelLayout.ts` 的梯子，原点由 `panelLayout.test.ts`）；地图自身轨道指示物在 `y = 0.009` 的平面印刷计数片上，同格多枚按 1/2/3 枚布局（`mapTokens.ts`）。立牌用模块计数片绘制到 canvas 纹理（`unitArt.ts`、`counterFace.ts`），解码前显示占位立牌。
 - 点击影响力图表列打开 TE/TA/中立卡并接同一 `placeMpit`、`canSpend(1)` 与确认偏好（`influenceChart.ts`，命中检测不用 `Raycaster`）。
 - 性能与降级：预算为热缓存首帧 < 1.5 s、约 16 个 draw call（e2e 上限 80）；纸面先解码 1024 px 预览再换 4096 px 全图，`maxTextureSize` 不足时只请求小图；降级顺序为关阴影 → 像素比降 1 → 小纹理，均不改变棋盘信息。无 WebGL 或上下文丢失时宿主渲染平面图并提示（`ie-table-3d-fallback`）；扫描加载失败保留占位并报 `data-sheet-texture="failed"`。three.js 仅由 `TableMap` 引入并经 `React.lazy` 加载，平面图、SSR 与单元测试不加载它。
-- 手动验收：1440×900 与 1366×768 下扇形手牌、右栏、日志、阶段操作与地图控件同屏且页面不滚动；390×844 下选择计数片、经检查器出牌并结束行动轮，检查双指缩放与长按；带选择切换视图、在地图外/Esc/断线/新决策时取消拖动；尝试已满目的地、耗尽铁路额度、混合堆叠与新部署单位；尝试 CP、事件、响应与大战出牌，检查禁用模式与热座切换。
+- 手动验收：1440×900 与 1366×768 下底部手牌横栏（收起与展开两种高度）、右栏、日志、阶段操作与地图控件同屏且页面不滚动；390×844 下选择计数片、经检查器出牌并结束行动轮，检查双指缩放与长按；带选择切换视图、在地图外/Esc/断线/新决策时取消拖动；尝试已满目的地、耗尽铁路额度、混合堆叠与新部署单位；尝试 CP、事件、响应与大战出牌，检查禁用模式与热座切换。
 - 验证：`components/table3d/*.test.ts`（相机、行走、取景、拾取、计数片覆盖、面板梯子、图表与轨道标记）、`MapPanel.test.tsx`（开关、懒加载边界、回退）。浏览器与 WebGL 覆盖在 CI 的 `ie-mobile-browser` job（`playwright.table3d.config.ts`，`--grep 'the diplomatic archive'`）。
 
 ### 6.4 谈判桌（11.0 / 11.1）
@@ -102,19 +102,20 @@ yarn ie:table:check   # 3D 派生纹理校验和
 ### 7.1 开局与档案页
 
 - [ ] `yarn install && yarn start` 打印 5173 端口；Chrome 1440×900 打开 `/localIE`，标题为 `帝国挽歌 — 本地热座` / `Imperial Elegy — local hotseat`，棋盘立即运行。
-- [ ] 只有一条顶栏（见 §4）；席位条 `ie-seat-strip` 按 GE·UK·FR·AU·RU·OT 显示 `ie-seat-status-*`，按 `2`/`]` 切到英国且不重开对局。
+- [ ] 只有一条顶栏（见 §4）；☰ 菜单「席位」小节（`ie-menu-seats`）里的 `ie-seat-strip` 按 GE·UK·FR·AU·RU·OT 显示 `ie-seat-status-*`（六席两列、≥44 px），点一席菜单关闭并切到该席；菜单关闭时按 `2`/`]` 切到英国且不重开对局。
+- [ ] 桌面底部 `ie-hand-bar`：默认收起显示 48 px 摘要（标题、张数、CP 链、存牌、响应牌），`ie-tray-toggle` 展开到 220–360 px 且内部滚动；地图变矮、整页仍无滚动条；右栏没有 Hand 页；折叠/换席后上一次展开的卡牌与检查器不复现。
 - [ ] 其他席位有待决时标签显示 `决策中`/“Deciding”，`ie-seat-alert` 具名并给出 `前往`（在线房间不显示）。
 - [ ] **新游戏**（`ie-seat-setup`）先弹 `ie-new-game-dialog`；取消不改动对局，`ie-back-to-match` 可返回，只有 `ie-start-match` 开新局。
 - [ ] `/localIE/solo` 每列强一个单选项（`ie-solo-power-*`），其余五席为机器人；在线大厅可选 2–6 名真人，`ie-lobby-seats` 标明尾部 🤖。
 - [ ] 1440×900、1280×720 下中英文均无整页滚动条；当前步骤高亮且可打开规则；战时以战争预算替代普通 CP。
-- [ ] 依次走 Ready、Deals、本土牌、Hand、Orders、结束行动轮、War、Continue，CP 与地图一致；导航打开对应页后消失，返回时保留滚动位置。
+- [ ] 依次走 Ready、Deals、本土牌、Hand（底部横栏展开）、Orders、结束行动轮、War、Continue，CP 与地图一致；导航打开对应页后消失，返回时保留滚动位置。
 - [ ] 桌面「玩家面板」（`ie-nav-panel`）与档案栏互斥：打开后 `data-player-panel="true"`、档案栏隐藏；「我的面板」「各国总览」两页各自保留滚动位置，只有一个 `ie-mat-display` 入口，`ie-mat-details` 可折叠。全屏且侧栏关闭时，浮动条 `ie-map-hud-panel` 可开合面板；观战者只有公开总览与 `ie-player-spectator` 提示。
 - [ ] Esc 先关浮层再退出全景；`F` 进入全景。
 - [ ] 记录页顶部「仍生效的永久事件」（`ie-inforce-events`）：1880 开局见双重君主制/明治维新/苏伊士，来源为「剧本开局即生效」；打出柏林会议后条目改为「第 N 回合由某国打出」，效应写明非洲影响限制解除；`ie-inforce-card-<id>` 打开只读卡面；手机 390×844 与 320×568 下不横向溢出；无条目时整块消失。
 
 ### 7.2 地图与目标选择
 
-- [ ] 点击 `ie-space-berlin` 打开 `ie-space-card`；首次选择自动打开 Orders 并关闭 Hand，之后保持上次状态。
+- [ ] 点击 `ie-space-berlin` 打开 `ie-space-card`；首次选择自动打开 Orders 并收起底部手牌横栏，之后保持上次状态。
 - [ ] 右键任意空间打开 `ie-space-actions-popover`，合法行 `ie-space-action-<id>` 就地执行并扣 1 CP；Esc 或 `ie-space-actions-close` 关闭且不清除选择。
 - [ ] 选陆军（`ie-unit-<unitId>`）后该单位按钮 `aria-pressed="true"`（再点一次取消）、地图为合法目的地加 `ie-target-ring`；环数量等于 `ie-mode-pill`，点合法友方空间移动后 `ie-command-cp` 减 1。
 - [ ] 本国核心领土内的减员本方军团旁有 `ie-unit-refill-<unitId>`，点击只翻这支军团并扣 1 CP；满编军团没有该按钮；非本土时按钮禁用并显示原因；单位状态文案为「减员」。

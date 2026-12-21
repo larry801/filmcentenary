@@ -52,10 +52,14 @@ test("the diplomatic archive keeps the 3D camera and its layers", async ({page},
     await expect.poll(() => label.boundingBox()).not.toEqual(initial);
     const zoomed = await label.boundingBox();
     const canvas = await stage.locator("canvas").elementHandle();
-    await page.getByTestId("ie-turn-tab-hand").click();
+    await page.getByTestId("ie-tray-toggle").click();
     await expect(page.getByTestId("ie-hand-tray")).toBeVisible();
     await page.getByTestId("ie-orders-tab-actions").click();
     expect(await canvas.evaluate((node) => node.isConnected)).toBe(true);
+    // The bar takes a row off the table, so the camera and the label shift with
+    // the shorter stage, not with the archive. Folding it back puts the map
+    // exactly where it was: one camera, one label, the same zoom.
+    await page.getByTestId("ie-tray-toggle").click();
     expect(await label.boundingBox()).toEqual(zoomed);
 });
 

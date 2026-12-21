@@ -330,7 +330,7 @@ test.describe("map space search", () => {
 
     test("view and find stay usable alongside the hand and dismiss on outside press", async ({page}) => {
         await page.goto("/localIE");
-        await page.getByTestId("ie-turn-tab-hand").click();
+        await page.getByTestId("ie-tray-toggle").click();
         const hand = page.getByTestId("ie-hand-tray");
         await expect(hand).toBeVisible();
         await page.getByTestId("ie-map-menu").click();
@@ -340,9 +340,11 @@ test.describe("map space search", () => {
         await expect(menu).toBeHidden();
         const panel = page.getByTestId("ie-picker-panel");
         await expect(panel).toBeVisible();
-        const drawer = (await hand.boundingBox())!;
+        // The picker floats over the map; the hand bar is the table's bottom row,
+        // so the two never overlap.
+        const bar = (await page.getByTestId("ie-hand-bar").boundingBox())!;
         const bounds = (await panel.boundingBox())!;
-        expect(bounds.x + bounds.width).toBeLessThanOrEqual(drawer.x);
+        expect(bounds.y + bounds.height).toBeLessThanOrEqual(bar.y + 1);
         await page.getByTestId("ie-orders-tab-actions").click();
         await expect(panel).toBeHidden();
     });
@@ -477,15 +479,16 @@ test.describe("the map's framing menu", () => {
         await expect(page.locator("body")).not.toHaveClass(/ie-map-fullscreen/);
     });
 
-    test("the full-screen hand opens the archive and Escape restores the panorama", async ({page}) => {
+    test("the full-screen hand opens the bottom bar and Escape restores the panorama", async ({page}) => {
         await page.goto("/localIE");
         await page.getByTestId("ie-map-fullscreen").click();
-        const tray = page.getByTestId("ie-hand-tray");
-        await expect(tray).toBeHidden();
+        const bar = page.getByTestId("ie-hand-bar");
+        await expect(bar).toBeHidden();
         await page.getByTestId("ie-map-hud-hand").click();
-        await expect(tray).toBeVisible();
+        await expect(bar).toBeVisible();
+        // One Escape folds the bar, the next leaves the mode.
         await page.keyboard.press("Escape");
-        await expect(tray).toBeHidden();
+        await expect(bar).toBeHidden();
         await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
         await page.keyboard.press("Escape");
         await expect(page.locator("body")).not.toHaveClass(/ie-map-fullscreen/);
@@ -523,20 +526,19 @@ test.describe("the map's framing menu", () => {
         expect(await map.boundingBox()).toEqual(before);
     });
 
-    test("switching pages and folding the archive preserves the opened card", async ({page}) => {
+    test("switching pages keeps the bottom bar, and folding it preserves the opened card", async ({page}) => {
         await page.goto("/localIE");
-        const hand = page.getByTestId("ie-turn-tab-hand");
-        await hand.click();
+        const toggle = page.getByTestId("ie-tray-toggle");
+        await toggle.click();
         await page.locator(".ie-hand .ie-card-open").first().click();
         const card = page.locator(".ie-hand .ie-card-zoom").first();
         await expect(card).toBeVisible();
+        // The bar is not an archive page: switching Orders never closes it.
         await page.getByTestId("ie-orders-tab-space").click();
-        await expect(card).toBeHidden();
-        await hand.click();
         await expect(card).toBeVisible();
-        await hand.click();
+        await toggle.click();
         await expect(card).toBeHidden();
-        await hand.click();
+        await toggle.click();
         await expect(card).toBeVisible();
     });
 });

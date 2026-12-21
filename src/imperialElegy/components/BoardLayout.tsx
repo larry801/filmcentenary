@@ -583,9 +583,9 @@ export const ReferenceRegion = (props: ReferenceSlice) => {
 };
 
 /**
- * Hand region: the left hand drawer (the phone's dock body). The slice lacks the
- * language, so the board passes its own `locale`/`t` or every bilingual string
- * falls back to English.
+ * Hand region: the desktop bottom bar (the phone's dock body). The slice lacks
+ * the language, so the board passes its own `locale`/`t` or every bilingual
+ * string falls back to English.
  */
 export const HandRegion = (props: HandSlice & {locale: "en" | "zh_CN"; t: T; decisionPeek?: boolean; decisionPeekLabel?: string; inert?: boolean}) => <HandTray {...props} compact/>;
 
@@ -721,6 +721,13 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   const privateSeat = viewer !== null && !isBotViewer && isCurrentSeat;
   const [publicPower, setPublicPower] = React.useState<Power | null>(null);
   const openPage = React.useCallback((page: MobileTab) => {
+    if (!isPhone && page === "hand") {
+      // The desktop hand is the board's bottom bar, not an archive page: opening
+      // it raises the bar and leaves the page, the right column and the player
+      // panel exactly where the reader had them.
+      setTrayOpen(true);
+      return;
+    }
     setMobileTab(page);
     if (isPhone) setTrayOpen(true);
     else {
@@ -889,9 +896,10 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     },
   ];
   // A hotseat switch can turn the seat into a spectator and the hand is private;
-  // the dock falls back to Orders. The player panel stays available to everyone,
-  // showing the public overview to a spectator.
-  const activeMobileTab: MobileTab = mobileTab === "hand" && !privateSeat ? "orders" : mobileTab;
+  // the dock falls back to Orders. A desktop has no Hand page at all (the hand is
+  // the bottom bar), so its remembered page falls back to Orders too: the rail's
+  // tablist would otherwise have no entry to mark active.
+  const activeMobileTab: MobileTab = mobileTab === "hand" && (!privateSeat || !isPhone) ? "orders" : mobileTab;
 
   /**
    * The player panel in both shells: the desktop right column and the phone
@@ -1016,8 +1024,14 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         if (choiceModalOpen || decisionModalOpen) return;
         if ((!isPhone && panelOpen) || playerPanelOpen || refAnchor !== null || chooser !== null) return;
         if (targeting !== null) return;
-        // The Hand drawer takes the key first: one `Esc` closes it, a second leaves the
-        // mode. A phone's sheet is its dock, whose `Esc` contract is the exit.
+        // The bottom hand bar takes the key first: one `Esc` folds it, a second
+        // leaves the mode. A phone's sheet is its dock, whose `Esc` contract is
+        // the exit.
+        if (!isPhone && trayOpen) {
+          event.preventDefault();
+          setTrayOpen(false);
+          return;
+        }
         event.preventDefault();
         toggleMapFullscreen();
         return;
@@ -1032,6 +1046,25 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   }, [
     mapFullscreen, toggleMapFullscreen, choiceModalOpen, decisionModalOpen,
     panelOpen, playerPanelOpen, refAnchor, chooser, targeting, isPhone, trayOpen, setTrayOpen,
+  ]);
+
+  // Esc folds the bottom hand bar outside full screen (inside it the handler
+  // above owns the key). A reference, a chooser, a targeting flow, the player
+  // panel or a blocker dialog takes the key before the bar does; the bar is
+  // under the table, so closing it must not also fold the archive on one press.
+  React.useEffect(() => {
+    if (isPhone || !trayOpen || mapFullscreen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.key !== "Escape" || choiceModalOpen || decisionModalOpen) return;
+      if (refAnchor !== null || chooser !== null || targeting !== null || playerPanelOpen) return;
+      event.preventDefault();
+      setTrayOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [
+    isPhone, trayOpen, mapFullscreen, setTrayOpen, choiceModalOpen, decisionModalOpen,
+    refAnchor, chooser, targeting, playerPanelOpen,
   ]);
 
   // Esc closes the open left drawer, Orders first and then the hand. The
@@ -1214,7 +1247,19 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           </button>
         </div>
       </div>
-      {isPhone && seatStrip}
+      {/* The six seats, on both shells: the desktop board's bottom row is now the
+          hand bar, so the strip that used to sit there lives here. A choice closes
+          the menu (like every reference row) before the seat switches or the public
+          card opens. */}
+      <div className="ie-map-menu-section" data-testid="ie-menu-seats">
+        <span className="ie-map-menu-title">{bi(locale, "Seats", "席位")}</span>
+        {/* The strip is its own tablist (one tab stop), so it is not wrapped in a
+            chip row: the two-column grid fills the section's width. */}
+        <SeatStrip seats={seats}
+          onSelect={(power) => { close(); (seatUi.onSwitchSeat ?? setPublicPower)(power); }}
+          locale={locale} auFormed={auFormedForState(G)} figures={G.powers} acting={seatActive} bots={botSeats}
+          responsible={warOwnsSeat ? seatActive : null} responsibleTask={responsibleTask}/>
+      </div>
       {commandStatus}
       {displayMenu}
       <div className="ie-map-menu-section">
@@ -1273,9 +1318,6 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     pendingPower: pending?.power ?? null, activePower: seatActive, botSeats, viewer, locale,
     eliminated: new Set(POWERS.filter((power) => G.powers[power].eliminated)),
   });
-  const seatStrip = <SeatStrip seats={seats} onSelect={seatUi.onSwitchSeat ?? setPublicPower}
-    locale={locale} auFormed={auFormedForState(G)} figures={G.powers} acting={seatActive} bots={botSeats}
-    responsible={warOwnsSeat ? seatActive : null} responsibleTask={responsibleTask}/>;
   const openLog = () => openPage("log");
   const hud = mapFullscreen && (isPhone || !panelOpen) ? (
     <MapHud
@@ -1299,14 +1341,14 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         label: t.hand,
         count: hand.hand.length,
         showCount: !G.gw?.active,
-        open: false,
-        // A decision folds the drawer and is answered in its own dialog;
-        // opening the hand underneath it would be a dead click.
+        open: trayOpen,
+        // A decision is answered in its own dialog; raising the hand under it
+        // would be a dead click.
         disabled: decisionOwed,
         disabledTitle: bi(locale,
           "Answer the decision first — the hand opens afterwards",
           "请先作答决策——之后即可展开手牌"),
-        onToggle: () => openPage("hand"),
+        onToggle: () => setTrayOpen(!trayOpen),
       } : undefined}
       onExit={toggleMapFullscreen}
     />
@@ -1314,13 +1356,17 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
 
   const destination = step.shortcut?.to;
   const pageVisible = isPhone ? trayOpen : panelOpen;
-  const targetOpen = choiceModalOpen || decisionModalOpen || (pageVisible && (
-    destination === "hand" && activeMobileTab === "hand" ||
-    destination === "war" && activeMobileTab === "war" ||
-    activeMobileTab === "orders" && (destination === "report" ||
-      destination === "orders" && orders.ordersTab === "actions" ||
-      destination === "deals" && orders.ordersTab === "deals")
-  ));
+  // The hand's body is up when the phone's dock sits on its Hand tab, or when the
+  // desktop's own bottom bar is open (which never needs the archive column).
+  const handVisible = isPhone ? trayOpen && activeMobileTab === "hand" : trayOpen;
+  const targetOpen = choiceModalOpen || decisionModalOpen ||
+    (destination === "hand" && handVisible) ||
+    (pageVisible && (
+      destination === "war" && activeMobileTab === "war" ||
+      activeMobileTab === "orders" && (destination === "report" ||
+        destination === "orders" && orders.ordersTab === "actions" ||
+        destination === "deals" && orders.ordersTab === "deals")
+    ));
   // The war stage's advance buttons for the War page (23.0): the same phase actions
   // the fixed guide renders, minus the ones it already prints for this reader at this
   // moment, so the page never duplicates a button that is on screen. The copy keeps the
@@ -1364,8 +1410,6 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           open={panelOpen && !playerPanelOpen}
           decision={decisionOwed}
           ownDecision={pending !== null && viewer !== null && pending.power === viewer}
-          privateSeat={privateSeat}
-          handCount={G.gw?.active ? undefined : hand.hand.length}
           declarationWaiting={war.declarationWaiting}
           panelOpen={playerPanelOpen}
           onTogglePanel={togglePlayerPanel}
@@ -1533,7 +1577,9 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                   {playerPanelBody}
                 </div>
               ),
-              hand: privateSeat && (
+              // Phone only: the desktop hand is the board's bottom bar, not an
+              // archive page, so the dock's Hand tab is the one other host.
+              hand: isPhone && privateSeat && (
                 <HandRegion key={viewer} {...hand} locale={locale} t={t} open expanded={false}
                   confirmActions={confirmActions}/>
               ),
@@ -1630,7 +1676,15 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         )}
       </div>
 
-      {!isPhone && seatStrip}
+      {/* The board's bottom row: the seat's own hand, folded to a 48 px summary and
+          opened to the table's bottom edge. A spectator or a bot seat has no hand
+          to show, so the row collapses to nothing and `ie-private-info` still speaks
+          for the spectator. */}
+      {!isPhone && privateSeat && (
+        <div className="ie-hand-bar" data-testid="ie-hand-bar" data-open={trayOpen ? "true" : "false"}>
+          <HandRegion key={viewer} {...hand} locale={locale} t={t} confirmActions={confirmActions}/>
+        </div>
+      )}
       {publicPower && !decisionModalOpen && !choiceModalOpen && !review && !battleReportOpen && (
         <Modal open dismissible locale={locale} testId="ie-public-country" onClose={() => setPublicPower(null)}
           title={seatPowerName(t, publicPower, locale, auFormedForState(G))}>

@@ -722,7 +722,7 @@ describe("Imperial Elegy board controls", () => {
     expect(spectator).not.toContain("data-testid=\"ie-mpit-controls\"");
   });
 
-  test("a hotseat hand starts folded and inert until its owner reveals it", () => {
+  test("a hotseat hand starts folded in the bottom bar until its owner reveals it", () => {
     const markup = renderToStaticMarkup(React.createElement(Board, {
       hotseat: true,
       G: freshGame(),
@@ -730,19 +730,36 @@ describe("Imperial Elegy board controls", () => {
       moves: {},
       playerID: "0",
     }));
-    expect(buttonTag(markup, "ie-turn-tab-hand")).toContain('aria-selected="false"');
-    expect(markup).toMatch(/<div[^>]*id="ie-turn-panel-hand"[^>]*hidden/);
+    // The desktop hand is the board's bottom bar, not an archive page: folded by
+    // default, with the tray header (the fold control) still on screen.
+    expect(markup).toContain('data-testid="ie-hand-bar"');
+    expect(markup).toMatch(/data-testid="ie-hand-bar"[^>]*data-open="false"/);
+    expect(markup).toContain('data-testid="ie-hand-tray"');
+    expect(markup).not.toContain('data-testid="ie-turn-tab-hand"');
+    expect(markup).not.toContain("ie-turn-panel-hand");
     expect(markup).toContain('data-orders-open="true"');
   });
 
-  test("a spectator has public seats and orders without hand content", () => {
+  test("a spectator has the seats in the menu and no hand bar", () => {
     const spectator = html(freshGame(), null);
     expect(spectator).not.toContain('data-testid="ie-turn-tab-hand"');
     expect(spectator).not.toContain('data-testid="ie-hand-tray"');
+    expect(spectator).not.toContain('data-testid="ie-hand-bar"');
+    // The seat strip lives in the ☰ menu now, on both shells.
+    expect(spectator).toContain('data-testid="ie-menu-seats"');
     expect(spectator).toContain('data-testid="ie-seat-strip"');
     expect(spectator).not.toContain('data-testid="ie-nav-mat"');
     expect(spectator).toContain('data-testid="ie-orders-tab-actions"');
     expect(spectator).toContain('data-testid="ie-private-info"');
+  });
+
+  test("a seat gets the bottom hand bar rather than an archive Hand page", () => {
+    const markup = html(freshGame(), "0");
+    expect(markup).toContain('data-testid="ie-hand-bar"');
+    expect(markup).not.toContain('data-testid="ie-turn-tab-hand"');
+    // The seat strip is in the menu, not the board's bottom row.
+    expect(markup).toContain('data-testid="ie-menu-seats"');
+    expect(markup.indexOf('data-testid="ie-menu"')).toBeLessThan(markup.indexOf('data-testid="ie-seat-strip"'));
   });
 
   test("the player panel has its own button, offered to a seat and to a spectator", () => {
