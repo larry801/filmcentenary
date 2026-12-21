@@ -15,6 +15,7 @@ import {
   POWERS,
   SpaceId,
 } from "../types";
+import {canJoinAlliance, sideOfAllianceBox} from "./alliance";
 import {cardById} from "./deck";
 import {dealsOf, negotiationDoneFor} from "./negotiation";
 import {powerOfSeat, seatOf} from "./pending";
@@ -1383,6 +1384,23 @@ export const botDraftSpace = (G: ImperialElegyState, power: Power): SpaceId | nu
 // Wartime action priorities (B2)
 
 /**
+ * 8.2 / 14.2: the box a bot defender takes when both chits are neutral. The printed
+ * default is Triple Entente first (the 8.6 tie default); a full Entente, or an
+ * attacker already on that side, sends it to Triple Alliance. `null` when neither
+ * side can take the chit, which leaves the documented engine default.
+ */
+export const botAllianceShiftSide = (
+  G: ImperialElegyState,
+  attacker: Power,
+  defender: Power,
+): "te" | "ta" | null => {
+  // 8.1.2: a chit cannot enter the attacker's box, so that side is never offered.
+  const attackerSide = sideOfAllianceBox(G.powers[attacker].alliance);
+  const sides: ("te" | "ta")[] = attackerSide === "te" ? ["ta"] : attackerSide === "ta" ? ["te"] : ["te", "ta"];
+  return sides.find((side) => canJoinAlliance(G, defender, side)) ?? null;
+};
+
+/**
  * Wartime Priority 1 (B2): attack/enter an enemy capital, protect a threatened one,
  * deploy reserves when undeployed > 1, else pass at budget ≤ 2 against a richer foe.
  */
@@ -1423,6 +1441,13 @@ export const wartimePriorityOne = (G: ImperialElegyState, power: Power): BotMove
       }
     }
     if (war.status === "alliance" && power === war.defender && war.defenderSetupDone === false) {
+      // 12.17.2: the mandatory 14.2 shift comes before the setup closes. The player
+      // defender answers it (8.2 default: Triple Entente first, else the free side);
+      // refusing here would burn the driver's retries and escape.
+      if (war.defenderShift?.choice === true) {
+        const side = botAllianceShiftSide(G, war.attacker, war.defender);
+        if (side !== null) return {move: "chooseAllianceShift", args: [side]};
+      }
       return {move: "finishWarDefenseSetup"};
     }
     return power === war.attacker && (!isPower(war.defender) || war.defenderSetupDone !== false)

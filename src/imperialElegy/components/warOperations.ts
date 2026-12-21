@@ -38,6 +38,7 @@ export type WarOperationKey =
  */
 export type WarRestriction =
   | "defenderSetupOpen"
+  | "allianceShiftOpen"
   | "notActive"
   | "notHolder"
   | "warBudget"
@@ -141,10 +142,15 @@ export const limitedWarGates = (
   const viewerIsAttacker = viewer !== null && viewer === war.attacker;
   const allPassed = war.status === "maneuver" && warAllPassed(war);
 
+  // 12.17.2's printed order: 13.7's card and 14.0's calls are optional, but 14.2's
+  // alliance shift is mandatory, so the setup cannot close while the defender's
+  // both-neutral box choice is still open (the engine would default it silently).
+  const allianceShiftOpen = war.status === "alliance" && war.defenderShift?.choice === true;
   const finishWarDefense = gate(
     "finishWarDefense",
     war.status === "alliance" && defenderSetupOpen && viewerIsDefender,
-    true,
+    !allianceShiftOpen,
+    "allianceShiftOpen",
   );
 
   const startWarManeuver = gate(
@@ -358,6 +364,10 @@ export const warRestrictionText = (
       return bi(locale,
         "Waiting for the primary defender to finish defense setup (13.6).",
         "等待主要防守方完成防守准备（13.6）。");
+    case "allianceShiftOpen":
+      return bi(locale,
+        "Settle the defender's alliance shift first (8.2 / 14.2): both chits are neutral, so the defender chooses the box.",
+        "先为防守方确定同盟转换（8.2 / 14.2）：双方都在中立框，须由防守方选择同盟框。");
     case "notActive":
       return bi(locale,
         "Only the active power may act.",
@@ -434,6 +444,11 @@ export const warNextStepHint = (
 ): string | undefined => {
   if (state.restrictions.length === 0) return undefined;
   const {key, restriction} = state.restrictions[0];
+  if (key === "finishWarDefense" && restriction === "allianceShiftOpen") {
+    return bi(locale,
+      "Next: choose the defender's alliance box in the War page (8.2), then finish defense setup.",
+      "下一步：在战局页为防守方选择同盟框（8.2），再完成防守准备。");
+  }
   if (key === "passWar" && restriction === "warBudget") {
     return bi(locale,
       "Next: use the map to move, rail, deploy, recruit or fight, spending war CP until the budget is 2 or less.",

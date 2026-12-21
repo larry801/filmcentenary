@@ -93,6 +93,7 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
   warDeclared: {key: "warDeclared", power: "GE", args: {target: "FR", aim: "conquest", objectives: "paris,berlin"}},
   declareWarRefused: {key: "declareWarRefused", power: "GE", args: {reason: "victoria-bot-home-card-only"}},
   warDefenseSetupFinished: {key: "warDefenseSetupFinished", power: "AU", args: {attacker: "GE"}},
+  warDefenseRefused: {key: "warDefenseRefused", power: "FR", args: {reason: "alliance-shift-open"}},
   combatCardPlayed: {key: "combatCardPlayed", power: "GE", args: {card: CARD_ID, space: "paris"}},
   battleRoll: {
     key: "battleRoll",

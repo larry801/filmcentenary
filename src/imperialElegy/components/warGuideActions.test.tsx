@@ -127,6 +127,33 @@ describe("limited war phase actions and guide", () => {
     expect(model.moves.finishWarDefenseSetup).toHaveBeenCalledTimes(1);
   });
 
+  test("an open 8.2 choice blocks the finish button and points at the War page", () => {
+    const G = game();
+    // Both chits neutral: the defending power owes the rule 8.2 box before the setup
+    // can close (12.17.2's mandatory 14.2 step).
+    G.war!.defenderShift = {from: "neutral", to: null, steps: 0, forced: false, choice: true};
+    const model = modelFor(G, "FR");
+    const finish = model.core.phaseActions.find((action) => action.key === "finishWarDefense");
+    expect(finish).toMatchObject({testId: "ie-war-finish-defense", disabled: true});
+    expect(finish!.title).toContain("alliance shift");
+    const step = nextStep(model.core, model.interaction, model.war);
+    expect(step).toMatchObject({status: "acting", actor: "FR"});
+    // No primary: the answer lives on the War page, not the disabled finish button.
+    expect(step.primary).toBeUndefined();
+    expect(step.text).toContain("alliance box");
+    expect(step.shortcut).toMatchObject({to: "war"});
+    expect(step.details.join(" ")).toContain("alliance box");
+  });
+
+  test("the finish button's armed label names the windows it closes", () => {
+    const G = game();
+    const model = modelFor(G, "FR");
+    const finish = model.core.phaseActions.find((action) => action.key === "finishWarDefense");
+    expect(finish!.confirmLabel).toContain("13.7");
+    expect(finish!.confirmLabel).toContain("14.0");
+    expect(finish!.confirmLabel).toContain("13.6");
+  });
+
   test("the attacker is shown the blocked maneuver start with the defender's todo", () => {
     const G = game();
     const model = modelFor(G, "GE");

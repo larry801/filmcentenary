@@ -16,6 +16,8 @@ export interface PhaseAction {
    * `confirmActions` preference is off.
    */
   confirm?: boolean;
+  /** The armed label, when "Confirm: <label>" would not say what the click closes. */
+  confirmLabel?: string;
 }
 
 export interface PhaseActionsProps {
@@ -61,7 +63,7 @@ export const PhaseActions = ({title, actions, primaryKey = actions[0]?.key, loca
             disabled={action.disabled}
             title={action.title}
             confirm={action.confirm === true && confirmActions}
-            confirmLabel={`${locale === "zh_CN" ? "确认" : "Confirm"}: ${action.label}`}
+            confirmLabel={action.confirmLabel ?? `${locale === "zh_CN" ? "确认" : "Confirm"}: ${action.label}`}
             onConfirm={() => submit(action)}
           >
             {action.label}

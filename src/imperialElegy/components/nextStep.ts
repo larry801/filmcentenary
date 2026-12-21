@@ -68,6 +68,10 @@ export const nextStep = (core: CoreSlice, interaction: InteractionSlice, {isBell
     }
     if (op.kind === "limited" && op.stage === "warAim") return say("set the war aim and objectives", "设定战争目的与目标");
     if (op.kind === "limited" && op.stage === "alliance") {
+      // 12.17.2: 14.2's alliance shift is mandatory; the setup cannot close first.
+      if (war?.defenderShift?.choice === true) {
+        return say("choose the defender's alliance box (8.2)", "为防守方选择同盟框（8.2）");
+      }
       return op.defenderSetupOpen
         ? say("finish defense setup", "完成防守准备")
         : say("start maneuver", "开始机动");
@@ -88,6 +92,9 @@ export const nextStep = (core: CoreSlice, interaction: InteractionSlice, {isBell
       if (op.kind === "limited") {
         if (op.stage === "warAim") return say(`Waiting for ${name(power)} to set the war aim`, `等待${name(power)}设定战争目的`);
         if (op.stage === "alliance") {
+          if (war?.defenderShift?.choice === true) {
+            return say(`Waiting for ${name(power)} to choose its alliance box`, `等待${name(power)}选择同盟框`);
+          }
           return op.defenderSetupOpen
             ? say(`Waiting for ${name(power)} to finish defense setup`, `等待${name(power)}完成防守准备`)
             : say(`Waiting for ${name(power)} to move on to the next step`, `等待${name(power)}推进下一步`);
@@ -239,11 +246,13 @@ export const nextStep = (core: CoreSlice, interaction: InteractionSlice, {isBell
     if (warSetup) {
       const defenderSetupOpen = war.status === "alliance" && op.defenderSetupOpen;
       if (viewer !== actor) {
-        const todo = defenderSetupOpen
-          ? say("finish defense setup", "完成防守准备")
-          : war.status === "warAim"
-            ? say("set the war aim and objectives", "设定战争目标与目的")
-            : say("start maneuver", "开始机动");
+        const todo = war.status === "alliance" && war.defenderShift?.choice === true
+          ? say("choose its alliance box (8.2)", "选择同盟框（8.2）")
+          : defenderSetupOpen
+            ? say("finish defense setup", "完成防守准备")
+            : war.status === "warAim"
+              ? say("set the war aim and objectives", "设定战争目标与目的")
+              : say("start maneuver", "开始机动");
         const details = [
           ...warRestrictionLine(),
           ...hints(),
@@ -258,6 +267,13 @@ export const nextStep = (core: CoreSlice, interaction: InteractionSlice, {isBell
           enabled("startWarManeuver"), warShortcut, [...warRestrictionLine(), ...hints()]);
       }
       if (defenderSetupOpen) {
+        // 12.17.2: the mandatory 14.2 shift comes before the setup closes, so this is
+        // an acting step whose answer is on the War page, not the (disabled) finish
+        // button.
+        if (war.defenderShift?.choice === true) {
+          return act(say("Choose the defender's alliance box (8.2)", "为防守方选择同盟框（8.2）"),
+            undefined, warShortcut, [...warRestrictionLine(), ...hints()]);
+        }
         return act(say("Finish defense setup", "完成防守准备"), enabled("finishWarDefense"), warShortcut,
           [...warRestrictionLine(), ...hints()]);
       }
