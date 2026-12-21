@@ -8,6 +8,7 @@ import {ownerOf} from "./ownership";
 import {patronById, seaCaptainById, seaCaptainName, patronName} from "./scenario";
 import {atWar, allied, defenderLandCount, friendlyControlled, isCityRebelsTarget, isFortifiedSpace, knightsOfStJohnCanStrikeOttoman, knightsOfStJohnOnMap, landNeighbors, losableHandCards, minorAvailable, ottomanTributeTargets, ownersWithLand, ownersWithNaval, rebellionTargets, totalLand, totalNaval, veteranPilotHolder, zonePorts} from "./util";
 import {inlandPortLink} from "./mapData";
+import {ottomanReiterStacks} from "./reiters";
 import i18n from "../constant/i18n";
 import {spanishRoadLeaderTargets, spanishRoadMilanIssue} from "./spanishRoad";
 import {tridentineAreaPairs} from "./religionAreas";
@@ -64,7 +65,14 @@ export const eventTargetOptions = (G: VQGame, cardId: string, power: Power): Eve
                 .map((id) => ({value: id, label: leaderName(id, locale())}))];
         }
         case "vq-013": {
-            if (power === "ottoman") return [autoOption()];
+            // Printed text for the Ottoman: eliminate any 2 mercenaries on the
+            // map, not necessarily of the same power.  Each option names one
+            // stack (`space:owner`); two options may be joined with `|`.
+            if (power === "ottoman") {
+                return [autoOption(), ...ottomanReiterStacks(G).map((stack) =>
+                    ({value: `${stack.space}:${stack.owner}`,
+                        label: `${spaceName(stack.space, locale())}${i18n.chain.vq.punct.openParen}${controllerName(stack.owner, locale())}${i18n.chain.vq.punct.comma}${i18n.chain.vq.board.merc} ${stack.merc}${i18n.chain.vq.punct.closeParen}`}))];
+            }
             return [autoOption(), ...SPACES
                 .filter((space) => G.spaces[space.id].control === power && G.spaces[space.id].siege === undefined &&
                     !G.spaces[space.id].unrest &&
