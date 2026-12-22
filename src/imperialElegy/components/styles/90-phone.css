@@ -734,6 +734,10 @@
   /* A turn heading is the fold's control: 44 px of fingertip. */
   .ie-mobile-dock .ie-log .ie-log-turn,
   .ie-ref-body .ie-log .ie-log-turn { min-height: 44px; padding-block: 8px; }
+  /* The "rules still in force" summary is a fold too, so it gets the same
+     fingertip height where it can be folded. */
+  .ie-mobile-dock .ie-inforce-summary,
+  .ie-ref-body .ie-inforce-summary { min-height: 44px; padding-block: 8px; }
   .ie-mobile-dock .ie-log .ie-log-card,
   .ie-ref-body .ie-log .ie-log-card {
     min-height: 32px;

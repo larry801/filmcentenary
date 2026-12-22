@@ -369,7 +369,8 @@
 
 /* Permanent rules still in force, at the head of the Log tab.  A sibling of
    `.ie-log` (whose `div` rule would restyle this block); it wraps rather than
-   scrolling sideways on a phone. */
+   scrolling sideways on a phone.  The block is a `<details>` fold: the summary
+   carries the title and the count, and its `▸` turns when open. */
 .ie-inforce-events {
   flex: 0 0 auto;
   padding: 6px 8px 4px;
@@ -378,13 +379,29 @@
   line-height: 1.45;
 }
 
-.ie-inforce-events h4 {
-  margin: 0 0 4px;
+.ie-inforce-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0 4px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.ie-inforce-summary::-webkit-details-marker { display: none; }
+
+.ie-inforce-summary::before { content: '▸'; flex: none; font-size: 12px; transition: transform .15s; }
+.ie-inforce-events[open] > .ie-inforce-summary::before { transform: rotate(90deg); }
+
+.ie-inforce-summary h4 {
+  margin: 0;
   font-size: var(--ie-font-sm);
   font-weight: 600;
   color: var(--ie-brass-soft);
   letter-spacing: .02em;
 }
+
+.ie-inforce-count { margin-left: auto; font-size: var(--ie-font-xs); color: var(--ie-on-dark-muted); font-variant-numeric: tabular-nums; }
 
 .ie-inforce-events ul { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 
