@@ -1698,6 +1698,25 @@ export interface NavalTarget {
   from: SpaceId;
 }
 
+/**
+ * The ships a 19.0 attack from `from` to `to` sends. A naval box takes the whole
+ * stack; 5.5.4 caps an attack on a port at four ships, so the strongest four go.
+ */
+const navalAttackUnitIds = (
+  G: ImperialElegyState,
+  power: Power,
+  from: SpaceId,
+  to: SpaceId,
+): string[] => {
+  const ships = navalUnitsIn(G, from)
+    .filter((unit) => unit.owner === power || commandsAlliedMinor(G, power, unit.owner));
+  if (isNavalBox(to) || ships.length <= PORT_NAVAL_LIMIT) return ships.map((unit) => unit.id);
+  return [...ships]
+    .sort((a, b) => unitFp(b) - unitFp(a))
+    .slice(0, PORT_NAVAL_LIMIT)
+    .map((unit) => unit.id);
+};
+
 /** Every enemy fleet the bot could reach or already faces in one naval action, nearest first. */
 export const navalContactTargets = (G: ImperialElegyState, power: Power): NavalTarget[] => {
   const targets: NavalTarget[] = [];
@@ -1715,11 +1734,9 @@ export const navalContactTargets = (G: ImperialElegyState, power: Power): NavalT
       if (!G.spaces[to]) continue;
       const enemies = navalUnitsIn(G, to).filter((other) => hostileOwner(G, power, other.owner));
       if (enemies.length === 0) continue;
-      // The whole stack in `from` fights, so the strength guard reads every
-      // commanded ship there (the move activates the stack, not one hull).
-      const stack = navalUnitsIn(G, from)
-        .filter((other) => other.owner === power || commandsAlliedMinor(G, power, other.owner))
-        .map((other) => other.id);
+      // 5.5.4: a port attack sends at most four ships; the guard reads exactly the
+      // ships the move would commit, not the whole stack behind them.
+      const stack = navalAttackUnitIds(G, power, from, to);
       if (!navalAttackWithinStrength(G, power, to, stack)) continue;
       const plan = planNavalMove(G, power, from, to, {allowEnemyDestination: true});
       if (!plan.ok || plan.cost < 1) continue;
@@ -1967,24 +1984,17 @@ export const gwPriorityTwo = (G: ImperialElegyState, power: Power, roll: number,
  */
 const gwNavalAttack = (G: ImperialElegyState, power: Power, ctx: Ctx): BotMove | null => {
   if (!gwActionAllowance(G, power, "naval").ok) return null;
-  const candidates = navalContactTargets(G, power).filter((target) =>
-    gwRequestAccepted(G, ctx, {
-      kind: "naval", power, unitIds: navalUnitsIn(G, target.from)
-        .filter((unit) => unit.owner === power || commandsAlliedMinor(G, power, unit.owner))
-        .map((unit) => unit.id),
-      to: target.to,
-    }),
+  const candidates = navalContactTargets(G, power).map((target) => ({
+    ...target,
+    unitIds: navalAttackUnitIds(G, power, target.from, target.to),
+  })).filter((target) =>
+    gwRequestAccepted(G, ctx, {kind: "naval", power, unitIds: target.unitIds, to: target.to}),
   );
   if (candidates.length === 0) return null;
   const pick = candidates[botChoiceIndex(ctx, candidates.length)];
   // 19.0 contact is the move's destination; the declared battle follows from the
   // contacted box, so a plain `navalMove` is the legal way to name it.
-  return {
-    move: "navalMove",
-    args: [navalUnitsIn(G, pick.from)
-      .filter((unit) => unit.owner === power || commandsAlliedMinor(G, power, unit.owner))
-      .map((unit) => unit.id), pick.to],
-  };
+  return {move: "navalMove", args: [pick.unitIds, pick.to]};
 };
 
 /**

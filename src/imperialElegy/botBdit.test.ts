@@ -281,6 +281,28 @@ describe("GW priority 2 attacks with the fleet too (19.0)", () => {
       kind: "naval", power: "GE", unitIds: ids, to,
     }).ok).toBe(true);
   });
+
+  test("an attack on an enemy port commits at most four ships (5.5.4)", () => {
+    const G = gwFleet();
+    // Move the French ship from the Baltic box into its Brittany port, then grow the
+    // GE North Atlantic stack to five ships: the port attack may only send four.
+    const fr = Object.values(G.units).find((unit) => unit.owner === "FR")!;
+    G.spaces[fr.space!].units = G.spaces[fr.space!].units.filter((id) => id !== fr.id);
+    G.units = Object.fromEntries(Object.entries(G.units).filter(([id]) => id !== fr.id));
+    G.spaces.brittany.control = "FR";
+    placeUnit(G, "FR", "squadron", "brittany", 2);
+    for (let i = 0; i < 4; i++) placeUnit(G, "GE", "squadron", "north-atlantic", 2);
+
+    const decision = botDecision(G, makeCtx([1], seat("GE")), "GE");
+    expect(decision.move).toBe("navalMove");
+    const [ids, to] = decision.args as [string[], string];
+    expect(to).toBe("brittany");
+    expect(ids).toHaveLength(4);
+    const probe = JSON.parse(JSON.stringify(G)) as ImperialElegyState;
+    expect(performGwManeuver(probe, makeCtx([1], seat("GE")), {
+      kind: "naval", power: "GE", unitIds: ids, to,
+    }).ok).toBe(true);
+  });
 });
 
 describe("B1 BMPIT: doubles influence Italy when the 22.2 grant is live", () => {
