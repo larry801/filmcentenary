@@ -37,6 +37,10 @@ test("one budget action, no arbitrary winter skip, and completion does not recor
   expect(gwPass(G, ctx("GE"))).toBe(INVALID_MOVE);
   expect(gwEndTurn(G, ctx("GE"))).toBe(INVALID_MOVE);
   expect(gwRefit(G, ctx("GE"), army.id)).toBeUndefined();
+  expect(G.log[G.log.length - 1]).toMatchObject({
+    key: "gwManeuverAction",
+    args: {kind: "refit", unit: {owner: "GE", kind: "army"}},
+  });
   const before = JSON.stringify(G);
   expect(gwMarch(G, ctx("GE"), army.id, "pomerania")).toBe(INVALID_MOVE);
   expect(JSON.stringify(G)).toBe(before);

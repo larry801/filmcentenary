@@ -192,7 +192,12 @@ describe("12.2 refit a reduced army at the manpower ceiling", () => {
     expect(berlin.steps).toBe(2);
     expect(G.cpRemaining).toBe(3);
     expect(landUnitsIn(G, "berlin").filter((u) => u.owner === "GE" && u.kind === "army")).toHaveLength(1);
-    expect(lastLog(G, "recruited")?.args).toMatchObject({kind: "army", space: "berlin"});
+    expect(lastLog(G, "recruited")).toBeUndefined();
+    expect(lastLog(G, "refilled")?.args).toMatchObject({
+      kind: "army",
+      space: "berlin",
+      unit: {owner: "GE", kind: "army"},
+    });
   });
 
   test("a full army at the ceiling still needs a free counter", () => {
@@ -240,6 +245,10 @@ describe("12.2 refit a reduced army at the manpower ceiling", () => {
     expect(berlin.steps).toBe(2);
     expect(prussian.steps).toBe(1);
     expect(G.cpRemaining).toBe(3);
+    expect(lastLog(G, "refilled")?.args).toMatchObject({
+      space: "berlin",
+      unit: {owner: "GE", kind: "army"},
+    });
   });
 
   test("a unitId outside the space, at full strength, or of another family is refused without building", () => {
@@ -467,5 +476,10 @@ describe("12.2: the off-map reserve recruit", () => {
     expect(recruit(G, makeCtx([], seat("FR")), null, "reserveArmy", 1)).toBeUndefined();
     expect(G.units[reduced.id].steps).toBe(2);
     expect(G.cpRemaining).toBe(3);
+    expect(lastLog(G, "refilled")?.args).toMatchObject({
+      kind: "reserveArmy",
+      space: null,
+      unit: {owner: "FR", kind: "reserveArmy"},
+    });
   });
 });

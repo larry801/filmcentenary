@@ -124,6 +124,7 @@ import {
   freeGrantCp,
   type FreeCpGrant,
   unitById,
+  unitLogInfo,
   unitsOfPower,
   BISMARCK_HOME_CARD,
   clearWarDeclarationEntitlement,
@@ -1425,11 +1426,12 @@ export const recruit = (
     if (paid === INVALID_MOVE) return INVALID_MOVE;
     if (reducedReserve !== undefined) {
       reducedReserve.steps = 2;
+      log(G, power, "refilled", {kind, space, unit: unitLogInfo(reducedReserve)});
     } else {
       const unit = placeUnit(G, power, "reserveArmy", null, steps);
       p.reserves.push(unit.id);
+      log(G, power, "recruited", {kind, space, unit: unitLogInfo(unit)});
     }
-    log(G, power, "recruited", {kind, space});
     recomputeTracks(G);
     return undefined;
   }
@@ -1488,8 +1490,8 @@ export const recruit = (
     const paid = requireGrantCp(G, ctx, playerID, 2, ["freeBuildCp"]);
     if (paid === INVALID_MOVE) return INVALID_MOVE;
     if (grantBefore > 0) G.flags.godSaveTsarEc = true;
-    placeUnit(G, power, "eliteCorps", space, 1);
-    log(G, power, "recruited", {kind, space});
+    const ec = placeUnit(G, power, "eliteCorps", space, 1);
+    log(G, power, "recruited", {kind, space, unit: unitLogInfo(ec)});
     return undefined;
   }
   // The build was validated via `canRecruitIn`; the 4.2 counter pool is the last guard, and a build only upgrades a counter of the kind it pays for.
@@ -1526,21 +1528,23 @@ export const recruit = (
   if (paid === INVALID_MOVE) return INVALID_MOVE;
   if (upgrade !== undefined) {
     upgrade.steps = 2;
+    log(G, power, "refilled", {kind, space, unit: unitLogInfo(upgrade)});
   } else {
     const flags: Record<string, boolean> = {};
     if (ottoman === "arab") flags.arab = true;
     if (indian === true) flags.indian = true;
     if (cw) flags.cw = true;
     // 12.2: one CP buys one step; a full-strength build costs both.
-    placeUnit(G, power, "army", space, steps, {flags});
+    const built = placeUnit(G, power, "army", space, steps, {flags});
+    log(G, power, "recruited", {
+      kind,
+      space,
+      ottoman: ottoman ?? null,
+      indian: indian === true,
+      cw,
+      unit: unitLogInfo(built),
+    });
   }
-  log(G, power, "recruited", {
-    kind,
-    space,
-    ottoman: ottoman ?? null,
-    indian: indian === true,
-    cw,
-  });
   recomputeTracks(G);
   return undefined;
 };
@@ -1683,7 +1687,7 @@ export const refitNavalUnit = (G: ImperialElegyState, ctx: Ctx, unitId: string):
   const paid = requireCp(G, ctx, playerID, 1);
   if (paid === INVALID_MOVE) return INVALID_MOVE;
   unit.steps = 2;
-  log(G, power, "fleetRefitted", {space, kind: unit.kind});
+  log(G, power, "fleetRefitted", {space, kind: unit.kind, unit: unitLogInfo(unit)});
   return undefined;
 };
 

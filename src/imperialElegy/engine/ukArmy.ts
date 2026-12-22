@@ -12,7 +12,7 @@
  * `flags.firstArmy` (the 1st Army is a British counter); naming it once here keeps
  * the recruit gate, counter pool and display layers in agreement.
  */
-import type {SpaceId, Unit} from "../types";
+import type {SpaceId, UnitIdentity} from "../types";
 
 /** The counter families a UK standing army can belong to. */
 export type UkArmyFlavor = "british" | "indian" | "cw";
@@ -33,14 +33,14 @@ export const isCwArmySpace = (space: SpaceId | null | undefined): boolean =>
   space !== null && space !== undefined && CW_ARMY_SPACES.includes(space);
 
 /** The counter flavour of an existing unit, or null for a non-UK army. */
-export const ukArmyFlavorOf = (unit: Unit): UkArmyFlavor | null => {
+export const ukArmyFlavorOf = (unit: UnitIdentity): UkArmyFlavor | null => {
   const variant = ukArmyVariantOf(unit);
   if (variant === null) return null;
   return variant === "first" ? "british" : variant;
 };
 
 /** The display variant of an existing unit, or null for a non-UK army. */
-export const ukArmyVariantOf = (unit: Unit): UkArmyVariant | null => {
+export const ukArmyVariantOf = (unit: UnitIdentity): UkArmyVariant | null => {
   if (unit.owner !== "UK" || unit.kind !== "army") return null;
   if (unit.flags?.indian === true) return "indian";
   if (unit.flags?.cw === true) return "cw";
