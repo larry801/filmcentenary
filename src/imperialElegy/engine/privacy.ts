@@ -250,6 +250,15 @@ const logEntryOwner = (
   return G.activePower;
 };
 
+/**
+ * Whether the match is over with nothing left to settle — the same condition
+ * `gameOutcome` hands boardgame.io as `ctx.gameover`. Once true no log entry is
+ * secret any more, so every viewer (seat or spectator) gets the whole history
+ * with card names intact.
+ */
+export const matchFinished = (G: ImperialElegyState): boolean =>
+  G.result != null && !(G.settlementReviews?.length);
+
 const redactLog = (G: ImperialElegyState, entries: LogEntry[], seat: string | null): LogEntry[] => {
   const owners = cardOwnersFromLog(G);
   // Cards announced by a `cardPlayed` line so far this turn. A played card cannot
@@ -423,10 +432,19 @@ const buildRedactedView = (
     }
   }
 
-  const redactedLog = redactLog(G, sourceLog ?? [], seat);
-  view.logCount = redactedLog.length;
-  view.log = redactedLog.slice(-LOG_TAIL);
-  view.logOffset = redactedLog.length - view.log.length;
+  if (matchFinished(G)) {
+    // The match is over: nothing in the log is secret, so the whole history
+    // travels intact (no masking, no tail). The board stops at gameover, so
+    // this one larger broadcast is never repeated per turn.
+    view.logCount = (sourceLog ?? []).length;
+    view.log = JSON.parse(JSON.stringify(sourceLog ?? [])) as LogEntry[];
+    view.logOffset = 0;
+  } else {
+    const redactedLog = redactLog(G, sourceLog ?? [], seat);
+    view.logCount = redactedLog.length;
+    view.log = redactedLog.slice(-LOG_TAIL);
+    view.logOffset = redactedLog.length - view.log.length;
+  }
 
   // Rules 11.0/11.1: the negotiation table is private to the two sides while an
   // offer is open; settled deals are public and a shown card stays between the two.
@@ -484,6 +502,7 @@ export const redactFullLog = (
 ): LogEntry[] => {
   const requestedSeat = viewerSeat as string | null | undefined;
   const seat = requestedSeat === undefined ? ctx?.playerID ?? null : requestedSeat;
+  if (matchFinished(G)) return G.log ?? [];
   return redactLog(G, G.log ?? [], seat);
 };
 

@@ -88,3 +88,33 @@ test("the spectator fetch redacts too", () => {
   const full = redactFullLog(G, null, ctx);
   expect(full.find((entry) => entry.key === "cardSaved")!.args?.card).toBe(HIDDEN_CARD);
 });
+
+test("once the match is over every viewer gets the whole log unmasked", () => {
+  const G = game();
+  const earlyId = 9001;
+  G.log.push(entry({id: earlyId, turn: 2, power: "GE", key: "cardSaved", args: {card: "IE-A041"}}));
+  fill(G, LOG_TAIL + 60);
+  G.result = {winners: ["GE"], reason: "test"} as ImperialElegyState["result"];
+  const view = redactForViewUnstabilized(G, "1", ctx);
+  expect(view.log).toHaveLength(G.log.length);
+  expect(view.logCount).toBe(G.log.length);
+  expect(view.logOffset).toBe(0);
+  expect(view.log.find((logEntry) => logEntry.id === earlyId)!.args?.card).toBe("IE-A041");
+  expect(redactFullLog(G, null, ctx).find((logEntry) => logEntry.id === earlyId)!.args?.card).toBe("IE-A041");
+  // The source state is a separate graph; the open log never aliases it.
+  expect(view.log).not.toBe(G.log);
+});
+
+test("an unsettled result keeps the running redaction and tail", () => {
+  const G = game();
+  const earlyId = 9001;
+  G.log.push(entry({id: earlyId, turn: 2, power: "GE", key: "cardSaved", args: {card: "IE-A041"}}));
+  fill(G, LOG_TAIL + 10);
+  G.result = {winners: ["GE"], reason: "test"} as ImperialElegyState["result"];
+  G.settlementReviews = [{id: "review"}] as ImperialElegyState["settlementReviews"];
+  const view = redactForViewUnstabilized(G, "1", ctx);
+  expect(view.log).toHaveLength(LOG_TAIL);
+  expect(view.logOffset).toBe(G.log.length - LOG_TAIL);
+  const full = redactFullLog(G, "1", ctx);
+  expect(full.find((logEntry) => logEntry.id === earlyId)!.args?.card).toBe(HIDDEN_CARD);
+});
