@@ -543,6 +543,21 @@ describe("Imperial Elegy engine log localization", () => {
     expect(logText(arab, "zh_CN")).toContain("阿拉伯军团");
   });
 
+  it("names the counter a recruit placed", () => {
+    const indian: LogTextEntry = {
+      key: "recruited", power: "UK",
+      args: {kind: "army", space: "bengal", indian: true, unit: {owner: "UK", kind: "army", flags: {indian: true}}},
+    };
+    expect(logText(indian, "zh_CN")).toBe("英国在孟加拉征募了英印军（殖民地人力）。");
+    expect(logText(indian, "en")).toBe("United Kingdom recruited an Indian army in Bengal (colonial manpower).");
+
+    const arabReserve: LogTextEntry = {
+      key: "recruited", power: "OT", args: {kind: "reserveArmy", space: null, unit: {owner: "OT", kind: "reserveArmy", flags: {arab: true}}},
+    };
+    expect(logText(arabReserve, "zh_CN")).toBe("奥斯曼帝国征募了阿拉伯预备军，放入场外预备军框。");
+    expect(logText(arabReserve, "en")).toContain("recruited an Arab reserve army into its holding box");
+  });
+
   it("separates a refill from a recruit and names the counter it flipped", () => {
     const recruit: LogTextEntry = {key: "recruited", power: "GE", args: {kind: "army", space: "berlin"}};
     const refill: LogTextEntry = {

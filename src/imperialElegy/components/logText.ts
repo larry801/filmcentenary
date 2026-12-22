@@ -217,7 +217,7 @@ const unitKind = (value: unknown, locale: LogLocale): string => {
  * army`…).  Null for an older entry that recorded no snapshot, so callers keep
  * their generic wording.  The owner is printed only when it is not the actor.
  */
-const refittedCounter = (entry: LogTextEntry, locale: LogLocale): string | null => {
+const counterName = (entry: LogTextEntry, locale: LogLocale): string | null => {
   const raw = entry.args?.unit;
   if (raw === null || typeof raw !== "object") return null;
   const snap = raw as {owner?: unknown; kind?: unknown; flags?: unknown};
@@ -2172,51 +2172,57 @@ const FORMATTERS: Record<string, Formatter> = {
   recruited: (entry, locale) => {
     const kind = unitKind(entry.args?.kind, locale);
     const space = spaceName(entry.args?.space, locale);
+    const named = counterName(entry, locale);
     // 12.2: a reserve army is built into the off-map box, so the move logs no
     // space — printing `spaceName("")` would read "an unknown space".
     if (str(entry.args?.kind) === "reserveArmy" && str(entry.args?.space) === "") {
+      const name = named ?? text(locale, "reserve army", "预备军");
       return withActor(
         entry,
         locale,
-        "recruited a reserve army into its holding box.",
-        "征募了 1 支预备军，放入场外预备军框。",
+        `recruited ${article(name)} ${name} into its holding box.`,
+        `征募了${name}，放入场外预备军框。`,
       );
     }
     if (bool(entry.args?.cw)) {
+      const name = named ?? text(locale, "CW army", "自治领军");
       return withActor(
         entry,
         locale,
-        `recruited a CW army in ${space} (colonial manpower).`,
-        `在${space}征募了自治领军（殖民地人力）。`,
+        `recruited ${article(name)} ${name} in ${space} (colonial manpower).`,
+        `在${space}征募了${name}（殖民地人力）。`,
       );
     }
     if (bool(entry.args?.indian)) {
+      const name = named ?? text(locale, "Indian army", "英印军");
       return withActor(
         entry,
         locale,
-        `recruited an Indian army in ${space} (colonial manpower).`,
-        `在${space}征募了英印军（殖民地人力）。`,
+        `recruited ${article(name)} ${name} in ${space} (colonial manpower).`,
+        `在${space}征募了${name}（殖民地人力）。`,
       );
     }
     if (entry.args?.ottoman === "arab") {
+      const name = named ?? text(locale, "Arab army", "阿拉伯军团");
       return withActor(
         entry,
         locale,
-        `recruited an Arab army in ${space} (Arab manpower).`,
-        `在${space}征募了阿拉伯军团（阿拉伯人力）。`,
+        `recruited ${article(name)} ${name} in ${space} (Arab manpower).`,
+        `在${space}征募了${name}（阿拉伯人力）。`,
       );
     }
+    const name = named ?? kind;
     return withActor(
       entry,
       locale,
-      `recruited ${article(kind)} ${kind} in ${space}.`,
-      `在${space}征募了${kind}。`,
+      `recruited ${article(name)} ${name} in ${space}.`,
+      `在${space}征募了${name}。`,
     );
   },
 
   refilled: (entry, locale) => {
     const space = entry.args?.space;
-    const name = refittedCounter(entry, locale) ?? unitKind(entry.args?.kind, locale);
+    const name = counterName(entry, locale) ?? unitKind(entry.args?.kind, locale);
     if (str(entry.args?.kind) === "reserveArmy" && (space === null || space === undefined || str(space) === "")) {
       return withActor(
         entry,
@@ -2262,7 +2268,7 @@ const FORMATTERS: Record<string, Formatter> = {
 
   fleetRefitted: (entry, locale) => {
     const kind = unitKind(entry.args?.kind, locale);
-    const name = refittedCounter(entry, locale) ?? kind;
+    const name = counterName(entry, locale) ?? kind;
     const space = spaceName(entry.args?.space, locale);
     return withActor(
       entry,
@@ -2650,7 +2656,7 @@ const FORMATTERS: Record<string, Formatter> = {
           `在${to}征召一个军团（${cost} CP）；第二支军团随后放置。`,
         );
       case "refit": {
-        const name = refittedCounter(entry, locale);
+        const name = counterName(entry, locale);
         return withActor(
           entry,
           locale,
@@ -2659,7 +2665,7 @@ const FORMATTERS: Record<string, Formatter> = {
         );
       }
       case "refitFleet": {
-        const name = refittedCounter(entry, locale);
+        const name = counterName(entry, locale);
         return withActor(
           entry,
           locale,

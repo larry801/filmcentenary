@@ -452,7 +452,10 @@ describe("12.2: the off-map reserve recruit", () => {
     const before = G.powers.FR.reserves.length;
     expect(recruit(G, makeCtx([], seat("FR")), null, "reserveArmy", 1)).toBeUndefined();
     expect(G.powers.FR.reserves.length).toBe(before + 1);
-    expect(lastLog(G, "recruited")?.args?.space).toBe(null);
+    expect(lastLog(G, "recruited")?.args).toMatchObject({
+      space: null,
+      unit: {owner: "FR", kind: "reserveArmy"},
+    });
   });
 
   test("A16/A83's no-build flag also stops a reserve army", () => {
