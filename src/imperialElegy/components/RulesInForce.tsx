@@ -1,7 +1,9 @@
 /**
  * The "Rules still in force" block at the head of the Log tab: one row per
  * permanent event whose key is live, with the card as a chip that opens the same
- * read-only inspector the log uses.
+ * read-only inspector the log uses. The block is a `<details>` fold, open by
+ * default (the summary names the block and its count); the inspector sits outside
+ * the fold so collapsing never unmounts an open card.
  *
  * The list itself is derived by `inForceEvents.ts`; this file only decides the
  * markup. `data-testid`s differ from `LogList`'s (`ie-inforce-card-<id>`) so the
@@ -36,8 +38,15 @@ export const RulesInForce = ({G, locale, mode = "svg"}: RulesInForceProps) => {
 
   return (
     <>
-      <section className="ie-inforce-events" data-testid="ie-inforce-events">
-        <h4>{bi(locale, "Rules still in force", "仍生效的永久事件")}</h4>
+      <details className="ie-inforce-events" data-testid="ie-inforce-events" open>
+        <summary className="ie-inforce-summary" data-testid="ie-inforce-summary">
+          <h4>{bi(locale, "Rules still in force", "仍生效的永久事件")}</h4>
+          <span className="ie-inforce-count">
+            {bi(locale,
+              `${events.length} ${events.length === 1 ? "rule" : "rules"}`,
+              `${events.length} 条`)}
+          </span>
+        </summary>
         <ul>
           {events.map((event) => (
             <li key={event.key} data-testid={`ie-inforce-event-${event.key}`} data-provenance={event.provenance}>
@@ -58,7 +67,7 @@ export const RulesInForce = ({G, locale, mode = "svg"}: RulesInForceProps) => {
             </li>
           ))}
         </ul>
-      </section>
+      </details>
       {card !== undefined && (
         <CardInspector
           open
