@@ -134,7 +134,22 @@ body.ie-chrome-merged .ie-board {
 .ie-turn-body .ie-hand .ie-card-actions button { min-height: 36px; flex: 1 1 auto; white-space: normal; }
 .ie-turn-body .ie-log-panel { display: block; overflow: visible; }
 .ie-turn-body .ie-log-panel .ie-log { overflow: visible; }
-.ie-log .ie-log-turn { font: 700 15px var(--ie-font-display); margin: 10px 0 6px; padding: 5px 0; border-bottom: 1px solid var(--ie-paper-rule); }
+.ie-log .ie-log-turn-group { margin: 0; }
+.ie-log .ie-log-turn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 700 15px var(--ie-font-display);
+  margin: 10px 0 6px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--ie-paper-rule);
+  list-style: none;
+  cursor: pointer;
+}
+.ie-log .ie-log-turn::-webkit-details-marker { display: none; }
+.ie-log .ie-log-turn::before { content: '▸'; flex: none; font-size: 12px; transition: transform .15s; }
+.ie-log .ie-log-turn-group[open] > .ie-log-turn::before { transform: rotate(90deg); }
+.ie-log .ie-log-turn-count { margin-left: auto; font-family: inherit; font-weight: 400; font-size: var(--ie-font-xs); color: var(--ie-on-dark-muted); font-variant-numeric: tabular-nums; }
 .ie-turn-body .ie-log-line { padding: 6px 10px; border-left: 2px solid var(--ie-gilt); }
 .ie-verdict { background: var(--ie-felt); color: var(--ie-paper); padding: 16px; }
 .ie-verdict strong { display: block; font: 700 20px var(--ie-font-display); }

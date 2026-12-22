@@ -61,6 +61,34 @@ const TimeMarker = ({entry}: {entry: LogEntry}) =>
     ? <span className="t">T{entry.turn}</span>
     : <span className="t" data-gw-turn="true">GW {entry.gwTurn}</span>;
 
+/** The heading text of one turn group. */
+const turnLabel = (entry: LogEntry, locale: "en" | "zh_CN"): string =>
+  entry.gwTurn == null
+    ? bi(locale, `Turn ${entry.turn}`, `第 ${entry.turn} 回合`)
+    : bi(locale, `Great War · ${entry.gwTurn}`, `大战 · 第 ${entry.gwTurn} 回合`);
+
+interface TurnGroup {
+  key: string;
+  first: LogEntry;
+  entries: LogEntry[];
+}
+
+/**
+ * Split newest-first entries into turn blocks.  A campaign turn and a Great War
+ * turn never share a block even when their numbers match: `turn` is frozen at
+ * the outbreak while `gwTurn` advances.
+ */
+const turnGroups = (entries: readonly LogEntry[]): TurnGroup[] => {
+  const groups: TurnGroup[] = [];
+  for (const entry of entries) {
+    const key = entry.gwTurn == null ? `t${entry.turn}` : `gw${entry.gwTurn}`;
+    const last = groups[groups.length - 1];
+    if (last !== undefined && last.key === key) last.entries.push(entry);
+    else groups.push({key, first: entry, entries: [entry]});
+  }
+  return groups;
+};
+
 /**
  * One log line, memoized on the entry's identity: boardgame.io keeps previous
  * entries by reference, so only the newest line re-renders.
@@ -88,18 +116,28 @@ export const LogList = ({entries, locale, mode = "svg", testId, className}: LogL
   return (
     <>
       <div className={className ?? "ie-log"} data-testid={testId ?? "ie-log"}>
-        {entries.map((entry, index) => {
-          const previous = entries[index - 1];
-          const newTurn = !previous || previous.turn !== entry.turn || previous.gwTurn !== entry.gwTurn;
-          return (
-            <React.Fragment key={entry.id}>
-              {newTurn && <h4 className="ie-log-turn">{entry.gwTurn == null
-                ? bi(locale, `Turn ${entry.turn}`, `第 ${entry.turn} 回合`)
-                : bi(locale, `Great War · ${entry.gwTurn}`, `大战 · 第 ${entry.gwTurn} 回合`)}</h4>}
-              <LogLine entry={entry} locale={locale} onOpen={open}/>
-            </React.Fragment>
-          );
-        })}
+        {turnGroups(entries).map((group, index) => (
+          // Newest turn open, every completed turn folded; children stay
+          // mounted while folded, so a card chip in an old line still opens.
+          <details
+            key={group.key}
+            className="ie-log-turn-group"
+            data-testid={`ie-log-turn-${group.key}`}
+            open={index === 0}
+          >
+            <summary className="ie-log-turn">
+              {turnLabel(group.first, locale)}
+              <span className="ie-log-turn-count">
+                {bi(locale,
+                  `${group.entries.length} ${group.entries.length === 1 ? "entry" : "entries"}`,
+                  `${group.entries.length} 条`)}
+              </span>
+            </summary>
+            {group.entries.map((entry) => (
+              <LogLine key={entry.id} entry={entry} locale={locale} onOpen={open}/>
+            ))}
+          </details>
+        ))}
       </div>
       {card !== undefined && (
         <CardInspector
