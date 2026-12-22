@@ -115,6 +115,24 @@ test("a card row is its CP value and name, with its operations on the row", () =
   expect(rowHtml).not.toContain("ie-card-translation");
 });
 
+test("12.14 the CP chain's play button sits on each fundable hand card, and the bar is read-only", () => {
+  const G = game();
+  G.powers.GE.hand = ["IE-A029", "IE-A013"];
+  G.powers.GE.cpChain = ["IE-A020"];
+  const chainProps = {chainNonEmpty: true, chainSpendable: 2, chainCap: 4, chainReady: true};
+  const html = renderToStaticMarkup(<HandTray {...props(G, true)} {...chainProps} expandAll/>);
+
+  // The fundable action card carries the operation; the mandatory card does not
+  // (its CP play is its event, and `useCpChain` refuses it).
+  expect(html).toContain('data-testid="ie-use-cp-chain-IE-A029"');
+  expect(html).not.toContain('data-testid="ie-use-cp-chain-IE-A013"');
+  // The bar keeps the sum and the chained card, but no picker and no bar button.
+  expect(html).toContain('data-testid="ie-cp-chain-total"');
+  expect(html).not.toContain('data-testid="ie-cp-chain-card"');
+  expect(html).not.toContain('data-testid="ie-use-cp-chain"');
+  expect(html).not.toContain('data-testid="ie-cp-chain-reason"');
+});
+
 test("12.0 a used impulse offers no second card in the industry slot or the CP chain", () => {
   // Bismarck's open impulse must not let every other card play a second card (12.0).
   const G = game();

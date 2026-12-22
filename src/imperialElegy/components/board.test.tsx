@@ -555,34 +555,46 @@ describe("Imperial Elegy board controls", () => {
     const [first, second] = CARDS.actions;
     G.powers.GE.cpChain = [first.id, second.id];
     G.cpRemaining = 0;
+    // 12.14: the operation lives on each hand card, so the ready control is the
+    // one on a fundable (non-mandatory, non-home) hand card, not a tray-bar button.
+    const funder = G.powers.GE.hand.find((id) => {
+      const card = CARD_BY_ID[id];
+      return card.kind !== "home" && card.type !== "mandatory" && card.type !== "mandatoryResponse";
+    });
+    expect(funder).toBeDefined();
 
     const ready = html(G, "0");
-    const readyButton = buttonTag(ready, "ie-use-cp-chain");
+    const readyButton = buttonTag(ready, `ie-use-cp-chain-${funder}`);
     expect(readyButton).toContain("使用 CP 链");
     expect(readyButton).not.toContain("disabled");
     expect(ready).toContain("data-testid=\"ie-cp-chain\"");
     expect(ready).toContain(`data-testid="ie-cp-chain-total">${Math.min(first.cp + second.cp, 4)}/4`);
     expect(ready).toContain(first.titleZh);
+    expect(ready).not.toContain("data-testid=\"ie-cp-chain-card\"");
     expect(ready).not.toContain("data-testid=\"ie-cp-chain-reason\"");
 
     // A half-spent impulse cannot start a chain-funded action.
     G.cpRemaining = 2;
     const halfSpent = html(G, "0");
-    expect(buttonTag(halfSpent, "ie-use-cp-chain")).toContain("disabled");
+    expect(buttonTag(halfSpent, `ie-use-cp-chain-${funder}`)).toContain("disabled");
     expect(halfSpent).toContain("请先结束本次行动");
 
     // Once used, the chain stays disabled for the phase; faceup cards stay visible.
     G.cpRemaining = 0;
     G.powers.GE.flags.cpChainSpent = true;
     const used = html(G, "0");
-    expect(buttonTag(used, "ie-use-cp-chain")).toContain("disabled");
+    expect(buttonTag(used, `ie-use-cp-chain-${funder}`)).toContain("disabled");
     expect(used).toContain("本行动阶段已使用");
     expect(used).toContain(first.titleZh);
 
     G.powers.GE.flags.cpChainSpent = false;
+    // Another seat's view draws its own cards, so the GE funder's control is not
+    // there and every chain control the UK rows do draw is refused.
     const inactive = html(G, "1");
     expect(inactive).toContain("data-testid=\"ie-cp-chain\"");
-    expect(buttonTag(inactive, "ie-use-cp-chain")).toContain("disabled");
+    expect(buttonTag(inactive, `ie-use-cp-chain-${funder}`)).toBe("");
+    const inactiveChainButtons = inactive.match(/<button[^>]*data-testid="ie-use-cp-chain-[^"]*"[^>]*>/g) ?? [];
+    for (const tag of inactiveChainButtons) expect(tag).toContain("disabled");
   });
 
   test("engine-supplied pending option text renders in Chinese, with no decorated id", () => {
