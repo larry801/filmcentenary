@@ -1,5 +1,5 @@
 /** Pure (non-React) helpers shared across the Imperial Elegy board panels. */
-import {AllianceBox, ImperialElegyState, Power, SpaceId, Unit} from "../types";
+import {AllianceBox, ImperialElegyState, Power, SpaceId, Unit, UnitIdentity} from "../types";
 import {SPACES, spaceLabel} from "../constant/spaces";
 import {POWER_DEFS} from "../constant/powers";
 import {MINOR_POWER_HOMES} from "../constant/setup";
@@ -611,16 +611,19 @@ export const ottomanArmyVariantLabel = (
     : bi(locale, "Turkish reserve army", "土耳其预备军");
 };
 
+/** The UK/OT family name of a counter (1st Army, Indian army, Turkish reserve army…), or null for the plain kind. */
+export const unitVariantLabel = (u: UnitIdentity, locale: "en" | "zh_CN" = "en"): string | null => {
+  const variant = ukArmyVariantOf(u);
+  if (variant !== null) return ukArmyVariantLabel(locale, variant);
+  const ottoman = ottomanArmyVariantOf(u);
+  return ottoman === null ? null : ottomanArmyVariantLabel(locale, ottoman, u.kind === "reserveArmy");
+};
+
 /** A unit's chip label: owner, kind, full/reduced; `locale` defaults to English for engine debug strings. */
 export const unitLabel = (u: Unit, t: ReturnType<typeof ieT>, locale: "en" | "zh_CN" = "en"): string => {
-  const variant = ukArmyVariantOf(u);
-  const ottoman = ottomanArmyVariantOf(u);
   const kind = UNIT_KIND_LABEL[u.kind];
-  const base = variant !== null
-    ? ukArmyVariantLabel(locale, variant)
-    : ottoman !== null
-      ? ottomanArmyVariantLabel(locale, ottoman, u.kind === "reserveArmy")
-      : kind === undefined ? u.kind : bi(locale, kind.en, kind.zh);
+  const base = unitVariantLabel(u, locale)
+    ?? (kind === undefined ? u.kind : bi(locale, kind.en, kind.zh));
   const strength = u.steps > 1
     ? bi(locale, " · full", " · 满编")
     : bi(locale, " · reduced", " · 减员");

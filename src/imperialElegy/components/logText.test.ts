@@ -288,6 +288,7 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
   dealShortfall: {key: "dealShortfall", power: "GE", args: {id: "deal-1", to: "FR"}},
   dealsExpired: {key: "dealsExpired", args: {count: 1}},
   recruited: {key: "recruited", power: "GE", args: {kind: "army", space: "berlin"}},
+  refilled: {key: "refilled", power: "UK", args: {kind: "army", space: "london", unit: {owner: "UK", kind: "army", flags: {firstArmy: true}}}},
   fleetBuilt: {key: "fleetBuilt", power: "UK", args: {space: "london", kind: "squadron"}},
   fleetRefitted: {key: "fleetRefitted", power: "UK", args: {space: "london", kind: "squadron"}},
   navalMove: {key: "navalMove", power: "UK", args: {from: "north-atlantic", to: "western-mediterranean", count: 2}},
@@ -540,6 +541,45 @@ describe("Imperial Elegy engine log localization", () => {
     const arab: LogTextEntry = {key: "recruited", power: "OT", args: {kind: "army", space: "syria", ottoman: "arab"}};
     expect(logText(arab, "en")).toContain("Arab army");
     expect(logText(arab, "zh_CN")).toContain("阿拉伯军团");
+  });
+
+  it("separates a refill from a recruit and names the counter it flipped", () => {
+    const recruit: LogTextEntry = {key: "recruited", power: "GE", args: {kind: "army", space: "berlin"}};
+    const refill: LogTextEntry = {
+      key: "refilled", power: "GE", args: {kind: "army", space: "berlin", unit: {owner: "GE", kind: "army", flags: {}}},
+    };
+    expect(logText(refill, "zh_CN")).not.toBe(logText(recruit, "zh_CN"));
+    expect(logText(refill, "zh_CN")).toContain("补充");
+    expect(logText(refill, "zh_CN")).toContain("在柏林将军团");
+    expect(logText(refill, "en")).toContain("refilled its army at Berlin");
+
+    const first: LogTextEntry = {
+      key: "refilled", power: "UK", args: {kind: "army", space: "london", unit: {owner: "UK", kind: "army", flags: {firstArmy: true}}},
+    };
+    expect(logText(first, "zh_CN")).toContain("第一军团");
+    expect(logText(first, "en")).toContain("1st Army");
+
+    const indian: LogTextEntry = {
+      key: "refilled", power: "UK", args: {kind: "army", space: "bengal", unit: {owner: "UK", kind: "army", flags: {indian: true}}},
+    };
+    expect(logText(indian, "zh_CN")).toContain("英印军");
+
+    const arabReserve: LogTextEntry = {
+      key: "refilled", power: "OT", args: {kind: "reserveArmy", space: null, unit: {owner: "OT", kind: "reserveArmy", flags: {arab: true}}},
+    };
+    expect(logText(arabReserve, "zh_CN")).toContain("场外预备军框中的阿拉伯预备军");
+    expect(logText(arabReserve, "en")).toContain("Arab reserve army in its holding box");
+  });
+
+  it("names the counter a Great War refit flipped", () => {
+    const entry: LogTextEntry = {
+      key: "gwManeuverAction", power: "UK",
+      args: {kind: "refit", cost: 1, unitIds: ["u1"], unit: {owner: "UK", kind: "army", flags: {firstArmy: true}}},
+    };
+    expect(logText(entry, "zh_CN")).toContain("将第一军团整补至满编");
+    expect(logText(entry, "en")).toContain("refitted its 1st Army");
+    const legacy: LogTextEntry = {key: "gwManeuverAction", power: "UK", args: {kind: "refit", cost: 1, unitIds: ["u1"]}};
+    expect(logText(legacy, "zh_CN")).toContain("整补一个陆军单位");
   });
 
   it("renders card, space and power arguments through the shared data", () => {

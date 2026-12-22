@@ -10,7 +10,7 @@ import {ieStringsFor} from "./i18n";
 import {cardDisplayName} from "./cardDisplay";
 import type {PlayBlockReason} from "../engine/playability";
 import {nationalityLabel} from "../engine/nationality";
-import {minorPowerName} from "./boardHelpers";
+import {minorPowerName, unitVariantLabel} from "./boardHelpers";
 import {engineReasonText} from "./reasonText";
 
 /**
@@ -209,6 +209,26 @@ const unitKind = (value: unknown, locale: LogLocale): string => {
   const entry = UNIT_KINDS[kind];
   if (entry === undefined) return kind === "" ? text(locale, "unit", "单位") : kind;
   return locale === "zh_CN" ? entry.zh : entry.en;
+};
+
+/**
+ * The named counter an entry carries as `args.unit` ({owner, kind, flags}), in
+ * the same words as its chip (`1st Army`, `Indian army`, `Turkish reserve
+ * army`…).  Null for an older entry that recorded no snapshot, so callers keep
+ * their generic wording.  The owner is printed only when it is not the actor.
+ */
+const refittedCounter = (entry: LogTextEntry, locale: LogLocale): string | null => {
+  const raw = entry.args?.unit;
+  if (raw === null || typeof raw !== "object") return null;
+  const snap = raw as {owner?: unknown; kind?: unknown; flags?: unknown};
+  const owner = str(snap.owner);
+  const kind = str(snap.kind);
+  if (owner === "" || kind === "") return null;
+  const flags = snap.flags !== null && typeof snap.flags === "object" && !Array.isArray(snap.flags)
+    ? snap.flags as Record<string, boolean | string | number>
+    : {};
+  const base = unitVariantLabel({owner, kind, flags}, locale) ?? unitKind(kind, locale);
+  return owner === str(entry.power) ? base : `${powerLabel(owner, locale)} ${base}`;
 };
 
 const DECADES: Record<string, {en: string; zh: string}> = {
@@ -2194,6 +2214,26 @@ const FORMATTERS: Record<string, Formatter> = {
     );
   },
 
+  refilled: (entry, locale) => {
+    const space = entry.args?.space;
+    const name = refittedCounter(entry, locale) ?? unitKind(entry.args?.kind, locale);
+    if (str(entry.args?.kind) === "reserveArmy" && (space === null || space === undefined || str(space) === "")) {
+      return withActor(
+        entry,
+        locale,
+        `refilled its ${name} in its holding box.`,
+        `将场外预备军框中的${name}补充至满编。`,
+      );
+    }
+    const place = spaceName(space, locale);
+    return withActor(
+      entry,
+      locale,
+      `refilled its ${name} at ${place}.`,
+      `在${place}将${name}补充至满编。`,
+    );
+  },
+
   deployedReserves: (entry, locale) => {
     const space = spaceName(entry.args?.space, locale);
     const count = num(entry.args?.count);
@@ -2222,12 +2262,13 @@ const FORMATTERS: Record<string, Formatter> = {
 
   fleetRefitted: (entry, locale) => {
     const kind = unitKind(entry.args?.kind, locale);
+    const name = refittedCounter(entry, locale) ?? kind;
     const space = spaceName(entry.args?.space, locale);
     return withActor(
       entry,
       locale,
-      `refitted ${article(kind)} ${kind} to full strength at ${space}.`,
-      `在${space}将${kind}整补至满员。`,
+      `refitted ${article(name)} ${name} to full strength at ${space}.`,
+      `在${space}将${name}整补至满员。`,
     );
   },
 
@@ -2608,10 +2649,24 @@ const FORMATTERS: Record<string, Formatter> = {
           `drafted one army at ${to} (${cost} CP); the second placement follows.`,
           `在${to}征召一个军团（${cost} CP）；第二支军团随后放置。`,
         );
-      case "refit":
-        return withActor(entry, locale, `refit a land unit (${cost} CP).`, `整补一个陆军单位（${cost} CP）。`);
-      case "refitFleet":
-        return withActor(entry, locale, `refit a fleet (${cost} CP).`, `整补一支舰队（${cost} CP）。`);
+      case "refit": {
+        const name = refittedCounter(entry, locale);
+        return withActor(
+          entry,
+          locale,
+          name === null ? `refit a land unit (${cost} CP).` : `refitted its ${name} (${cost} CP).`,
+          name === null ? `整补一个陆军单位（${cost} CP）。` : `将${name}整补至满编（${cost} CP）。`,
+        );
+      }
+      case "refitFleet": {
+        const name = refittedCounter(entry, locale);
+        return withActor(
+          entry,
+          locale,
+          name === null ? `refit a fleet (${cost} CP).` : `refitted its ${name} (${cost} CP).`,
+          name === null ? `整补一支舰队（${cost} CP）。` : `将${name}整补至满编（${cost} CP）。`,
+        );
+      }
       case "landBattle": {
         const defender = powerLabel(entry.args?.defender, locale);
         return withActor(

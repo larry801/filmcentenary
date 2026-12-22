@@ -28,6 +28,7 @@ import {
   POWERS,
   SpaceId,
   Unit,
+  UnitIdentity,
 } from "../types";
 import {CARDS} from "../constant/cards.data";
 import {POWER_DEFS} from "../constant/powers";
@@ -94,6 +95,7 @@ import {
   sweepOrphanedMinorUnits,
   cpBudgetFor,
   deployReserveSpaceProblem,
+  unitLogInfo,
 } from "./rules";
 import {applyAuSerbiaClause, applyOttomanWinterJoin} from "./scenario";
 import {beginGwImpulse, gwActionAllowance, gwMilitaryFinished, recordGwAction} from "./gwImpulse";
@@ -361,6 +363,8 @@ export interface GwManeuverSuccess {
   from?: SpaceId;
   to?: SpaceId;
   unitIds?: string[];
+  /** The refitted counter's display identity, for the log sentence. */
+  unit?: UnitIdentity;
   ally?: Power;
   battle?: GwBattleSummary;
 }
@@ -1907,7 +1911,7 @@ export const performGwManeuver = (
         return fail("invalidTarget", "Refit requires a line of communication (27.5.1)");
       }
       unit.steps = 2;
-      return finish({unitIds: [unit.id]});
+      return finish({unitIds: [unit.id], unit: unitLogInfo(unit)});
     }
     case "refitFleet": {
       const unit = G.units[request.unitId];
@@ -1918,7 +1922,7 @@ export const performGwManeuver = (
         return fail("invalidTarget", "Refit fleet requires a friendly port (27.5.4)");
       }
       unit.steps = 2;
-      return finish({unitIds: [unit.id]});
+      return finish({unitIds: [unit.id], unit: unitLogInfo(unit)});
     }
     case "eliteCorps": {
       const army = G.units[request.unitId];

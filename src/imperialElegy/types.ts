@@ -183,6 +183,16 @@ export interface Unit {
   flags?: Record<string, boolean | string | number>;
 }
 
+/**
+ * The fields that decide a counter's display family (UK/OT variants): a live
+ * `Unit` or the compact snapshot a log entry carries in place of the counter.
+ */
+export interface UnitIdentity {
+  owner: string;
+  kind: string;
+  flags?: Record<string, boolean | string | number>;
+}
+
 export interface Fort {
   power: PowerOrMinor;
   level: 1 | 2 | 3;

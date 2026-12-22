@@ -13,6 +13,7 @@ import {
   PowerOrMinor,
   SpaceId,
   Unit,
+  UnitIdentity,
   WarState,
 } from "../types";
 import {POWER_DEFS, FLASHPOINTS, StabilityEffect} from "../constant/powers";
@@ -2905,6 +2906,21 @@ export const log = (G: ImperialElegyState, power: Power | undefined, key: string
 };
 
 export const powerLabel = (p: Power): string => POWER_DEFS[p].name;
+
+const LOG_UNIT_FLAGS = ["indian", "cw", "arab", "firstArmy"] as const;
+
+/**
+ * The locale-independent identity a log entry carries for a named counter.
+ * `logText` formatters have no state to look an id up, so a refit or recruit
+ * records the family flags itself instead of the unit id.
+ */
+export const unitLogInfo = (unit: Unit): UnitIdentity => {
+  const flags: Record<string, boolean> = {};
+  for (const flag of LOG_UNIT_FLAGS) {
+    if (unit.flags?.[flag] === true) flags[flag] = true;
+  }
+  return {owner: unit.owner, kind: unit.kind, flags};
+};
 
 export const adjacentForLandMove = (id: SpaceId): SpaceId[] => neighboursOf(id);
 
