@@ -524,6 +524,13 @@ export const planNavalMove = (
  * they are not required to be escorted by friendly naval units."  19.10 keeps land
  * units out of enemy controlled/occupied ports, so a transport may only disembark at
  * a non-hostile port; an assault stays the separate `amphibiousAssault` action.
+ *
+ * A naval **box** has no enemy-controlled marker to land in, so 19.10 does not apply
+ * there.  The printed errata limits only peacetime: "Land units using naval movement
+ * during peacetime must end the impulse in a port they control."  In wartime and the
+ * GW an army may therefore end the impulse in a naval box — the only way 19.10's
+ * "the attacking units must begin their impulse in a naval box adjacent to the port"
+ * can ever be met, and the reason A04 lets armies sit in boxes (12.3/19.10).
  */
 export type NavalTransportReason =
   | "land-unit"
@@ -582,14 +589,21 @@ export const planNavalTransport = (
   }
 
   const target = G.spaces[to];
-  if (!target || isNavalBox(to) || portBoxes(to).length === 0) return fail("target-not-port", from);
-  // 3.2.8: armies can never enter naval bases — a transported army cannot
-  // disembark into one either.
-  if (armyBarredFromNavalBase(to, land.kind)) return fail("target-not-port", from);
+  if (!target) return fail("target-not-port", from);
   if (to === from) return fail("same-space", from);
-  // 19.10: "Land units cannot move into enemy controlled (or occupied) ports
-  // using naval movement."  An amphibious assault is the separate action.
-  if (spaceHostileTo(G, power, to) && !trenchPort(to)) return fail("target-hostile", from);
+  // A naval box is a wartime/GW staging area for a 19.10 assault (see the note
+  // above): the army rides the transports out and waits there.  Peacetime keeps the
+  // errata's "end the impulse in a port they control".
+  const stagedInBox = isNavalBox(to) && (G.phase === "wartime" || G.phase === "gwManeuver");
+  if (!stagedInBox) {
+    if (isNavalBox(to) || portBoxes(to).length === 0) return fail("target-not-port", from);
+    // 3.2.8: armies can never enter naval bases — a transported army cannot
+    // disembark into one either.
+    if (armyBarredFromNavalBase(to, land.kind)) return fail("target-not-port", from);
+    // 19.10: "Land units cannot move into enemy controlled (or occupied) ports
+    // using naval movement."  An amphibious assault is the separate action.
+    if (spaceHostileTo(G, power, to) && !trenchPort(to)) return fail("target-hostile", from);
+  }
   // 12.3 (errata): "Land units using naval movement during peacetime must end the
   // impulse in a port they control."  Wartime and the GW keep 15.2.1 / 27.5 instead.
   if (G.phase === "action" && G.war === null && !G.gw?.active && G.spaces[to].control !== power) {

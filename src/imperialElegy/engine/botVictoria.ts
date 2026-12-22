@@ -46,6 +46,7 @@ import {
   minorAllianceTargets,
   objectiveDistances,
   roll2d6,
+  wartimeNavalOrders,
   wartimePriorityOne,
   wartimePriorityTwo,
   wartimeRequiredAction,
@@ -1037,21 +1038,22 @@ const victoriaWartime = (G: ImperialElegyState, power: Power, ctx: Ctx): BotMove
   }
 
   const p1 = wartimePriorityOne(G, power);
-  if (p1 !== null) {
-    if (p1.move === "landBattle" && !battleWithinStrength(G, power, p1)) {
-      return wartimeRequiredAction(G, ctx, power) ?? {move: "passWarMove"};
-    }
-    return p1;
-  }
+  const p1Attack = p1 !== null && p1.move !== "passWarMove"
+    && (p1.move !== "landBattle" || battleWithinStrength(G, power, p1));
+  if (p1Attack) return p1!;
   // The shared war-goals row: v2 keeps its stricter "never attack a side with more
   // army steps" rule (p. 11), so a battle it would refuse falls through to the rest.
   const p2 = wartimePriorityTwo(G, power);
-  if (p2 !== null) {
-    if (p2.move === "landBattle" && !battleWithinStrength(G, power, p2)) {
-      return wartimeRequiredAction(G, ctx, power) ?? {move: "passWarMove"};
-    }
-    return p2;
-  }
+  const p2Attack = p2 !== null && p2.move !== "redeploy"
+    && (p2.move !== "landBattle" || battleWithinStrength(G, power, p2));
+  if (p2Attack) return p2!;
+  // v2 defers naval maneuver to HPD; the Rule 34 naval row is that default, and it
+  // already carries its own fleet-strength guard.  A war-goal march is only
+  // positioning, so the fleet's attack comes before it.
+  const naval = wartimeNavalOrders(G, power, ctx);
+  if (naval !== null) return naval;
+  if (p2 !== null) return p2;
+  if (p1 !== null) return p1;
   const required = wartimeRequiredAction(G, ctx, power);
   if (required !== null) return required;
   if (canPassWarImpulse(G, power, war)) return {move: "passWarMove"};

@@ -31,7 +31,7 @@ beforeAll(() => {
 const logKeys = (result: SimResult): Set<string> =>
   new Set(result.finalState.log.map((entry) => entry.key));
 
-test("taking colonial transfers reaches the Great War turn limit", () => {
+test("taking colonial transfers reaches the Great War and ends on AU's automatic victory", () => {
   const conquest = runSeededGame(campaign);
   expect(conquest.issues).toEqual([]);
   expect(conquest.events.filter((event) => event.status !== "ok")).toEqual([]);
@@ -47,9 +47,12 @@ test("taking colonial transfers reaches the Great War turn limit", () => {
   // breaks out earlier and the GW turn-5 tally had FR/AU on top.  The home-card
   // branches (Balance of Power, Bismarck/GGS fallback, Aux Armes/City of Light,
   // Habsburg, Russian Wars/God Save, Sun Never Sets grants) shift the seed once
-  // more and GE tops the GW turn-5 stability tally.  Those are path facts, not
+  // more and GE topped the GW turn-5 stability tally.  The bots' wartime/GW naval
+  // and land battle rows now fight for real, and this seed's path lets AU run its
+  // territorial-key tally to the printed automatic-victory threshold, before the
+  // turn-5 stability tally ends the war.  Those are path facts, not
   // assertions about the rules — the contract is the milestones below.
-  expect(conquest.result).toMatchObject({reason: "gwTurnLimit:stability", winners: ["GE"]});
+  expect(conquest.result).toMatchObject({reason: "autoVictory:AU", winners: ["AU"]});
 });
 
 test("declining colonial transfers reaches the Great War turn limit without a refused move", () => {
@@ -64,9 +67,10 @@ test("declining colonial transfers reaches the Great War turn limit without a re
   // The WTT crisis breaks out inside the campaign, GW turns 0–5 are played, and the
   // winter after turn 5 ends the match (GW winters advance `gw.turn`). The
   // milestones below are the contract, not the season.
-  // This fixed seed reaches the outbreak on campaign turn 3 after the bot-audit
-  // fixes moved the deterministic campaign path; the GW duration is asserted below.
-  expect(game.turn).toBe(3);
+  // This fixed seed reaches the outbreak on campaign turn 4 after the bot-audit
+  // fixes and the wartime battle rows moved the deterministic campaign path; the
+  // GW duration is asserted below.
+  expect(game.turn).toBe(4);
   expect(game.finalState.gw?.budgetTurn).toBe(5);
   expect(game.finalState.gw?.turn).toBe(6);
 });

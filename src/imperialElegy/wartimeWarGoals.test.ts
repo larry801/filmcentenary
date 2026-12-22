@@ -12,7 +12,7 @@ import type {Ctx} from "boardgame.io";
 import {ImperialElegyState, POWERS, Power, SpaceId} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {placeUnit} from "./engine/effects";
-import {createWarState, spaceHeldBySide} from "./engine/limitedWar";
+import {canPassWarImpulse, createWarState, spaceHeldBySide} from "./engine/limitedWar";
 import {botDecision, botPendingMove, wartimePriorityTwo} from "./engine/bot";
 import {ImperialElegyGameDef} from "./game";
 import * as M from "./moves";
@@ -131,6 +131,40 @@ describe("wartimePriorityTwo: attacker", () => {
     expect(wartimePriorityTwo(G, "FR")).toBeNull();
     G.powers.GE.flags.warCpSpentThisImpulse = true;
     expect(wartimePriorityTwo(G, "GE")).toBeNull();
+  });
+});
+
+describe("B2's priority 1 pass waits for a viable attack", () => {
+  /**
+   * The printed pass needs (1) budget ≤ 2, (2) an opponent with a bigger budget
+   * AND (3) no viable attack.  The old bot read only (1)-(2), so a bot at budget 2
+   * next to an enemy army on its war aim parked instead of fighting.
+   */
+  test("a war-goal battle outranks the pass at budget 2", () => {
+    const G = fresh();
+    maneuver(G, ["alsace-lorraine"]);
+    placeUnit(G, "GE", "army", "champagne", 2);
+    placeUnit(G, "FR", "army", "alsace-lorraine", 2);
+    G.war!.budgets.GE = 2;
+    G.war!.budgets.FR = 6;
+    expect(canPassWarImpulse(G, "GE")).toBe(true);
+
+    const decision = botDecision(G, makeCtx([], seat("GE")), "GE");
+    expect(decision).toEqual({move: "landBattle", args: ["champagne", "alsace-lorraine"]});
+    expect(M.landBattle(G, makeCtx([], seat("GE")), "champagne", "alsace-lorraine")).toBeUndefined();
+  });
+
+  test("with no attack and no aim left the pass still lands", () => {
+    const G = fresh();
+    maneuver(G, ["alsace-lorraine"]);
+    placeUnit(G, "GE", "army", "champagne", 2);
+    G.war!.budgets.GE = 2;
+    G.war!.budgets.FR = 6;
+    // No aim owes the attacker anything, no adjacent enemy stands next to the army,
+    // and no fleet exists: every row above the pass is empty, so 15.0's pass is
+    // still the printed answer (the row only outranks the pass when it has work).
+    G.war!.objectives = [];
+    expect(botDecision(G, makeCtx([], seat("GE")), "GE").move).toBe("passWarMove");
   });
 });
 
