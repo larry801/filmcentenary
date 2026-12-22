@@ -193,10 +193,12 @@ test("the last-card CP chain reminder needs one fundable hand card and a usable 
   expect(cpChainLastCard(G, "GE")).toBeNull();
   G.phase = "action";
 
-  // Home cards and mandatory events cannot fund the chain.
+  // 9.1.1: a home card is an ordinary CP card, so it funds the chain too.
   const home = CARDS.home.find((c) => c.power === "GE")!;
   G.powers.GE.hand = [home.id];
-  expect(cpChainLastCard(G, "GE")).toBeNull();
+  expect(cpChainLastCard(G, "GE")).toBe(home.id);
+
+  // A mandatory event's CP always comes with its event, so it never funds the chain.
   const mandatory = CARDS.actions.find((c) => c.type === "mandatory")!;
   G.powers.GE.hand = [mandatory.id];
   expect(cpChainLastCard(G, "GE")).toBeNull();

@@ -119,7 +119,7 @@ describe("12.14 spending the CP chain", () => {
     expect(spendCpFor(G, "GE", 1)).toBe(false);
   });
 
-  test("a mandatory or home card cannot be the chain's funding card", () => {
+  test("a mandatory card cannot be the chain's funding card", () => {
     const G = fresh();
     const {fund} = seedChain(G);
     const mandatory = ALL_CARDS.find((c) => c.kind === "action" && c.type === "mandatory")!;
@@ -128,6 +128,30 @@ describe("12.14 spending the CP chain", () => {
     // The funding card is still available afterwards.
     expect(G.powers.GE.hand).toContain(fund);
     expect(useCpChain(G, makeCtx(), fund)).toBeUndefined();
+  });
+
+  test("9.1.1 a home card is an ordinary CP card and may fund the chain", () => {
+    const G = fresh();
+    const {chained} = seedChain(G);
+    // The selected home card sits in hand like any other card (11.2).
+    const home = G.powers.GE.homeCards[0];
+    for (const list of [G.deck, G.discard, G.removed]) {
+      for (let at = list.indexOf(home); at >= 0; at = list.indexOf(home)) list.splice(at, 1);
+    }
+    G.powers.GE.hand = [home];
+    G.powers.GE.selectedHomeCard = home;
+
+    expect(useCpChain(G, makeCtx(), home)).toBeUndefined();
+    // Home card CP 3 + chained 4 caps at the printed 4 CP.
+    expect(G.cpRemaining).toBe(4);
+    expect(G.powers.GE.hand).toEqual([]);
+    // The home card leaves the action card flow: back to its pool, not the discard pile.
+    expect(G.discard).not.toContain(home);
+    expect(G.powers.GE.selectedHomeCard).toBeNull();
+    expect(G.powers.GE.flags.homeCardPlayedTurn).toBe(G.turn);
+    // The chained cards stay faceup until the action phase ends.
+    expect(G.powers.GE.cpChain).toEqual(chained);
+    expect(G.flags.cpChainActive).toBe(true);
   });
 
   test("the impulse hand-over clears the single-action marker but keeps the phase's chain use", () => {

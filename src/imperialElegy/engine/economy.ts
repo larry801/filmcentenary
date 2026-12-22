@@ -176,7 +176,8 @@ export const cpChainLastCard = (G: ImperialElegyState, power: Power): CardId | n
   if (cpChainResolution(G, power).cpSpendable <= 0) return null;
   const cardId = p.hand[0];
   const card = cardById(cardId);
-  if (!card || card.kind === "home") return null;
+  if (!card) return null;
+  // 9.1.1: a home card is an ordinary CP card, so it can fund the chain too.
   if (card.type === "mandatory" || card.type === "mandatoryResponse") return null;
   return cpPlayability(G, power, cardId).ok ? cardId : null;
 };
