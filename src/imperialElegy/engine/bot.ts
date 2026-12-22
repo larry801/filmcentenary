@@ -20,7 +20,7 @@ import {cardById} from "./deck";
 import {dealsOf, negotiationDoneFor} from "./negotiation";
 import {powerOfSeat, seatOf} from "./pending";
 import {cpPlayability, eventPlayability, type PlayBlockReason} from "./playability";
-import {SPACES, isKey, isNavalBox, neighboursOf} from "../constant/spaces";
+import {SPACES, isKey, isNavalBox, neighboursOf, portBoxes} from "../constant/spaces";
 import {
   controlledBy,
   cpBudgetFor,
@@ -41,16 +41,18 @@ import {
   fleetPlacementProblem,
   navalUnitsIn,
   PORT_NAVAL_LIMIT,
+  spaceHostileTo,
   ownsKey,
   commandsAlliedMinor,
   minorController,
   unitsOfPower,
 } from "./rules";
 import {diplomacyPlacementProblem, influencePlacementProblem, minorAllianceProblem, removeMarkerProblem} from "./foreignAffairs";
-import {buildEf as buildEfMove, constructFleet as constructFleetMove, impulseAlreadyUsed, industrialize as industrializeMove, recruit as recruitMove, responseCardEligibility} from "../moves";
+import {amphibiousAssaultCheck, buildEf as buildEfMove, constructFleet as constructFleetMove, impulseAlreadyUsed, industrialize as industrializeMove, navalTransportCheck, recruit as recruitMove, responseCardEligibility} from "../moves";
 import {botProfileOf, isBotPower} from "../configuration";
 import {ottomanArmyTypeFor, pacificationCost, passRestriction, recruitmentLimits} from "./characteristics";
-import {battleDrmTotals, canBeginLandBattle} from "./combat";
+import {battleDrmTotals, canBeginLandBattle, interceptionModifiers, unitFp} from "./combat";
+import {planNavalMove} from "./navalMovement";
 import {canRecruitIn} from "./characteristics";
 import {gwDraftProblem, gwDraftSpaces, gwLandMoveProblem, GwManeuverRequest, performGwManeuver} from "./greatWarFlow";
 import {currentGwImpulse, gwActionAllowance, gwCardProblem, gwFinishImpulseProblem} from "./gwImpulse";
@@ -573,9 +575,27 @@ export const botPendingMove = (
       // The PAC leaves the support choice open; 34.3 rolls.
       return {move: "resolvePending", args: [pending.options[botChoiceIndex(ctx, pending.options.length)].id]};
 
-    case "navalInterception":
-      // The PAC leaves interception open; 34.3 rolls.
-      return {move: "resolvePending", args: [pending.options[botChoiceIndex(ctx, pending.options.length)].id]};
+    case "navalInterception": {
+      // The PAC leaves interception open.  19.1.1 needs a 5+ on one die, and the
+      // printed DRMs (`interceptionModifiers`) are the same for every port of
+      // this window (they depend on the box and the interceptor, not the port),
+      // so the bot's answer is a rule, not a roll: intercept when the shaken
+      // odds are at least even, decline below that.
+      const attacker = isPower(pending.context?.attacker) ? pending.context?.attacker : null;
+      const box = typeof pending.context?.to === "string" ? pending.context.to as SpaceId : null;
+      const intercepts = pending.options.filter((entry) => entry.id.startsWith("intercept:"));
+      const skip = pending.options.find((entry) => entry.id === "skip");
+      if (intercepts.length === 0) {
+        return {move: "resolvePending", args: [(skip ?? pending.options[0]).id]};
+      }
+      if (attacker === null || box === null) {
+        return {move: "resolvePending", args: [intercepts[botChoiceIndex(ctx, intercepts.length)].id]};
+      }
+      const {drm} = interceptionModifiers(G, attacker, power, box);
+      // DRM +1 makes the roll 4+ (even odds); DRM 0 needs a straight 5+.
+      if (drm >= 1) return {move: "resolvePending", args: [intercepts[0].id]};
+      return {move: "resolvePending", args: [(skip ?? intercepts[0]).id]};
+    }
 
     case "combatElite": {
       // 34.4.7: "Bots will use their EC if the differential after support is between -2 and +2 in their favor."
@@ -1651,6 +1671,211 @@ export const wartimeRequiredAction = (G: ImperialElegyState, ctx: Ctx, power: Po
   return null;
 };
 
+// Wartime naval row (15.2.1 / 19.0 / 19.1 / 19.10)
+
+/** FP of the ships named, for the bot's strength guard (B2's 34.4.1 spirit applied to fleets). */
+export const navalAttackWithinStrength = (
+  G: ImperialElegyState,
+  power: Power,
+  to: SpaceId,
+  attackerUnitIds: readonly string[],
+): boolean => {
+  const ours = attackerUnitIds
+    .map((id) => G.units[id])
+    .filter((unit) => unit !== undefined && unit.naval && unit.steps > 0);
+  const theirs = navalUnitsIn(G, to).filter((unit) => hostileOwner(G, power, unit.owner));
+  const theirFp = theirs.reduce((sum, unit) => sum + unitFp(unit), 0);
+  const ourFp = ours.reduce((sum, unit) => sum + unitFp(unit), 0);
+  // B2 prints a 4-army-step margin for land; the same margin keeps an outnumbered
+  // bot fleet from feeding a decisive battle.
+  return theirFp - ourFp < 4;
+};
+
+export interface NavalTarget {
+  /** The space holding the enemy fleet. */
+  to: SpaceId;
+  /** The bot's own space it sails from. */
+  from: SpaceId;
+}
+
+/** Every enemy fleet the bot could reach or already faces in one naval action, nearest first. */
+export const navalContactTargets = (G: ImperialElegyState, power: Power): NavalTarget[] => {
+  const targets: NavalTarget[] = [];
+  // Every ship of one box shares the same answer, so key the pairs: a box of four
+  // squadrons must not offer the same battle four times.
+  const seen = new Set<string>();
+  for (const unit of Object.values(G.units)) {
+    if (!unit.naval || unit.steps <= 0 || !unit.space) continue;
+    if (unit.owner !== power && !commandsAlliedMinor(G, power, unit.owner)) continue;
+    const from = unit.space;
+    // 19.0: enemy ships in an adjacent box are a contact battle; ending the move in
+    // their space is the same battle, so both rows are one answer here.
+    for (const to of neighboursOf(from)) {
+      if (seen.has(`${from}|${to}`)) continue;
+      if (!G.spaces[to]) continue;
+      const enemies = navalUnitsIn(G, to).filter((other) => hostileOwner(G, power, other.owner));
+      if (enemies.length === 0) continue;
+      // The whole stack in `from` fights, so the strength guard reads every
+      // commanded ship there (the move activates the stack, not one hull).
+      const stack = navalUnitsIn(G, from)
+        .filter((other) => other.owner === power || commandsAlliedMinor(G, power, other.owner))
+        .map((other) => other.id);
+      if (!navalAttackWithinStrength(G, power, to, stack)) continue;
+      const plan = planNavalMove(G, power, from, to, {allowEnemyDestination: true});
+      if (!plan.ok || plan.cost < 1) continue;
+      seen.add(`${from}|${to}`);
+      targets.push({to, from});
+    }
+  }
+  return targets;
+};
+
+/** p. 19.10: two armies plus an escort staged in a box next to an enemy port — the assault itself, when it is legal now. */
+export const wartimeAmphibiousTarget = (G: ImperialElegyState, power: Power): BotMove | null => {
+  for (const box of Object.keys(G.spaces)) {
+    if (!isNavalBox(box)) continue;
+    const armies = landUnitsIn(G, box)
+      .filter((unit) => unit.owner === power && isArmyKind(unit.kind) && unit.steps > 0)
+      .slice(0, 2);
+    if (armies.length === 0) continue;
+    if (!navalUnitsIn(G, box).some((unit) => unit.owner === power)) continue;
+    for (const port of Object.keys(SPACES)) {
+      if (!portBoxes(port).includes(box)) continue;
+      const ids = armies.map((unit) => unit.id);
+      const check = amphibiousAssaultCheck(G, power, box, port, ids);
+      if (!check.ok) continue;
+      return {move: "amphibiousAssault", args: [box, port, ids]};
+    }
+  }
+  return null;
+};
+
+/** 12.3 + 19.10: sail an army from its friendly port into the adjacent box it would assault from, so a later impulse can land it. */
+export const wartimeAssaultStaging = (G: ImperialElegyState, power: Power): BotMove | null => {
+  for (const army of Object.values(G.units)) {
+    if (army.owner !== power || army.naval || !isArmyKind(army.kind) || army.steps <= 0 || !army.space) continue;
+    if (army.flags?.deployedThisImpulse === true) continue;
+    const from = army.space;
+    if (isNavalBox(from)) continue;
+    const boxes = portBoxes(from);
+    if (boxes.length === 0) continue;
+    for (const box of boxes) {
+      // The box must touch an enemy port, or staging there is pointless.
+      const enemyPort = Object.keys(SPACES).some((port) =>
+        portBoxes(port).includes(box) && spaceHostileTo(G, power, port));
+      if (!enemyPort) continue;
+      // Already staged armies in the box would be the assault's job, not a second transport.
+      if (landUnitsIn(G, box).some((unit) => unit.owner === power && isArmyKind(unit.kind) && unit.steps > 0)) continue;
+      // The army rides with a fleet from its own port; no escort is needed by 12.3, but
+      // taking one keeps the stack together and makes 19.10's escort count real.
+      const fleet = navalUnitsIn(G, from)
+        .filter((unit) => unit.owner === power && unit.steps > 0)
+        .slice(0, 1)
+        .map((unit) => unit.id);
+      const check = navalTransportCheck(G, power, army.id, fleet, box);
+      if (!check.ok) continue;
+      return {move: "navalTransport", args: [army.id, fleet, box]};
+    }
+  }
+  return null;
+};
+
+/**
+ * The wartime naval row.  The printed B2 charts put naval movement on the same
+ * "Attack*" footing as the land rows, and 19.1/19.10 are actions the bot must
+ * actually attempt; without this row the Rule 34 bot only deployed and passed,
+ * so a limited war fought by bots never resolved a sea battle.
+ *
+ * Order: assault a legal enemy port, fight a contacted fleet, sail toward the
+ * nearest enemy fleet, else stage the next assault.  Every answer is checked with
+ * the move's own gate, so a bot never names a refused move.
+ */
+export const wartimeNavalOrders = (G: ImperialElegyState, power: Power, ctx: Ctx): BotMove | null => {
+  const war = G.war;
+  if (!war || war.status !== "maneuver" || G.gw?.active) return null;
+  if (G.flags.italyImpulse === true) return null;
+  if (!holdsWarImpulse(G, power)) return null;
+  if (G.powers[power].flags.warCpSpentThisImpulse === true) return null;
+  if (cpBudgetFor(G, power) < 1) return null;
+
+  const assault = wartimeAmphibiousTarget(G, power);
+  if (assault !== null) return assault;
+
+  const contacts = navalContactTargets(G, power);
+  if (contacts.length > 0) {
+    // 34.3: the PAC prints no order among equally good targets, so roll.
+    const pick = contacts[botChoiceIndex(ctx, contacts.length)];
+    return {move: "navalBattle", args: [pick.from, pick.to]};
+  }
+
+  // No contact: sail one hop toward the nearest enemy fleet, in a box or port.
+  const sail = navalSailStep(G, power, ctx);
+  if (sail !== null) return sail;
+
+  return wartimeAssaultStaging(G, power);
+};
+
+/** One hop toward the nearest enemy fleet; the space is a naval box or a friendly port. */
+const navalSailStep = (G: ImperialElegyState, power: Power, ctx: Ctx): BotMove | null => {
+  const enemyBoxes = new Set<SpaceId>();
+  for (const [id, space] of Object.entries(G.spaces)) {
+    if (!space.units.some((uid) => {
+      const unit = G.units[uid];
+      return unit !== undefined && unit.naval && hostileOwner(G, power, unit.owner);
+    })) continue;
+    enemyBoxes.add(id);
+  }
+  if (enemyBoxes.size === 0) return null;
+  const hops: {from: SpaceId; to: SpaceId; ids: string[]}[] = [];
+  for (const unit of Object.values(G.units)) {
+    if (!unit.naval || unit.steps <= 0 || !unit.space) continue;
+    if (unit.owner !== power && !commandsAlliedMinor(G, power, unit.owner)) continue;
+    const from = unit.space;
+    for (const to of neighboursOf(from)) {
+      if (!G.spaces[to]) continue;
+      if (!isNavalBox(to) && !portBoxes(to).length) continue;
+      if (navalUnitsIn(G, to).some((other) => hostileOwner(G, power, other.owner))) continue;
+      const plan = planNavalMove(G, power, from, to, {});
+      if (!plan.ok || plan.cost < 1) continue;
+      // 5.5.4: a port holds four ships; `planNavalMove` does not answer stacking.
+      if (!isNavalBox(to) && navalUnitsIn(G, to).length >= PORT_NAVAL_LIMIT) continue;
+      // Measure the hop's progress: only a step that shortens the distance to an enemy fleet.
+      const here = Math.min(...[...enemyBoxes].map((box) => hopDistance(G, from, box)));
+      const next = Math.min(...[...enemyBoxes].map((box) => hopDistance(G, to, box)));
+      if (next >= here) continue;
+      hops.push({from, to, ids: [unit.id]});
+    }
+  }
+  if (hops.length === 0) return null;
+  const pick = hops[botChoiceIndex(ctx, hops.length)];
+  return {move: "navalMove", args: [pick.ids, pick.to]};
+};
+
+/** Hop count between two naval spaces (both ports and boxes), Infinity when disconnected. */
+const hopDistance = (G: ImperialElegyState, from: SpaceId, to: SpaceId): number => {
+  if (from === to) return 0;
+  const seen = new Set<SpaceId>([from]);
+  let frontier: SpaceId[] = [from];
+  let depth = 0;
+  while (frontier.length > 0) {
+    // Ports are terminals in `planNavalMove`, so they are checked but never expanded.
+    depth += 1;
+    const next: SpaceId[] = [];
+    for (const current of frontier) {
+      for (const neighbour of neighboursOf(current)) {
+        if (!G.spaces[neighbour] || seen.has(neighbour)) continue;
+        if (neighbour === to) return depth;
+        seen.add(neighbour);
+        if (isNavalBox(neighbour)) next.push(neighbour);
+      }
+    }
+    frontier = next;
+    if (depth > 12) break;
+  }
+  return Number.POSITIVE_INFINITY;
+};
+
+
 // GW Planning and Maneuver
 
 /** Probe a GW request through the engine, like `gwRequiredAction` does. */
@@ -1706,6 +1931,12 @@ export const gwPriorityTwo = (G: ImperialElegyState, power: Power, roll: number,
       const pick = pool[botChoiceIndex(ctx, pool.length)];
       return {move: "landBattle", args: [pick.from, pick.to]};
     }
+
+    // 19.0: the same "Attack*" row with ships.  An enemy fleet in the next box is
+    // a contact battle, and 27.5 funds it as the naval action; the flow's own
+    // probe decides, so the bot never names a refused GW maneuver.
+    const naval = gwNavalAttack(G, power, ctx);
+    if (naval !== null) return naval;
   }
 
   if (roll >= 4 && roll <= 5) {
@@ -1727,6 +1958,33 @@ export const gwPriorityTwo = (G: ImperialElegyState, power: Power, roll: number,
   }
 
   return null;
+};
+
+/**
+ * GW "Attack*" with the fleet: an enemy box next to one of the bot's fleets is a
+ * 19.0 contact battle, funded by 27.5's naval action.  The flow probe is the last
+ * word (budget, transit gates), so a candidate the engine would refuse is skipped.
+ */
+const gwNavalAttack = (G: ImperialElegyState, power: Power, ctx: Ctx): BotMove | null => {
+  if (!gwActionAllowance(G, power, "naval").ok) return null;
+  const candidates = navalContactTargets(G, power).filter((target) =>
+    gwRequestAccepted(G, ctx, {
+      kind: "naval", power, unitIds: navalUnitsIn(G, target.from)
+        .filter((unit) => unit.owner === power || commandsAlliedMinor(G, power, unit.owner))
+        .map((unit) => unit.id),
+      to: target.to,
+    }),
+  );
+  if (candidates.length === 0) return null;
+  const pick = candidates[botChoiceIndex(ctx, candidates.length)];
+  // 19.0 contact is the move's destination; the declared battle follows from the
+  // contacted box, so a plain `navalMove` is the legal way to name it.
+  return {
+    move: "navalMove",
+    args: [navalUnitsIn(G, pick.from)
+      .filter((unit) => unit.owner === power || commandsAlliedMinor(G, power, unit.owner))
+      .map((unit) => unit.id), pick.to],
+  };
 };
 
 /**
@@ -1973,10 +2231,21 @@ const botDecisionInPhase = (G: ImperialElegyState, ctx: Ctx, power: Power, shoul
 
   // ------------------------------------------------------------- wartime
   if (phase === "wartime") {
+    // B2's priority 1 pass prints three conditions, the last of which is "no
+    // viable attacks*".  Priority 1's own row therefore answers last: an attack
+    // the war-goals or naval rows can still make outranks it, otherwise a bot at
+    // budget ≤ 2 parked next to an enemy army would pass instead of fight.
     const p1 = wartimePriorityOne(G, power);
-    if (p1 !== null) return p1;
+    if (p1 !== null && p1.move !== "passWarMove") return p1;
     const p2 = wartimePriorityTwo(G, power);
+    // A war-goal *battle* is an attack and outranks the fleet; a war-goal *march*
+    // is only positioning, so an attack the navy can make comes first.
+    const p2Attack = p2 !== null && p2.move !== "redeploy";
+    if (p2Attack) return p2!;
+    const naval = wartimeNavalOrders(G, power, ctx);
+    if (naval !== null) return naval;
     if (p2 !== null) return p2;
+    if (p1 !== null) return p1;
     const required = wartimeRequiredAction(G, ctx, power);
     if (required !== null) return required;
     return {move: "passWarMove"};

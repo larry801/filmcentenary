@@ -310,6 +310,16 @@ describe("planNavalTransport (pure)", () => {
     expect(enemy.ok).toBe(false);
     expect(enemy.reason).toBe("target-hostile");
   });
+
+  test("wartime may end the impulse in a naval box (19.10's staging), peacetime may not", () => {
+    const {G, army} = londonToBrest();
+    // Errata 12.3 limits only peacetime: "Land units using naval movement during
+    // peacetime must end the impulse in a port they control."
+    expect(planNavalTransport(G, "UK", G.units[army], [], "north-atlantic").reason).toBe("target-not-port");
+    G.phase = "wartime";
+    G.war = warState("UK", "FR");
+    expect(planNavalTransport(G, "UK", G.units[army], [], "north-atlantic").ok).toBe(true);
+  });
 });
 
 

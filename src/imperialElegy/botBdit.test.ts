@@ -15,6 +15,7 @@ import {decision, option} from "./engine/pending";
 import {placeDiplomacy, removeInfluence} from "./moves";
 import {createWarState} from "./engine/limitedWar";
 import {beginGwImpulse} from "./engine/gwImpulse";
+import {performGwManeuver} from "./engine/greatWarFlow";
 import {alliedBmpitDice, alliedBmpitTarget, bditRegion, botDecision, botPendingMove, botPreferredHomeCard, priorityTwoModifier} from "./engine/bot";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
@@ -240,6 +241,45 @@ describe("B2 strength guard never leaves a must-act impulse without a move", () 
   test("a budget of 2 may pass, so the guard is still honoured", () => {
     const G = gwStuck(2);
     expect(botDecision(G, makeCtx([1], seat("GE")), "GE")).toEqual({move: "gwPass"});
+  });
+});
+
+describe("GW priority 2 attacks with the fleet too (19.0)", () => {
+  /** GE in the GW with a fleet in the North Atlantic facing a French one in the Baltic. */
+  const gwFleet = (): ImperialElegyState => {
+    const G = setupImperialElegy(makeCtx(), {scenario: "gwTutorial"});
+    G.phase = "gwManeuver";
+    G.gw!.active = true;
+    G.gw!.te = ["FR"];
+    G.gw!.ta = ["GE"];
+    G.gw!.belligerents = ["GE", "FR"];
+    G.gw!.order = ["GE"];
+    G.turnIndex = 0;
+    G.activePower = "GE";
+    beginGwImpulse(G, "GE");
+    G.units = {};
+    for (const state of Object.values(G.spaces)) state.units = [];
+    // No land target anywhere: a box is never a land-battle origin (26.x), and the
+    // two armies sit with their fleets.
+    placeUnit(G, "GE", "army", "north-atlantic", 2);
+    placeUnit(G, "GE", "squadron", "north-atlantic", 2);
+    placeUnit(G, "FR", "squadron", "baltic-sea", 2);
+    G.powers.GE.gwBudget = 5;
+    return G;
+  };
+
+  test("roll 1-3 sails into the enemy box and the flow accepts it", () => {
+    const G = gwFleet();
+    // Raw priority-2 roll 1 is the attack band; the GW manoeuvrer charges one budget.
+    const decision = botDecision(G, makeCtx([1], seat("GE")), "GE");
+    expect(decision.move).toBe("navalMove");
+    const [ids, to] = decision.args as [string[], string];
+    expect(to).toBe("baltic-sea");
+    expect(ids).toEqual([Object.values(G.units).find((unit) => unit.owner === "GE" && unit.naval)!.id]);
+    const probe = JSON.parse(JSON.stringify(G)) as ImperialElegyState;
+    expect(performGwManeuver(probe, makeCtx([1], seat("GE")), {
+      kind: "naval", power: "GE", unitIds: ids, to,
+    }).ok).toBe(true);
   });
 });
 
