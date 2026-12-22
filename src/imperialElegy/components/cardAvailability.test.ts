@@ -387,17 +387,20 @@ describe("cardAvailability", () => {
     expect(full.reasons).toContain("CP chain is full");
   });
 
-  test("12.14 a fundable card offers the chain operation, a mandatory or home card never does", () => {
+  test("12.14 a fundable card offers the chain operation; only a mandatory card never does", () => {
     const G = game(0);
     G.powers.GE.cpChain = [normalActionCard()];
     const id = normalActionCard();
     expect(cardAvailability(input(G, id, {cpChainLength: 1})).chainFundOk).toBe(true);
     expect(cardAvailability(input(G, id, {cpChainLength: 1})).showChainFund).toBe(true);
 
-    // Home and mandatory cards stay on the ordinary play/chain-add paths.
-    const home = cardAvailability(input(G, CARDS.home[0].id, {cpChainLength: 1}));
-    expect(home.showChainFund).toBe(false);
-    expect(home.chainFundOk).toBe(false);
+    // 9.1.1: a home card is an ordinary CP card, so the chain operation is offered.
+    const homeId = CARDS.home[0].id;
+    const home = cardAvailability(input(G, homeId, {cpChainLength: 1, homeCards: [homeId]}));
+    expect(home.showChainFund).toBe(true);
+    expect(home.chainFundOk).toBe(true);
+
+    // A mandatory event always plays its event with its CP, so it never funds the chain.
     const mandatory = cardAvailability(input(G, mandatoryCard(), {cpChainLength: 1}));
     expect(mandatory.showChainFund).toBe(false);
     expect(mandatory.chainFundOk).toBe(false);

@@ -2774,8 +2774,11 @@ export const useCpChain = (G: ImperialElegyState, ctx: Ctx, cardId: CardId): str
   if (p.cpChain.length === 0) return INVALID_MOVE;
   if (!p.hand.includes(cardId)) return INVALID_MOVE;
   const card = cardById(cardId);
-  // A mandatory event's CP play is its event, and home cards have their own slot; both stay on the ordinary `playCard` path.
-  if (card.kind === "home" || card.type === "mandatory" || card.type === "mandatoryResponse") return INVALID_MOVE;
+  // A mandatory event always plays its event alongside its CP (9.0/9.1.4), so
+  // it is not "a card played for CP"; a home card is an ordinary CP card (9.1.1)
+  // and may fund the chain like any other — `playCard` already returns it to the
+  // pool instead of discarding it.
+  if (card.type === "mandatory" || card.type === "mandatoryResponse") return INVALID_MOVE;
   if (!cpPlayability(G, power, cardId).ok) return INVALID_MOVE;
   const resolved = cpChainResolution(G, power);
   if (resolved.cpSpendable <= 0) return INVALID_MOVE;

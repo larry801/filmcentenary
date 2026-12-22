@@ -117,14 +117,17 @@ test("a card row is its CP value and name, with its operations on the row", () =
 
 test("12.14 the CP chain's play button sits on each fundable hand card, and the bar is read-only", () => {
   const G = game();
-  G.powers.GE.hand = ["IE-A029", "IE-A013"];
+  const home = G.powers.GE.homeCards[0];
+  G.powers.GE.hand = ["IE-A029", "IE-A013", home];
+  G.powers.GE.selectedHomeCard = home;
   G.powers.GE.cpChain = ["IE-A020"];
   const chainProps = {chainNonEmpty: true, chainSpendable: 2, chainCap: 4, chainReady: true};
   const html = renderToStaticMarkup(<HandTray {...props(G, true)} {...chainProps} expandAll/>);
 
-  // The fundable action card carries the operation; the mandatory card does not
-  // (its CP play is its event, and `useCpChain` refuses it).
+  // The fundable action card and the selected home card (9.1.1) carry the
+  // operation; the mandatory card does not (its CP play is its event).
   expect(html).toContain('data-testid="ie-use-cp-chain-IE-A029"');
+  expect(html).toContain(`data-testid="ie-use-cp-chain-${home}"`);
   expect(html).not.toContain('data-testid="ie-use-cp-chain-IE-A013"');
   // The bar keeps the sum and the chained card, but no picker and no bar button.
   expect(html).toContain('data-testid="ie-cp-chain-total"');

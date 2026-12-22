@@ -145,9 +145,10 @@ export const cardAvailability = (input: CardAvailabilityInput): CardAvailability
   const chainOk = canActionCard && cpChainLength < 2 && !impulseSpent;
   // 12.14: the chain is spent by playing one card for CP (its own printed CP is
   // part of the same action, capped with the chain's share at 4 CP). `useCpChain`
-  // refuses home cards, mandatory events, an already-spent chain, a half-spent
-  // impulse, and a card its own printed clause keeps from CP play.
-  const showChainFund = card.kind !== "home" && !isMandatory;
+  // refuses mandatory events (their CP always comes with the event, 9.0/9.1.4),
+  // an already-spent chain, a half-spent impulse, and a card its own printed
+  // clause keeps from CP play.  A home card is an ordinary CP card (9.1.1).
+  const showChainFund = !isMandatory;
   const chainFundOk = showChainFund && canActionCard && cpChainLength > 0 &&
     G.cpRemaining === 0 && !impulseSpent && !cpChainSpent(G, power) &&
     cpChainResolution(G, power).cpSpendable > 0 && cpGate.ok;
