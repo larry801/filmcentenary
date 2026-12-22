@@ -386,4 +386,35 @@ describe("cardAvailability", () => {
     expect(full.chainOk).toBe(false);
     expect(full.reasons).toContain("CP chain is full");
   });
+
+  test("12.14 a fundable card offers the chain operation, a mandatory or home card never does", () => {
+    const G = game(0);
+    G.powers.GE.cpChain = [normalActionCard()];
+    const id = normalActionCard();
+    expect(cardAvailability(input(G, id, {cpChainLength: 1})).chainFundOk).toBe(true);
+    expect(cardAvailability(input(G, id, {cpChainLength: 1})).showChainFund).toBe(true);
+
+    // Home and mandatory cards stay on the ordinary play/chain-add paths.
+    const home = cardAvailability(input(G, CARDS.home[0].id, {cpChainLength: 1}));
+    expect(home.showChainFund).toBe(false);
+    expect(home.chainFundOk).toBe(false);
+    const mandatory = cardAvailability(input(G, mandatoryCard(), {cpChainLength: 1}));
+    expect(mandatory.showChainFund).toBe(false);
+    expect(mandatory.chainFundOk).toBe(false);
+
+    // Empty, spent or half-spent impressions shut the operation and say why.
+    const empty = cardAvailability(input(G, id, {cpChainLength: 0}));
+    expect(empty.chainFundOk).toBe(false);
+    expect(empty.reasons).toContain("No chained cards to spend");
+
+    G.powers.GE.flags.cpChainSpent = true;
+    const spent = cardAvailability(input(G, id, {cpChainLength: 1}));
+    expect(spent.chainFundOk).toBe(false);
+    expect(spent.reasons).toContain("Already used this action phase");
+
+    delete G.powers.GE.flags.cpChainSpent;
+    const midImpulse = cardAvailability(input(G, id, {G: withCp(G, 2), cpChainLength: 1}));
+    expect(midImpulse.chainFundOk).toBe(false);
+    expect(midImpulse.reasons).toContain("Finish this impulse first; the chain starts a fresh one");
+  });
 });

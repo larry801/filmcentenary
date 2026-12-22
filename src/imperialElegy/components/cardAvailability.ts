@@ -5,6 +5,7 @@
  */
 import type {ImperialElegyState, Power} from "../types";
 import {cardById} from "../engine/deck";
+import {cpChainResolution, cpChainSpent} from "../engine/economy";
 import {RESPONSE_CARDS_WITH_NORMAL_EVENT, cpPlayability, eventPlayability} from "../engine/playability";
 import {impulseAlreadyUsed, printedResponsePower, responseCardEligibility} from "../moves";
 
@@ -25,6 +26,14 @@ export interface CardAvailability {
   showResponse: boolean;
   industOk: boolean;
   chainOk: boolean;
+  /**
+   * Whether this card draws the 12.14 "Use CP chain" control at all: the
+   * funding card is a printed action card (never a home card or a mandatory
+   * event, which `useCpChain` refuses).
+   */
+  showChainFund: boolean;
+  /** Whether the chain may be converted into CP by playing *this* card now. */
+  chainFundOk: boolean;
   saveOk: boolean;
   saved: boolean;
   homeOk: boolean;
@@ -134,6 +143,14 @@ export const cardAvailability = (input: CardAvailabilityInput): CardAvailability
   // Armes exception covers only the discarded card, never these two.
   const industOk = canActionCard && industryCard === null && homeIndustryOk && !otIndustryBlocked && !impulseSpent;
   const chainOk = canActionCard && cpChainLength < 2 && !impulseSpent;
+  // 12.14: the chain is spent by playing one card for CP (its own printed CP is
+  // part of the same action, capped with the chain's share at 4 CP). `useCpChain`
+  // refuses home cards, mandatory events, an already-spent chain, a half-spent
+  // impulse, and a card its own printed clause keeps from CP play.
+  const showChainFund = card.kind !== "home" && !isMandatory;
+  const chainFundOk = showChainFund && canActionCard && cpChainLength > 0 &&
+    G.cpRemaining === 0 && !impulseSpent && !cpChainSpent(G, power) &&
+    cpChainResolution(G, power).cpSpendable > 0 && cpGate.ok;
   const saveOk = (phase === "action" || phase === "end") && card.kind !== "home" && !isMandatory;
 
   // A response card is gated by its printed text first (the right seat, or "no
@@ -184,11 +201,22 @@ export const cardAvailability = (input: CardAvailabilityInput): CardAvailability
     if (cpChainLength >= 2) reasons.push(bi("CP chain is full", "CP 链已满"));
     else if (impulseSpent) reasons.push(oneCardReason);
   }
+  if (showChainFund && !chainFundOk) {
+    // Whose impulse it is comes first: outside this seat's own turn every other
+    // reason below would misdescribe why the button is shut.
+    if (!canActionCard) reasons.push(bi("Use the CP chain during your Action-phase impulse", "仅限你的行动阶段行动轮使用 CP 链"));
+    else if (cpChainLength === 0) reasons.push(bi("No chained cards to spend", "CP 链中没有牌"));
+    else if (cpChainSpent(G, power)) reasons.push(bi("Already used this action phase", "本行动阶段已使用"));
+    else if (G.cpRemaining > 0) reasons.push(bi("Finish this impulse first; the chain starts a fresh one", "请先结束本次行动；CP 链需从新的行动开始"));
+    else if (impulseSpent) reasons.push(oneCardReason);
+    else if (cpChainResolution(G, power).cpSpendable <= 0) reasons.push(bi("The chained cards have no CP", "CP 链中的牌没有 CP"));
+    else if (!cpGate.ok) reasons.push(cpBlockReason ?? bi("Cannot be played for CP", "不能作为 CP 打出"));
+  }
   if (!saveOk) reasons.push(bi("Save only in the Action or End phase", "仅可在行动或结束阶段保留"));
   const unique = [...new Set([...ownReasons, ...reasons])];
   return {
     cpAllowed, cpModeOk, showCp, eventAllowed, eventModeOk, eventBlockReason, eventBlockKey,
-    responseOk, showResponse, industOk, chainOk, saveOk, saved, homeOk: homeIndustryOk, isMandatory,
+    responseOk, showResponse, industOk, chainOk, showChainFund, chainFundOk, saveOk, saved, homeOk: homeIndustryOk, isMandatory,
     reasons: unique,
     firstReason: unique[0],
   };

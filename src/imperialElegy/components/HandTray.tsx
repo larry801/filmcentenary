@@ -126,7 +126,6 @@ export const HandTray = (props: HandTrayProps) => {
     if (!open || pending || decisionPeek || G.result || G.battle) setInspector(null);
     if (openedCard && !hand.includes(openedCard)) setOpenedCard(null);
   }, [open, pending, decisionPeek, G.result, G.battle, openedCard, hand]);
-  const [chainCard, setChainCard] = React.useState<string>("");
   /** 11.0: the card whose "show to others" target picker is open (table or one power). */
   const [showPickerFor, setShowPickerFor] = React.useState<string | null>(null);
   // Reads the saved preference on mount; the board passes the live one so the
@@ -217,17 +216,12 @@ export const HandTray = (props: HandTrayProps) => {
       .map(([key, text]) => [key, bi(locale, text.en, text.zh_CN)])),
     bi: (en, zh) => bi(locale, en, zh),
   });
-  // 12.14: the chain is spent by playing a card for CP, so the UI must name the
-  // card instead of silently starting a card-less impulse.
-  const chainCardChoices = hand.filter((id) => {
-    const card = cardById(id);
-    if (card.kind === "home" || card.type === "mandatory" || card.type === "mandatoryResponse") return false;
-    return availability(id).cpModeOk;
-  });
-  const selectedChainCard = chainCardChoices.includes(chainCard) ? chainCard : chainCardChoices[0] ?? "";
-  const chainReason = chainDisabledReason ?? (!selectedChainCard
-    ? bi(locale, "No non-mandatory card in hand can fund the chain.", "手中没有可用于 CP 链的非强制牌。")
-    : undefined);
+  // 12.14: each fundable hand card offers "Use CP chain" itself (the funding
+  // card is that impulse's card play), so the tray bar only sums the chain. A
+  // chain that no card can fund still needs its reason visible: nothing else
+  // says why the chained CP is stuck.
+  const anyChainFund = hand.some((id) => availability(id).chainFundOk);
+  const chainBarReason = chainNonEmpty && !anyChainFund ? chainDisabledReason : undefined;
   // 12.14: warn before the last hand card is spent without the chain, or the
   // chained CP can no longer be funded and is discarded at action-phase end.
   const lastCardChainReminder = phase === "action" && viewer !== null && chainReady && cpChainLastCard(G, viewer) !== null;
@@ -300,6 +294,28 @@ export const HandTray = (props: HandTrayProps) => {
             })}
           >
             {t.cpMode}
+          </ConfirmButton>
+        )}
+        {/* 12.14: the chain is spent by playing *this* card for CP plus the chain's
+            share, one action capped at 4 CP; so the operation sits on the card,
+            not on the tray's chain bar. It spends the impulse's card play, hence
+            the same confirmation the CP play asks for. */}
+        {a.showChainFund && !gwActive && (all || a.chainFundOk) && (
+          <ConfirmButton
+            key="chain-fund"
+            data-testid={`ie-use-cp-chain-${id}`}
+            disabled={!a.chainFundOk}
+            title={!a.chainFundOk ? a.firstReason : undefined}
+            confirm={confirmActions}
+            confirmLabel={bi(locale, `Confirm: fund this impulse with the CP chain`, `确认：用 CP 链支付本次行动`)}
+            onConfirm={() => doAction(() => moves.useCpChain(id), {
+              label: bi(locale,
+                `Use the CP chain with ${cardDisplayName(cardById(id), "en")}`,
+                `用 ${cardDisplayName(cardById(id), "zh_CN")} 使用 CP 链`),
+              reason: !a.chainFundOk ? a.firstReason : undefined,
+            })}
+          >
+            {bi(locale, "Use CP chain", "使用 CP 链")}
           </ConfirmButton>
         )}
         {(all || a.eventAllowed) && (
@@ -551,21 +567,7 @@ export const HandTray = (props: HandTrayProps) => {
                       ? me.cpChain.map((id) => <IEChip key={id}>{homeCardTitle(id)}</IEChip>)
                       : <span className="ie-muted">{bi(locale, "No chained cards.", "CP 链中没有牌。")}</span>}
                   </span>
-                  {chainReady && chainCardChoices.length > 0 && (
-                    <select
-                      className="ie-cp-chain-select"
-                      data-testid="ie-cp-chain-card"
-                      aria-label={bi(locale, "Card to play for CP with the chain", "用于支付 CP 链的牌")}
-                      value={selectedChainCard}
-                      onChange={(event) => setChainCard(event.target.value)}
-                    >
-                      {chainCardChoices.map((id) => <option key={id} value={id}>{homeCardTitle(id)}</option>)}
-                    </select>
-                  )}
-                  <button className="ie-btn secondary ie-btn-xs" data-testid="ie-use-cp-chain" disabled={!chainReady || !selectedChainCard} title={chainReason} onClick={() => doAction(() => moves.useCpChain(selectedChainCard), {label: bi(locale, "Use the CP chain", "使用 CP 链"), reason: chainReason})}>
-                    {bi(locale, "Use CP chain", "使用 CP 链")}
-                  </button>
-                  {(!chainReady || !selectedChainCard) && chainReason && <span className="ie-muted ie-tray-chain-reason" data-testid="ie-cp-chain-reason">{chainReason}</span>}
+                  {chainBarReason && <span className="ie-muted ie-tray-chain-reason" data-testid="ie-cp-chain-reason">{chainBarReason}</span>}
                 </div>
                 {lastCardChainReminder && (
                   <div className="ie-hint ie-warn ie-cp-chain-last-card" data-testid="ie-cp-chain-last-card-hint">
