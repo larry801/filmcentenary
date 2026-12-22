@@ -599,3 +599,75 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
 
 .ie-map-legend-info:hover,
 .ie-map-legend-info[aria-expanded="true"] { background: var(--ie-panel-3); border-color: var(--ie-brass-deep); }
+
+/* ---------------------------------------------------------- tracks overlay
+   The Alliance Track and the MPIT matrix, beside the map: a popover under the
+   framing bar like the View menu, so it is not clipped by the stage and never
+   covers the space card. Only one of menu / find / tracks is open at a time. */
+.ie-tracks-panel[hidden] { display: none; }
+
+.ie-tracks-panel {
+  position: absolute;
+  top: 44px;
+  right: var(--ie-map-inset);
+  z-index: 14;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ie-space-2);
+  width: min(440px, calc(100% - var(--ie-map-inset) - 16px));
+  max-height: min(70dvh, 100% - 52px);
+  overflow: auto;
+  padding: var(--ie-space-2) var(--ie-space-3);
+  border: 1px solid var(--ie-rule-strong);
+  border-radius: var(--ie-radius-md);
+  background: var(--ie-panel);
+  color: var(--ie-on-dark);
+  box-shadow: var(--ie-shadow-2);
+}
+
+.ie-tracks { display: flex; flex-direction: column; gap: var(--ie-space-2); }
+
+.ie-tracks-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ie-space-2); }
+
+.ie-tracks-section { display: flex; flex-direction: column; gap: 4px; padding-top: var(--ie-space-2); border-top: 1px solid var(--ie-rule); }
+
+.ie-tracks-section:first-of-type { padding-top: 0; border-top: 0; }
+
+.ie-tracks-boxes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+
+.ie-tracks-box {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 3px 4px;
+  border: 1px solid var(--ie-rule);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel-2);
+}
+
+.ie-tracks-box.neutral { border-style: dashed; }
+
+.ie-tracks-box.held { border-color: var(--ie-rule-strong); background: var(--ie-panel-3); }
+
+.ie-tracks-box-name { font-size: var(--ie-font-xs); color: var(--ie-on-dark-muted); line-height: 1.2; }
+
+.ie-tracks-box-chits { display: flex; flex-wrap: wrap; gap: 2px; min-height: 12px; }
+
+.ie-tracks-box-empty { color: var(--ie-on-dark-muted); font-size: var(--ie-font-xs); }
+
+.ie-tracks-rosters { display: flex; flex-direction: column; gap: 3px; font-size: var(--ie-font-xs); }
+
+.ie-tracks-roster { display: flex; gap: var(--ie-space-2); }
+
+.ie-tracks-roster > b { flex: 0 0 5.5em; color: var(--ie-on-dark-muted); font-weight: 600; }
+
+.ie-tracks-roster > span { min-width: 0; }
+
+.ie-tracks-italy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 4px; font-size: var(--ie-font-xs); }
+
+.ie-tracks-italy-mpit { display: inline-flex; gap: 6px; color: var(--ie-on-dark-2); }
+
+/* The matrix keeps its archive-page grid; the overlay only narrows the tracks
+   into one row so six columns of influence still read at a glance. */
+.ie-tracks .ie-mpit-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }

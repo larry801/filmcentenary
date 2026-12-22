@@ -19,7 +19,7 @@ jest.mock("./theme", () => {
   };
 });
 
-import {MpitPanel} from "./MpitPanel";
+import {MpitMatrix} from "./MpitMatrix";
 import {setupImperialElegy} from "../engine/setup";
 import {ieStringsFor} from "./i18n";
 import {ImperialElegyState, Power} from "../types";
@@ -33,10 +33,10 @@ const testCtx = {
 
 const freshGame = (): ImperialElegyState => setupImperialElegy(testCtx);
 
-const render = (over: Partial<React.ComponentProps<typeof MpitPanel>> = {}): string => {
+const render = (over: Partial<React.ComponentProps<typeof MpitMatrix>> = {}): string => {
   const G = over.G ?? freshGame();
   return renderToStaticMarkup(
-    <MpitPanel
+    <MpitMatrix
       G={G}
       canAct
       viewer={"GE" as Power}

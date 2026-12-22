@@ -1,0 +1,107 @@
+/**
+ * 8.0 — placing a major-power influence marker.
+ *
+ * The matrix is the control: one click on "GE · TE 3" places a marker, with no
+ * preselected state and so no stale target. Buttons arm before firing unless
+ * the `confirmActions` preference is off; spectators see plain text.
+ *
+ * It is a body without a host: the map's tracks overlay (`TracksPanel`) and the 3D
+ * influence chart print the same 18 buttons, and neither owns a second copy of the
+ * 1 CP gate or the confirmation preference.
+ */
+import React from "react";
+import {ImperialElegyState, Power} from "../types";
+import {IEBadge} from "./theme";
+import {ieT} from "./i18n";
+import {POWER_KEYS, bi} from "./boardHelpers";
+import {ConfirmButton} from "./ConfirmButton";
+import {readConfirmActions} from "./preferences";
+
+export type MpitTrack = "te" | "ta" | "neutral";
+
+export interface MpitMatrixProps {
+  G: ImperialElegyState;
+  canAct: boolean;
+  viewer: Power | null;
+  me: ImperialElegyState["powers"][Power] | null;
+  cpBudget: () => number;
+  canSpend: (cost: number) => boolean;
+  locale: "en" | "zh_CN";
+  t: ReturnType<typeof ieT>;
+  doAction: (fn: () => void, describe?: {label: string; reason?: string}) => void;
+  moves: Record<string, (...args: any[]) => void>;
+  /** The live `confirmActions` preference; omitted means "read the stored one". */
+  confirmActions?: boolean;
+  /**
+   * Why the matrix is read-only when the phase blocks it: 8.0's placement is a
+   * 12.1 peacetime action, not offered by 15.2/27.5 Great War impulses.
+   */
+  lockedReason?: string;
+}
+
+const TRACKS: readonly MpitTrack[] = ["te", "ta", "neutral"];
+
+export const mpitTrackLabel = (t: ReturnType<typeof ieT>, track: MpitTrack): string =>
+  track === "te" ? t.mpitTe : track === "ta" ? t.mpitTa : t.mpitNeutral;
+
+export const MpitMatrix = ({
+  G, canAct, viewer, me, cpBudget, canSpend, locale, t, doAction, moves, confirmActions: liveConfirm, lockedReason,
+}: MpitMatrixProps) => {
+  // One read per mount, like PhaseActions: the preference is display-only.
+  const storedConfirm = React.useMemo(() => readConfirmActions(), []);
+  const confirmActions = liveConfirm ?? storedConfirm;
+  const place = (power: Power, track: MpitTrack) =>
+    doAction(() => moves.placeMpit(power, track), {label: t.placeMpit});
+
+  return (
+    <div data-testid="ie-mpit">
+      {canAct ? (
+        <div className="ie-inline" data-testid="ie-mpit-controls">
+          <IEBadge tone={me ? (viewer as string).toLowerCase() : "default"}>{t.cp}: {cpBudget()}</IEBadge>
+          <span className="ie-muted">
+            {bi(locale, "Tap a track value to place a marker there (1 CP).", "点按轨道数字，即在该轨放置 1 个标记（1 CP）。")}
+          </span>
+        </div>
+      ) : (
+        <div className="ie-muted" data-testid="ie-mpit-locked">
+          {lockedReason ?? bi(locale, "Available during your own impulse.", "仅在你的行动轮可用。")}
+        </div>
+      )}
+      <div
+        className="ie-mpit-grid"
+        role={canAct ? "group" : undefined}
+        aria-label={canAct ? bi(locale, "Place major-power influence", "放置大国影响力") : undefined}
+      >
+        {POWER_KEYS.map((p) => (
+          <div key={p} className={`ie-mpit-cell${p === viewer ? " mine" : ""}`}>
+            <b>{t.seats[p]}</b>
+            {TRACKS.map((track) => {
+              const label = mpitTrackLabel(t, track);
+              const count = G.powers[p].mpit[track];
+              if (!canAct) {
+                return <span key={track} className="ie-mpit-value">{label} {count}</span>;
+              }
+              return (
+                <ConfirmButton
+                  key={track}
+                  type="button"
+                  className="ie-mpit-track"
+                  data-testid={`ie-mpit-place-${p}-${track}`}
+                  disabled={!canSpend(1)}
+                  title={`${t.placeMpit} · ${t.seats[p]} ${label}`}
+                  aria-label={`${t.placeMpit} · ${t.seats[p]} ${label}`}
+                  confirmLabel={`${confirmActions ? bi(locale, "Confirm", "确认") : ""} ${t.seats[p]} ${label}`.trim()}
+                  confirm={confirmActions}
+                  onConfirm={() => place(p, track)}
+                >
+                  <span aria-hidden="true">{label}</span>
+                  <b>{count}</b>
+                </ConfirmButton>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
