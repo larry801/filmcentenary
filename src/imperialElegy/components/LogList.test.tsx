@@ -121,6 +121,44 @@ describe("LogList", () => {
     expect(plain(html)).toContain("英国停牌。");
   });
 
+  test("entries are grouped by turn with only the newest turn open", () => {
+    const html = render([
+      entry({id: 4, turn: 5}),
+      entry({id: 3, turn: 5}),
+      entry({id: 2, turn: 4}),
+      entry({id: 1, turn: 3}),
+    ], "zh_CN");
+    const openTag = (key: string): string | undefined =>
+      html.match(new RegExp(`<details[^>]*data-testid="ie-log-turn-${key}"[^>]*>`))?.[0];
+    expect(openTag("t5")).toContain(" open=");
+    expect(openTag("t4")).not.toContain(" open=");
+    expect(openTag("t3")).not.toContain(" open=");
+    // The folded turn keeps its lines in the markup, not unmounted.
+    expect(openTag("t4")).toBeDefined();
+    expect(html).toContain('data-testid="ie-log-entry-2"');
+    expect(html).toContain('data-testid="ie-log-entry-1"');
+    // Summary carries the turn label and how many events it folds.
+    expect(html).toContain("第 5 回合");
+    expect(html).toContain("2 条");
+    expect(html).toContain("第 4 回合");
+    expect(html).toContain("1 条");
+  });
+
+  test("a Great War turn stays its own group beside a campaign turn of the same number", () => {
+    const html = render([
+      entry({id: 2, phase: "gwManeuver", turn: 7, gwTurn: 7, key: "gwCardPlayed", args: {card: CARD_ID, mode: "bonus"}}),
+      entry({id: 1, phase: "action", turn: 7}),
+    ], "zh_CN");
+    expect(html).toContain('data-testid="ie-log-turn-gw7"');
+    expect(html).toContain('data-testid="ie-log-turn-t7"');
+    expect(html).toContain("大战 · 第 7 回合");
+    expect(html).toContain("第 7 回合");
+    const gw = html.match(/<details[^>]*data-testid="ie-log-turn-gw7"[^>]*>/)?.[0];
+    const campaign = html.match(/<details[^>]*data-testid="ie-log-turn-t7"[^>]*>/)?.[0];
+    expect(gw).toContain(" open=");
+    expect(campaign).not.toContain(" open=");
+  });
+
   test("the drawer's copy carries its own container id", () => {
     const html = renderToStaticMarkup(
       <LogList entries={[entry()]} locale="en" testId="ie-ref-log-entries"/>,
