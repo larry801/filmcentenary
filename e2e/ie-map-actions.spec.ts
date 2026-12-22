@@ -357,7 +357,7 @@ test.describe("the map's framing menu", () => {
         const bar = await barControls(page);
         expect(bar).not.toBeNull();
         await expect(page.locator(".ie-atlas-shortcuts button:visible")).toHaveCount(3);
-        expect(bar!.controls).toEqual(["ie-map-menu", "ie-map-find", "ie-map-fullscreen", "ie-switch-view"]);
+        expect(bar!.controls).toEqual(["ie-map-menu", "ie-map-find", "ie-map-tracks", "ie-map-fullscreen", "ie-switch-view"]);
         expect(bar!.lastRight).toBeLessThanOrEqual(bar!.stageRight!);
 
         const panel = page.getByTestId("ie-map-menu-panel");
@@ -375,6 +375,35 @@ test.describe("the map's framing menu", () => {
 
         await page.getByTestId("ie-map-section-africa").click();
         await expect(panel).toBeHidden();
+    });
+
+    test("the tracks chip opens the alliance track and the MPIT matrix in place", async ({page}) => {
+        await page.goto("/localIE");
+        const overlay = page.getByTestId("ie-tracks-panel-wrap");
+        await expect(overlay).toBeHidden();
+        await page.getByTestId("ie-map-tracks").click();
+        await expect(overlay).toBeVisible();
+        for (const box of ["taCommitted", "taAligned", "neutral", "teAligned", "teCommitted"]) {
+            await expect(page.getByTestId(`ie-tracks-box-${box}`)).toBeVisible();
+        }
+        await expect(page.getByTestId("ie-tracks-chit-GE")).toBeVisible();
+        // One matrix body: the same buttons the archive page used to print, or the
+        // reason it is read-only right now (a fresh match may be outside the action
+        // phase).
+        const place = page.getByTestId("ie-mpit-place-GE-te");
+        if (await place.count() > 0 && await place.isVisible()) {
+            await expect(place).toBeEnabled();
+        } else {
+            await expect(page.getByTestId("ie-mpit-locked")).toBeVisible();
+        }
+        // The row must not run past the map.
+        const stage = (await page.locator(".ie-map-stage").boundingBox())!;
+        const panel = (await overlay.boundingBox())!;
+        expect(panel.x + panel.width).toBeLessThanOrEqual(stage.x + stage.width + 1);
+        // `Esc` closes it and hands focus back to the chip.
+        await page.keyboard.press("Escape");
+        await expect(overlay).toBeHidden();
+        await expect(page.getByTestId("ie-map-tracks")).toBeFocused();
     });
 
     test("Escape and an outside press close the menu", async ({page}) => {
@@ -517,8 +546,10 @@ test.describe("the map's framing menu", () => {
         expect((await map.boundingBox())!.width).toBeCloseTo((await page.locator(".ie-table").boundingBox())!.width - 72, 0);
         await space.press("Enter");
         await expect(page.getByTestId("ie-orders-panel-space")).toBeVisible();
+        // The rail's roving tabs now stop at space → deals; the MPIT matrix moved
+        // to the map's tracks overlay, so it is not a rail page any more.
         await space.press("ArrowDown");
-        await expect(page.getByTestId("ie-orders-panel-influence")).toBeVisible();
+        await expect(page.getByTestId("ie-orders-panel-space")).toBeHidden();
         await page.getByTestId("ie-panel-close").click();
         await expect(dock).toBeHidden();
         await rail.getByTestId("ie-orders-tab-actions").click();

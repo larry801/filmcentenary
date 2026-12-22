@@ -836,6 +836,19 @@
   .ie-map-menu-row > .ie-view-board { min-height: 40px; }
   .ie-map-menu .ie-view-chip { position: relative; }
   .ie-map-menu .ie-view-chip::before { content: ""; position: absolute; inset: -2px; }
+  /* The tracks overlay is a sheet too, with a 44 px close row and ≥44 px targets
+     everywhere; the matrix's small track buttons are widened for a fingertip. */
+  .ie-tracks-panel {
+    top: 56px;
+    left: 6px;
+    right: 6px;
+    width: auto;
+    max-width: none;
+    max-height: min(70dvh, 100% - 62px);
+  }
+  .ie-tracks-head > .ie-view-chip { min-height: 44px; }
+  .ie-tracks .ie-mpit-track { min-height: 44px; }
+  .ie-tracks .ie-mpit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* The bar sits in the map stage, which already ends above the phone's bottom
      dock, so its bottom edge needs no dock-height offset.  Its stacking stays
      under the dock (9), so an open sheet covers the bar instead of the bar

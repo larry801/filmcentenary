@@ -79,6 +79,11 @@ export interface MapPanelProps {
   renderActions?: (space: SpaceId, close: () => void, point: {clientX: number; clientY: number} | null) => React.ReactNode;
   /** Placement on the 3D table's printed influence chart. */
   mpit?: TableMpitControl | null;
+  /**
+   * The tracks overlay (the Alliance Track and the MPIT matrix), given as a render
+   * function so the host owns the data and this panel owns the open/close chrome.
+   */
+  renderTracks?: (close: () => void) => React.ReactNode;
   /** Whether the full-screen map mode is on (the bar's chip reflects it). */
   fullscreen?: boolean;
   /** Toggles the full-screen map mode; the board owns the state. */
@@ -108,7 +113,7 @@ export const MapPanel = ({
   view = "sheet", art = "felt", counters = "standee", onViewChange, onArtChange, onCountersChange,
   directMoveEnabled = false, onDirectMoveChange, directMove = null,
   onOpenReference, onOpenOrders,
-  renderActions, mpit = null, fullscreen = false, onToggleFullscreen, hud, menuDefaultOpen = false,
+  renderActions, mpit = null, renderTracks, fullscreen = false, onToggleFullscreen, hud, menuDefaultOpen = false,
   phone = false,
 }: MapPanelProps) => {
   // The printed map is 6693 units wide (four pixels per space on a phone), so it
@@ -161,29 +166,35 @@ export const MapPanel = ({
     point: {clientX: number; clientY: number} | null;
   } | null>(null);
   const closeActions = React.useCallback(() => setActionAt(null), []);
-  /** The framing menu: one home for presentation and framing; a map click, a choice or `Esc` closes it. */
-  const [tool, setTool] = React.useState<"menu" | "find" | null>(menuDefaultOpen ? "menu" : null);
+  /** The framing menu and the tracks overlay: one home for presentation, framing and the two printed tracks; a map click, a choice or `Esc` closes it. */
+  const [tool, setTool] = React.useState<"menu" | "find" | "tracks" | null>(menuDefaultOpen ? "menu" : null);
   const menuOpen = tool === "menu";
   const showPicker = tool === "find";
+  const tracksOpen = tool === "tracks";
   const menuRef = React.useRef<HTMLDivElement | null>(null);
   const menuButtonRef = React.useRef<HTMLButtonElement | null>(null);
   const pickerRef = React.useRef<HTMLDivElement | null>(null);
   const findButtonRef = React.useRef<HTMLButtonElement | null>(null);
+  const tracksRef = React.useRef<HTMLDivElement | null>(null);
+  const tracksButtonRef = React.useRef<HTMLButtonElement | null>(null);
   const changeTool = React.useCallback((next: typeof tool) => {
     setTool(next);
     if (showPicker !== (next === "find")) onFindSpace?.(next === "find");
     if (next === "find") setSearch("");
   }, [showPicker, onFindSpace]);
   const dismissTool = React.useCallback(() => {
+    // A phone opens the tracks from inside the View menu, so focus returns to the
+    // menu chip there; the desktop returns to the chip that was pressed.
+    const trigger = showPicker ? findButtonRef : tracksOpen && !phone ? tracksButtonRef : menuButtonRef;
     changeTool(null);
-    (showPicker ? findButtonRef : menuButtonRef).current?.focus({preventScroll: true});
-  }, [changeTool, showPicker]);
+    trigger.current?.focus({preventScroll: true});
+  }, [changeTool, showPicker, tracksOpen, phone]);
   React.useEffect(() => {
     if (tool === null) return;
     const onDown = (event: PointerEvent) => {
       if (!(event.target instanceof Node)) return;
-      const panel = showPicker ? pickerRef : menuRef;
-      const trigger = showPicker ? findButtonRef : menuButtonRef;
+      const panel = showPicker ? pickerRef : tracksOpen ? tracksRef : menuRef;
+      const trigger = showPicker ? findButtonRef : tracksOpen ? tracksButtonRef : menuButtonRef;
       if (panel.current?.contains(event.target) || trigger.current?.contains(event.target)) return;
       changeTool(null);
     };
@@ -200,7 +211,7 @@ export const MapPanel = ({
       window.removeEventListener("pointerdown", onDown, true);
       window.removeEventListener("keydown", onKey, true);
     };
-  }, [tool, showPicker, changeTool, dismissTool]);
+  }, [tool, showPicker, tracksOpen, changeTool, dismissTool]);
   // Choosing anything in the menu closes it: the reader asked for that view,
   // and a popover left open would cover the map it just re-framed.
   const chooseAndClose = (run: () => void) => () => {
@@ -424,8 +435,27 @@ export const MapPanel = ({
             <Icon name="search" size={16}/>
             <span className="ie-view-find-label">{bi(locale, "Find space", "查找空间")}</span>
           </button>
+          {/* Tracks is the one way to the Alliance Track and the MPIT matrix
+              without leaving the map. A phone keeps the framing bar at its two
+              chips (view, find) and opens it from the View menu instead. */}
+          {renderTracks !== undefined && !phone && (
+            <button
+              type="button"
+              className={`ie-view-chip ie-view-tracks${tracksOpen ? " selected" : ""}`}
+              ref={tracksButtonRef}
+              data-testid="ie-map-tracks"
+              aria-expanded={tracksOpen ? "true" : "false"}
+              aria-controls="ie-tracks-panel"
+              title={bi(locale, "The Alliance Track and the MPIT matrix", "同盟轨与 MPIT 矩阵")}
+              onClick={() => changeTool(tracksOpen ? null : "tracks")}
+            >
+              <Icon name="chart" size={16}/>
+              <span className="ie-view-find-label">{bi(locale, "Tracks", "轨道")}</span>
+            </button>
+          )}
           {/* A phone keeps the framing bar at two chips (view, find) and puts
-              full screen in the view menu; the other widths keep it here. */}
+              full screen and the tracks in the view menu; the other widths keep
+              both here. */}
           {onToggleFullscreen !== undefined && !phone && (
             <button
               type="button"
@@ -562,6 +592,27 @@ export const MapPanel = ({
               </div>
             </div>
 
+            {renderTracks !== undefined && phone && (
+              <div className="ie-map-menu-section">
+                <span className="ie-map-menu-title">{bi(locale, "Tracks", "轨道")}</span>
+                <div className="ie-map-menu-row">
+                  <button
+                    type="button"
+                    ref={tracksButtonRef}
+                    className="ie-view-chip"
+                    data-testid="ie-map-tracks-menu"
+                    aria-expanded={tracksOpen ? "true" : "false"}
+                    aria-controls="ie-tracks-panel"
+                    title={bi(locale, "The Alliance Track and the MPIT matrix", "同盟轨与 MPIT 矩阵")}
+                    onClick={() => changeTool("tracks")}
+                  >
+                    <Icon name="chart" size={16}/>
+                    {bi(locale, "Alliance and influence", "同盟与影响力")}
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="ie-map-menu-section">
               <span className="ie-map-menu-title">{bi(locale, "Movement", "移动方式")}</span>
               <label className="ie-display-toggle">
@@ -662,6 +713,24 @@ export const MapPanel = ({
               </a>
             </div>
         </div>
+
+        {/* The tracks overlay: mounted and `hidden`, so the matrix's armed
+            confirmation survives a close and a static render sees it. It closes
+            from the same outside-press, `Esc` and choice paths as the menu. */}
+        {renderTracks !== undefined && (
+          <div
+            className="ie-tracks-panel"
+            id="ie-tracks-panel"
+            data-testid="ie-tracks-panel-wrap"
+            data-open={tracksOpen ? "true" : "false"}
+            ref={tracksRef}
+            role="group"
+            hidden={!tracksOpen}
+            aria-label={bi(locale, "Alliance track and influence track", "同盟轨与影响力轨")}
+          >
+            {renderTracks(dismissTool)}
+          </div>
+        )}
 
         {hud}
       </div>

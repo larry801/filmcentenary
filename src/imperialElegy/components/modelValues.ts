@@ -349,8 +349,6 @@ export interface ModelValues {
   deals: DiplomacyDeals;
   /** The diplomacy deals page exists right now (seated, diplomacy phase). */
   dealsVisible: boolean;
-    /** 8.0's MPIT marker is a 12.1 peacetime action, so the page is gone once the GW freezes the track. */
-  influenceVisible: boolean;
   /** Offers this seat must confirm. */
   pendingDeals: DealOffer[];
   /** Every offer this seat is party to (proposed or accepted). */

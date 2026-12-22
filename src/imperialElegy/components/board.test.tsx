@@ -379,19 +379,17 @@ describe("Imperial Elegy board controls", () => {
     expect(spectator).not.toContain("data-testid=\"ie-gw-draft\"");
   });
 
-  test("national actions lead the Actions page, not the Influence page", () => {
+  test("national actions lead the Actions page", () => {
     // 33.x actions need no space, so they sit on the page the seat lands on.
     const G = freshGame();
     G.activePower = "AU";
     const markup = html(G, "3");
     const actions = markup.indexOf('data-testid="ie-orders-panel-actions"');
     const space = markup.indexOf('data-testid="ie-orders-panel-space"');
-    const influence = markup.indexOf('data-testid="ie-orders-panel-influence"');
     const national = markup.indexOf('data-testid="ie-national-actions"');
     expect(actions).toBeGreaterThan(-1);
     expect(national).toBeGreaterThan(actions);
     expect(national).toBeLessThan(space);
-    expect(national).toBeLessThan(influence);
   });
 
   test("the strip carries no Alliance Track: the map prints it; the Great War drops the World Tension", () => {
@@ -405,8 +403,11 @@ describe("Imperial Elegy board controls", () => {
     expect(peace).not.toContain('ie-track-box-');
     expect(peace).not.toContain('data-testid="ie-status-wtt"');
     expect(peace).toMatch(/data-testid="ie-track-turn">T\d+</);
-    expect(peace).toContain('data-testid="ie-orders-tab-influence"');
+    // The matrix and the five boxes live on the map's tracks overlay, not the rail.
+    expect(peace).not.toContain('data-testid="ie-orders-tab-influence"');
+    expect(peace).toContain('data-testid="ie-tracks-panel-wrap"');
     expect(peace).toContain('data-testid="ie-mpit"');
+    expect(peace).toContain('data-testid="ie-tracks-box-neutral"');
     expect(peace).toContain('data-testid="ie-dash-mpit-GE"');
 
     // The outbreak pins WTT at 5, resolves the Alliance Track into `G.gw` and stops
@@ -422,7 +423,12 @@ describe("Imperial Elegy board controls", () => {
     expect(gw).not.toContain('data-testid="ie-track-box-');
     expect(gw).not.toContain('data-testid="ie-orders-tab-influence"');
     expect(gw).not.toContain('data-testid="ie-orders-panel-influence"');
-    expect(gw).not.toContain('data-testid="ie-mpit"');
+    // The overlay stays mounted (hidden) and switches to the rosters; the matrix
+    // is read-only, so no placement button is printed.
+    expect(gw).toContain('data-testid="ie-tracks-rosters"');
+    expect(gw).not.toContain('data-testid="ie-tracks-box-neutral"');
+    expect(gw).not.toContain('data-testid="ie-mpit-place-');
+    expect(gw).toContain('data-testid="ie-mpit-locked"');
     expect(gw).not.toContain('data-testid="ie-dash-mpit-');
   });
 
