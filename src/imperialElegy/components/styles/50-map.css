@@ -601,9 +601,11 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
 .ie-map-legend-info[aria-expanded="true"] { background: var(--ie-panel-3); border-color: var(--ie-brass-deep); }
 
 /* ---------------------------------------------------------- tracks overlay
-   The Alliance Track and the MPIT matrix, beside the map: a popover under the
-   framing bar like the View menu, so it is not clipped by the stage and never
-   covers the space card. Only one of menu / find / tracks is open at a time. */
+   The Alliance Track leads, the MPIT matrix beside it: a popover beside the map
+   like the View menu, so it is not clipped by the stage and never covers the
+   space card. Only one of menu / find / tracks is open at a time. The track is
+   the wider column and comes first in the DOM, because "which box is everyone
+   in?" is the question the printed board answers before influence. */
 .ie-tracks-panel[hidden] { display: none; }
 
 .ie-tracks-panel {
@@ -614,8 +616,8 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
   display: flex;
   flex-direction: column;
   gap: var(--ie-space-2);
-  width: min(440px, calc(100% - var(--ie-map-inset) - 16px));
-  max-height: min(70dvh, 100% - 52px);
+  width: min(600px, calc(100% - var(--ie-map-inset) - 16px));
+  max-height: min(78dvh, 100% - 52px);
   overflow: auto;
   padding: var(--ie-space-2) var(--ie-space-3);
   border: 1px solid var(--ie-rule-strong);
@@ -629,45 +631,121 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
 
 .ie-tracks-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ie-space-2); }
 
-.ie-tracks-section { display: flex; flex-direction: column; gap: 4px; padding-top: var(--ie-space-2); border-top: 1px solid var(--ie-rule); }
+.ie-tracks-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--ie-space-3);
+  align-items: start;
+}
 
-.ie-tracks-section:first-of-type { padding-top: 0; border-top: 0; }
+.ie-tracks-section { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 
-.ie-tracks-boxes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+/* The printed track's own title, set like the box headings on the sheet. */
+.ie-tracks-title {
+  font-family: var(--ie-font-display);
+  font-size: var(--ie-font-lg);
+  font-weight: var(--ie-font-lg-weight);
+  line-height: var(--ie-font-lg-line);
+  color: var(--ie-on-dark);
+}
+
+.ie-tracks-alliance .ie-tracks-title {
+  padding-bottom: 4px;
+  border-bottom: 2px solid var(--ie-gilt);
+}
+
+.ie-tracks-boxes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
 
 .ie-tracks-box {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
-  padding: 3px 4px;
+  padding: 4px 5px 5px;
   border: 1px solid var(--ie-rule);
+  border-top-width: 3px;
   border-radius: var(--ie-radius-sm);
   background: var(--ie-panel-2);
 }
 
-.ie-tracks-box.neutral { border-style: dashed; }
+.ie-tracks-box.ta { border-top-color: var(--ie-warn-text-dark); }
+
+.ie-tracks-box.te { border-top-color: var(--ie-move-ink-on-dark); }
+
+.ie-tracks-box.neutral { border-top-style: dashed; }
 
 .ie-tracks-box.held { border-color: var(--ie-rule-strong); background: var(--ie-panel-3); }
 
-.ie-tracks-box-name { font-size: var(--ie-font-xs); color: var(--ie-on-dark-muted); line-height: 1.2; }
+.ie-tracks-box.held.ta { border-top-color: var(--ie-warn-text-dark); }
 
-.ie-tracks-box-chits { display: flex; flex-wrap: wrap; gap: 2px; min-height: 12px; }
+.ie-tracks-box.held.te { border-top-color: var(--ie-move-ink-on-dark); }
+
+.ie-tracks-box-step {
+  font-size: var(--ie-font-xs);
+  line-height: 1.1;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  color: var(--ie-on-dark-muted);
+}
+
+.ie-tracks-box-side {
+  font-size: var(--ie-font-xs);
+  font-weight: 600;
+  line-height: var(--ie-font-xs-line);
+  color: var(--ie-on-dark);
+}
+
+.ie-tracks-box.ta .ie-tracks-box-side { color: var(--ie-warn-text-dark); }
+
+.ie-tracks-box.te .ie-tracks-box-side { color: var(--ie-move-ink-on-dark); }
+
+.ie-tracks-box-chits { display: flex; flex-wrap: wrap; gap: 3px; min-height: 24px; margin-top: 2px; }
 
 .ie-tracks-box-empty { color: var(--ie-on-dark-muted); font-size: var(--ie-font-xs); }
 
-.ie-tracks-rosters { display: flex; flex-direction: column; gap: 3px; font-size: var(--ie-font-xs); }
+/* One chit per power, as a printed counter face: the seat's initials on its
+   colour, so a box reads at a glance without a name list. */
+.ie-tracks-chit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 3px;
+  border: 1px solid var(--ie-rule-strong);
+  border-radius: var(--ie-radius-sm);
+  font-size: var(--ie-font-xs);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ie-on-dark);
+}
+
+.ie-tracks-chit.ie-power-pip-ge { background: var(--ie-power-ge); color: var(--ie-power-ge-on-fill); }
+.ie-tracks-chit.ie-power-pip-uk { background: var(--ie-power-uk); color: var(--ie-power-uk-on-fill); }
+.ie-tracks-chit.ie-power-pip-fr { background: var(--ie-power-fr); color: var(--ie-power-fr-on-fill); }
+.ie-tracks-chit.ie-power-pip-au { background: var(--ie-power-au); color: var(--ie-power-au-on-fill); }
+.ie-tracks-chit.ie-power-pip-ru { background: var(--ie-power-ru); color: var(--ie-power-ru-on-fill); border-color: var(--ie-power-ru-edge); }
+.ie-tracks-chit.ie-power-pip-ot { background: var(--ie-power-ot); color: var(--ie-power-ot-on-fill); }
+.ie-tracks-chit.ie-power-pip-it { background: var(--ie-power-it); color: var(--ie-power-it-on-fill); }
+
+.ie-tracks-rosters { display: flex; flex-direction: column; gap: 4px; font-size: var(--ie-font-sm); }
 
 .ie-tracks-roster { display: flex; gap: var(--ie-space-2); }
 
-.ie-tracks-roster > b { flex: 0 0 5.5em; color: var(--ie-on-dark-muted); font-weight: 600; }
+.ie-tracks-roster > b { flex: 0 0 6em; color: var(--ie-on-dark-muted); font-weight: 600; }
 
 .ie-tracks-roster > span { min-width: 0; }
 
-.ie-tracks-italy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 4px; font-size: var(--ie-font-xs); }
+.ie-tracks-italy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--ie-font-xs); }
 
-.ie-tracks-italy-mpit { display: inline-flex; gap: 6px; color: var(--ie-on-dark-2); }
+.ie-tracks-italy-mpit { display: inline-flex; gap: 8px; color: var(--ie-on-dark-2); }
 
-/* The matrix keeps its archive-page grid; the overlay only narrows the tracks
-   into one row so six columns of influence still read at a glance. */
-.ie-tracks .ie-mpit-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* The matrix sits in the second column, its three tracks kept as one wrapping
+   row per power so the wider track block never pushes it off the panel. */
+.ie-tracks-matrix .ie-mpit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* Narrow enough that the two columns would squeeze the chits: stack them, the
+   track still first. */
+@media (max-width: 1100px) {
+  .ie-tracks-grid { grid-template-columns: minmax(0, 1fr); }
+}
