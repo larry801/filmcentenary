@@ -62,7 +62,7 @@ const TimeMarker = ({entry}: {entry: LogEntry}) =>
     : <span className="t" data-gw-turn="true">GW {entry.gwTurn}</span>;
 
 /** The heading text of one turn group. */
-const turnLabel = (entry: LogEntry, locale: "en" | "zh_CN"): string =>
+export const turnLabel = (entry: LogEntry, locale: "en" | "zh_CN"): string =>
   entry.gwTurn == null
     ? bi(locale, `Turn ${entry.turn}`, `第 ${entry.turn} 回合`)
     : bi(locale, `Great War · ${entry.gwTurn}`, `大战 · 第 ${entry.gwTurn} 回合`);

@@ -1631,6 +1631,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                       jihadDecision={jihadDecision}
                       jihadReason={jihadReason}
                       goalCounts={goalCounts}
+                      matchID={matchID}
                       doAction={doAction}
                       confirmActions={confirmActions}
                       moves={moves}

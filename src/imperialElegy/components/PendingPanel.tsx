@@ -7,6 +7,7 @@ import {BATTLE_STAGE, battleNoteText, bi, isPowerKey, minorPowerName} from "./bo
 import {CardChoice, CardChoiceFace} from "./CardChoice";
 import {ConfirmButton} from "./ConfirmButton";
 import {ScorePanel} from "./ScorePanel";
+import {LogExport} from "./LogExport";
 import {pendingOptionSafety} from "./pendingSafety";
 import {BattleDrmList} from "./BattleDrmList";
 import {pendingSituation} from "./cardSituation";
@@ -52,6 +53,8 @@ export interface PendingPanelProps {
   jihadReason: string | undefined;
   /** Public goal counts, forwarded to the final score breakdown. */
   goalCounts?: Partial<Record<Power, number>>;
+  /** Server match id for the full-log download filenames (undefined locally). */
+  matchID?: string;
   doAction: (fn: () => void, describe?: {label: string; reason?: string}) => void;
   /** The live `confirmActions` preference; a disabled preference keeps one-click choices. */
   confirmActions?: boolean;
@@ -87,7 +90,7 @@ export const TargetDock = ({title, body, cancelLabel, onCancel}: {
  */
 export const DecisionBody = ({
   G, pending, canDecide, pendingKind, pendingPrompt, optionLabel, optionFace, optionAction, canDecline,
-  pendingSpaceTargets, viewer, locale, t, jihadDecision, jihadReason, goalCounts, doAction, moves,
+  pendingSpaceTargets, viewer, locale, t, jihadDecision, jihadReason, goalCounts, matchID, doAction, moves,
   confirmActions = true, inModal = false,
 }: Omit<PendingPanelProps, "dock">) => {
   // Card and Goal options show their printed face; a card offered in several modes
@@ -295,6 +298,7 @@ export const DecisionBody = ({
         <div className="ie-mt-8" data-testid="ie-final-score">
           <IEBadge tone="warn">{t.gameOver}: {G.result.winners.map((p) => t.seats[p]).join(", ")}</IEBadge>
           <ScorePanel G={G} locale={locale} viewer={viewer} goalCounts={goalCounts}/>
+          <LogExport G={G} locale={locale} matchID={matchID}/>
         </div>
       )}
     </>
