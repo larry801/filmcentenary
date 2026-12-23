@@ -17,7 +17,7 @@
 | 不变量 id | 规则 | 级 | 检查内容 |
 | --- | --- | --- | --- |
 | `cards.single-copy` / `known` / `hand-unique` / `home-aside` | 6.2/10.5 | A | 实体牌唯一归属且卡号合法；春季暗置区仅本国 Home 牌 |
-| `treasures.mix` / `values` / `vp-never-discarded` | 6.3 | A | 30 枚配比与面值合法；1 VP 宝藏不进弃牌堆 |
+| `treasures.mix` / `values` | 6.3 | A | 30 枚配比与面值合法；各面值在场数量不超印刷配比（含池与弃牌堆） |
 | `counters.cp` / `vp` / `ruler` / `markers.scm` | 5/11/25.2/2.4 | A | CP、VP 加成、统治者修正、SCM 为非负整数 |
 | `influence.cap` / `units.land` / `naval` / `naval-lost` | 24.5/5.3/17.3 | A | 小国影响力 0–9；兵力与损失计数非负整数 |
 | `zones.space` / `sea` / `control.valid` / `religion.valid` | 2.1–2.5 | A | 地区、海域、控制者与宗教取值合法 |

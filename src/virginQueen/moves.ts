@@ -43,7 +43,7 @@ import {actingPower, isActivatedMajor, ownerOf, samePlayer} from "./ownership";
 import {moveError} from "./movePolicy";
 import {canYieldSpace} from "./negotiation";
 import {formationIssue, landMoveIssue, transportMoveIssue} from "./movement";
-import {activateMajor, catholicLeagueDealsBlocked, checkCircumnavigation, die, randomSelection, discardTreasure, navigationCheck, refreshPortugueseTreasures, resumePendingNavigator, resolvePendingNavigation, resolveMajorDiplomacy, landForceCountController, protestantLandCountByOrigin, protestantNavalCountByOrigin, protestantOriginForSpace, springSeaCrossingBlocked, worldCaptainDamaged, worldCaptainCanReturnHome, retrievableFromDiscard} from "./util";
+import {activateMajor, catholicLeagueDealsBlocked, checkCircumnavigation, die, randomSelection, discardTreasure, navigationCheck, treasureExtensionBlocks, recordImpulseAction, resumePendingNavigator, resolvePendingNavigation, resolveMajorDiplomacy, landForceCountController, protestantLandCountByOrigin, protestantNavalCountByOrigin, protestantOriginForSpace, springSeaCrossingBlocked, worldCaptainDamaged, worldCaptainCanReturnHome, retrievableFromDiscard} from "./util";
 import {canPlayBattleCard, playBattleCard, startBattle} from "./combat";
 import {beginTutorialEvent, canPlayTutorialEvent} from "./tutorialEvents";
 import {canPlayHolyLeague, holyLeagueTracks} from "./holyLeague";
@@ -485,10 +485,8 @@ const resolveMinorDiplomacyCard = (G: VQGame, ctx: Ctx, p: Power, def: CardDef, 
             G.powers[major].influence.portugal = G.minorInfluenceDefaults[major].portugal;
         }
         G.portugalEntered = true;
-        // Card text: Portugal's world-map income.  Fill its three treasure
-        // boxes when it enters so the coming Winter (before the next Card Draw)
-        // has the Portuguese treasure available.
-        refreshPortugueseTreasures(G, ctx);
+        // Rule 6.3 fills the Portuguese row at every Card Draw, so entry only
+        // has to arm the Winter award (20.7); the row is already dealt.
         pushLog(G, "Portugal enters play; England starts with 1 diplomatic influence there.");
         return true;
     }
@@ -623,60 +621,23 @@ const startForeignWar = (G: VQGame, ctx: Ctx, cardId: string, beneficiary: "otto
     }
 };
 
-/**
- * Rule 11 (Treasure extension): "the actions chosen must all be of a different
- * type than those chosen if a card was played for CP earlier in the impulse
- * (no such restriction exists if a card was played as an event)."  The power
- * cards group each action by its printed background colour; this map mirrors
- * those groups so `spend` can enforce the restriction.
- */
-export type ActionType =
-    | "land"
-    | "naval"
-    | "religious"
-    | "patronage"
-    | "espionage"
-    | "diplomacy";
-
-export const ACTION_TYPES: Record<string, ActionType> = {
-    // Brown: land warfare and the actions printed beside it.
-    recruitRegular: "land", recruitMerc: "land", recruitCav: "land",
-    moveLand: "land", controlSpace: "land", assault: "land", buildFortress: "land",
-    commitForeignWarForce: "land", fightForeignWar: "land", reinforceForeignWar: "land",
-    // Blue: naval construction, movement, transport, piracy and expeditions.
-    buildGalley: "naval", buildGalleon: "naval", buildRacebuilt: "naval", buildCorsair: "naval",
-    moveNaval: "naval", navalTransport: "naval", piracy: "naval",
-    buildExpedition: "naval", moveExpedition: "naval", settleColony: "naval",
-    upgradeArmada: "naval", loadArmada: "naval", unloadArmada: "naval", armadaTransport: "naval",
-    buildPatrol: "naval", buildWorldFortress: "naval", worldPiracy: "naval",
-    // Purple, green and yellow.
-    preach: "religious", suppress: "religious", rebellion: "religious",
-    patronize: "patronage",
-    plantInformant: "espionage", gainIntelligence: "espionage",
-    assassinate: "espionage", englishCatholicRebellion: "espionage",
-    // Buying diplomatic influence has its own printed action.
-    influence: "diplomacy",
-};
+// Rule 11's action-type map and its helpers live in `util.ts` (so espionage can
+// share them without an import cycle) and are re-exported here for callers and
+// tests that import from `./moves`.
+export {ACTION_TYPES} from "./util";
+export type {ActionType} from "./util";
 
 const spend = (G: VQGame, p: Power, cost: number, action?: string): boolean => {
     if (G.powers[p].cp < cost) {
         return false;
     }
-    const ps = G.powers[p];
-    const actionType = action === undefined ? undefined : ACTION_TYPES[action] ?? action;
     // Rule 11: treasure-extension actions must differ in type from the actions
     // paid for by the card (or by a Mandatory Event's 2 CP) earlier this impulse.
-    if (actionType !== undefined && ps.treasurePlayed && ps.cardActionCount !== undefined) {
-        const cardActions = (ps.actionsThisImpulse ?? []).slice(0, ps.cardActionCount);
-        if (cardActions.includes(actionType)) {
-            return false;
-        }
+    if (treasureExtensionBlocks(G, p, action)) {
+        return false;
     }
     G.powers[p].cp -= cost;
-    if (actionType !== undefined) {
-        if (ps.actionsThisImpulse === undefined) ps.actionsThisImpulse = [];
-        ps.actionsThisImpulse.push(actionType);
-    }
+    recordImpulseAction(G, p, action);
     markAction(G, p);
     return true;
 };
@@ -692,18 +653,11 @@ const spendInfluenceOrMerc = (G: VQGame, p: Power, cost: number, action?: string
     const normal = cost - restricted;
     if (ps.cp < normal) return false;
     if (restricted === 0) return spend(G, p, cost, action);
-    const actionType = action === undefined ? undefined : ACTION_TYPES[action] ?? action;
-    if (actionType !== undefined && ps.treasurePlayed && ps.cardActionCount !== undefined) {
-        const cardActions = (ps.actionsThisImpulse ?? []).slice(0, ps.cardActionCount);
-        if (cardActions.includes(actionType)) return false;
-    }
+    if (treasureExtensionBlocks(G, p, action)) return false;
     ps.cp -= normal;
     const remaining = (ps.jiltedCp ?? 0) - restricted;
     if (remaining > 0) ps.jiltedCp = remaining; else delete ps.jiltedCp;
-    if (actionType !== undefined) {
-        if (ps.actionsThisImpulse === undefined) ps.actionsThisImpulse = [];
-        ps.actionsThisImpulse.push(actionType);
-    }
+    recordImpulseAction(G, p, action);
     markAction(G, p);
     return true;
 };
@@ -3203,6 +3157,9 @@ export const startActionTurn = (G: VQGame, ctx: Ctx): void => {
     G.powers[p].cardPlayed = false;
     G.powers[p].treasurePlayed = false;
     G.powers[p].passed = false;
+    G.powers[p].actionsThisImpulse = [];
+    G.powers[p].cardActionCount = undefined;
+    G.powers[p].cardRestriction = undefined;
     if (G.lockedCards?.[p] !== undefined) delete G.lockedCards[p];
     // Card #16 may be played at any break between Ottoman impulses; open the
     // window once the impulse is live so recruit/influence/pass impulses are
@@ -5755,6 +5712,11 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
         ps.actionsThisImpulse = [];
         ps.cardActionCount = undefined;
         ps.treasurePlayed = false;
+        // Rule 11: a treasure extension must avoid the action types "chosen if
+        // a card was played for CP earlier in the impulse (no such restriction
+        // exists if a card was played as an event)".  A Mandatory Event spends
+        // its 2 CP like a card, so it restricts too; event-granted CP does not.
+        ps.cardRestriction = args.asEvent === true && !mandatory ? "none" : "card";
         markAction(G, p);
     }
     if (args.asEvent === true) {
@@ -5825,7 +5787,10 @@ export const playTreasure = (G: VQGame, ctx: Ctx, args: {index: number}): void |
         return INVALID_MOVE;
     }
     ps.treasures.splice(idx, 1);
-    ps.cardActionCount = ps.actionsThisImpulse?.length ?? 0;
+    // Rule 11: only actions paid for by CP (a card played for CP, or a
+    // Mandatory Event's 2 CP) restrict the treasure extension.  A card played
+    // as an event -- and the CP an event itself grants -- leaves no restriction.
+    ps.cardActionCount = ps.cardRestriction === "none" ? 0 : ps.actionsThisImpulse?.length ?? 0;
     ps.treasurePlayed = true;
     if (typeof treasure === "number") {
         ps.cp += treasure;
@@ -7447,7 +7412,9 @@ const worldPiracyRewardKinds = (
     const kinds: ("patrol" | "treasure" | "vp" | "repair")[] = [];
     if ((G.worldPatrols?.[pending.zone] ?? 0) > 0) kinds.push("patrol");
     if (pending.target === "portugal") {
-        if ((G.portugueseTreasures?.length ?? 0) > 0) kinds.push("treasure");
+        // Rule 6.3 hides the Portuguese values from every seat, so a client's
+        // redacted state carries only the box count.
+        if ((G.portugueseTreasures?.length ?? G.portugueseTreasureCount ?? 0) > 0) kinds.push("treasure");
     } else if ((G.spanishTreasureRow?.length ?? 0) > 0) {
         kinds.push("treasure");
     }
@@ -7636,7 +7603,11 @@ export const chooseWorldPiracy = (G: VQGame, ctx: Ctx, args: {choice: string}): 
         pushLog(G, "Drake uses a piracy hit to repair the English expedition.");
     } else if (kind === "treasure") {
         if (pending.target === "portugal") {
-            const treasure = G.portugueseTreasures?.pop();
+            // 16.5 step 5c: "draw at random one of the Portuguese treasures".
+            const ty = G.portugueseTreasures;
+            if (ty === undefined || ty.length === 0) return INVALID_MOVE;
+            const pickIndex = Math.min(ty.length - 1, Math.max(0, randomSelection(ctx, ty.length) - 1));
+            const [treasure] = ty.splice(pickIndex, 1);
             if (treasure === undefined) return INVALID_MOVE;
             pending.rewards[kind] = (pending.rewards[kind] ?? 0) + 1;
             pending.hits -= 1;
@@ -9019,7 +8990,7 @@ export const continueMove = (G: VQGame, ctx: Ctx, args: {to: string}): void | ty
     if (hostile) return INVALID_MOVE;
     const canEnter = friendlyControlled(G, pending.power, args.to) || destination.control === "independent" ||
         (isPower(destination.control) ? atWar(G, pending.power, destination.control) : atWarWithMinor(G, pending.power, destination.control));
-    if (!canEnter || !spend(G, pending.power, cost)) return INVALID_MOVE;
+    if (!canEnter || !spend(G, pending.power, cost, "moveLand")) return INVALID_MOVE;
     const source = G.spaces[pending.space].land[owner];
     if (source === undefined || source.regular < pending.units.regular || source.merc < pending.units.merc || source.cav < pending.units.cav) return INVALID_MOVE;
     const target = ensureLand(G, args.to, owner);

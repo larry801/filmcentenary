@@ -385,6 +385,7 @@ export const VirginQueenGameDef: Game<VQGame> = {
             futureDeckCount?: number;
             discardCount?: number;
             treasurePoolCount?: number;
+            portugueseTreasureCount?: number;
             handCounts?: Partial<Record<Power, number>>;
         };
         delete r.settlementNext;
@@ -421,6 +422,11 @@ export const VirginQueenGameDef: Game<VQGame> = {
         r.treasurePoolCount = G.treasurePool?.length ?? 0;
         delete r.treasurePool;
         if (ownerOf(G, "spain") !== playerID) delete r.spanishTreasureRow;
+        // Rule 6.3: "Portuguese treasures cannot be viewed by any player until
+        // they are captured by piracy or returned to the power controlling
+        // Lisbon (20.7)."  Only the box count is public.
+        r.portugueseTreasureCount = G.portugueseTreasures?.length ?? 0;
+        delete r.portugueseTreasures;
         for (const expedition of Object.values(r.worldCaptains)) {
             if (ownerOf(G, expedition.power) !== playerID) delete expedition.treasureValues;
         }

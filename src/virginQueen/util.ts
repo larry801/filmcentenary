@@ -227,6 +227,65 @@ const apportionOffMapSpaces = (
 // Treasure pool (rule 6.3)
 // --------------------------------------------------------------------------
 
+/**
+ * Rule 11 (Treasure extension): "the actions chosen must all be of a different
+ * type than those chosen if a card was played for CP earlier in the impulse
+ * (no such restriction exists if a card was played as an event)."  The power
+ * cards group each action by its printed background colour; this map mirrors
+ * those groups.  It lives here (rather than in `moves.ts`) so the espionage
+ * actions can enforce the same restriction without an import cycle; `moves.ts`
+ * re-exports it.
+ */
+export type ActionType =
+    | "land"
+    | "naval"
+    | "religious"
+    | "patronage"
+    | "espionage"
+    | "diplomacy";
+
+export const ACTION_TYPES: Record<string, ActionType> = {
+    // Brown: land warfare and the actions printed beside it.
+    recruitRegular: "land", recruitMerc: "land", recruitCav: "land",
+    moveLand: "land", controlSpace: "land", assault: "land", buildFortress: "land",
+    commitForeignWarForce: "land", fightForeignWar: "land", reinforceForeignWar: "land",
+    // Blue: naval construction, movement, transport, piracy and expeditions.
+    buildGalley: "naval", buildGalleon: "naval", buildRacebuilt: "naval", buildCorsair: "naval",
+    moveNaval: "naval", navalTransport: "naval", piracy: "naval",
+    buildExpedition: "naval", moveExpedition: "naval", settleColony: "naval",
+    upgradeArmada: "naval", loadArmada: "naval", unloadArmada: "naval", armadaTransport: "naval",
+    buildPatrol: "naval", buildWorldFortress: "naval", worldPiracy: "naval",
+    // Purple, green and yellow.
+    preach: "religious", suppress: "religious", rebellion: "religious",
+    patronize: "patronage",
+    plantInformant: "espionage", gainIntelligence: "espionage",
+    assassinate: "espionage", englishCatholicRebellion: "espionage",
+    // Buying diplomatic influence has its own printed action.
+    influence: "diplomacy",
+};
+
+/**
+ * Rule 11: would spending CP on `action` repeat a colour already paid for by
+ * the impulse's opening card?  Only a card played for CP (or a Mandatory
+ * Event's 2 CP) restricts the extension; `cardActionCount = 0` means the card
+ * was an event.  Called by every CP-spending path before the cost is deducted.
+ */
+export const treasureExtensionBlocks = (G: VQGame, p: Power, action?: string): boolean => {
+    const ps = G.powers[p];
+    if (action === undefined || !ps.treasurePlayed || ps.cardActionCount === undefined) return false;
+    const actionType = ACTION_TYPES[action] ?? action;
+    const cardActions = (ps.actionsThisImpulse ?? []).slice(0, ps.cardActionCount);
+    return cardActions.includes(actionType);
+};
+
+/** Record the printed colour group of an action paid for with CP this impulse. */
+export const recordImpulseAction = (G: VQGame, p: Power, action?: string): void => {
+    if (action === undefined) return;
+    const ps = G.powers[p];
+    if (ps.actionsThisImpulse === undefined) ps.actionsThisImpulse = [];
+    ps.actionsThisImpulse.push(ACTION_TYPES[action] ?? action);
+};
+
 /** A fresh, unordered pool of exactly the official 30 treasure counters. */
 export const freshTreasurePool = (): Treasure[] => [...TREASURE_TABLE];
 
@@ -277,15 +336,15 @@ export const drawTreasure = (G: VQGame, ctx: Ctx): Treasure | undefined => {
 /**
  * Rule 6.3: spent counters are set aside with their values revealed until the
  * final Card Draw step, when they are mixed back into the pool.  The 1 VP
- * treasure is the sole exception: it goes to the Bonus VP box "and does not go
- * to the treasure discard and reenter play".
+ * treasure is the sole exception, and only when it is *played*: rule 11 has
+ * the player "Place this treasure in your Bonus VP box. It does not go to the
+ * treasure discard and reenter play."  A 1 VP counter that was never played --
+ * discarded at Winter (20.2), on a major's deactivation, or lost with loot --
+ * is an ordinary counter and returns to the pool like any other.
  */
 export const discardTreasure = (G: VQGame, ...treasures: Treasure[]): void => {
     ensureTreasurePool(G);
-    for (const treasure of treasures) {
-        if (treasure === "vp") continue;
-        G.treasureDiscard!.push(treasure);
-    }
+    for (const treasure of treasures) G.treasureDiscard!.push(treasure);
 };
 
 /** Rule 6.3 final Card Draw step: mix the turn's discards back into the pool. */
@@ -300,20 +359,24 @@ export const mixTreasureDiscards = (G: VQGame, ctx: Ctx): void => {
 
 /**
  * Fill a treasure row (Spanish or Portuguese) from the pool.  Rule 6.3 draws
- * "as needed" to fill the boxes, so an exhausted pool simply leaves boxes
- * empty rather than conjuring new counters.
+ * "as needed" to fill the boxes: counters already on the row stay there (a
+ * Treasure Fleet event may have added one, and piracy may have taken some),
+ * so only the empty boxes are topped up.  An exhausted pool simply leaves
+ * boxes empty rather than conjuring new counters.
  */
 export const refreshTreasureRow = (G: VQGame, ctx: Ctx, boxes: number, row: "spanish" | "portuguese"): void => {
+    const current = row === "spanish" ? [...(G.spanishTreasureRow ?? [])] : [...(G.portugueseTreasures ?? [])];
     const drawn: Treasure[] = [];
-    for (let i = 0; i < boxes; i++) {
+    for (let i = current.length; i < boxes; i++) {
         const treasure = drawTreasure(G, ctx);
         if (treasure === undefined) break;
         drawn.push(treasure);
     }
-    if (row === "spanish") G.spanishTreasureRow = drawn;
-    else G.portugueseTreasures = drawn;
-    if (drawn.length < boxes) {
-        pushLog(G, `The treasure pool holds only ${drawn.length} of ${boxes} ${row} treasure(s).`);
+    const filled = [...current, ...drawn];
+    if (row === "spanish") G.spanishTreasureRow = filled;
+    else G.portugueseTreasures = filled;
+    if (filled.length < boxes) {
+        pushLog(G, `The treasure pool holds only ${filled.length} of ${boxes} ${row} treasure(s).`);
     }
 };
 
@@ -1151,11 +1214,13 @@ export const resolveColonies = (G: VQGame, ctx: Ctx): void => {
     for (const [settlement, power] of Object.entries(G.worldColonies)) {
         if (power === undefined) continue;
         involve(ctx, power);
+        // Colony Table (reference card): "+1 with Plantation Science Bonus".
+        // A World Map fortress gives no modifier; it only protects treasures
+        // from piracy (16.5) and rolls no colony die.
         const plantation = G.powers[power].scienceBonuses.includes("plantation") ? 1 : 0;
-        const fort = G.worldFortresses?.[settlement] === power ? 1 : 0;
         const dice = roll(ctx, 2);
-        const total = dice[0] + dice[1] + plantation + fort;
-        G.lastRolls = `Colony ${settlement}: [${dice.join(",")}] + ${plantation} plantation + ${fort} fortress = ${total}`;
+        const total = dice[0] + dice[1] + plantation;
+        G.lastRolls = `Colony ${settlement}: [${dice.join(",")}] + ${plantation} plantation = ${total}`;
         pushLog(G, G.lastRolls);
         if (total <= 4) {
             delete G.worldColonies[settlement];
@@ -1224,11 +1289,16 @@ export const arriveSeaCaptains = (G: VQGame): void => {
     }
 };
 
-/** 6.3/20.7: Portuguese treasure row refresh and winter award. */
+/**
+ * Rule 6.3: "Then deal treasures to fill the 3 boxes on the row for Portugal."
+ * The row is filled every Card Draw, whether or not Portugal has entered play:
+ * 16.5 lets any sea captain pirate Portugal even before #82, and the Scenario
+ * Book's own example deals its three Portuguese boxes on Turn 3.  Only the
+ * Winter award (20.7) waits for Portugal to enter play.
+ */
 export const refreshPortugueseTreasures = (G: VQGame, ctx: Ctx): void => {
-    if (G.portugalEntered === true && (G.portugueseTreasures?.length ?? 0) === 0) {
-        refreshTreasureRow(G, ctx, 3, "portuguese");
-    }
+    if (G.scenario === "tutorial") return;
+    refreshTreasureRow(G, ctx, 3, "portuguese");
 };
 
 /** Portuguese galleons defending against world piracy (Rule 16.5). */
@@ -1438,6 +1508,9 @@ export const dealYear = (G: VQGame, ctx: Ctx, deferColonies = false): void => {
         ps.cp = 0;
         ps.cardPlayed = false;
         ps.treasurePlayed = false;
+        ps.actionsThisImpulse = [];
+        ps.cardActionCount = undefined;
+        ps.cardRestriction = undefined;
     }
     for (const p of POWERS) G.powers[p].marriageCardModifier = 0;
     // Rule 6.2: "Once the card total has been updated, remove all +1/–1 Card
@@ -1468,13 +1541,6 @@ export const dealYear = (G: VQGame, ctx: Ctx, deferColonies = false): void => {
     else resolveColonies(G, ctx);
 };
 
-/**
- * Draw one treasure from the physical pool.  Kept as the public entry point for
- * callers that only need a single counter; it is a thin wrapper over
- * {@link drawTreasure}, so the pool really is exhaustible.
- */
-export const shuffleTreasure = (G: VQGame, ctx: Ctx): Treasure | undefined => drawTreasure(G, ctx);
-
 export const addTreasure = (G: VQGame, ctx: Ctx, p: Power, n: number): void => {
     if (G.scenario === "tutorial") return;
     for (let i = 0; i < n; i++) {
@@ -1483,20 +1549,6 @@ export const addTreasure = (G: VQGame, ctx: Ctx, p: Power, n: number): void => {
         // counters in the final Card Draw step, so the draw is simply lost.
         if (treasure !== undefined) G.powers[p].treasures.push(treasure);
     }
-};
-
-export const playTreasure = (G: VQGame, p: Power, index: number): number => {
-    const t = G.powers[p].treasures[index];
-    if (t === undefined) {
-        return 0;
-    }
-    G.powers[p].treasures.splice(index, 1);
-    // Rule 6.3: an expended counter goes to the revealed discard pile and only
-    // rejoins the pool in the final Card Draw step.
-    if (typeof t === "number") discardTreasure(G, t);
-    G.powers[p].cp += treasureCp(t);
-    G.powers[p].treasurePlayed = true;
-    return treasureCp(t);
 };
 
 // --------------------------------------------------------------------------
@@ -2489,6 +2541,10 @@ export const deactivateMajor = (G: VQGame, power: Power): void => {
     // power must never block passing for whoever acts next either.
     state.cardPlayed = false;
     state.passed = false;
+    state.treasurePlayed = false;
+    state.actionsThisImpulse = [];
+    state.cardActionCount = undefined;
+    state.cardRestriction = undefined;
     G.majorDiplomacyResolved ??= [];
     if (!G.majorDiplomacyResolved.includes(power)) G.majorDiplomacyResolved.push(power);
     if (power === "hre") {
