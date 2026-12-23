@@ -4,11 +4,12 @@
  *   actions    the national actions (33.x, no space needed), the space's name,
  *              its legal actions and the folded refused rows
  *   space      what the space *is*, and its unit selection
- *   influence  the MPIT matrix, only before the Great War (8.0/12.1 are peacetime
- *              actions; the outbreak resolves the track into the GW rosters via
- *              `formAlliances`)
  *   deals      the 11.0/11.1 negotiation table (only during the diplomacy phase)
  *   naval      amphibious / transport / interception (only while offered)
+ *
+ * 8.0's MPIT matrix is not a page: it lives on the map's tracks overlay
+ * (`TracksPanel.tsx`) beside the printed Alliance Track, so a reader places a
+ * marker without leaving the map.
  *
  * Every page stays mounted and inactive pages are `hidden`, so an armed
  * `ConfirmButton`, a half-filled naval form and the bots' effects survive a switch.
@@ -20,12 +21,11 @@ import {bi} from "./boardHelpers";
 import type {T} from "./boardSlices";
 import {useRovingTabs} from "./useRovingTabs";
 
-export type OrdersTab = "actions" | "space" | "influence" | "deals" | "naval";
+export type OrdersTab = "actions" | "space" | "deals" | "naval";
 
 export const ordersLabels = (strings: T): Record<OrdersTab, string> => ({
   actions: strings.ordersActions,
   space: strings.ordersSpace,
-  influence: strings.ordersInfluence,
   deals: strings.ordersDeals,
   naval: strings.ordersNaval,
 });
@@ -40,12 +40,6 @@ export interface OrdersPanelProps {
   navalVisible: boolean;
   /** 11.0/11.1: the diplomacy phase's negotiation table is open this render. */
   dealsVisible?: boolean;
-  /**
-   * 8.0: the MPIT matrix is a 12.1 peacetime action, so the page exists only
-   * before the Great War; 15.2/27.5 replace the action list and the track is
-   * frozen from the outbreak (`formAlliances` writes the GW rosters).
-   */
-  influenceVisible?: boolean;
   /** A deal addressed to the reader just arrived: pull its page to the front. */
   dealUrgent?: boolean;
   /** An interception window just opened: pull the naval page to the front. */
@@ -63,11 +57,9 @@ export interface OrdersPanelProps {
 export const ordersTabKeys = (
   navalVisible: boolean,
   dealsVisible = false,
-  influenceVisible = true,
 ): OrdersTab[] => [
   "actions",
   "space",
-  ...(influenceVisible ? ["influence" as OrdersTab] : []),
   ...(dealsVisible ? ["deals" as OrdersTab] : []),
   ...(navalVisible ? ["naval" as OrdersTab] : []),
 ];
@@ -77,16 +69,15 @@ export const resolveOrdersTab = (
   requested: OrdersTab,
   navalVisible: boolean,
   dealsVisible = false,
-  influenceVisible = true,
 ): OrdersTab =>
-  ordersTabKeys(navalVisible, dealsVisible, influenceVisible).includes(requested) ? requested : "actions";
+  ordersTabKeys(navalVisible, dealsVisible).includes(requested) ? requested : "actions";
 
 export const OrdersPanel = ({
   locale, labels, active, onTab, navalVisible, navalUrgent = false, externalNav = false,
-  dealsVisible = false, influenceVisible = true, dealUrgent = false, heading, tabs,
+  dealsVisible = false, dealUrgent = false, heading, tabs,
 }: OrdersPanelProps) => {
-  const keys = ordersTabKeys(navalVisible, dealsVisible, influenceVisible);
-  const selected = resolveOrdersTab(active, navalVisible, dealsVisible, influenceVisible);
+  const keys = ordersTabKeys(navalVisible, dealsVisible);
+  const selected = resolveOrdersTab(active, navalVisible, dealsVisible);
   const roving = useRovingTabs(keys, selected, (key) => onTab(key as OrdersTab));
 
   return (

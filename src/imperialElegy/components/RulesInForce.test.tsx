@@ -54,6 +54,15 @@ test("the English rendering says the same in English", () => {
   expect(html).not.toContain("明治维新");
 });
 
+test("the block is a fold, open by default, with its count in the summary", () => {
+  const G = game("s1880");
+  const html = render(G, "zh_CN");
+  expect(html).toContain('<details class="ie-inforce-events" data-testid="ie-inforce-events" open="">');
+  expect(html).toContain('data-testid="ie-inforce-summary"');
+  expect(html).toContain("仍生效的永久事件");
+  expect(html).toContain('class="ie-inforce-count"');
+});
+
 test("the block's chips do not reuse the log's test ids", () => {
   const G = game();
   G.persistent.machineGuns = true;

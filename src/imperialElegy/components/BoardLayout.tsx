@@ -49,7 +49,7 @@ import {nextStep, type Destination, type NextStep} from "./nextStep";
 import {decidingText} from "./i18n";
 import {IntentChooser} from "./IntentChooser";
 import {TrenchBoard} from "./TrenchBoard";
-import {MpitPanel} from "./MpitPanel";
+import {TracksPanel} from "./TracksPanel";
 import {CardChoiceModal} from "./CardChoiceModal";
 import {DecisionModal} from "./DecisionModal";
 import {BattleResultModal} from "./BattleResultModal";
@@ -57,6 +57,8 @@ import {CityOfLightResultModal} from "./CityOfLightResultModal";
 import {ItalyTableResultModal} from "./ItalyTableResultModal";
 import {PacificationResultModal} from "./PacificationResultModal";
 import {IndustrializationResultModal} from "./IndustrializationResultModal";
+import {RollNoticeModal} from "./RollNoticeModal";
+import {useRollNoticeModal} from "./rollNotice";
 import {AllianceResolutionResultModal} from "./AllianceResolutionResultModal";
 import {Toast} from "./Toast";
 import {SettlementPanel} from "./SettlementPanel";
@@ -198,9 +200,10 @@ const RulesReference = ({locale}: {locale: "en" | "zh_CN"}) => (
 // Turn panel tabs
 
 /**
- * The Orders page: five pages (actions, detail,
- * MPIT, deals, naval), kept mounted so an armed confirmation, a half-filled naval
- * form and the bots' effects survive a switch; `hidden` is all that changes.
+ * The Orders page: four pages (actions, detail, deals, naval), kept mounted so an
+ * armed confirmation, a half-filled naval form and the bots' effects survive a
+ * switch; `hidden` is all that changes. The MPIT matrix is on the map's tracks
+ * overlay instead (8.0).
  */
 export const OrdersRegion = (props: OrdersSlice & {
   externalNav?: boolean;
@@ -218,7 +221,7 @@ export const OrdersRegion = (props: OrdersSlice & {
     ownNavalInSelected, potentialLandTargets, potentialNavalTargets, doAction, confirmActions, moves,
     selected, selectedUnit, setSelectedUnit, selectedUnitIds, toggleUnitSelection, selectUnitGroup,
     startMoveTargeting, battleFrom, setBattleFrom, navalFrom, setNavalFrom,
-    ordersTab, setOrdersTab, navalVisible, influenceVisible, deals, dealsVisible, pendingDeals, myDealOffers,
+    ordersTab, setOrdersTab, navalVisible, deals, dealsVisible, pendingDeals, myDealOffers,
     homeChoice,
     dealTarget, setDealTarget, dealGive, setDealGive, dealTake, setDealTake, dealPromises, setDealPromises,
     handCounts,
@@ -326,7 +329,6 @@ export const OrdersRegion = (props: OrdersSlice & {
       navalVisible={navalVisible}
       navalUrgent={interceptVisible}
       dealsVisible={dealsVisible}
-      influenceVisible={influenceVisible}
       dealUrgent={pendingDeals.length > 0}
       heading={ordersTab === "actions" || ordersTab === "space" ? heading : undefined}
       tabs={{
@@ -417,19 +419,6 @@ export const OrdersRegion = (props: OrdersSlice & {
             pending={pending} canDecide={canDecide}
             doAction={doAction} moves={moves}
             onOpenReference={onOpenReference}
-          />
-        ),
-        influence: (
-          <MpitPanel
-            // 8.0's marker is a 12.1 peacetime action: the engine refuses it in a war
-            // or Great War phase (15.2 / 27.5), so the matrix must not log it.
-            G={G} canAct={canAct && phase === "action"} viewer={viewer} me={me} cpBudget={cpBudget} canSpend={canSpend}
-            locale={locale} t={t} doAction={doAction} moves={moves} confirmActions={confirmActions}
-            lockedReason={canAct && phase !== "action"
-              ? bi(locale,
-                "Influence markers are placed in the action phase only (8.0); wartime and Great War impulses use their own action lists.",
-                "影响力标记只能在行动阶段放置（8.0）；战时与大战行动轮使用各自的行动列表。")
-              : undefined}
           />
         ),
         deals: (
@@ -883,6 +872,20 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     allianceReport !== null && allianceReport.id !== dismissedAllianceReport;
 
   /**
+   * The four bought-or-lost rolls (AU citizenship, God Save the Tsar, the
+   * Italy–Ottoman war, GW #2's Italy entry) raise a dialog instead of a toast.
+   * It queues behind every report above and the required decision, and the
+   * reading preference holds it the same way.  Like the battle report, it is
+   * raised until dismissed by id, so a reload does not swallow a paid roll.
+   */
+  const rollModal = useRollNoticeModal(
+    G.log,
+    isCurrentSeat ? viewer : null,
+    canShowNextReport && !pacificationReport && industryResults.length === 0 && !allianceReportOpen,
+    !isBotViewer,
+  );
+
+  /**
    * The optional prep discard is skippable, so it stays one line atop the Actions
    * page; with a decision owning the Orders body it falls back to that slot.
    */
@@ -1309,6 +1312,11 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   // defense setup the player defender acts even though the attacker still holds
   // the peacetime active marker, and a Great War impulse names its holder.
   const op = war.warOperation;
+  // 8.0's marker is a 12.1 peacetime action: the engine refuses it in a war or
+  // Great War phase (15.2 / 27.5), so every matrix face must say why, not log it.
+  const mpitLockedReason = bi(locale,
+    "Influence markers are placed in the action phase only (8.0); wartime and Great War impulses use their own action lists.",
+    "影响力标记只能在行动阶段放置（8.0）；战时与大战行动轮使用各自的行动列表。");
   const warOwnsSeat = op !== undefined && op.kind !== "none" && op.responsible !== null;
   const seatActive = warOwnsSeat ? op.responsible as Power : active;
   // The concrete todo the responsible seat owes at this stage, printed on its tab
@@ -1476,17 +1484,34 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             onOpenReference={(anchor) => setRefAnchor(anchor)}
             onOpenOrders={openOrders}
             // The 3D influence chart is a second face of the same 8.0 control as
-            // MpitPanel: same phase gate, 1 CP, confirm preference and refusal toast.
+            // the tracks overlay's matrix: same phase gate, 1 CP, confirm
+            // preference and refusal toast.
             mpit={{
               canPlace: canAct && phase === "action",
               canAfford: canSpend(1),
               reason: canAct && phase !== "action"
-                ? bi(locale,
-                  "Influence markers are placed in the action phase only (8.0); wartime and Great War impulses use their own action lists.",
-                  "影响力标记只能在行动阶段放置（8.0）；战时与大战行动轮使用各自的行动列表。")
+                ? mpitLockedReason
                 : undefined,
               place: (power, track) => doAction(() => moves.placeMpit(power, track), {label: t.placeMpit}),
             }}
+            // 8.0 and the printed Alliance Track, on the map itself: the matrix's
+            // phase gate is the engine's (12.1 peacetime action only), and the
+            // overlay stays mounted so an armed confirmation survives a close.
+            renderTracks={(close) => (
+              <TracksPanel
+                G={G}
+                locale={locale}
+                t={t}
+                viewer={viewer}
+                auFormed={auFormedForState(G)}
+                onClose={close}
+                mpit={{
+                  G, canAct: canAct && phase === "action", viewer, me, cpBudget, canSpend,
+                  locale, t, doAction, moves, confirmActions,
+                  lockedReason: canAct && phase !== "action" ? mpitLockedReason : undefined,
+                }}
+              />
+            )}
             // Map-first actions: right-click (desktop), long-press (touch) or the space
             // card's button opens this space's rows in place. Spectators and bot seats
             // get no entry, and a blocker owns the board (its modal must not be worked
@@ -1837,6 +1862,12 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           if (allianceReport !== null) setDismissedAllianceReport(allianceReport.id);
         }}
       />
+
+      {/* The bought-or-lost rolls (33.4.1, God Save the Tsar, 22.3.1, GW #2):
+          a report the seat can read and dismiss, never a silent log line. */}
+      {rollModal.entry !== null && (
+        <RollNoticeModal entry={rollModal.entry} locale={locale} onClose={rollModal.dismiss}/>
+      )}
 
       {/* A refused move is explained here: the engine answers a bare
           INVALID_MOVE, so the board says what it tried and why it is not allowed,

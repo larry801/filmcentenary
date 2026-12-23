@@ -35,10 +35,10 @@ export const DesktopNav = ({
   orders, page, open, decision, ownDecision, declarationWaiting,
   panelOpen, onTogglePanel, onOpen, onCollapse, onClear, onReference,
 }: DesktopNavProps) => {
-  const {locale, t, navalVisible, dealsVisible, influenceVisible, interceptVisible, pendingDeals} = orders;
+  const {locale, t, navalVisible, dealsVisible, interceptVisible, pendingDeals} = orders;
   const labels = ordersLabels(t);
-  const keys = ordersTabKeys(navalVisible, dealsVisible, influenceVisible);
-  const selected = resolveOrdersTab(orders.ordersTab, navalVisible, dealsVisible, influenceVisible);
+  const keys = ordersTabKeys(navalVisible, dealsVisible);
+  const selected = resolveOrdersTab(orders.ordersTab, navalVisible, dealsVisible);
   const active = page !== "orders" ? page : decision ? "action" : selected;
   const entries: Entry[] = [];
   if (decision) {
@@ -47,7 +47,7 @@ export const DesktopNav = ({
       urgent: ownDecision ? t.yourDecision : undefined, open: () => onOpen("orders"),
     });
   } else {
-    const icons = {actions: "arrow-right", space: "crosshair", influence: "chart", deals: "deals", naval: "anchor"} as const;
+    const icons = {actions: "arrow-right", space: "crosshair", deals: "deals", naval: "anchor"} as const;
     for (const key of keys) {
       entries.push({
         key, section: "orders", label: labels[key], icon: icons[key],

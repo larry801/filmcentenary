@@ -27,9 +27,9 @@ export interface CardAvailability {
   industOk: boolean;
   chainOk: boolean;
   /**
-   * Whether this card draws the 12.14 "Use CP chain" control at all: the
-   * funding card is a printed action card (never a home card or a mandatory
-   * event, which `useCpChain` refuses).
+   * Whether this card draws the 12.14 "Use CP chain" control at all: any card
+   * played for CP qualifies, a home card included (9.1.1); only a mandatory
+   * event never does, since its CP always comes with its event.
    */
   showChainFund: boolean;
   /** Whether the chain may be converted into CP by playing *this* card now. */

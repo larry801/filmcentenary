@@ -714,7 +714,7 @@ export const TableMap = ({
     ? null
     : project({x: SPACES[stackOpen].x, y: SPACES[stackOpen].y});
 
-  // The chart popover reads the same three counters the 2D MpitPanel shows.
+  // The chart popover reads the same three counters the 2D matrix shows.
   const mpitValues = mpitOpen === null
     ? null
     : mpitOpen.power === "IT"

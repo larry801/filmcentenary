@@ -63,6 +63,7 @@ import {
 } from "./moveFeedback";
 import {pendingOptionSafety} from "./pendingSafety";
 import {useRandomDiscardNotice} from "./randomDiscardNotice";
+import {useRollNoticeToast} from "./rollNotice";
 import {pendingDeclinesItself} from "./PendingPanel";
 import {engineReasonText} from "./reasonText";
 import {landBattleBlocker, legalLandBattleTargets} from "./landBattleStatus";
@@ -1135,6 +1136,10 @@ export const useBoardModel = ({
   // The prep random discard's card is named in the seat's own log; tell the seat
   // which card just left its hand instead of letting it vanish silently.
   useRandomDiscardNotice(G.log, viewer, actualLocale, setToast);
+  // A die the engine rolled for this seat (or for the table) either raises a
+  // report dialog (the four bought-or-lost rolls, `RollNoticeModal`) or says
+  // its result here; a bot's own rolls and other seats' stays in the log.
+  useRollNoticeToast(G.log, isCurrentSeat ? viewer : null, actualLocale, setToast, !isBotViewer);
 
   const doAction: DoAction = React.useCallback((fn, describe?: MoveDescription) => {
     // Only the newest control matters: an older probe must not toast after the player moved on.
@@ -1883,12 +1888,6 @@ export const useBoardModel = ({
   // 11.0/11.1: the deals page exists for a seated power in the diplomacy phase.
   const diplomacyPhase = phase === "diplomacy";
   const dealsVisible = diplomacyPhase && viewer !== null && !eliminated && !isBotViewer;
-  // 8.0's marker is a 12.1 peacetime action: 15.2/27.5 replace the action list and the
-  // outbreak resolves the Alliance Track into `G.gw`'s rosters, leaving nothing to place.
-  const influenceVisible = G.gw?.active !== true;
-  React.useEffect(() => {
-    if (!influenceVisible && ordersTab === "influence") setOrdersTab("actions");
-  }, [influenceVisible, ordersTab]);
   const myDealOffers = viewer === null ? [] : deals.offers;
   const pendingDeals = myDealOffers.filter((offer) => offer.status === "proposed" && offer.to === viewer);
   // An offer addressed to this seat comes to the front; leaving diplomacy drops it.
@@ -2377,7 +2376,6 @@ export const useBoardModel = ({
     cardsShownToMe,
     deals,
     dealsVisible,
-    influenceVisible,
     pendingDeals,
     myDealOffers,
     dealTarget,
