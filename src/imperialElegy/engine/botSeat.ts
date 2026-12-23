@@ -216,6 +216,8 @@ export const botEscapeMoveFor = (G: ImperialElegyState, power: Power): BotMove |
     const war = G.war;
     if (!war) return null;
     if (war.status === "warAim") {
+      // 13.2 confirms the declared aim: `chooseWarAim` always accepts that one,
+      // even if an objective has changed hands since the declaration.
       return war.attacker === power ? {move: "chooseWarAim", args: [war.warAim]} : null;
     }
     if (war.status === "alliance") {

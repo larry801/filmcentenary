@@ -1699,7 +1699,9 @@ export const wartimePriorityOne = (G: ImperialElegyState, power: Power): BotMove
   if (!war) return null;
   const budget = cpBudgetFor(G, power);
 
-  // 13.2: only the attacker chooses the aim before the alliance step opens.
+  // 13.2: only the attacker chooses the aim before the alliance step opens.  The
+  // declaration already validated the aim, so the printed move is to confirm it;
+  // `chooseWarAim` accepts the recorded aim even if an objective has since moved.
   if (war.status === "warAim") {
     return power === war.attacker
       ? {move: "chooseWarAim", args: [war.warAim]}
@@ -2471,31 +2473,11 @@ const gwDefendStabilitySpaces = (G: ImperialElegyState, power: Power, ctx: Ctx):
     && gwStabilityKey(G, id, power)
     && neighboursOf(id).some((n) => landUnitsIn(G, n).some((unit) => hostileOwner(G, power, unit.owner))));
   if (threatened.length === 0) return null;
-  const distances = landDistancesFrom(G, threatened);
-  let best: {unitId: string; to: SpaceId; improvement: number} | null = null;
-  for (const unit of Object.values(G.units)) {
-    if (!unit.space || unit.naval || unit.steps <= 0) continue;
-    if (!commandsLandUnit(G, power, unit)) continue;
-    const from = unit.space as SpaceId;
-    const here = distances.get(from) ?? Infinity;
-    // A unit already standing on the key has nothing closer to walk to.
-    if (here === 0) continue;
-    for (const to of neighboursOf(from)) {
-      if (isNavalBox(to) || !G.spaces[to]) continue;
-      const next = distances.get(to) ?? Infinity;
-      if (next >= here) continue;
-      // 5.5.3: the pure stacking gate, before the flow probe (see `gwStepToward`).
-      if (maneuverDestinationProblem(G, power, {kind: "march", unitId: unit.id, to}) !== null) continue;
-      if (gwLandMoveProblem(G, power, unit.id, to, "march") !== null) continue;
-      if (!gwRequestAccepted(G, ctx, {kind: "march", power, unitId: unit.id, to})) continue;
-      const improvement = here - next;
-      if (best === null || improvement > best.improvement
-        || (improvement === best.improvement && unit.id.localeCompare(best.unitId) < 0)) {
-        best = {unitId: unit.id, to, improvement};
-      }
-    }
-  }
-  return best === null ? null : {move: "gwMarch", args: [best.unitId, best.to]};
+  // The step itself is `gwStepToward`: it asks `gwActionAllowance` per action kind,
+  // the 5.5.3 destination gate and the flow probe.  A hand-rolled march loop here
+  // skipped the allowance, so once the impulse's card bonus had funded a march the
+  // row kept naming a second one and the engine refused it (`repeatAction`).
+  return gwStepToward(G, power, ctx, threatened);
 };
 
 /**

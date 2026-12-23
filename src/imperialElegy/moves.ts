@@ -4536,14 +4536,21 @@ export const chooseWarAim = (G: ImperialElegyState, ctx: Ctx, aim: "liberation" 
     ? warDeclarationPolicy(G.war.declarationCard)
     : null;
   if (policy !== null && !policy.aims.includes(aim)) return INVALID_MOVE;
-  // Re-check the aim against the live board: objectives may have changed hands, and a two-power declaration validates against both.
-  const validation = validateWarAim(G, G.war.attacker, G.war.defender, aim, G.war.objectives, {
-    ruRussoTurkishWars: policy?.russianBalkanLiberation === true,
-    conquestKeyLimit: policy?.conquestKeyLimit,
-    ...(G.war.italianBeneficiary !== undefined ? {italianBeneficiary: G.war.italianBeneficiary} : {}),
-    ...(warDeclaredDefenders(G.war).length > 0 ? {defenders: warDeclaredDefenders(G.war)} : {}),
-  });
-  if (!validation.ok) return INVALID_MOVE;
+  // 13.2: the aim is the one the declaration was validated with, so re-choosing the
+  // recorded aim confirms it.  The live re-check guards a *different* aim against
+  // the current board (objectives may have changed hands, and a two-power
+  // declaration validates against both).  Applying it to the recorded aim as well
+  // could leave the aim step with no legal option at all — an objective that moved
+  // between the declaration and this step would deadlock the war before maneuver.
+  if (aim !== G.war.warAim) {
+    const validation = validateWarAim(G, G.war.attacker, G.war.defender, aim, G.war.objectives, {
+      ruRussoTurkishWars: policy?.russianBalkanLiberation === true,
+      conquestKeyLimit: policy?.conquestKeyLimit,
+      ...(G.war.italianBeneficiary !== undefined ? {italianBeneficiary: G.war.italianBeneficiary} : {}),
+      ...(warDeclaredDefenders(G.war).length > 0 ? {defenders: warDeclaredDefenders(G.war)} : {}),
+    });
+    if (!validation.ok) return INVALID_MOVE;
+  }
   G.war.warAim = aim;
   G.war.status = "alliance";
   return undefined;
