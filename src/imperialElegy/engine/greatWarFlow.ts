@@ -139,7 +139,7 @@ import {
   removeGwCombatCardInFront,
 } from "./combatCards";
 import {applyGwKeyCapture, checkGwVictory, endGreatWar, keyHolder, rebuildGwOrder} from "./greatWar";
-import {deployableReserveIds, deployAttachedEliteCorps, grantRapidDeployment, placeEliteColonialEf, placeNonPlayerCounter, placeUnit, removeUnit} from "./effects";
+import {deployableReserveIds, deployAttachedEliteCorps, fireReservedResponses, grantRapidDeployment, placeEliteColonialEf, placeNonPlayerCounter, placeUnit, removeUnit} from "./effects";
 import {EXHAUSTION_CARD, eliteCorpsCap, markSuperiorStaffWorkGwImpulse, ottomanArmyTypeFor} from "./characteristics";
 import {gwExhaustionTurnZero} from "./playability";
 import {
@@ -684,6 +684,9 @@ const activateImpulse = (
   delete G.flags.impulseUpkeepStamp;
   if (kind !== "neutral") beginImpulseUpkeep(G, ctx, power);
   beginGwImpulse(G, power);
+  // 9.1.3 (reserved responses): fire after `beginGwImpulse` reset `gwActionsThisImpulse`
+  // (the window reads it) and before any battle can shut the window.
+  if (G.pending === null && G.battle === null) fireReservedResponses(G, ctx);
   if (kind !== "ally" && kind !== "neutral") markSuperiorStaffWorkGwImpulse(G);
   return {ok: true, kind, power, slot, index, side};
 };
@@ -1373,6 +1376,9 @@ export const startGwManeuver = (G: ImperialElegyState, ctx: Ctx): GwManeuverBegi
   markSuperiorStaffWorkGwImpulse(G);
   delete G.flags.impulseUpkeepStamp;
   beginImpulseUpkeep(G, ctx, power);
+  // 9.1.3 (reserved responses): the first GW impulse's window opens here; fire
+  // before the 15.1 battle below, whose open battle would shut the window.
+  if (G.pending === null && G.battle === null) fireReservedResponses(G, ctx);
   // 15.1: opposing fleets sharing a naval box fight immediately.  A pending
   // upkeep decision leaves the contacts queued; `resolvePending` drains them once that decision closes.
   beginNavalStartBattles(G, ctx, gwInitiativeOrder(G));

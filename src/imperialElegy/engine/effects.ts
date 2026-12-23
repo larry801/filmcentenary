@@ -20,6 +20,8 @@ import {SPACES, isNavalBox, neighboursOf, spaceLabel} from "../constant/spaces";
 import {FLASHPOINTS, POWER_DEFS} from "../constant/powers";
 import {CAMPAIGN_SETUP, MINOR_POWER_HOMES} from "../constant/setup";
 import {cardById, CARD_BY_ID, discardCard, drawCards, isCardId, removeCard} from "./deck";
+import {responseCardEligibility} from "./responseWindows";
+import {clearReservedResponse, reservedResponseList} from "./reservedResponse";
 import {
   ARAB_KEY_SPACES,
   adjacentForLandMove,
@@ -1361,6 +1363,108 @@ export const discardRandomHandCardTriggering = (
   queueMandatoryDiscardTrigger(G, power, cardId);
   return cardId;
 };
+
+// ------------------------------------------------------------------ reserved responses
+
+/**
+ * Settle a reserved response card at the impulse boundary, the same body a
+ * manual `playResponseCard` runs once it passes its gate.  Shared so the two
+ * paths cannot drift; the A063/A023/A024 war flags and the `pendingResponse`
+ * bookkeeping are the same in both.
+ */
+export const settleResponseCard = (G: ImperialElegyState, ctx: Ctx, power: Power, cardId: CardId): void => {
+  const card = cardById(cardId);
+  const p = G.powers[power];
+  if (cardId === "IE-A067") {
+    // Crisis window: the printed response use is the +2 DRM; never the OR chooser.
+    p.hand = p.hand.filter((id) => id !== cardId);
+    G.flags.crisisDrm = Number(G.flags.crisisDrm ?? 0) + 2;
+    discardCard(G, power, cardId);
+    log(G, power, "responsePlayed", {card: cardId});
+    return;
+  }
+  p.hand = p.hand.filter((id) => id !== cardId);
+  G.resolvingCard = cardId;
+  log(G, power, "responsePlayed", {card: cardId, reserved: true});
+  // A105 must not clear another seat's CP: the marker tells a handler this is a response play.
+  G.flags.resolvingResponseCard = true;
+  let done: boolean;
+  try {
+    done = resolveCard(G, ctx, power, card);
+  } finally {
+    delete G.flags.resolvingResponseCard;
+  }
+  if (cardId === "IE-A063" && G.flags.rapidMobilization === true) {
+    // A063's war flag is shared on `G.flags`; stamp the playing belligerent so `startWarManeuver` knows whose initiative it must win.
+    G.powers[power].flags.rapidMobilization = true;
+  }
+  if ((cardId === "IE-A023" || cardId === "IE-A024") && Number(G.flags.warLandDrm ?? 0) !== 0) {
+    // A023/A024's +1 is a war-duration DRM on `G.flags`; stamp the belligerent so `beginLandBattle` gives that side the +1 (errata: total +1).
+    G.powers[power].flags.warLandDrm = true;
+  }
+  if (!done || G.pending !== null) {
+    G.flags.pendingCard = cardId;
+    G.flags.pendingMandatory = false;
+    G.flags.pendingResponse = true;
+    return;
+  }
+  if (removesAfterEvent(G, cardId)) removeCard(G, cardId);
+  else if (card.kind !== "home") G.discard.push(cardId);
+  // A removed card must not also sit in the discard, or a reshuffle returns it.
+  if (G.removed.length > 0) {
+    const removed = new Set(G.removed);
+    G.discard = G.discard.filter((id) => !removed.has(id));
+  }
+  G.resolvingCard = null;
+  G.impulseCard = null;
+  G.impulseCardCp = null;
+};
+
+/**
+ * Fire every reservation whose printed window has just opened, in 4.3 seat order
+ * (POWERS), before the acting seat takes its first action.  Stops at the first
+ * open decision or battle, and re-runs from `resolvePending`/`declinePending`
+ * once that closes.  A reservation whose card has left the hand, or whose own
+ * printed gate now refuses it, is logged and dropped so it cannot fire later
+ * from a stale window.
+ */
+export const fireReservedResponses = (G: ImperialElegyState, ctx: Ctx): void => {
+  // An already-running drain (a fired card that opened a decision) must not reenter.
+  if (G.flags.reservedResponseDraining === true) return;
+  G.flags.reservedResponseDraining = true;
+  try {
+    for (;;) {
+      // A fired response only opens `eventChoice`-style decisions (resolvePending
+      // drains them) and never a battle, so stopping here and resuming from the
+      // decision tail covers everything; `finishBattle` needs no drain.
+      if (G.pending !== null || G.battle !== null) return;
+      // One pass per seat: the first seat (4.3 order) with a reservation its own
+      // printed gate accepts now fires; the outer loop restarts after it settles.
+      let fired = false;
+      for (const power of POWERS) {
+        if (fired || G.powers[power] === undefined || G.powers[power].eliminated) continue;
+        const cardId = reservedResponseList(G.powers[power].flags)
+          .find((id) => G.powers[power].hand.includes(id) && responseCardEligibility(G, power, id).ok);
+        if (cardId === undefined) continue;
+        clearReservedResponse(G.powers[power].flags, cardId);
+        settleResponseCard(G, ctx, power, cardId);
+        fired = true;
+      }
+      // No seat fired: the queue is empty for this window.
+      if (!fired) return;
+    }
+  } finally {
+    delete G.flags.reservedResponseDraining;
+  }
+};
+
+/**
+ * Clear a reservation whose card has left its owner's hand: the printed window
+ * can never fire for a card the seat no longer holds.  Called from `discardCard`
+ * and every other hand-removal path, so a stale reservation cannot survive a
+ * discard and fire later.
+ */
+export {clearReservedResponseEverywhere} from "./reservedResponse";
 
 const finishCardChain = (G: ImperialElegyState, ctx: Ctx, pending: PendingDecision): void => {
   closeDecision(G, ctx);

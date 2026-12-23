@@ -342,6 +342,8 @@ export interface ModelValues {
   canDeployHere: boolean;
   homeCardTitle: (id: string) => string;
   saveList: string[];
+  /** 9.1.3: the response cards this seat reserved for their printed windows. */
+  reservedList: string[];
   ngChoices: string[];
   /** 11.0: cards this seat has shown; 11.1: the offers it is party to. */
   shownCards: string[];

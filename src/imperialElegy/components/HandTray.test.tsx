@@ -567,3 +567,32 @@ test("12.13 the industrialization control names the end-phase die it needs", () 
   expect(low).toContain('data-testid="ie-industry-odds-IE-A018"');
   expect(low).toContain("需 4+（约 50%）");
 });
+
+test("9.1.3 a reservable response card offers reserve/unreserve and a chip, not on another seat's impulse", () => {
+  const G = game();
+  // A54 is a reservable response (its printed window is the Ottoman impulse).
+  G.powers.GE.hand = ["IE-A054"];
+  G.activePower = "GE";
+  const html = renderToStaticMarkup(<HandTray {...props(G, true)} expandAll/>);
+  expect(html).toContain('data-testid="ie-reserve-IE-A054"');
+  expect(html).not.toContain('data-testid="ie-unreserve-IE-A054"');
+
+  // Already reserved: the control flips to "unreserve" and the chip lists it.
+  const reserved = renderToStaticMarkup(
+    <HandTray {...props(G, true)} reservedList={["IE-A054"]} expandAll/>,
+  );
+  expect(reserved).toContain('data-testid="ie-unreserve-IE-A054"');
+  expect(reserved).not.toContain('data-testid="ie-reserve-IE-A054"');
+  expect(reserved).toContain("已预约响应");
+
+  // A non-reservable response (A43 combat window) never offers the control.
+  G.powers.GE.hand = ["IE-A043"];
+  const combat = renderToStaticMarkup(<HandTray {...props(G, true)} expandAll/>);
+  expect(combat).not.toContain('data-testid="ie-reserve-IE-A043"');
+
+  // On another seat's impulse the control is drawn but disabled.
+  G.powers.GE.hand = ["IE-A054"];
+  const offImpulse = renderToStaticMarkup(<HandTray {...props(G, true)} isActive={false} expandAll/>);
+  expect(offImpulse).toContain('data-testid="ie-reserve-IE-A054"');
+  expect(offImpulse).toMatch(/data-testid="ie-reserve-IE-A054"[^>]*disabled/);
+});

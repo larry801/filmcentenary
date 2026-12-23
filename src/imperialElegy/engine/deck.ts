@@ -5,6 +5,7 @@ import {CardDef, Decade} from "../constant/cards";
 import {die, log, POWER_ORDER} from "./rules";
 import {cardDrawModifier} from "./characteristics";
 import {canPlayForCp, removesAfterPlay} from "./playability";
+import {clearReservedResponse} from "./reservedResponse";
 
 /**
  * The campaign turn -> printed card band mapping lives in `engine/economy.ts`;
@@ -135,6 +136,8 @@ export const drawCards = (G: ImperialElegyState, ctx: Ctx, power: Power, count: 
 export const discardCard = (G: ImperialElegyState, power: Power, card: CardId, reason = "discard"): void => {
   const p = G.powers[power];
   p.hand = p.hand.filter((c) => c !== card);
+  // A reserved response leaves its printed window when the card leaves the hand.
+  clearReservedResponse(p.flags, card);
   p.cpChain = p.cpChain.filter((c) => c !== card);
   if (p.industryCard === card) {
     p.industryCard = null;
@@ -179,6 +182,8 @@ export const removeCard = (G: ImperialElegyState, card: CardId, options: {log?: 
     // do nothing else in its impulse.
     if (G.powers[p].selectedHomeCard === card) G.powers[p].selectedHomeCard = null;
     if (G.powers[p].flags.homeCardThisTurn === card) delete G.powers[p].flags.homeCardThisTurn;
+    // A card removed from the game can never reach its printed window again.
+    clearReservedResponse(G.powers[p].flags, card);
   }
   if (!G.removed.includes(card)) G.removed.push(card);
   if (options.log !== false) log(G, undefined, "cardRemoved", {card});

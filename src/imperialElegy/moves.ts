@@ -162,9 +162,9 @@ import {
   removeAfterCpPlay,
   removesAfterEvent,
   removesAfterPlay,
-  responseTriggerBlock,
-  youngTurksBlocksFailedReforms,
 } from "./engine/playability";
+import {RESERVABLE_RESPONSE_CARDS, responseCardEligibility} from "./engine/responseWindows";
+import {clearReservedResponse, setReservedResponse} from "./engine/reservedResponse";
 import {ensureStateDefaults} from "./engine/migrations";
 import {reviewDefault, snapshotBoard} from "./engine/settlement";
 import {botEndPhaseRedeployment, botFreeRedeployment, warBotPowers} from "./engine/botRedeployment";
@@ -173,7 +173,7 @@ import {planWartimeLandMove, railAllowance, wartimeRailed} from "./engine/wartim
 // Re-export the start-of-impulse penalties (rules.ts avoids an import cycle).
 export {beginImpulseUpkeep, resolveImpulseLoss} from "./engine/rules";
 import {closeDecision, decision, openDecision, option, powerOfSeat, seatOf} from "./engine/pending";
-import {applyWoiIndependence, finishCard, deployableReserveIds, deployAttachedEliteCorps, placeNonPlayerCounter, placeUnit, removeUnit, resolveCard, resolveCardDecision, resolveEffects, spendReserveSteps, addReserve, damageUnit, resolveAllianceStep, resolveItalyAllianceStep, displaceIndianArmies, grantRapidDeployment, placeEliteColonialEf, displaceUnitsNotFriendlyTo, LOOSE_GRIP_CARD, looseGripRemovalDue, resolveAmericanCivilWarEndPhase} from "./engine/effects";
+import {applyWoiIndependence, finishCard, fireReservedResponses, settleResponseCard, deployableReserveIds, deployAttachedEliteCorps, placeNonPlayerCounter, placeUnit, removeUnit, resolveCard, resolveCardDecision, resolveEffects, spendReserveSteps, addReserve, damageUnit, resolveAllianceStep, resolveItalyAllianceStep, displaceIndianArmies, grantRapidDeployment, placeEliteColonialEf, displaceUnitsNotFriendlyTo, LOOSE_GRIP_CARD, looseGripRemovalDue, resolveAmericanCivilWarEndPhase} from "./engine/effects";
 import {POLAND, polishDeploySpace, polishRecruitDecision, polishReserveDeployer, polishReserveIds} from "./engine/poland";
 import {
   allianceResolutionOrder,
@@ -596,6 +596,8 @@ const finishImpulse = (G: ImperialElegyState, ctx: Ctx): void => {
         eventsOf(ctx).setActivePlayers({all: "play"});
         // 5.5.3 / 5.6.2: the incoming player's start-of-impulse penalties.
         beginImpulseUpkeep(G, ctx, next);
+        // 9.1.3 (reserved responses): settle a holder's private reservation before the new window closes.
+        if (G.pending === null) fireReservedResponses(G, ctx);
         return;
       }
     }
@@ -680,6 +682,8 @@ export const playCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardId, mode: 
     p.flags.homeCardThisTurn = cardId;
   } else {
     p.hand = p.hand.filter((id) => id !== cardId);
+    // A reserved response leaves its printed window with the card.
+    clearReservedResponse(p.flags, cardId);
   }
   if (auxFreePlay) delete p.flags.auxArmesFreePlay;
   if (p.selectedHomeCard === cardId || reserveHome) p.selectedHomeCard = null;
@@ -970,6 +974,8 @@ const resolveMetternichChoice = (
 /** 5.5.3 / 5.6.2: the first impulse of the action phase. */
 const startFirstActionImpulse = (G: ImperialElegyState, ctx: Ctx): undefined => {
   beginImpulseUpkeep(G, ctx, "GE");
+  // 9.1.3 (reserved responses): the first impulse's window opens here too.
+  if (G.pending === null) fireReservedResponses(G, ctx);
   return undefined;
 };
 
@@ -4832,6 +4838,8 @@ const recordWarPass = (G: ImperialElegyState, ctx: Ctx, power: Power): string | 
   }
   clearWarImpulseSpend(G);
   beginImpulseUpkeep(G, ctx, G.activePower);
+  // 9.1.3 (reserved responses): a new maneuver impulse's window opens for A023/A024/A063 holders.
+  if (G.pending === null) fireReservedResponses(G, ctx);
   return undefined;
 };
 
@@ -6567,6 +6575,8 @@ export const resolvePending = (G: ImperialElegyState, ctx: Ctx, optionId: string
     repairPeacetimeSupply(G);
     // 15.1: a start-of-maneuver battle parked behind an upkeep decision resumes now; 19.11's deferred displacement battles drain first.
     if (G.pending === null && G.battle === null) resolveDeferredNavalWork(G, ctx);
+    // 9.1.3 (reserved responses): a reservation held back by the decision now fires.
+    if (G.pending === null && G.battle === null) fireReservedResponses(G, ctx);
   }
   return result;
 };
@@ -6918,6 +6928,8 @@ export const declinePending = (G: ImperialElegyState, ctx: Ctx): string | void =
     settleBattleCharacteristics(G);
     // 15.1: an upkeep decision declined at the start of the maneuver step also lets queued start-of-maneuver battles continue (19.11's drain first).
     if (G.pending === null && G.battle === null) resolveDeferredNavalWork(G, ctx);
+    // 9.1.3 (reserved responses): a reservation held back by the declined decision now fires.
+    if (G.pending === null && G.battle === null) fireReservedResponses(G, ctx);
   }
   return result;
 };
@@ -8910,203 +8922,20 @@ export const playGwCardMove = (G: ImperialElegyState, ctx: Ctx, mode: "event" | 
 
 // ------------------------------------------------------------------ response cards
 
-/** Cards printed as responses but belonging to the battle window, not the start-of-impulse window; GW-06 is a GW response played when forced to retreat, so `playResponseCard` must never consume it. */
-export const RESPONSE_BATTLE_WINDOW_CARDS: ReadonlySet<CardId> = new Set([
-  "IE-A043",
-  "IE-A058",
-  "IE-A059",
-  "IE-A060",
-  "IE-A061",
-  "IE-A062",
-  "IE-A066",
-  "IE-GW-06",
-]);
-
-export type ResponseBlockReason =
-  | "no-seat"
-  | "pending"
-  | "phase"
-  | "not-active"
-  | "war-status"
-  | "no-gw"
-  | "battle"
-  | "cp-spent"
-  | "not-a-card"
-  | "not-response"
-  | "battle-window-card"
-  | "war-only"
-  | "gw-only"
-  /** A54 Failed Reforms: The Young Turks has already been played. */
-  | "young-turks"
-  /** A41/A98/A54: the printed window names one power's impulse. */
-  | "printed-power"
-  /** A41/A98: "This event has no effect during the Great War." */
-  | "no-effect-gw"
-  /** A67: "Play when the WTT reaches 5." */
-  | "crisis-window"
-  /** A67: "exception: cannot be played in response to Impulsive Ruler." */
-  | "impulsive-ruler"
-  /** A44: France must have lost a war or lost stability this turn. */
-  | "france-trigger"
-  /** A89/A109: Russian stability must have been decreased. */
-  | "russia-trigger"
-  /** A65's marker half: "Play prior to a pacification roll." */
-  | "pacification-window"
-  /** A105: "MUST be played as a response card if the WTT increases." */
-  | "wtt-trigger";
-
-export interface ResponseEligibility {
-  ok: boolean;
-  reason?: ResponseBlockReason;
-  /** Set when the card is refused by its own printed text *and* the impulse window is shut; the move layer only looks at `ok`, so this is for the board. */
-  window?: ResponseBlockReason;
-}
-
-const eligible = (): ResponseEligibility => ({ok: true});
-const blocked = (reason: ResponseBlockReason, window?: ResponseBlockReason): ResponseEligibility =>
-  ({ok: false, reason, ...(window !== undefined ? {window} : {})});
-
-/**
- * 9.1.3's printed triggers are not impulse starts: A44 (a lost war or a drop in
- * French stability), A89/A109 (a drop in Russian stability) and A105 (a rise in
- * the WTT) are played when the condition happens, during anyone's impulse.  The
- * impulse window stays the ordinary route; this is the narrow second route, and
- * it never overrides an open decision or a live battle.
- */
-const IMMEDIATE_TRIGGER_RESPONSES: ReadonlySet<CardId> = new Set([
-  "IE-A044",
-  "IE-A089",
-  "IE-A109",
-  "IE-A105",
-]);
-
-export const triggeredResponseWindowOpen = (G: ImperialElegyState): boolean =>
-  G.pending === null &&
-  G.battle === null &&
-  (G.phase === "action" || G.phase === "wartime" || G.phase === "gwManeuver");
-
-/** Is `power` at the start of an impulse in one of the response windows? Action phase: no CP spent this impulse (recorded explicitly, since `cpRemaining` is not enough after the last CP). Wartime alliance: every belligerent. Wartime maneuver: only the active belligerent before any war budget is spent. Great War maneuver: only before the first GW action of the impulse. */
-export const responseWindowFor = (
-  G: ImperialElegyState,
-  power: Power | null,
-): ResponseEligibility => {
-  if (power === null) return blocked("no-seat");
-  if (G.pending !== null) return blocked("pending");
-  if (G.phase === "action") {
-    if (G.activePower !== power) return blocked("not-active");
-    if (G.cpRemaining > 0 || G.powers[power].flags.actionCpSpentThisImpulse === true) {
-      return blocked("cp-spent");
-    }
-    return eligible();
-  }
-  if (G.phase === "wartime") {
-    if (!G.war) return blocked("war-status");
-    if (G.war.status === "alliance") {
-      // The alliance step belongs to the whole war, not to the impulse holder; every participating belligerent may answer.
-      if (!belligerentsOf(G.war).includes(power)) return blocked("not-active");
-      if (G.battle !== null) return blocked("battle");
-      return eligible();
-    }
-    if (G.war.status !== "maneuver") return blocked("war-status");
-    if (G.activePower !== power) return blocked("not-active");
-    if (G.battle !== null) return blocked("battle");
-    if (G.powers[power].flags.warCpSpentThisImpulse === true ||
-        G.powers[power].flags.warFreeDeployThisImpulse === true) return blocked("cp-spent");
-    return eligible();
-  }
-  if (G.phase === "gwManeuver") {
-    if (!G.gw || !G.gw.active) return blocked("no-gw");
-    if (G.activePower !== power) return blocked("not-active");
-    if (G.battle !== null) return blocked("battle");
-    if (Number(G.powers[power].flags.gwActionsThisImpulse ?? 0) > 0) return blocked("cp-spent");
-    return eligible();
-  }
-  return blocked("phase");
-};
-
-/** Cards printed "Playable at the start of [power]'s impulse". The shared action deck can put them in any hand, so without the printed power the event would fire for the wrong seat (A41 Germany's DRM, A98 France -1, A54 Ottoman armies). */
-export const PRINTED_RESPONSE_POWERS: Readonly<Partial<Record<CardId, Power>>> = Object.freeze({
-  "IE-A041": "GE",
-  "IE-A054": "OT",
-  "IE-A098": "FR",
-});
-
-/** A41/A98 are printed "This event has no effect during the Great War." */
-const NO_EFFECT_GW_RESPONSES: ReadonlySet<CardId> = new Set(["IE-A041", "IE-A098"]);
-
-/** True when the card's printed impulse window belongs to another power. */
-export const printedResponsePower = (cardId: CardId): Power | undefined =>
-  PRINTED_RESPONSE_POWERS[cardId];
-
-/** War-only cards whose printed window is the maneuver step. */
-const WAR_MANEUVER_RESPONSES: ReadonlySet<CardId> = new Set(["IE-A023", "IE-A024", "IE-A063"]);
-/** A063 is printed for the Maneuver Step but may also be played at the
- *  alliance-to-maneuver transition; A064 is alliance-step only. */
-const WAR_ALLIANCE_RESPONSES: ReadonlySet<CardId> = new Set(["IE-A063", "IE-A064"]);
-
-/** Window plus per-card restrictions; safe to call from the UI. */
-export const responseCardEligibility = (
-  G: ImperialElegyState,
-  power: Power | null,
-  cardId: CardId,
-): ResponseEligibility => {
-  // The card's own printed gates are asked first, because the generic "responses are played at the start of an impulse" is true of every response card and would hide why this one is unusable. The window is still enforced below.
-  const windowPower = isCardId(cardId) ? printedResponsePower(cardId) ?? power : power;
-  const window = responseWindowFor(G, windowPower);
-  // 9.1.3: a response must also meet its own printed trigger; A67's window is the open crisis decision, and A105's is "MUST be played as a response card if the WTT increases".
-  let triggeredWindow = false;
-  if (isCardId(cardId) && (cardById(cardId).type === "response" || cardId === "IE-A105") && power !== null) {
-    const trigger = responseTriggerBlock(G, power, cardId);
-    if (trigger !== null) return blocked(trigger, window.ok ? undefined : window.reason);
-    // A satisfied printed trigger is itself a legal window (A44/A89/A109/A105),
-    // even during another player's impulse or after CP were spent.
-    triggeredWindow = IMMEDIATE_TRIGGER_RESPONSES.has(cardId) && triggeredResponseWindowOpen(G);
-    if (cardId === "IE-A067") return eligible();
-  }
-  const ownGate = (): ResponseEligibility | null => {
-    if (!isCardId(cardId)) return null;
-    const card = cardById(cardId);
-    if (card.type !== "response") return null;
-    const withWindow = (reason: ResponseBlockReason): ResponseEligibility =>
-      blocked(reason, window.ok ? undefined : window.reason);
-    if (NO_EFFECT_GW_RESPONSES.has(cardId) && G.gw?.active === true) return withWindow("no-effect-gw");
-    if (youngTurksBlocksFailedReforms(G, cardId)) return withWindow("young-turks");
-    return null;
-  };
-  const own = ownGate();
-  if (own !== null) return own;
-  if (!window.ok && !triggeredWindow) return window;
-  if (!isCardId(cardId)) return blocked("not-a-card");
-  const card = cardById(cardId);
-  // A105 Impulsive Ruler is printed as a mandatory response card; its trigger above decides the window.
-  if (card.type !== "response" && cardId !== "IE-A105") return blocked("not-response");
-  // A41/A98: "This event has no effect during the Great War."
-  if (NO_EFFECT_GW_RESPONSES.has(cardId) && G.gw?.active === true) return blocked("no-effect-gw");
-  // A54's printed "Cannot be played after The Young Turks" turn gate.
-  if (youngTurksBlocksFailedReforms(G, cardId)) return blocked("young-turks");
-  // Combat cards and GW-06 are played in the battle card window instead.
-  if (RESPONSE_BATTLE_WINDOW_CARDS.has(cardId) || isCombatCardId(cardId) || card.kind === "greatWar") {
-    return blocked("battle-window-card");
-  }
-  // `warOnly` is a limited-war window, never the action phase or the GW.
-  if (card.warOnly) {
-    if (G.phase !== "wartime" || G.war === null) return blocked("war-only");
-    if (G.war.status === "alliance") {
-      // The alliance step opens only A063/A064; A023/A024 are maneuver-only.
-      if (!WAR_ALLIANCE_RESPONSES.has(cardId)) return blocked("war-status");
-    } else if (G.war.status === "maneuver") {
-      // A064 is printed for the alliance step only.
-      if (!WAR_MANEUVER_RESPONSES.has(cardId)) return blocked("war-status");
-    } else {
-      return blocked("war-status");
-    }
-  } else if (G.phase === "wartime" && G.war?.status === "alliance") {
-    // Generic impulse responses have no impulse during the alliance step.
-    return blocked("war-status");
-  }
-  if (card.gwOnly && G.gw?.active !== true) return blocked("gw-only");
-  return eligible();
-};
+// The response-card windows and their per-card gates live in `engine/responseWindows.ts`
+// so the reservation drain in `effects.ts` can ask the same question at the
+// moment a window opens; every name is re-exported here for the board and tests.
+export {
+  IMMEDIATE_TRIGGER_RESPONSES,
+  PRINTED_RESPONSE_POWERS,
+  RESERVABLE_RESPONSE_CARDS,
+  RESPONSE_BATTLE_WINDOW_CARDS,
+  printedResponsePower,
+  responseCardEligibility,
+  responseWindowFor,
+  triggeredResponseWindowOpen,
+} from "./engine/responseWindows";
+export type {ResponseBlockReason, ResponseEligibility} from "./engine/responseWindows";
 
 export const playResponseCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardId): string | void => {
   const playerID = ctx.playerID ?? null;
@@ -9115,49 +8944,66 @@ export const playResponseCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardId
   if (!G.powers[power].hand.includes(cardId)) return INVALID_MOVE;
   if (lockedThisImpulse(G, power, cardId)) return INVALID_MOVE;
   if (!responseCardEligibility(G, power, cardId).ok) return INVALID_MOVE;
-  const p = G.powers[power];
-  const card = cardById(cardId);
-  if (cardId === "IE-A067") {
-    // Crisis window (23.0/23.1): the printed response use is the +2 DRM; do not open the card's OR chooser (that is its normal-event play), and keep the crisis decision open.
-    p.hand = p.hand.filter((id) => id !== cardId);
-    G.flags.crisisDrm = Number(G.flags.crisisDrm ?? 0) + 2;
-    discardCard(G, power, cardId);
-    log(G, power, "responsePlayed", {card: cardId});
-    return undefined;
+  // The settle body is shared with the reserved-response drain (`effects.ts`),
+  // so a manual play and a reserved one cannot diverge.
+  settleResponseCard(G, ctx, power, cardId);
+  return undefined;
+};
+
+/**
+ * Reserve a response card for its printed window (9.1.3), so the seat that holds
+ * it does not have to race the acting player's first click.  The reservation is
+ * private (the `flags` bag never reaches another seat) and is settled by
+ * `effects.ts#fireReservedResponses` at the next window that its own printed gate
+ * accepts.
+ *
+ * The gate here is deliberately *not* `responseCardEligibility`: A54's printed
+ * window is the Ottoman impulse, so it is refused for the UK during the UK's own
+ * impulse — exactly when the UK has to reserve it.  Only the card's *kind* and
+ * the seat's own impulse are checked; the printed gate is asked again at fire
+ * time (`responseCardEligibility` there), which is where A54's Young Turks
+ * clause and A41/A98's Great War clause take effect.
+ */
+export const reserveResponse = (G: ImperialElegyState, ctx: Ctx, cardId: CardId): string | void => {
+  const playerID = ctx.playerID ?? null;
+  const power = actor(G, playerID);
+  if (power === null || G.pending !== null || G.battle !== null) return INVALID_MOVE;
+  // A reservation is committed inside the seat's own impulse.  The action phase is
+  // the ordinary window; a wartime maneuver impulse (A023/A024/A063) and the GW
+  // maneuver step are the others the engine fires at.  A064's alliance step has no
+  // fire point, so it is not offered (`RESERVABLE_RESPONSE_CARDS`).
+  if (G.phase === "action" || G.phase === "gwManeuver") {
+    // Same active-seat test as the fire points (A41/A98/A54 may be held by any seat).
+    if (G.activePower !== power) return INVALID_MOVE;
+  } else if (G.phase === "wartime") {
+    if (G.war?.status !== "maneuver" || G.activePower !== power) return INVALID_MOVE;
+  } else {
+    return INVALID_MOVE;
   }
-  p.hand = p.hand.filter((id) => id !== cardId);
-  G.resolvingCard = cardId;
-  log(G, power, "responsePlayed", {card: cardId});
-  // Transient marker so a card's handler can tell a response play from an
-  // active-seat playCard (A105 must not clear another seat's CP).
-  G.flags.resolvingResponseCard = true;
-  let done: boolean;
-  try {
-    done = resolveCard(G, ctx, power, card);
-  } finally {
-    delete G.flags.resolvingResponseCard;
+  if (!isCardId(cardId)) return INVALID_MOVE;
+  if (!G.powers[power].hand.includes(cardId)) return INVALID_MOVE;
+  if (!RESERVABLE_RESPONSE_CARDS(cardId)) return INVALID_MOVE;
+  if (!setReservedResponse(G.powers[power].flags, cardId)) return INVALID_MOVE;
+  log(G, power, "reservedResponse", {card: cardId});
+  return undefined;
+};
+
+export const cancelReservedResponse = (G: ImperialElegyState, ctx: Ctx, cardId: CardId): string | void => {
+  const playerID = ctx.playerID ?? null;
+  const power = actor(G, playerID);
+  if (power === null || G.pending !== null || G.battle !== null) return INVALID_MOVE;
+  // Cancel accepts the same windows as `reserveResponse`.
+  if (G.phase === "action" || G.phase === "gwManeuver") {
+    if (G.activePower !== power) return INVALID_MOVE;
+  } else if (G.phase === "wartime") {
+    if (G.war?.status !== "maneuver" || G.activePower !== power) return INVALID_MOVE;
+  } else {
+    return INVALID_MOVE;
   }
-  if (cardId === "IE-A063" && G.flags.rapidMobilization === true) {
-    // A063's war flag is shared on `G.flags`; stamp the playing belligerent so `startWarManeuver` knows whose initiative it must win.
-    G.powers[power].flags.rapidMobilization = true;
-  }
-  if ((cardId === "IE-A023" || cardId === "IE-A024") && Number(G.flags.warLandDrm ?? 0) !== 0) {
-    // A023/A024's +1 is a war-duration DRM on `G.flags`; stamp the belligerent so `beginLandBattle` gives that side the +1 whether attacking or defending (errata: total +1, not per army).
-    G.powers[power].flags.warLandDrm = true;
-  }
-  if (!done || G.pending !== null) {
-    G.flags.pendingCard = cardId;
-    G.flags.pendingMandatory = false;
-    G.flags.pendingResponse = true;
-    return;
-  }
-  if (removesAfterEvent(G, cardId)) removeCard(G, cardId);
-  else if (card.kind !== "home") G.discard.push(cardId);
-  pruneRemovedFromDiscard(G);
-  G.resolvingCard = null;
-  G.impulseCard = null;
-  G.impulseCardCp = null;
-  return;
+  if (!isCardId(cardId)) return INVALID_MOVE;
+  if (!clearReservedResponse(G.powers[power].flags, cardId)) return INVALID_MOVE;
+  log(G, power, "cancelReservedResponse", {card: cardId});
+  return undefined;
 };
 
 /**
@@ -9338,6 +9184,8 @@ export const startWarManeuver = (G: ImperialElegyState, ctx: Ctx): string | void
   botFreeRedeployment(G, ctx, warBotPowers(G), `war:${G.turn}:${G.war.attacker}:${G.war.defender}`);
   // 5.5.3 / 5.6.2: the first maneuver impulse's penalties.
   beginImpulseUpkeep(G, ctx, G.activePower);
+  // 9.1.3 (reserved responses): A023/A024/A063 print the maneuver step; fire before a 15.1 battle closes the window.
+  if (G.pending === null && G.battle === null) fireReservedResponses(G, ctx);
   // 15.1: opposing fleets sharing a naval box fight immediately; any upkeep decision above keeps the queue parked until `resolvePending` drains it.
   beginNavalStartBattles(G, ctx, G.war.initiative);
   log(G, power, "warManeuverStarted", {});

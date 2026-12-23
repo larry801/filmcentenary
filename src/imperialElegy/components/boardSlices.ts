@@ -98,7 +98,7 @@ const ORDERS_KEYS = [
 /** The hand tray and the card inspector. */
 const HAND_KEYS = [
   "G", "t", "locale", "actualLocale", "viewer", "me", "phase", "isActive", "eliminated", "pending",
-  "canActionCard", "confirmActions", "isBelligerent", "war", "forcedCardIds", "hand", "saveList", "shownCards", "cardsShownToMe",
+  "canActionCard", "confirmActions", "isBelligerent", "war", "forcedCardIds", "hand", "saveList", "reservedList", "shownCards", "cardsShownToMe",
   "open", "onToggleOpen", "expanded", "onToggleExpanded",
   "responseInHand",
   "responseWindow", "chainNonEmpty", "chainSpendable", "chainCap", "chainReady",
