@@ -1,4 +1,5 @@
 import i18n from "./i18n";
+import {applyGameOrder, loadGameOrder} from "./gameOrder";
 import ieTokens from "../imperialElegy/design/tokens.json";
 
 export interface NavItem {
@@ -31,7 +32,7 @@ export interface NavGroup {
 export const getNavGroups = (): NavGroup[] => {
     const drawer = i18n.chain.drawer;
     const home = i18n.chain.home;
-    return [
+    const groups: NavGroup[] = [
         {
             key: 'film',
             title: drawer.section.film,
@@ -94,4 +95,14 @@ export const getNavGroups = (): NavGroup[] => {
             ],
         },
     ];
+    // Imperial Elegy is the default second game, regardless of where its
+    // definition above sits.
+    return applyGameOrder(groups, ['film', 'imperialElegy', 'songJinn', 'virginQueen']);
 };
+
+/**
+ * The groups in the player's saved order (or the default order when none is
+ * saved). Both the home page and the drawer read this so they stay in step.
+ */
+export const getOrderedNavGroups = (): NavGroup[] =>
+    applyGameOrder(getNavGroups(), loadGameOrder());
