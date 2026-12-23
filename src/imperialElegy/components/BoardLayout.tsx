@@ -60,7 +60,7 @@ import {IndustrializationResultModal} from "./IndustrializationResultModal";
 import {RollNoticeModal} from "./RollNoticeModal";
 import {useRollNoticeModal} from "./rollNotice";
 import {AllianceResolutionResultModal} from "./AllianceResolutionResultModal";
-import {Toast} from "./Toast";
+import {Toast, toastLogAction} from "./Toast";
 import {SettlementPanel} from "./SettlementPanel";
 import {readShowUnavailable, writeShowUnavailable} from "./preferences";
 import {MobileDock, type MobileDockTab} from "./MobileDock";
@@ -1350,6 +1350,26 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     eliminated: new Set(POWERS.filter((power) => G.powers[power].eliminated)),
   });
   const openLog = () => openPage("log");
+  /**
+   * The log line a notice jumped to: marked and scrolled into view in the Log
+   * tab, then dropped after a beat so the highlight does not outlive the visit.
+   * Presentation only — the notice itself still carries the sentence.
+   */
+  const [focusLogEntry, setFocusLogEntry] = React.useState<number | null>(null);
+  // The mark is for the visit it opened, not a lasting badge: once the reader
+  // has moved on (or a newer notice arrives) the line returns to normal.
+  React.useEffect(() => {
+    if (focusLogEntry === null) return;
+    const timer = setTimeout(() => setFocusLogEntry(null), 9000);
+    return () => clearTimeout(timer);
+  }, [focusLogEntry]);
+  const logAction = toastLogAction(toast, locale);
+  // `openLog` already brings the page up for this shell (the phone's sheet, the
+  // desktop's archive column), so the jump only marks the line first.
+  const jumpToLogEntry = React.useCallback((id: number) => {
+    setFocusLogEntry(id);
+    openLog();
+  }, [openLog]);
   const hud = mapFullscreen && (isPhone || !panelOpen) ? (
     <MapHud
       locale={locale}
@@ -1702,7 +1722,8 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
               ),
               log: (
                 <LogRegion key={`log-${locale}`} G={G} locale={locale} t={t} mode={cardFaceMode}
-                  matchID={matchID} credentials={credentials} playerID={playerID} online={isMultiplayer}/>
+                  matchID={matchID} credentials={credentials} playerID={playerID} online={isMultiplayer}
+                  focusEntryId={focusLogEntry}/>
               ),
             }}
           />
@@ -1871,8 +1892,17 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
 
       {/* A refused move is explained here: the engine answers a bare
           INVALID_MOVE, so the board says what it tried and why it is not allowed,
-          without stealing focus or blocking the map. */}
-      <Toast toast={toast} locale={locale} onDismiss={dismissToast}/>
+          without stealing focus or blocking the map.  A notice that quotes a
+          log line (a roll, a random discard) offers to open that line instead. */}
+      <Toast
+        toast={toast}
+        locale={locale}
+        onDismiss={dismissToast}
+        action={logAction === null ? undefined : {
+          label: logAction.label,
+          onClick: () => jumpToLogEntry(logAction.logEntryId),
+        }}
+      />
 
       <ReferenceDrawer
         core={core}
@@ -1896,7 +1926,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
  * The Log tab: public history, newest first; a card an entry names is a chip that
  * opens the inspector, as in the reference drawer's copy of the log.
  */
-export const LogRegion = ({G, locale, t, mode, matchID, credentials, playerID, online}: {
+export const LogRegion = ({G, locale, t, mode, matchID, credentials, playerID, online, focusEntryId = null}: {
   G: ImperialElegyState;
   locale: "en" | "zh_CN";
   t: T;
@@ -1905,6 +1935,8 @@ export const LogRegion = ({G, locale, t, mode, matchID, credentials, playerID, o
   credentials?: string;
   playerID: string | null;
   online: boolean;
+  /** The line to mark and scroll to (see `LogList.focusEntryId`). */
+  focusEntryId?: number | null;
 }) => {
   // A view carries only its newest log entries; the server keeps the rest for
   // the on-demand fetch below (`engine/privacy.ts#LOG_TAIL`).
@@ -1958,7 +1990,8 @@ export const LogRegion = ({G, locale, t, mode, matchID, credentials, playerID, o
           )}
         </div>
       )}
-      <LogList entries={entries.slice().reverse()} locale={locale} testId="ie-log" mode={mode}/>
+      <LogList entries={entries.slice().reverse()} locale={locale} testId="ie-log" mode={mode}
+        focusEntryId={focusEntryId}/>
     </section>
   );
 };

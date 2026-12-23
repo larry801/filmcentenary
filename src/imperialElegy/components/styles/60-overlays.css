@@ -495,6 +495,28 @@
 
 .ie-toast-close:hover { border-color: var(--ie-brass); color: var(--ie-on-dark); }
 
+/* A notice drawn from a log line offers to open it: a text button under the body
+   (36 px here, a full 44 px row on the phone, see `90-phone.css`), not a small
+   link. */
+.ie-toast-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  margin-top: 8px;
+  padding: 4px 10px;
+  border: 1px solid var(--ie-rule-strong);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel);
+  color: var(--ie-brass-soft);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--ie-font-xs);
+  font-weight: 700;
+}
+
+.ie-toast-action:hover, .ie-toast-action:focus-visible { border-color: var(--ie-brass); color: var(--ie-on-dark); }
+
 /* ---------------------------------------------------------------- space actions popover */
 /* Right-click / long-press on the map: that space's legal rows, in place.
    Anchored inside `.ie-map-stage`, which clips its children, so the height is

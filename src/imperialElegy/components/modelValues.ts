@@ -502,6 +502,13 @@ export interface ModelValues {
   playerPanelTab: PlayerPanelTabId;
   setPlayerPanelTab: SetState<PlayerPanelTabId>;
   /** The pending rejection toast (phase 1); null while there is nothing to say. */
-  toast: {title: string; body?: string; tone: "info" | "warn" | "error"} | null;
+  toast: {
+    title: string; body?: string; tone: "info" | "warn" | "error";
+    /**
+     * Set when the notice quotes a log line: `BoardLayout` offers "open the
+     * record" and jumps to that line (`ie-log-jump`).
+     */
+    logEntryId?: number;
+  } | null;
   dismissToast: () => void;
 }
