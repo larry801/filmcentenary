@@ -551,3 +551,19 @@ test("12.14 the tray warns when the last hand card should fund a usable CP chain
   const spent = renderToStaticMarkup(<HandTray {...props(G, true)} {...chainProps}/>);
   expect(spent).not.toContain('data-testid="ie-cp-chain-last-card-hint"');
 });
+
+test("12.13 the industrialization control names the end-phase die it needs", () => {
+  const G = game();
+  // GE's industry target is 5; a 4 CP card needs a 1, which always succeeds.
+  G.powers.GE.hand = ["IE-A067"];
+  const id = "IE-A067";
+  const html = renderToStaticMarkup(<HandTray {...props(G, true)} expandAll/>);
+  expect(html).toContain(`data-testid="ie-industry-odds-${id}"`);
+  expect(html).toContain("必定成功");
+
+  // A 1 CP card needs an 4+ on the same track — GE's target is 5, so 5 − 1.
+  G.powers.GE.hand = ["IE-A018"];
+  const low = renderToStaticMarkup(<HandTray {...props(G, true)} expandAll/>);
+  expect(low).toContain('data-testid="ie-industry-odds-IE-A018"');
+  expect(low).toContain("需 4+（约 50%）");
+});

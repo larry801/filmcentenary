@@ -186,3 +186,38 @@ export const pacificationTarget = (G: ImperialElegyState, space: SpaceId): numbe
   if (G.persistent?.boers === space) return 11;
   return 10;
 };
+
+/** 12.11's two-dice arithmetic, before the roll: what total the pair needs. */
+export interface PacificationPreview {
+  target: number;
+  /** The marker's current value (0 normally, 2 in a naval base, +1 per failure). */
+  marker: number;
+  /** 12.11's +1 for a naval unit next to the space. */
+  navalBonus: number;
+  /** Zouaves / elite colonial EF (33.3 / A78). */
+  unitDrm: number;
+  bonus: number;
+  /** The 2d6 total needed, after the bonus. */
+  needed: number;
+}
+
+/**
+ * The numbers `attemptPacification` will add, without rolling.
+ *
+ * `markerReduced` prices the A65 marker row ("play prior to a pacification
+ * roll"): the marker is lowered by 1 first, exactly as the move does.
+ */
+export const pacificationPreview = (
+  G: ImperialElegyState,
+  power: Power,
+  space: SpaceId,
+  options: {markerReduced?: boolean} = {},
+): PacificationPreview => {
+  const raw = G.spaces[space]?.pacification ?? 0;
+  const marker = Math.max(0, raw - (options.markerReduced === true ? 1 : 0));
+  const navalBonus = hasAdjacentNaval(G, power, space) ? 1 : 0;
+  const unitDrm = pacificationModifier(G, power, space).drm;
+  const target = pacificationTarget(G, space);
+  const bonus = marker + navalBonus + unitDrm;
+  return {target, marker, navalBonus, unitDrm, bonus, needed: target - bonus};
+};

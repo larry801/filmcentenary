@@ -480,6 +480,62 @@
   .ie-battle-drms { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* The pre-roll outcome table: one printed CRT row per line, numbers aligned. */
+.ie-battle-odds { margin-top: 6px; }
+
+.ie-battle-odds-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ie-space-2);
+  color: var(--ie-brass-soft);
+  font-size: var(--ie-font-sm);
+}
+
+.ie-battle-odds-totals { font-variant-numeric: tabular-nums; }
+
+.ie-battle-odds table {
+  width: 100%;
+  margin-top: 4px;
+  border-collapse: collapse;
+  font-size: var(--ie-font-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.ie-battle-odds th {
+  padding: 2px 3px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--ie-on-dark-2);
+  border-bottom: 1px solid var(--ie-rule);
+}
+
+.ie-battle-odds td { padding: 2px 3px; }
+
+.ie-battle-odds tr[data-decisive="true"] td { color: var(--ie-on-dark); font-weight: 600; }
+
+.ie-battle-odds-diff { white-space: nowrap; }
+
+.ie-battle-odds-losses,
+.ie-battle-odds-chance { white-space: nowrap; }
+
+.ie-battle-odds-chance { text-align: right; }
+
+.ie-battle-odds-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ie-space-2);
+  margin-top: 4px;
+  font-weight: 600;
+}
+
+.ie-battle-odds-note {
+  margin-top: 3px;
+  color: var(--ie-on-dark-muted);
+  font-size: var(--ie-font-xs);
+  line-height: 1.35;
+}
+
 /* ---------------------------------------------------------------- dock */
 .ie-dock {
   border: 1px solid var(--ie-brass);

@@ -6,6 +6,8 @@ import {GoalDef} from "../constant/goals";
 import {GOALS_BY_ID} from "../constant/goals";
 import {cardById} from "../engine/deck";
 import {cpChainLastCard} from "../engine/economy";
+import {industryRoll} from "../engine/characteristics";
+import {d6AtLeast, needText} from "../engine/diceOdds";
 import {IEChip} from "./theme";
 import {ieT} from "./i18n";
 import {RESPONSE_REASON_TEXT, bi, gwImpulseReasonText} from "./boardHelpers";
@@ -362,6 +364,17 @@ export const HandTray = (props: HandTrayProps) => {
           </button>
         )}
         {all && <button key="industry" data-testid={`ie-industrialize-${id}`} disabled={!a.industOk} title={!a.industOk ? a.firstReason : undefined} onClick={() => doAction(() => moves.industrialize(id), {label: t.industrialize, reason: a.firstReason})}>{t.industrialize}</button>}
+        {/* 12.13: the end-phase die is fixed once this card is committed, so name
+            the face it needs before the player spends the impulse's card play. */}
+        {all && a.industOk && (() => {
+          const card = cardById(id);
+          const roll = industryRoll(G, viewer, card.cp, {cardOwner: viewer, cardId: id});
+          if (roll.autoSuccess) {
+            return <span key="industry-odds" className="ie-card-odds" data-testid={`ie-industry-odds-${id}`}>{bi(locale, "Automatic success", "自动成功")}</span>;
+          }
+          const probability = d6AtLeast(roll.rollNeeded);
+          return <span key="industry-odds" className="ie-card-odds" data-testid={`ie-industry-odds-${id}`}>{needText(roll.rollNeeded, probability, locale)}</span>;
+        })()}
         {/* 11.0: "Players are allowed to show other players their action cards."
             The button asks whom: the whole table or one power. */}
         {all && phase === "diplomacy" && !shownPublicly(id) && (

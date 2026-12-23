@@ -44,6 +44,7 @@ import {
   eliminateAloneEliteUnits,
 } from "./rules";
 import {decision, openDecision, option} from "./pending";
+import {d6AtLeast, needText} from "./diceOdds";
 import {unitKindLabel} from "./unitKind";
 import {
   crossesHostileGibraltar,
@@ -4373,15 +4374,19 @@ const openNavalInterceptionWindow = (
   const power = live[0].power;
   const optionsList = live
     .filter((candidate) => candidate.power === power)
-    .map((candidate) =>
-      option(
+    .map((candidate) => {
+      // 19.1.1: "the intercepting player needs a 5+" — price the attempt before
+      // it is chosen, so the seat can tell a 5+ from a 4+ at a glance.
+      const needed = Math.max(1, 5 - interceptionModifiers(G, attacker, power, to).drm);
+      const probability = d6AtLeast(needed);
+      return option(
         `intercept:${candidate.port}`,
-        `Intercept from ${spaceLabel(candidate.port, "en")}`,
+        `Intercept from ${spaceLabel(candidate.port, "en")} — ${needText(needed, probability, "en")}`,
         {port: candidate.port},
         false,
-        `从 ${spaceLabel(candidate.port, "zh_CN")} 拦截`,
-      ),
-    );
+        `从 ${spaceLabel(candidate.port, "zh_CN")} 拦截 — ${needText(needed, probability, "zh_CN")}`,
+      );
+    });
   // Declining is always available, so the window can never deadlock.
   optionsList.push(option("skip", "Do not intercept"));
   openDecision(G, ctx, decision(
@@ -5185,17 +5190,22 @@ export const openNavalAvoidDecision = (
     return true;
   }
   const plans = navalAvoidPlans(G, attacker, defender, to, from);
+  // 19.2: "modified 5+" — the DRMs depend on the contested box, not on the
+  // destination, so one price per window is exact.
+  const avoidable = plans.length > 0 ? navalAvoidanceModifiers(G, attacker, defender, to, box) : null;
+  const avoidNeeded = avoidable === null ? 0 : Math.max(1, 5 - avoidable.drm);
+  const avoidProbability = d6AtLeast(avoidNeeded);
   const options = plans.map((plan) =>
     option(
       `avoid:${plan.space}`,
       plan.ports.length > 1
-        ? `Avoid battle to ${spaceLabel(plan.space, "en")} (split across ${plan.ports.length} ports)`
-        : `Avoid battle to ${spaceLabel(plan.space, "en")}`,
+        ? `Avoid battle to ${spaceLabel(plan.space, "en")} (split across ${plan.ports.length} ports) — ${needText(avoidNeeded, avoidProbability, "en")}`
+        : `Avoid battle to ${spaceLabel(plan.space, "en")} — ${needText(avoidNeeded, avoidProbability, "en")}`,
       {space: plan.space, ports: plan.ports},
       false,
       plan.ports.length > 1
-        ? `避战前往 ${spaceLabel(plan.space, "zh_CN")}（分散至 ${plan.ports.length} 个港口）`
-        : `避战前往 ${spaceLabel(plan.space, "zh_CN")}`,
+        ? `避战前往 ${spaceLabel(plan.space, "zh_CN")}（分散至 ${plan.ports.length} 个港口）— ${needText(avoidNeeded, avoidProbability, "zh_CN")}`
+        : `避战前往 ${spaceLabel(plan.space, "zh_CN")} — ${needText(avoidNeeded, avoidProbability, "zh_CN")}`,
     ),
   );
   // A "fight" option is always available, so the decision can never deadlock.

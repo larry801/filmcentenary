@@ -56,6 +56,7 @@ import {
   resolveCrisisRoll,
   type BalkanMinor,
 } from "./crisisTable";
+import {crisisOdds, crisisOddsLine} from "./crisisOdds";
 
 const sideOf = (G: ImperialElegyState, p: Power): "te" | "ta" | null => {
   const box = G.powers[p].alliance;
@@ -1907,13 +1908,26 @@ export const openCrisisDecision = (
   // A67's "cannot be played in response to Impulsive Ruler" exception must be
   // visible to every holder, even one who receives a redacted `pending.context`.
   G.flags.crisisIncitingCard = incitingCard ?? "";
+  // The row and its six cells are printed, so the decision prints what each face
+  // does before the die is thrown. A105's crisis roll ignores the +2 DRM
+  // (`crisisRoll`), and the preview reads the same exception rather than a
+  // different number from the move.
+  const drm = incitingCard === "IE-A105" ? 0 : Number(G.flags.crisisDrm ?? 0);
+  const odds = crisisOdds(incitingCard ?? null, drm, {
+    conferenceUsed: G.persistent.conferenceUsed === true,
+    alliedToAU: POWERS.filter((power) => allied(G, power, "AU")),
+  });
   openDecision(
     G,
     ctx,
-    decision("crisis", actor, "Roll on the Crisis Table", [option("roll", "Roll")], {
-      resume,
-      inciting: incitingCard ?? undefined,
-    }),
+    {
+      ...decision("crisis", actor, "Roll on the Crisis Table", [option("roll", "Roll")], {
+        resume,
+        inciting: incitingCard ?? undefined,
+      }),
+      details: odds.cells.map((cell) => crisisOddsLine(cell, "en")),
+      detailsZh: odds.cells.map((cell) => crisisOddsLine(cell, "zh_CN")),
+    },
   );
 };
 

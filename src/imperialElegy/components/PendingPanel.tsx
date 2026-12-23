@@ -10,6 +10,7 @@ import {ScorePanel} from "./ScorePanel";
 import {LogExport} from "./LogExport";
 import {pendingOptionSafety} from "./pendingSafety";
 import {BattleDrmList} from "./BattleDrmList";
+import {BattleOddsTable} from "./BattleOddsTable";
 import {pendingSituation} from "./cardSituation";
 import {goalProgressLabel} from "./goalProgress";
 import {SituationBlock} from "./SituationBlock";
@@ -284,6 +285,9 @@ export const DecisionBody = ({
               testId="ie-battle-drm-defender"
             />
           </div>
+          {/* The DRM totals alone say nothing about what the dice can produce;
+              the preview prices every printed CRT row until the dice are thrown. */}
+          {G.battle.attackerRoll === undefined && <BattleOddsTable G={G} locale={locale}/>}
           {G.battle.notes.length > 0 && <div className="ie-muted" data-testid="ie-battle-notes">{G.battle.notes.map((note) => battleNoteText(locale, note)).join(", ")}</div>}
           {viewer === "OT" && jihadDecision !== null && (
             <div className="ie-inline" data-testid="ie-jihad-actions">

@@ -39,9 +39,11 @@ import {
 import {canRebuildEliteColonialEf, hasCounterFor} from "../engine/counters";
 import {phaseActionProblem, type ActionFamily} from "../engine/phaseActions";
 import {
+  pacificationPreview,
   pacificationProblem,
   type PacificationProblem,
 } from "../engine/pacification";
+import {twoDiceAtLeast, twoDiceNeedText} from "../engine/diceOdds";
 import {polishReserveDeployer} from "../engine/poland";
 import {directCost, legalStackTargets} from "./legalTargets";
 import {recruitReserveHint, deployReserveHint} from "./reserveSummary";
@@ -848,9 +850,17 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
     const pacifyEnabled = pacifyReason === null
       && phaseActionProblem(G, "pacify") === null
       && canSpendOperation(pacifyCost);
+    // 12.11's two-dice roll: name the total the pair needs before it is paid for.
+    const pacifyOddsHint = (markerReduced: boolean): string | undefined => {
+      if (pacifyReason !== null) return undefined;
+      const preview = pacificationPreview(G, viewer, space, {markerReduced});
+      const probability = twoDiceAtLeast(preview.needed, 0);
+      return twoDiceNeedText(preview.needed, probability, locale);
+    };
     push({
       // 12.1's cost is not flat (GE 2 CP until unified, AU always 2), so quote the move's.
       id: "pacify", group: "diplomacy", enabled: pacifyEnabled, cost: pacifyCost,
+      hint: pacifyOddsHint(false),
       reason: pacifyEnabled ? undefined : pacifyReason ?? colonialSpendReason(pacifyCost),
       run: () => doAction(() => moves.pacify(space)),
     });
@@ -858,6 +868,7 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
     if (pacifyEnabled && me.hand.includes("IE-A065")) {
       push({
         id: "pacifyA065Marker", group: "diplomacy", enabled: true, cost: pacifyCost,
+        hint: pacifyOddsHint(true),
         run: () => doAction(() => moves.pacify(space, "marker")),
       });
     }

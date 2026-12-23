@@ -9,7 +9,7 @@ import {INVALID_MOVE} from "boardgame.io/core";
 import type {AllianceBox, ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
-import {outbreakGreatWar} from "./engine/greatWar";
+import {openCrisisDecision, outbreakGreatWar} from "./engine/greatWar";
 import {crisisRoll} from "./engine/greatWar";
 import {playCard, resolvePending, declinePending} from "./moves";
 import {italyAllianceBox} from "./engine/italyEntry";
@@ -654,5 +654,29 @@ describe("pending decline safety", () => {
     expect(G.pending?.kind).toBe("crisisIncident");
     expect(declinePending(G, next("0"))).toBeUndefined();
     expect(G.pending === null || G.pending.kind === "crisisIncident").toBe(true);
+  });
+});
+
+describe("the crisis decision's printed odds", () => {
+  test("the open roll lists every face before the die is thrown", () => {
+    const G = fresh();
+    setAlliances(G, {GE: "taCommitted", AU: "taCommitted", UK: "teCommitted", FR: "teCommitted"});
+    armCard(G, "IE-A017");
+    const next = scripted([3]);
+    playCard(G, next("0"), "IE-A017", "event");
+    expect(G.pending?.kind).toBe("crisis");
+    const details = G.pending!.details ?? [];
+    const detailsZh = G.pending!.detailsZh ?? [];
+    expect(details.length).toBeGreaterThan(0);
+    expect(detailsZh.length).toBe(details.length);
+    // Assassination: 1–2 minority (narrative), 3–4 bordering (special), 5–6 conference.
+    for (const line of details) expect(line).toContain("%");
+    expect(details.some((line) => line.includes("International Conference"))).toBe(true);
+    expect(detailsZh.some((line) => line.includes("国际会议"))).toBe(true);
+    // A67's +2 DRM is folded in when it is set before the roll.
+    G.flags.crisisDrm = 2;
+    openCrisisDecision(G, next("0"), "FR");
+    const shifted = G.pending!.details ?? [];
+    expect(shifted.some((line) => line.includes("3–6"))).toBe(true);
   });
 });

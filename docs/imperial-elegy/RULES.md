@@ -30,6 +30,9 @@
 | `engine/treatyChoice.ts` | 条约选项/空间生成、受益人/击出展开、待决选择与应用 | `moves.ts` |
 | `engine/greatWarFlow.ts` | GW 规划发牌/刷新、正面战斗牌、CP 转移、奖励/盟友行动轮、机动、冬季、战壕、封锁、29.1–29.3 | `game.ts`、`moves.ts`、`privacy.ts` |
 | `engine/crisisTable.ts` | 印刷 23.0–23.5 表数据与结算 | `greatWar.ts#crisisRoll` |
+| `engine/diceOdds.ts` | 掷骰前概率算术（d6、A080 下限、2d6、百分比措辞）；无导入，供各引擎模块共用 | `battleOdds.ts`、`crisisOdds.ts`、`combat.ts`、`pacification.ts` |
+| `engine/battleOdds.ts` | 战斗掷骰前的逐差值战损/胜方/概率（含 18.8 双倍、战壕、水雷） | `components/BattleOddsTable.tsx` |
+| `engine/crisisOdds.ts` | 危机表六面结果的概率（会议重掷归一化） | `greatWar.ts#openCrisisDecision` |
 | `engine/characteristics.ts` | 国民特性：稳定、抽牌、DRM、支援、征兵上限、公民权、AU/FR/RU/OT 特别行动 | `rules.ts`、`combat.ts`、`deck.ts`、`effects.ts`、`moves.ts` |
 | `engine/nationality.ts` | 主体/少数民族与 AU 公民权匹配 | `rules.ts`、`victory.ts`、`effects.ts` |
 | `engine/combatCards.ts` | 数据驱动战斗牌、模式、GW-03/04 生命周期 | `combat.ts`、`moves.ts`、`effects.ts` |

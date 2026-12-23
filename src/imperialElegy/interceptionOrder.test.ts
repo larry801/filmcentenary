@@ -153,3 +153,18 @@ describe("19.1 interception before 19.2 avoidance", () => {
     expect(G.battle?.kind).toBe("naval");
   });
 });
+
+
+describe("19.1.1 the interception option's printed odds", () => {
+  test("each port's option names the total the die must reach", () => {
+    const G = navalWar();
+    placeUnit(G, "FR", "squadron", "brittany", 2);
+    contact(G);
+    expect(G.pending?.kind).toBe("navalInterception");
+    const intercept = G.pending!.options.find((entry) => entry.id === "intercept:brittany")!;
+    // 19.1.1 needs a 5+ after the DRMs; the label carries the needed face and its share.
+    expect(intercept.label).toMatch(/\d\+ \(~/);
+    expect(intercept.labelZh).toContain("需 ");
+    expect(intercept.labelZh).toContain("约");
+  });
+});

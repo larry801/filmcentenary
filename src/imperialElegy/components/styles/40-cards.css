@@ -867,6 +867,17 @@ img.ie-card-face { background: var(--ie-paper-2); }
 
 .ie-card[data-playable="true"] { border-color: var(--ie-ok); }
 
+/* 12.13: the end-phase die the committed card will need, beside its buttons. */
+.ie-card-odds {
+  align-self: center;
+  padding: 0 2px;
+  font-size: var(--ie-font-xs);
+  line-height: 1.25;
+  color: var(--ie-brass-soft);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .ie-card.saved { outline: 1px dashed var(--ie-brass); outline-offset: 1px; }
 
 .ie-hand .ie-card { transition: transform .12s ease, box-shadow .12s ease; }
