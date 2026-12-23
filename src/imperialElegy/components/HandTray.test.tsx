@@ -134,6 +134,17 @@ test("12.14 the CP chain's play button sits on each fundable hand card, and the 
   expect(html).not.toContain('data-testid="ie-cp-chain-card"');
   expect(html).not.toContain('data-testid="ie-use-cp-chain"');
   expect(html).not.toContain('data-testid="ie-cp-chain-reason"');
+
+  // An empty chain leaves nothing to fund, so no "Use CP chain" is drawn at all —
+  // not a greyed-out twin; the bar says why (`ie-cp-chain-reason`).
+  G.powers.GE.cpChain = [];
+  const emptied = renderToStaticMarkup(<HandTray {...props(G, true)} expandAll/>);
+  expect(emptied).not.toMatch(/data-testid="ie-use-cp-chain-[^"]*"/);
+
+  // A full chain takes no third card, so the add control disappears.
+  G.powers.GE.cpChain = ["IE-A020", "IE-A029"];
+  const fullChain = renderToStaticMarkup(<HandTray {...props(G, true)} expandAll/>);
+  expect(fullChain).not.toMatch(/data-testid="ie-cp-chain-add-[^"]*"/);
 });
 
 test("12.0 a used impulse offers no second card in the industry slot or the CP chain", () => {
@@ -156,14 +167,27 @@ test("12.0 a used impulse offers no second card in the industry slot or the CP c
   expect(button(`ie-industrialize-${id}`)).toContain("每次行动轮只能打出 1 张牌");
   expect(button(`ie-cp-chain-add-${id}`)).toContain("每次行动轮只能打出 1 张牌");
 
-  // A fresh impulse hands both controls back.
+  // A fresh impulse hands both controls back. The funding control needs something
+  // on the chain to be drawn at all (an empty chain draws no button anywhere), so
+  // the chain is seeded first; IE-A030 is mandatory, so only the plain event card
+  // (IE-A029) can fund it.
   delete G.powers.GE.flags.actionCpSpentThisImpulse;
+  G.powers.GE.cpChain = ["IE-A020"];
   const fresh = renderToStaticMarkup(<HandTray {...props(G, true)}/>);
   const freshRow = fresh.slice(fresh.lastIndexOf("<article", fresh.indexOf(`data-testid="ie-card-${id}"`)));
   const freshHtml = freshRow.slice(0, freshRow.indexOf("</article>"));
   const freshAt = freshHtml.indexOf(`data-testid="ie-industrialize-${id}"`);
   expect(freshHtml.slice(freshHtml.lastIndexOf("<button", freshAt), freshHtml.indexOf(">", freshAt) + 1))
     .not.toContain("disabled");
+  expect(freshHtml).not.toContain(`data-testid="ie-use-cp-chain-${id}"`);
+  const freshButton = (testId: string): string => {
+    const at = freshHtml.indexOf(`data-testid="${testId}"`);
+    const start = freshHtml.lastIndexOf("<button", at);
+    return freshHtml.slice(start, freshHtml.indexOf(">", at) + 1);
+  };
+  expect(freshButton(`ie-cp-chain-add-${id}`)).not.toContain("disabled");
+  const fundRow = fresh.slice(fresh.lastIndexOf("<article", fresh.indexOf('data-testid="ie-card-IE-A029"')));
+  expect(fundRow.slice(0, fundRow.indexOf("</article>")).includes('data-testid="ie-use-cp-chain-IE-A029"')).toBe(true);
 });
 
 test("the desktop fan draws card faces, overlapped, with plays floating over each foot", () => {

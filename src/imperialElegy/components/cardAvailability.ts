@@ -39,9 +39,11 @@ export interface CardAvailability {
   industOk: boolean;
   chainOk: boolean;
   /**
-   * Whether this card draws the 12.14 "Use CP chain" control at all: any card
+   * Whether this card may ever draw the 12.14 "Use CP chain" control: any card
    * played for CP qualifies, a home card included (9.1.1); only a mandatory
-   * event never does, since its CP always comes with its event.
+   * event never does, since its CP always comes with its event. The tray draws
+   * the control only while `chainFundOk` holds, so a shut state shows nothing
+   * rather than a greyed button.
    */
   showChainFund: boolean;
   /** Whether the chain may be converted into CP by playing *this* card now. */
@@ -229,21 +231,15 @@ export const cardAvailability = (input: CardAvailabilityInput): CardAvailability
             ? oneCardReason
             : bi("Industrialize only during your Action impulse", "工业化仅限你的行动阶段行动轮"));
   }
-  if (!chainOk) {
-    if (cpChainLength >= 2) reasons.push(bi("CP chain is full", "CP 链已满"));
-    else if (impulseSpent) reasons.push(oneCardReason);
-  }
-  if (showChainFund && !chainFundOk) {
-    // Whose impulse it is comes first: outside this seat's own turn every other
-    // reason below would misdescribe why the button is shut.
-    if (!canActionCard) reasons.push(bi("Use the CP chain during your Action-phase impulse", "仅限你的行动阶段行动轮使用 CP 链"));
-    else if (cpChainLength === 0) reasons.push(bi("No chained cards to spend", "CP 链中没有牌"));
-    else if (cpChainSpent(G, power)) reasons.push(bi("Already used this action phase", "本行动阶段已使用"));
-    else if (G.cpRemaining > 0) reasons.push(bi("Finish this impulse first; the chain starts a fresh one", "请先结束本次行动；CP 链需从新的行动开始"));
-    else if (impulseSpent) reasons.push(oneCardReason);
-    else if (cpChainResolution(G, power).cpSpendable <= 0) reasons.push(bi("The chained cards have no CP", "CP 链中的牌没有 CP"));
-    else if (!cpGate.ok) reasons.push(cpBlockReason ?? bi("Cannot be played for CP", "不能作为 CP 打出"));
-  }
+  // A full chain draws no add control at all, so it needs no reason here; a spent
+  // impulse still keeps its disabled button and names 12.0's one-card rule (and
+  // the same line already serves the CP and industry buttons).
+  if (!chainOk && impulseSpent) reasons.push(oneCardReason);
+  // No "Use CP chain" reason: that control is drawn only while `chainFundOk`
+  // holds, so a reason for its shut state would be text without a control. The
+  // chain-wide refusals (phase used, finish the impulse, chained cards have no
+  // CP) are the tray bar's `chainDisabledReason`. `showChainFund`/`chainFundOk`
+  // stay computed for the callers that decide whether to draw it.
   if (!saveOk) reasons.push(bi("Save only in the Action or End phase", "仅可在行动或结束阶段保留"));
   const unique = [...new Set([...ownReasons, ...reasons])];
   return {
