@@ -119,6 +119,30 @@ describe("30.1 eliminated power's markers", () => {
     expect(result.side).toBe("ta");
   });
 
+  test("removing the slot the cursor points at keeps the index inside the order", () => {
+    // 30.1's marker bookkeeping compacts the order; when the eliminated power held
+    // the cursor's own slot the index must stay on the slot that follows it rather
+    // than step back to -1, which A14 rejects.
+    const G = gwState({
+      order: ["GE", "FR", "AU"],
+      te: ["FR"],
+      ta: ["GE", "AU"],
+      belligerents: ["GE", "FR", "AU"],
+    });
+    G.powers.AU.alliance = "taCommitted";
+    G.spaces.berlin.occupiedBy = "FR";
+    G.activePower = "GE";
+    G.turnIndex = 0;
+    G.phase = "gwManeuver";
+    const markers = G.gw!.order.filter((slot) => slot === "bonus").length;
+
+    expect(resolveCapitalSurrenders(G, makeCtx())).toEqual(["GE"]);
+
+    expect(markers).toBe(0);
+    expect(G.turnIndex).toBeGreaterThanOrEqual(0);
+    expect(G.turnIndex).toBeLessThan(G.gw!.order.length);
+  });
+
   test("30.1 limits markers to one alliance, not to one bonus impulse", () => {
     const G = gwState({
       order: ["FR", "bonus", "GE", "AU"],
