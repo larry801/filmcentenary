@@ -524,3 +524,72 @@ test("a swipe's release does not also press the control under the finger", async
     await page.getByTestId("ie-mobile-tab-log").tap();
     await expect(dock).toHaveAttribute("data-tab", "log");
 });
+
+/**
+ * The Orders page's first screen used to be heading + tabs + unit picker +
+ * "now available" — four rows, all fingertip-tall, ahead of the action list, so
+ * at 320×568 no action was on screen.  This walks a real match to the action
+ * phase and proves the first action row is inside the body's scroll port at
+ * both phone sizes.
+ */
+for (const [width, height] of [[320, 568], [390, 844]]) {
+    test(`the first action row is on screen when Orders opens at ${width}×${height}`, async ({page}) => {
+        await page.setViewportSize({width: 1440, height: 900});
+        await page.addInitScript(() => {
+            localStorage.setItem("ie_map_view", "sheet");
+            localStorage.setItem("ie_confirm_actions", "off");
+            localStorage.setItem("ie_local_bot_seats", JSON.stringify(["UK", "FR", "AU", "RU", "OT"]));
+        });
+        await page.goto("/localIE?solo=1");
+        await page.getByTestId("ie-start-match").click();
+        await expect(page.getByTestId("ie-mobile-dock")).toBeAttached();
+
+        const phase = () => page.locator(".ie-track-step button[aria-current]").innerText();
+        const press = async (id: string) => {
+            const button = page.getByTestId(id).first();
+            if (await button.count() === 0) return false;
+            if (!(await button.isVisible().catch(() => false))) return false;
+            if (!(await button.isEnabled().catch(() => false))) return false;
+            await button.click({timeout: 3000});
+            return true;
+        };
+        // Prep and diplomacy are the seat's own exits; the bots take theirs.
+        await expect.poll(async () => {
+            const now = await phase();
+            if (now.includes("行动")) return "行动";
+            if (now.includes("准备")) await press("ie-finish-prep");
+            else if (now.includes("外交")) {
+                if (!(await press("ie-open-home-card"))) {
+                    const card = page.locator('[data-testid^="ie-choose-home-"]').first();
+                    if (await card.count() > 0) await card.click({timeout: 3000}).catch(() => undefined);
+                    else if (!(await press("ie-finish-negotiation"))) await press("ie-end-diplomacy");
+                }
+            }
+            return now;
+        }, {timeout: 90_000, intervals: [500]}).toBe("行动");
+
+        // An impulse runs only after a card is played for CP.
+        await page.setViewportSize({width: 800, height: 900});
+        await page.getByTestId("ie-tray-toggle").click();
+        await page.locator(".ie-hand .ie-card-open").first().click();
+        await page.locator('[data-testid^="ie-play-cp-"]').first().click();
+        await expect(page.getByTestId("ie-dock-summary")).toContainText("请选择行动");
+
+        // Pick Berlin so the page has a real action list (and the unit picker),
+        // then bring the dock up on Orders.
+        await page.setViewportSize({width, height});
+        await page.getByTestId("ie-map-find").click();
+        await page.getByTestId("ie-picker-search").fill("柏林");
+        await page.getByTestId("ie-picker-item-berlin").click();
+        await page.getByTestId("ie-mobile-tab-orders").click();
+        await page.waitForTimeout(1200);
+
+        const port = (await page.getByTestId("ie-turn-panel-action").boundingBox())!;
+        const row = (await page.locator('[data-testid^="ie-action-now-"]').first().boundingBox())!;
+        const second = await page.locator('[data-testid^="ie-action-now-"]').nth(1).boundingBox();
+        expect(row.y + row.height).toBeLessThanOrEqual(port.y + port.height + 1);
+        expect(second === null || second.y < port.y + port.height).toBe(true);
+        // The map keeps its floor while the sheet is half-open.
+        expect((await page.locator(".ie-map-region").boundingBox())!.height).toBeGreaterThanOrEqual(150);
+    });
+}
