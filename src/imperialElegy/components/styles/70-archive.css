@@ -325,38 +325,78 @@ body.ie-chrome-merged .ie-board {
   body.ie-map-fullscreen .ie-table[data-orders-open="false"] { --ie-nav-width: 0px; }
   body.ie-map-fullscreen .ie-table[data-orders-open="false"] .ie-desktop-nav { display: none; }
   .ie-table .ie-map-hud { top: 62px; bottom: auto; }
-  /* The board's hand bar: the seat's own hand across the table's bottom edge.
-     Folded it is the tray's 48 px header; open it takes the map's bottom band
-     and scrolls inside itself, so the whole page stays one viewport. */
-  .ie-board > .ie-hand-bar {
+  /* The seat's own hand floats over the map's bottom edge. Open, it is the fan
+     strip rising from the map's bottom edge; folded, the strip shrinks to its
+     own header — a chip in the map's bottom-right whose toggle opens it. The
+     tray stays mounted either way, so a folded hand keeps the card it had open.
+     It lives inside the map stage, so opening or folding it never resizes the
+     map underneath. */
+  .ie-map-stage .ie-hand-overlay {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    /* Below the framing menu and picker (14), so Find still opens over the
+       hand; above the map's own controls (6). */
+    z-index: 13;
     min-height: 0;
-    min-width: 0;
     display: flex;
-    height: 48px;
-    overflow: hidden;
   }
-  .ie-board > .ie-hand-bar[data-open="true"] { height: clamp(220px, 34dvh, 360px); }
+  .ie-map-stage .ie-hand-overlay[data-open="true"] {
+    height: clamp(220px, 34dvh, 360px);
+    overflow: hidden;
+    border-radius: var(--ie-radius-md);
+    border: 1px solid var(--ie-rule-strong);
+    box-shadow: var(--ie-shadow-3);
+  }
   /* A pinned fan card needs the height for its face and operations; the strip
-     gives it a taller band while one card is open, then folds back. */
-  .ie-board > .ie-hand-bar:has(.ie-hand[data-pinned="true"]) { height: clamp(300px, 46dvh, 440px); }
-  /* Full screen gives the bar the map's bottom edge and no gap above it. */
-  body.ie-map-fullscreen .ie-board > .ie-hand-bar[data-open="true"] { height: clamp(200px, 32dvh, 320px); }
-  /* The same pin lift in full screen: the bar takes the map's bottom edge. */
-  body.ie-map-fullscreen .ie-board > .ie-hand-bar:has(.ie-hand[data-pinned="true"]) { height: clamp(280px, 42dvh, 400px); }
-  .ie-board > .ie-hand-bar > .ie-hand-tray {
+     grows while one card is open, then returns. */
+  .ie-map-stage .ie-hand-overlay[data-open="true"]:has(.ie-hand[data-pinned="true"]) {
+    height: clamp(300px, 46dvh, 440px);
+  }
+  /* Folded: the chip alone in the bottom-right, above the legend's ⓘ row. */
+  .ie-map-stage .ie-hand-overlay[data-open="false"] {
+    left: auto;
+    right: 8px;
+    bottom: 40px;
+    width: max-content;
+  }
+  .ie-map-stage .ie-hand-overlay[data-open="false"] > .ie-hand-tray {
+    width: auto;
+    height: 34px;
+  }
+  .ie-map-stage .ie-hand-overlay[data-open="false"] .ie-hand-tray {
+    height: auto;
+    border-radius: var(--ie-radius-sm);
+    border-color: var(--ie-rule-strong);
+    box-shadow: var(--ie-shadow-1);
+  }
+  .ie-map-stage .ie-hand-overlay[data-open="false"] .ie-tray-head {
+    flex: 0 0 auto;
+    height: auto;
+    padding: 3px 8px 3px 4px;
+    gap: 5px;
+    border-bottom: 0;
+  }
+  /* A chip reads as name and count; the reference link and the meta chips
+     belong to the open strip. */
+  .ie-map-stage .ie-hand-overlay[data-open="false"] :is(.ie-rule-ref-btn, .ie-hand-meta, .ie-hand-hint, .ie-tray-decision-line) {
+    display: none;
+  }
+  .ie-map-stage .ie-hand-overlay[data-open="true"] > .ie-hand-tray {
     flex: 1 1 auto;
     width: 100%;
     height: 100%;
     min-height: 0;
+    border: 0;
     border-radius: 0;
-    border-inline: 0;
   }
-  /* Folded, the header is the whole bar: it fills the row so no strip of empty
-     panel shows under the 40 px head. */
-  .ie-board > .ie-hand-bar[data-open="false"] .ie-tray-head { flex: 1 1 auto; }
-  /* Two states only: the header toggle folds and opens it. The tray's own
-     "full-height" control belongs to the phone sheet. */
-  .ie-board > .ie-hand-bar .ie-tray-expand { display: none; }
+  .ie-map-stage .ie-hand-overlay .ie-tray-title { font-size: var(--ie-font-xs); }
+  /* The open strip's own header toggle folds it; the chip returns when it does. */
+  .ie-map-stage .ie-hand-overlay .ie-tray-expand { display: none; }
+  /* Full screen: the HUD's Hand button is the way in, so the folded chip steps
+     aside (the open strip still floats over the map's bottom edge). */
+  body.ie-map-fullscreen .ie-map-stage .ie-hand-overlay[data-open="false"] { display: none; }
 }
 @media (max-width: 1240px) {
   .ie-track-menu .ie-seat-tab { padding: 2px 4px; }

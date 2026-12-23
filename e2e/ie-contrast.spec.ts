@@ -44,8 +44,8 @@ test("the solo phase button stays visible and clickable in panorama", async ({pa
     await expect(ready).toBeInViewport({ratio: 1});
     await page.getByTestId("ie-panel-close").click();
     await expect(page.locator(".ie-table > .ie-next-bar").getByTestId("ie-finish-prep")).toBeInViewport({ratio: 1});
-    // The hand is the board's bottom bar, so opening it takes a row off the map,
-    // not the archive column off the right; the guide still reads on screen.
+    // The hand floats over the map's bottom edge, so opening it takes no row from
+    // the map and the guide still reads on screen above the strip.
     await page.getByTestId("ie-tray-toggle").click();
     await expect(page.getByTestId("ie-hand-bar")).toHaveAttribute("data-open", "true");
     await expect(page.locator(".ie-table > .ie-next-bar").getByTestId("ie-finish-prep")).toBeInViewport({ratio: 1});
@@ -139,7 +139,7 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 64
                 await expect(page.getByTestId("ie-track-wtt")).toBeInViewport({ratio: 1});
                 await expect(page.getByTestId("ie-command-cp")).toBeInViewport({ratio: 1});
                 await expectReadable(actions);
-                // The hand is the board's bottom bar with its own fold control; there
+                // The hand floats over the map with its own fold control; there
                 // is no Hand rail entry, and the six seats live in the ☰ menu.
                 await expect(rail.getByTestId("ie-turn-tab-hand")).toHaveCount(0);
                 await expectReadable(page.getByTestId("ie-tray-toggle"));
@@ -148,16 +148,20 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 64
                 const navigation = (await rail.boundingBox())!;
                 const center = (await map.boundingBox())!;
                 const archive = (await page.locator(".ie-turn-slot").boundingBox())!;
-                const bar = (await page.getByTestId("ie-hand-bar").boundingBox())!;
                 expect(navigation.width).toBe(72);
                 expect(center.x).toBe(navigation.x + navigation.width);
                 expect(center.width).toBeCloseTo(width - navigation.width - archive.width, 0);
-                // The bar is the board's own third row, below the table (one
-                // grid gap away): the rail and the archive still span the
-                // table's height, not the page's.
+                // The hand no longer owns a board row: the map takes the whole
+                // table height, and the folded hand is a chip inside the map.
                 expect(center.height).toEqual(navigation.height);
-                expect(bar.y).toBeGreaterThanOrEqual(center.y + center.height);
                 expect(center.x + center.width).toBeCloseTo(archive.x, 0);
+                await expect(page.getByTestId("ie-hand-bar")).toHaveAttribute("data-open", "false");
+                // The folded hand is a chip inside the map stage, anchored to
+                // its bottom-right corner above the legend, not a row under it.
+                const chip = (await page.getByTestId("ie-hand-bar").boundingBox())!;
+                const stage = (await page.locator(".ie-map-stage").boundingBox())!;
+                expect(chip.x + chip.width).toBeCloseTo(stage.x + stage.width - 8, 0);
+                expect(chip.y + chip.height).toBeLessThanOrEqual(stage.y + stage.height);
             }
             await expect(guide).toHaveCount(1);
             await expect(guide).toHaveAttribute("data-actor", "GE");
@@ -177,9 +181,10 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 64
                 await expect(tabs("panel")).toHaveAttribute("aria-selected", "true");
                 expect(await map.boundingBox()).toEqual(before);
             } else {
-                // The bar takes a row from the map, so the map shrinks; the reader
-                // folds it back and the map returns to its exact box.
+                // The hand floats over the map, so opening it moves nothing
+                // underneath; folding it back leaves the map exactly where it was.
                 expect((await page.getByTestId("ie-hand-bar").boundingBox())!.height).toBeGreaterThan(100);
+                expect(await map.boundingBox()).toEqual(before);
                 await page.getByTestId("ie-tray-toggle").click();
                 expect(await map.boundingBox()).toEqual(before);
             }

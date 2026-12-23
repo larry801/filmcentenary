@@ -340,11 +340,12 @@ test.describe("map space search", () => {
         await expect(menu).toBeHidden();
         const panel = page.getByTestId("ie-picker-panel");
         await expect(panel).toBeVisible();
-        // The picker floats over the map; the hand bar is the table's bottom row,
-        // so the two never overlap.
+        // Both float over the map; the picker sits above the open hand's strip,
+        // so it stays readable while the hand is up.
         const bar = (await page.getByTestId("ie-hand-bar").boundingBox())!;
         const bounds = (await panel.boundingBox())!;
-        expect(bounds.y + bounds.height).toBeLessThanOrEqual(bar.y + 1);
+        expect(bounds.y).toBeLessThan(bar.y);
+        await expect(panel).toBeVisible();
         await page.getByTestId("ie-orders-tab-actions").click();
         await expect(panel).toBeHidden();
     });

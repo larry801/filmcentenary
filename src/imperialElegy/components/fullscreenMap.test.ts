@@ -102,20 +102,18 @@ describe("full-screen map: the body class carries the mode", () => {
     expect(rule!.declarations).toContainEqual({property: "height", value: "100dvh"});
   });
 
-  test("the bottom hand bar folds away rather than keeping a row", () => {
-    // Folded, the bar is out of the grid entirely; the HUD's Hand button opens it.
-    expect(ruleFor(shell, 'body.ie-map-fullscreen .ie-board > .ie-hand-bar[data-open="false"]'))
-      .toContainEqual({property: "display", value: "none"});
+  test("the hand floats over the map and reserves no row, in the mode too", () => {
+    // The hand is now an overlay inside the map stage, not a board row: the
+    // board keeps only the status strip and the table, so no rule may bring a
+    // `hand-bar` row back.
+    expect(rules(shell).filter((entry) => entry.selector.includes(".ie-hand-bar"))).toEqual([]);
+    const boardRow = ruleFor(shell, "body.ie-map-fullscreen .ie-board, body.ie-map-fullscreen .ie-local");
+    expect(boardRow).toContainEqual({property: "grid-template-rows", value: "minmax(0, 1fr)"});
+    expect(ruleFor(shell, "body.ie-map-fullscreen .ie-table"))
+      .toContainEqual({property: "grid-template-rows", value: "minmax(0, 1fr)"});
     // Only the spectator row needs the mode to step aside.
     expect(ruleFor(shell, "body.ie-map-fullscreen .ie-private-info"))
       .toContainEqual({property: "display", value: "none"});
-  });
-
-  test("the board keeps a row for the open hand bar", () => {
-    expect(ruleFor(shell, "body.ie-map-fullscreen .ie-board"))
-      .toContainEqual({property: "grid-template-rows", value: "minmax(0, 1fr) auto"});
-    expect(ruleFor(shell, "body.ie-map-fullscreen .ie-table"))
-      .toContainEqual({property: "grid-template-rows", value: "minmax(0, 1fr)"});
   });
 
   test("the floating bar is a vertical column over the map's bottom-left, under the drawers", () => {

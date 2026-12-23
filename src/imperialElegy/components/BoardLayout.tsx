@@ -1560,6 +1560,16 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             fullscreen={mapFullscreen}
             onToggleFullscreen={toggleMapFullscreen}
             hud={hud}
+            // The desktop hand floats over the map instead of taking a row from
+            // the table. The tray stays mounted so a folded hand keeps the card
+            // it had open; folded, only its head shows, shrunk to a chip in the
+            // map's bottom-right (`ie-tray-toggle` opens it); open, the fan strip
+            // rises from the map's bottom edge and its own header folds it back.
+            overlay={!isPhone && privateSeat ? (
+              <div className="ie-hand-overlay" data-testid="ie-hand-bar" data-open={trayOpen ? "true" : "false"}>
+                <HandRegion key={viewer} {...hand} locale={locale} t={t} confirmActions={confirmActions} fan/>
+              </div>
+            ) : undefined}
           />
         </div>
 
@@ -1746,15 +1756,9 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         )}
       </div>
 
-      {/* The board's bottom row: the seat's own hand, folded to a 48 px summary and
-          opened to the table's bottom edge. A spectator or a bot seat has no hand
-          to show, so the row collapses to nothing and `ie-private-info` still speaks
-          for the spectator. */}
-      {!isPhone && privateSeat && (
-        <div className="ie-hand-bar" data-testid="ie-hand-bar" data-open={trayOpen ? "true" : "false"}>
-          <HandRegion key={viewer} {...hand} locale={locale} t={t} confirmActions={confirmActions} fan/>
-        </div>
-      )}
+      {/* The seat's own hand floats over the map (see `overlay` above); a
+          spectator or a bot seat has none, so `ie-private-info` speaks for the
+          spectator instead. */}
       {publicPower && !decisionModalOpen && !choiceModalOpen && !review && !battleReportOpen && (
         <Modal open dismissible locale={locale} testId="ie-public-country" onClose={() => setPublicPower(null)}
           title={seatPowerName(t, publicPower, locale, auFormedForState(G))}>
