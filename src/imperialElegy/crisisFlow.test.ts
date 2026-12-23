@@ -12,6 +12,7 @@ import {setupImperialElegy} from "./engine/setup";
 import {outbreakGreatWar} from "./engine/greatWar";
 import {crisisRoll} from "./engine/greatWar";
 import {playCard, resolvePending, declinePending} from "./moves";
+import {italyAllianceBox} from "./engine/italyEntry";
 
 /** A ctx factory that shares one dice cursor, so multi-step flows stay scripted. */
 const scripted = (dice: number[]): ((playerID?: string | null) => Ctx) => {
@@ -552,8 +553,8 @@ describe("25.3 blame from the Crisis Table result", () => {
     const G = fresh();
     setAlliances(G, {GE: "taCommitted", AU: "taCommitted", UK: "teCommitted", FR: "teCommitted"});
     unifiedNeutralItaly(G);
-    // The printed-card approximation would blame Italy for Assassination!; the
-    // table's real blame (GE) must override it.
+    // 25.3 blames Italy only on a Crisis Table result naming it; a Blame row that
+    // names someone else leaves Italy neutral.
     outbreakGreatWar(G, scripted([6])("0"), "GE", "IE-A017", {label: "Assassination — Blame — Minority Nationality", blame: "GE"});
     expect(G.gw?.active).toBe(true);
     expect(G.gw!.italyIn).toBe(false);
@@ -564,18 +565,62 @@ describe("25.3 blame from the Crisis Table result", () => {
     const G = fresh();
     setAlliances(G, {GE: "taCommitted", AU: "taCommitted", UK: "teCommitted", FR: "teCommitted"});
     unifiedNeutralItaly(G);
-    outbreakGreatWar(G, scripted([6])("0"), "GE", "IE-A017", {label: "Assassination — Blame — Bordering Nation", blame: "IT"});
+    outbreakGreatWar(G, scripted([6])("0"), "GE", "IE-A017", {
+      label: "Assassination — Blame — Bordering Nation",
+      blame: "IT",
+      alliance: "ta",
+    });
     expect(G.gw?.italyIn).toBe(true);
     expect(G.flags.italySide).toBe("ta");
-    expect(G.gw!.italyAlliance).toBe("taCommitted");
+    expect(G.gw!.italyAlliance).toBe("taAligned");
   });
 
-  test("without table context the printed-card fallback still blames Italy", () => {
+  test("23.3: the blamed Italy joins the alliance opposing the target, not the card player's", () => {
+    const G = fresh();
+    setAlliances(G, {GE: "taCommitted", AU: "taCommitted", UK: "teCommitted", FR: "teCommitted"});
+    unifiedNeutralItaly(G);
+    // The targeted player sits in TA, so Italy fights TE even though GE (TA)
+    // played the card.
+    outbreakGreatWar(G, scripted([6])("0"), "GE", "IE-A017", {
+      label: "Assassination — Blame — Bordering Nation",
+      blame: "IT",
+      alliance: "te",
+    });
+    expect(G.flags.italySide).toBe("te");
+    expect(G.gw!.ta).not.toContain("IT");
+  });
+
+  test("a live bordering-nation result naming Italy carries the opposing alliance into the outbreak", () => {
+    const G = fresh();
+    // Every power and minor bordering FR is allied to it, so 23.3's "no other
+    // options" rule leaves the unified Italy as the only candidate the table
+    // can name (and Italy is legal because it is neutral, not FR's ally).
+    setAlliances(G, {FR: "teCommitted", GE: "teCommitted", OT: "teCommitted", RU: "taCommitted", AU: "taCommitted", UK: "taCommitted"});
+    for (const space of ["belgium", "bavaria", "piedmont", "morocco", "tunisia"]) G.spaces[space].ally = "FR";
+    unifiedNeutralItaly(G);
+    armCard(G, "IE-A017");
+    const next = scripted([3]);
+    playCard(G, next("0"), "IE-A017", "event");
+    resolvePending(G, next("0"), "roll");
+    expect(resolvePending(G, next("0"), "power:FR")).toBeUndefined();
+    drainOutbreak(G, (power) => next(seat(power)));
+    // FR is TE, so the alliance opposing it is TA: Italy must join TA even though
+    // the card was played by GE, a TA power — and the chit must sit in TA's box.
+    expect(G.gw?.italyIn).toBe(true);
+    expect(G.flags.italySide).toBe("ta");
+    expect(italyAllianceBox(G)).toBe("taAligned");
+    const outbreak = lastLog(G, "gwItalyOutbreak");
+    expect(outbreak?.args?.outcome).toBe("blamed");
+    expect(outbreak?.args?.alliance).toBe("ta");
+  });
+
+  test("without a Crisis Table result Italy is not blamed by the inciting card", () => {
     const G = fresh();
     setAlliances(G, {GE: "taCommitted", AU: "taCommitted", UK: "teCommitted", FR: "teCommitted"});
     unifiedNeutralItaly(G);
     outbreakGreatWar(G, scripted([6])("0"), "GE", "IE-A017");
-    expect(G.gw!.italyIn).toBe(true);
+    expect(G.gw!.italyIn).toBe(false);
+    expect(G.gw!.italyAlliance).toBe("neutral");
   });
 });
 

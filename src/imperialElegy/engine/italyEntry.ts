@@ -3,8 +3,9 @@
  *
  * A neutral Italy does not join during the Outbreak Step; an aligned Italy rolls a
  * die (4+ joins, 3 or less shifts to neutral); a committed Italy joins
- * automatically; an Italy blamed for the inciting incident by the Crisis Table
- * joins regardless.  A non-unified Italy is not affected.
+ * automatically; an Italy the Crisis Table Result names as the bordering nation
+ * (23.3) joins regardless, into the alliance opposing the targeted power.  A
+ * non-unified Italy is not affected.
  *
  * With GW #2 this makes Italy an Alliance Track chit of its own, like the US chit
  * of 25.2.  The position lives in `G.gw.italyAlliance` and this module imports no
@@ -268,7 +269,7 @@ export type ItalyOutbreakOutcome =
 
 export interface ItalyOutbreakPlan {
   outcome: ItalyOutbreakOutcome;
-  /** The box Italy occupied when the outbreak step began. */
+  /** The box Italy stood in when this plan was made (25.3's own box, GW #2's after the shift). */
   box: AllianceBox;
   /** The side Italy joins, when it joins. */
   side: ItalySide | null;
@@ -277,16 +278,15 @@ export interface ItalyOutbreakPlan {
 }
 
 /**
- * 25.3, pure decision half.  `blamed` is true when the inciting incident is one of
- * the cards the Crisis Table blames Italy for (Assassination!, Powder Keg and The
- * Black Hand are the printed "*blame*" rows; Morocco / 'Urabi Revolt sits in a
- * neighbouring cell, so it is accepted too).  A unified Italy in an aligned box that
- * rolled low moves to neutral in the caller.
+ * 25.3, pure decision half.  `blamed` is true when the Crisis Table result explicitly
+ * names Italy (chosen as the bordering nation), not for the inciting card.  `rollDie`
+ * is only called for an aligned box, because 25.3 rolls there and nowhere else.
+ * A unified Italy in an aligned box that rolled low moves to neutral in the caller.
  */
 export const planItalyOutbreak = (
   G: ImperialElegyState,
   blamed: boolean,
-  rolled: number,
+  rollDie: () => number,
 ): ItalyOutbreakPlan => {
   const box = italyAllianceBox(G);
   if (!isItalyUnified(G)) return {outcome: "notUnified", box, side: null, roll: null};
@@ -295,24 +295,34 @@ export const planItalyOutbreak = (
   if (blamed) return {outcome: "blamed", box, side, roll: null};
   if (side === null) return {outcome: "neutral", box, side: null, roll: null};
   if (isCommittedBox(box)) return {outcome: "committed", box, side, roll: null};
-  // Aligned box: 4+ joins, 3 or less withdraws to neutral (no die on 25.3).
+  // Aligned box: 4+ joins, 3 or less withdraws to neutral (the only box where 25.3 rolls).
+  const rolled = rollDie();
   return rolled >= 4
     ? {outcome: "alignedJoined", box, side, roll: rolled}
     : {outcome: "alignedWithdrew", box, side: null, roll: rolled};
 };
 
 /**
+ * Pin an entered Italy's Alliance Track chit to the alliance it fights for.  A
+ * chit left in the other alliance's box would contradict the side it joined, so a
+ * 4–6 GW #2 roll that shifted it back toward neutrality (or into the enemy box)
+ * lands it in the entering alliance's aligned box instead.
+ */
+export const pinItalyChitToSide = (G: ImperialElegyState, side: ItalySide): AllianceBox =>
+  italyAllianceSide(G) === side ? italyAllianceBox(G) : setItalyAllianceBox(G, side === "te" ? "teAligned" : "taAligned");
+
+/**
  * GW #2 for Italy: "If Italy is chosen roll a die, on a 4–6 Italy shifts into the
  * chosen alliance and joins the GW, otherwise no effect."  A 1-3 neither shifts
- * nor joins; on 4-6 the chit moves one box toward the chosen alliance and joins
- * when it is now in one of that side's boxes.
+ * nor joins; on 4-6 the chit moves one box toward the chosen alliance and, with the
+ * caller, the chit is pinned into that alliance and it joins on the chosen side.
  */
 export const italyGwCardEntryPlan = (G: ImperialElegyState, side: ItalySide, rolled: number): ItalyOutbreakPlan => {
   if (rolled < 4) {
     return {outcome: "noEffect", box: italyAllianceBox(G), side: null, roll: rolled};
   }
   shiftItalyToward(G, side);
-  return planItalyOutbreak(G, false, rolled);
+  return {outcome: "alignedJoined", box: italyAllianceBox(G), side, roll: rolled};
 };
 
 /** One-line odds for the GW #2 chooser, read from Italy's box before the shift. */

@@ -715,6 +715,29 @@ describe("Imperial Elegy engine log localization", () => {
     expect(logText(realignment, "zh_CN")).toContain("德意志诸小国");
   });
 
+  it("shows GW #2's Italy chit moving from one box to another", () => {
+    // A TA-aligned Italy joining on a TE play is shifted and pinned; the log must
+    // name both boxes so the marker never looks like it stayed put.
+    const entry: LogTextEntry = {
+      key: "gwMajorEntry",
+      power: "FR",
+      args: {major: "IT", side: "te", roll: 5, from: "taAligned", to: "teAligned", box: "teAligned", entered: true},
+    };
+    expect(logText(entry, "en")).toContain("shifts toward the TE alliance");
+    expect(logText(entry, "en")).toContain("TA aligned");
+    expect(logText(entry, "en")).toContain("TE aligned");
+    expect(logText(entry, "zh_CN")).toContain("同盟国倾向框");
+    expect(logText(entry, "zh_CN")).toContain("协约国倾向框");
+    // An old log entry carrying only `box` still renders one box, not "null".
+    const legacy: LogTextEntry = {
+      key: "gwMajorEntry",
+      power: "FR",
+      args: {major: "IT", side: "te", roll: 5, box: "teAligned", entered: true},
+    };
+    expect(logText(legacy, "en")).not.toContain("null");
+    expect(logText(legacy, "zh_CN")).toContain("协约国倾向框");
+  });
+
   it("falls back to a readable label, never raw JSON", () => {
     const rendered = logText({key: "someBrandNewEvent", args: {card: CARD_ID, space: "paris"}}, "en");
     expect(rendered).toBe("Untranslated log entry: Some brand new event");

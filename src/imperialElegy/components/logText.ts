@@ -1649,12 +1649,19 @@ const FORMATTERS: Record<string, Formatter> = {
     const box = allianceBoxLabel(entry.args?.box, locale);
     const side = sideLabel(entry.args?.side, locale);
     const roll = num(entry.args?.roll);
+    // A join that `enterGwAlly` refused (surrendered Italy, no stability) is not a
+    // join; older entries without the field read as the entry that was planned.
+    const failed = entry.args?.entered === false;
     switch (outcome) {
       case "alignedJoined":
         return text(
           locale,
-          `25.3: Italy rolls ${roll} from the ${box} and joins the Great War on the ${side} side.`,
-          `25.3：意大利自${box}掷出 ${roll}，加入大战，站在 ${side} 一方。`,
+          failed
+            ? `25.3: Italy rolls ${roll} from the ${box} but cannot enter the war on the ${side} side.`
+            : `25.3: Italy rolls ${roll} from the ${box} and joins the Great War on the ${side} side.`,
+          failed
+            ? `25.3：意大利自${box}掷出 ${roll}，但无法加入 ${side} 一方参战。`
+            : `25.3：意大利自${box}掷出 ${roll}，加入大战，站在 ${side} 一方。`,
         );
       case "alignedWithdrew":
         return text(
@@ -1665,14 +1672,22 @@ const FORMATTERS: Record<string, Formatter> = {
       case "committed":
         return text(
           locale,
-          `25.3: Italy is committed to the ${side} alliance and joins the Great War automatically.`,
-          `25.3：意大利已承诺加入 ${side} 一方，自动参战。`,
+          failed
+            ? `25.3: Italy is committed to the ${side} alliance but cannot enter the war.`
+            : `25.3: Italy is committed to the ${side} alliance and joins the Great War automatically.`,
+          failed
+            ? `25.3：意大利已承诺加入 ${side} 一方，但无法参战。`
+            : `25.3：意大利已承诺加入 ${side} 一方，自动参战。`,
         );
       case "blamed":
         return text(
           locale,
-          `25.3: Italy is blamed for the inciting incident and joins the Great War on the ${side} side.`,
-          `25.3：意大利被归咎为事件起因，加入大战，站在 ${side} 一方。`,
+          failed
+            ? `23.3/25.3: the Crisis Table names Italy as the bordering nation and it shifts toward the ${side} alliance, but it cannot enter the war.`
+            : `23.3/25.3: the Crisis Table names Italy as the bordering nation, so it shifts into the alliance opposing the target and joins the Great War on the ${side} side.`,
+          failed
+            ? `23.3/25.3：危机表选中意大利为边境国，其移向 ${side} 同盟，但无法参战。`
+            : `23.3/25.3：危机表选中意大利为边境国，其移向与目标敌对的同盟，加入大战，站在 ${side} 一方。`,
         );
       case "neutral":
         return text(locale, "25.3: Italy is in the neutral box and does not join the war.", "25.3：意大利位于中立框，不参战。");
@@ -2977,13 +2992,18 @@ const FORMATTERS: Record<string, Formatter> = {
     const entered = bool(entry.args?.entered);
     if (str(entry.args?.major) === "IT") {
       const roll = num(entry.args?.roll);
-      // The box recorded here is the one Italy occupied *before* the shift.
-      const from = allianceBoxLabel(entry.args?.box, locale);
+      // `from` is the box before the shift, `to` the one after (older logs carry only `box`).
+      const from = allianceBoxLabel(entry.args?.from ?? entry.args?.box, locale);
+      const to = allianceBoxLabel(entry.args?.to ?? entry.args?.box, locale);
       return withActor(
         entry,
         locale,
-        `rolled ${roll} for ${major} (${from}): ${entered ? `it shifts into the ${side} alliance and joins the war` : "no effect"}.`,
-        `为${major}掷出 ${roll}（${from}）：${entered ? `移入 ${side} 联盟并参战` : "无效果"}。`,
+        entered
+          ? `rolled ${roll} for ${major} (${from}): it shifts toward the ${side} alliance (${to}) and joins the war.`
+          : `rolled ${roll} for ${major} (${from}): no effect.`,
+        entered
+          ? `为${major}掷出 ${roll}（${from}）：移向 ${side} 联盟（${to}）并参战。`
+          : `为${major}掷出 ${roll}（${from}）：无效果。`,
       );
     }
     const box = str(entry.args?.box);

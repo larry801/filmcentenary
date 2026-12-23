@@ -1010,6 +1010,11 @@ export interface CrisisOutbreakInfo {
   blame?: Power | "IT" | null;
   /** Set when a minor power (not a player) was named as the bordering nation. */
   blameMinor?: string | null;
+  /**
+   * 23.3: the alliance opposing the targeted player.  A blamed Italy shifts into
+   * and joins this alliance, so it travels with the blame.
+   */
+  alliance?: "te" | "ta" | null;
 }
 
 /**
@@ -2306,10 +2311,15 @@ const completeCrisis = (G: ImperialElegyState, ctx: Ctx, actor: Power, run: Cris
     run.effectsDone = true;
   }
   run.stage = "done";
+  // 23.3: when Italy was the bordering nation chosen against the target, the
+  // alliance it joins is the one opposing the target (not the card player's).
+  const blamedAlliance =
+    run.border?.kind === "italy" && run.targetPower !== null ? opposingSideOf(G, run.targetPower) : null;
   outbreakGreatWar(G, ctx, actor, run.inciting ?? "", {
     label: run.label,
     blame: run.blame,
     blameMinor: run.blameMinor,
+    alliance: blamedAlliance,
   }, {interactive: true});
   return "outbreak";
 };
