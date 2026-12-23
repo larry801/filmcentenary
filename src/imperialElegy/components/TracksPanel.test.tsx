@@ -70,6 +70,22 @@ test("the five printed boxes are printed, west to east, with the chits on them",
   expect(html).toContain('data-testid="ie-tracks-close"');
 });
 
+test("the printed track leads: it comes before the matrix and names each box", () => {
+  const html = render();
+  const alliance = html.indexOf('data-testid="ie-tracks-alliance"');
+  const matrix = html.indexOf('data-testid="ie-tracks-mpit"');
+  expect(alliance).toBeGreaterThan(-1);
+  expect(alliance).toBeLessThan(matrix);
+  // The five printed boxes carry their printed words, not the code ids.
+  for (const text of ["同盟国", "中立", "协约国", "承诺", "倾向"]) {
+    expect(html).toContain(text);
+  }
+  // Every chit is its own counter face: initials visible, the seat name for a
+  // screen reader.
+  expect(html).toMatch(/data-testid="ie-tracks-chit-GE"[^>]*>.*GE/s);
+  expect(html).toContain("德国");
+});
+
 test("a spectator and an off-phase seat read the matrix, never place", () => {
   const G = freshGame();
   const locked = render({
