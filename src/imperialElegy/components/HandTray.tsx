@@ -32,6 +32,14 @@ export interface HandTrayProps {
    * whole operation list on the row.
    */
   compact?: boolean;
+  /**
+   * The desktop bottom bar draws the hand as a fan of card faces: the printed
+   * face, its CP and name on a plate, and the two printed plays floating over
+   * the card's lower edge while hovered or focused. A tap pins the card open
+   * to its full body (face, enlarge, every operation). The phone dock keeps
+   * the ledger rows, so this is only passed by the board's desktop bar.
+   */
+  fan?: boolean;
   G: ImperialElegyState;
   viewer: Power | null;
   me: ImperialElegyState["powers"][Power] | null;
@@ -118,7 +126,7 @@ export const HandTray = (props: HandTrayProps) => {
     cardFaceMode, open, onToggleOpen, expanded = false, onToggleExpanded, decisionPeek = false,
     decisionPeekLabel,
     onOpenReference, expandAll = false, isPhone = false, isBotViewer = false, compact = false,
-    inert = false,
+    fan = false, inert = false,
   } = props;
   const [inspector, setInspector] = React.useState<{face: CardChoiceFace; key: string} | null>(null);
   const [openedCard, setOpenedCard] = React.useState<string | null>(null);
@@ -240,7 +248,10 @@ export const HandTray = (props: HandTrayProps) => {
   // A desktop row draws every operation in place; a phone row keeps them behind
   // the tap, and a bot seat's read-only board never offers a row operation
   // (Save is legal outside the seat's own impulse).
-  const showRowActions = !compact && (!isPhone || expandAll) && !isBotViewer;
+  const showRowActions = !compact && !fan && (!isPhone || expandAll) && !isBotViewer;
+  // The desktop fan draws each bare card's two printed plays over the card's
+  // lower edge, hovered or focused, so the tile itself stays a face.
+  const showFanActions = fan && !expandAll && !isBotViewer;
 
   const actionButtons = (id: string, where: "row" | "inline" | "inspector"): React.ReactNode => {
     const a = availability(id);
@@ -524,7 +535,7 @@ export const HandTray = (props: HandTrayProps) => {
 
       {shownOpen && (
         <div className="ie-tray-body" id="ie-tray-body">
-          <div className="ie-tray-scroll">
+          <div className="ie-tray-scroll" data-fan={fan && !expandAll ? "true" : "false"}>
             {/* 27.1/27.2: the Great War card is the one card not in the hand,
                 drawn as a ledger row (CP, title, printed line) with its two
                 plays at the end; the face itself is one tap away. */}
@@ -579,22 +590,32 @@ export const HandTray = (props: HandTrayProps) => {
               </>
             )}
 
-            <div className="ie-hand">
-              {pinHomeCards(hand).map((id) => {
+            <div className="ie-hand" data-fan={fan && !expandAll ? "true" : "false"}
+              data-pinned={fan && openedCard !== null ? "true" : "false"}>
+              {pinHomeCards(hand).map((id, index, all) => {
                 const card = cardById(id);
                 const a = availability(id);
                 const playable = a.cpModeOk || a.eventModeOk || a.responseOk;
                 const rowOpen = expandAll || openedCard === id;
+                // A fan tile leans by its place in the row: the ends lean outward
+                // and the middle stays square, so the strip reads as one fan.
+                const middle = (all.length - 1) / 2;
+                const tilt = fan && !expandAll && all.length > 1
+                  ? Math.round(((index - middle) / Math.max(middle, 1)) * 30) / 10
+                  : 0;
                 return (
                   <article
                     key={id}
-                    className={`ie-card${playable ? " playable" : ""}${a.saved ? " saved" : ""}${rowOpen ? " expanded" : ""}`}
+                    className={`ie-card${playable ? " playable" : ""}${a.saved ? " saved" : ""}${rowOpen ? " expanded" : ""}${fan && !expandAll && !rowOpen ? " ie-card-fan" : ""}`}
                     data-expanded={rowOpen ? "true" : "false"}
                     data-testid={`ie-card-${id}`}
                     data-card-kind={card.kind}
                     data-playable={playable ? "true" : "false"}
                     data-card-type={cardTypeIcon(card.kind, card.type)}
                     data-row-actions={showRowActions && !rowOpen ? "true" : "false"}
+                    style={fan && !expandAll && !rowOpen
+                      ? {"--fan-tilt": `${tilt}deg`, "--fan-z": index} as React.CSSProperties
+                      : undefined}
                   >
                     <button
                       type="button"
@@ -604,15 +625,20 @@ export const HandTray = (props: HandTrayProps) => {
                       aria-controls={rowOpen ? `ie-card-body-${id}` : undefined}
                       onClick={() => expandAll ? openInspector({card}, id) : setOpenedCard(rowOpen ? null : id)}
                     >
-                      <span className="ie-card-cp" data-testid={`ie-card-cp-${id}`}>{card.cp}</span>
-                      <span className="ie-card-name">{cardDisplayName(card, locale)}</span>
-                      {/* Every card may be played for CP (12.0), so a playable
-                          row carries no badge; only a stuck card says why. */}
-                      {!playable && a.firstReason !== undefined && (
-                        <span className="ie-card-status" data-testid={`ie-card-status-${id}`} data-playable="false">
-                          {a.firstReason}
-                        </span>
+                      {fan && !expandAll && !rowOpen && (
+                        <span className="ie-card-fan-face" aria-hidden="true">{cardFace(card)}</span>
                       )}
+                      <span className={`ie-card-plate${fan && !expandAll && !rowOpen ? " ie-card-fan-plate" : ""}`}>
+                        <span className="ie-card-cp" data-testid={`ie-card-cp-${id}`}>{card.cp}</span>
+                        <span className="ie-card-name">{cardDisplayName(card, locale)}</span>
+                        {/* Every card may be played for CP (12.0), so a playable
+                            row carries no badge; only a stuck card says why. */}
+                        {!playable && a.firstReason !== undefined && (
+                          <span className="ie-card-status" data-testid={`ie-card-status-${id}`} data-playable="false">
+                            {a.firstReason}
+                          </span>
+                        )}
+                      </span>
                     </button>
                     {showRowActions && !rowOpen && (
                       // The operations sit on the row itself so a desktop play is
@@ -620,6 +646,14 @@ export const HandTray = (props: HandTrayProps) => {
                       // blocked buttons carry their reason as a title.
                       <div className="ie-card-actions ie-card-row-actions" data-testid={`ie-card-row-actions-${id}`}>
                         {actionButtons(id, compact ? "row" : "inline")}
+                      </div>
+                    )}
+                    {showFanActions && !rowOpen && (
+                      // The fan's two printed plays hang over the card's lower
+                      // edge while the tile is hovered or focused, so the strip
+                      // stays a row of faces and a play is still one click.
+                      <div className="ie-card-actions ie-card-fan-actions" data-testid={`ie-card-fan-actions-${id}`}>
+                        {actionButtons(id, "row")}
                       </div>
                     )}
                     {rowOpen && (

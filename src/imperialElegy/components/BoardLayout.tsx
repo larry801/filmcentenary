@@ -594,7 +594,7 @@ export const ReferenceRegion = (props: ReferenceSlice) => {
  * the language, so the board passes its own `locale`/`t` or every bilingual
  * string falls back to English.
  */
-export const HandRegion = (props: HandSlice & {locale: "en" | "zh_CN"; t: T; decisionPeek?: boolean; decisionPeekLabel?: string; inert?: boolean}) => <HandTray {...props} compact/>;
+export const HandRegion = (props: HandSlice & {locale: "en" | "zh_CN"; t: T; decisionPeek?: boolean; decisionPeekLabel?: string; inert?: boolean; fan?: boolean}) => <HandTray {...props} compact/>;
 
 // ---------------------------------------------------------------------------
 // Shell
@@ -1752,7 +1752,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           for the spectator. */}
       {!isPhone && privateSeat && (
         <div className="ie-hand-bar" data-testid="ie-hand-bar" data-open={trayOpen ? "true" : "false"}>
-          <HandRegion key={viewer} {...hand} locale={locale} t={t} confirmActions={confirmActions}/>
+          <HandRegion key={viewer} {...hand} locale={locale} t={t} confirmActions={confirmActions} fan/>
         </div>
       )}
       {publicPower && !decisionModalOpen && !choiceModalOpen && !review && !battleReportOpen && (
