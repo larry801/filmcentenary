@@ -22,7 +22,7 @@ import {
   majorEntryOptions,
   usAllianceBox,
 } from "./engine/greatWarFlow";
-import {italyAllianceBox, italyAllianceSide, shiftItalyToward} from "./engine/italyEntry";
+import {italyAllianceBox, italyAllianceSide, planItalyOutbreak, shiftItalyToward} from "./engine/italyEntry";
 import {landUnitsIn, navalUnitsIn} from "./engine/rules";
 import {SPACES} from "./constant/spaces";
 import {gwPass, playGwCardMove, resolvePending} from "./moves";
@@ -188,19 +188,83 @@ describe("25.3 the Outbreak Step", () => {
     expect(G.gw!.belligerents).not.toContain("IT");
   });
 
-  test("blamed for the inciting incident: Italy joins even from the neutral box", () => {
+  test("blamed by the Crisis Table result: Italy joins even from the neutral box", () => {
     const G = fresh();
     setAlliances(G, {});
     unifiedItaly(G, "neutral");
-    // The replace passes the die straight through; this ctx only feeds setup.
-    const dieValue = (value: number): Ctx =>
-      ({...makeCtx([4]), random: {Die: () => value}} as unknown as Ctx);
-    // Assassination! is a "Blame" row: the incident's player takes Italy.
-    outbreakGreatWar(G, dieValue(4), "GE", "IE-A017");
+    // 25.3 blames Italy only "based on the Crisis Table Result" (23.3 naming it
+    // as the bordering nation) — the inciting card alone never does.
+    outbreakGreatWar(G, makeCtx([4]), "GE", "IE-A017", {
+      label: "Assassination — Blame — Bordering Nation",
+      blame: "IT",
+      alliance: "ta",
+    });
     expect(G.gw!.italyIn).toBe(true);
     expect(G.flags.italySide).toBe("ta");
-    expect(G.gw!.italyAlliance).toBe("taCommitted");
+    expect(G.gw!.italyAlliance).toBe("taAligned");
     expect(G.gw!.order).toContain("IT");
+  });
+
+  test("23.3: a blamed Italy joins the alliance opposing the targeted player", () => {
+    const G = fresh();
+    setAlliances(G, {});
+    unifiedItaly(G, "neutral");
+    // The target sits in TA, so the table shifts Italy into TE and it joins there
+    // even though the card was played by a TA power (GE).
+    outbreakGreatWar(G, makeCtx([4]), "GE", "IE-A017", {
+      label: "Assassination — Blame — Bordering Nation",
+      blame: "IT",
+      alliance: "te",
+    });
+    expect(G.gw!.italyIn).toBe(true);
+    expect(G.flags.italySide).toBe("te");
+    expect(italyAllianceSide(G)).toBe("te");
+    expect(G.gw!.ta).not.toContain("IT");
+  });
+
+  test("25.3 rolls a die only from an aligned box", () => {
+    // 25.3 rolls nowhere but the aligned box; every other box must leave the
+    // game's RNG stream untouched so later dice do not shift.
+    const cases: {box: AllianceBox; blamed: boolean; rolls: number}[] = [
+      {box: "neutral", blamed: false, rolls: 0},
+      {box: "taCommitted", blamed: false, rolls: 0},
+      {box: "teCommitted", blamed: false, rolls: 0},
+      {box: "neutral", blamed: true, rolls: 0},
+      {box: "teAligned", blamed: false, rolls: 1},
+      {box: "taAligned", blamed: false, rolls: 1},
+    ];
+    for (const {box, blamed, rolls} of cases) {
+      const G = fresh();
+      unifiedItaly(G, box);
+      let calls = 0;
+      const plan = planItalyOutbreak(G, blamed, () => ((calls += 1), 4));
+      expect(calls).toBe(rolls);
+      expect(plan.roll === null).toBe(rolls === 0);
+    }
+    // A non-unified Italy never rolls either.
+    const G = fresh();
+    G.persistent.italyUnified = false;
+    let calls = 0;
+    expect(planItalyOutbreak(G, false, () => ((calls += 1), 4)).outcome).toBe("notUnified");
+    expect(calls).toBe(0);
+  });
+
+  test("a blamed Italy the table names into the other alliance is pinned into the joining one", () => {
+    // `applyBorderingChoice` shifts the chit one box toward the opposing alliance;
+    // from taAligned that lands it in neutral, and 23.3's "if Italy was chosen"
+    // still makes it join.  The pin is what puts the marker in TE's box rather
+    // than leaving an entered Italy sitting in neutral.
+    const G = fresh();
+    setAlliances(G, {});
+    unifiedItaly(G, "taAligned");
+    outbreakGreatWar(G, makeCtx([4]), "GE", "IE-A017", {
+      label: "Assassination — Blame — Bordering Nation",
+      blame: "IT",
+      alliance: "te",
+    });
+    expect(G.gw!.italyIn).toBe(true);
+    expect(G.flags.italySide).toBe("te");
+    expect(italyAllianceBox(G)).toBe("teAligned");
   });
 
   test("not blamed: a neutral Italy still stays out", () => {
@@ -363,6 +427,19 @@ describe("25.3 with GW #2 Major Power Entry", () => {
     // A 1–3 from the chosen aligned box does not promote Italy or join the war.
     expect(G.gw!.italyAlliance).toBe("taAligned");
     expect(G.gw!.italyIn).toBe(false);
+
+    // A 4–6 does join — and the marker must sit in the side it fights for, so an
+    // Italy aligned to the other alliance is pinned into the entering one.
+    G.gw!.italyAlliance = "teAligned";
+    G.powers[ta].gwCard = "IE-GW-02";
+    expect(playGwCardMove(G, makeCtx([5], seat(ta)), "event")).toBeUndefined();
+    expect(resolvePending(G, makeCtx([5], seat(ta)), "IT")).toBeUndefined();
+    expect(G.gw!.italyIn).toBe(true);
+    expect(G.flags.italySide).toBe("ta");
+    expect(italyAllianceSide(G)).toBe("ta");
+    const entry = G.log.filter((entry) => entry.key === "gwMajorEntry").at(-1);
+    expect(entry?.args?.from).toBe("teAligned");
+    expect(entry?.args?.to).toBe("taAligned");
   });
 
   test("the US path is unchanged: it shifts one box and joins at committed", () => {

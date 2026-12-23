@@ -2666,9 +2666,12 @@ const syncEliminationBonusImpulse = (
   // slot it pointed at; the rest of the turn still visits each remaining power once.
   const removeSlots = (remove: (slot: GreatWarState["order"][number]) => boolean): void => {
     // Count removed positions rather than looking up values: bonus markers share a value
-    // but are different impulse positions.
+    // but are different impulse positions.  Only positions *before* the cursor shift it
+    // left; when the cursor's own slot is the one removed, the index already names the
+    // slot that follows it — counting it too would step the cursor back (or, from index
+    // 0, drive `turnIndex` negative, which A14 rejects).
     if (Number.isInteger(G.turnIndex) && G.turnIndex >= 0) {
-      G.turnIndex -= gw.order.slice(0, G.turnIndex + 1).filter(remove).length;
+      G.turnIndex = Math.max(0, G.turnIndex - gw.order.slice(0, G.turnIndex).filter(remove).length);
     }
     gw.order = gw.order.filter((slot) => !remove(slot));
     if (gw.impulse && gw.impulse.power === G.activePower) gw.impulse.index = G.turnIndex;

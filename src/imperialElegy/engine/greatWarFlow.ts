@@ -163,7 +163,9 @@ import {
   isItalyUnified,
   italyAllianceBox,
   italyGwCardEntryPlan,
+  pinItalyChitToSide,
   planItalyOutbreak,
+  setItalyAllianceBox,
   shiftItalyToward,
   type ItalyOutbreakPlan,
   type ItalySide,
@@ -4162,17 +4164,31 @@ export const resolveItalyAtOutbreak = (
   incident: string,
   actor: Power | null = null,
   /** The Crisis Table's real blame when the caller knows it (23.0–23.5). */
-  crisis?: {blame?: Power | "IT" | null; label?: string},
+  crisis?: {blame?: Power | "IT" | null; label?: string; alliance?: GwSide | null},
 ): ItalyOutbreakPlan => {
-  // 25.3: "if Italy is blamed for the inciting incident based on the Crisis
-  // Table Result".  A crisis roll reports the actual blamed power; only a caller with no table context falls back to the printed-card approximation below.
-  const blamed = crisis !== undefined ? crisis.blame === "IT" : isBlamedIncident(incident);
-  const plan = planItalyOutbreak(G, blamed, blamed ? 0 : die(ctx, 6));
-  // A blamed Italy in the neutral box joins the alliance of the power that played the incident (GE's side when the table has no name on it).
+  // 25.3: "if Italy is blamed for the inciting incident based on the Crisis Table
+  // Result" — only an explicit table result (23.3 naming Italy as the bordering
+  // nation) blames it; the inciting card itself never does.
+  const blamed = crisis?.blame === "IT";
+  // Lazy roll: 25.3 rolls only for an aligned box, so a neutral/committed/blamed
+  // Italy must not consume a die out of the game's RNG stream.
+  const plan = planItalyOutbreak(G, blamed, () => die(ctx, 6));
   let side = plan.side;
-  if (plan.outcome === "blamed" && side === null) {
-    side = (actor !== null ? sideOf(G, actor) : null) ?? sideOf(G, "GE") ?? "ta";
-    if (G.gw) G.gw.italyAlliance = side === "te" ? "teCommitted" : "taCommitted";
+  if (plan.outcome === "blamed") {
+    // 23.3: "if Italy was chosen it shifts into the alliance opposing the targeted
+    // player" — the table's opposing alliance decides (and `applyBorderingChoice`
+    // has already shifted the chit into it); the box it already stood in and the
+    // card player's side are only fallbacks when no table context arrives.
+    side = crisis?.alliance ?? side ?? (actor !== null ? sideOf(G, actor) : null) ?? sideOf(G, "GE") ?? "ta";
+  }
+  if (plan.outcome === "alignedWithdrew") setItalyAllianceBox(G, "neutral");
+  // A blamed or committed Italy joins; pin the chit afterwards so it never stands
+  // in the other alliance's box while fighting for this one (and only when the
+  // entry actually happened).
+  let entered = false;
+  if ((plan.outcome === "alignedJoined" || plan.outcome === "committed" || plan.outcome === "blamed") && side) {
+    entered = enterGwAlly(G, ctx, "IT", side, {independent: true}).ok;
+    if (entered) pinItalyChitToSide(G, side);
   }
   log(G, undefined, "gwItalyOutbreak", {
     outcome: plan.outcome,
@@ -4183,19 +4199,11 @@ export const resolveItalyAtOutbreak = (
     by: plan.outcome === "blamed" ? actor : null,
     crisis: crisis?.label ?? "",
     blamed: crisis?.blame ?? "",
+    alliance: plan.outcome === "blamed" ? (side ?? null) : null,
+    entered,
   });
-  if (plan.outcome === "alignedWithdrew" && G.gw) G.gw.italyAlliance = "neutral";
-  if ((plan.outcome === "alignedJoined" || plan.outcome === "committed" || plan.outcome === "blamed") && side) {
-    enterGwAlly(G, ctx, "IT", side, {independent: true});
-  }
   return {...plan, side};
 };
-
-/** Fallback blame for callers with no Crisis Table context: A017, A053, A101 and A102. */
-export const BLAMED_INCIDENT_CARDS: readonly CardId[] = ["IE-A017", "IE-A053", "IE-A101", "IE-A102"];
-
-export const isBlamedIncident = (incident: string | null | undefined): boolean =>
-  typeof incident === "string" && BLAMED_INCIDENT_CARDS.includes(incident as CardId);
 
 /** Why GW #2 is being evaluated. */
 export type MajorEntryMode =
@@ -4229,7 +4237,7 @@ export interface MajorEntryOutcome {
   roll: number | null;
   /** The US box after the shift; null for Italy (see `italyBox`). */
   usBox: AllianceBox | null;
-  /** Italy's Alliance Track box after the shift. */
+  /** Italy's Alliance Track box once the shift and the pin are applied. */
   italyBox: AllianceBox | null;
   entered: boolean;
 }
@@ -4246,12 +4254,15 @@ export const resolveMajorPowerEntry = (
   const side = sideOf(G, power)!;
   if (major === "IT") {
     const roll = die(ctx, 6);
+    const from = italyAllianceBox(G);
     const plan = italyGwCardEntryPlan(G, side as ItalySide, roll);
-    const entered =
-      (plan.outcome === "alignedJoined" || plan.outcome === "committed") &&
-      enterGwAlly(G, ctx, "IT", side).ok;
-    log(G, power, "gwMajorEntry", {major, side, roll, box: plan.box, entered});
-    return {major, side, roll, usBox: null, italyBox: plan.box, entered};
+    const entered = plan.outcome === "alignedJoined" && enterGwAlly(G, ctx, "IT", side).ok;
+    // GW #2's shift can leave the chit in neutral or even the other alliance's
+    // box; Italy still joins, so the marker must agree with the side it fights for.
+    if (entered) pinItalyChitToSide(G, side as ItalySide);
+    const to = italyAllianceBox(G);
+    log(G, power, "gwMajorEntry", {major, side, roll, from, to, box: to, entered});
+    return {major, side, roll, usBox: null, italyBox: to, entered};
   }
   const index = ALLIANCE_TRACK.indexOf(usAllianceBox(G));
   const next = ALLIANCE_TRACK[Math.max(0, Math.min(ALLIANCE_TRACK.length - 1, index + (side === "te" ? 1 : -1)))];
