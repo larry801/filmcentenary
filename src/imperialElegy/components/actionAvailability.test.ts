@@ -835,3 +835,57 @@ describe("reserve deploy rows summarize the counters they will place", () => {
     expect(row(one, "deployReserves")?.hint).toBe("Deploying 1 (1 full · 0 reduced)");
   });
 });
+
+describe("12.11 the pacification row's pre-roll odds", () => {
+  test("names the 2d6 total the pair needs, with the Zouave and naval bonuses", () => {
+    const G = game("FR", 4);
+    G.spaces.sudan.control = null;
+    G.spaces.sudan.influence = "FR";
+    placeUnit(G, "FR", "army", "sudan", 2);
+    const rows = spaceActions(input({G, viewer: "FR", space: "sudan"}));
+    const pacify = row(rows, "pacify");
+    expect(pacify?.enabled).toBe(true);
+    // Target 10, no marker yet: 2d6 10+ is 6/36 (17%).
+    expect(pacify?.hint).toBe("2d6 10+ (~17%)");
+  });
+
+  test("a Zouave adds +1 DRM and an adjacent fleet a second, lowering the needed total", () => {
+    const G = game("FR", 4);
+    G.spaces.sudan.control = null;
+    G.spaces.sudan.influence = "FR";
+    placeUnit(G, "FR", "army", "sudan", 2);
+    // Sudan has no ports, so the naval +1 needs a different space: Egypt's ports.
+    G.spaces.egypt.control = null;
+    G.spaces.egypt.influence = "FR";
+    placeUnit(G, "FR", "zouave", "egypt", 1);
+    placeUnit(G, "FR", "squadron", "indian-ocean", 2);
+    const rows = spaceActions(input({G, viewer: "FR", space: "egypt"}));
+    // Target 10 − (naval 1 + Zouave 1) = 8, which 2d6 reaches 15/36 of the time.
+    expect(row(rows, "pacify")?.hint).toBe("2d6 8+ (~42%)");
+  });
+
+  test("the A65 marker row prices the marker it lowers first", () => {
+    const G = game("FR", 4);
+    G.spaces.sudan.control = null;
+    G.spaces.sudan.influence = "FR";
+    G.spaces.sudan.pacification = 1;
+    G.spaces.sudan.pacificationMarker = true;
+    placeUnit(G, "FR", "army", "sudan", 2);
+    G.powers.FR.hand.push("IE-A065");
+    const rows = spaceActions(input({G, viewer: "FR", space: "sudan"}));
+    // The plain row counts the marker (10 − 1 = 9); the A65 row lowers it to 0 first (10).
+    expect(row(rows, "pacify")?.hint).toBe("2d6 9+ (~28%)");
+    expect(row(rows, "pacifyA065Marker")?.hint).toBe("2d6 10+ (~17%)");
+  });
+
+  test("a marker that cannot fail says so", () => {
+    const G = game("FR", 4);
+    G.spaces.sudan.control = null;
+    G.spaces.sudan.influence = "FR";
+    G.spaces.sudan.pacification = 8;
+    G.spaces.sudan.pacificationMarker = true;
+    placeUnit(G, "FR", "army", "sudan", 2);
+    const rows = spaceActions(input({G, viewer: "FR", space: "sudan"}));
+    expect(row(rows, "pacify")?.hint).toBe("always succeeds");
+  });
+});

@@ -5,6 +5,7 @@ import {nationalityLabel} from "../engine/nationality";
 import {IEBadge, IEPanel} from "./theme";
 import {ieT} from "./i18n";
 import {bi} from "./boardHelpers";
+import {approxPercentText, d6AtLeast} from "../engine/diceOdds";
 
 export interface NationalActionsPanelProps {
   show: boolean;
@@ -110,8 +111,8 @@ export const NationalActionsPanel = (props: NationalActionsPanelProps) => {
                     : auCitizenRoll.impossible
                       ? bi(locale, "Cannot succeed (needs over 6)", "无法成功（需要大于 6）")
                       : auCitizenRoll.rollNeeded < auCitizenRoll.difficulty
-                        ? bi(locale, `Roll ${auCitizenRoll.rollNeeded}+ (difficulty ${auCitizenRoll.difficulty}, -${auCitizenRoll.difficulty - auCitizenRoll.rollNeeded} DRM)`, `掷 ${auCitizenRoll.rollNeeded}+（难度 ${auCitizenRoll.difficulty}，修正 -${auCitizenRoll.difficulty - auCitizenRoll.rollNeeded}）`)
-                        : bi(locale, `Roll ${auCitizenRoll.rollNeeded}+ (difficulty ${auCitizenRoll.difficulty})`, `掷 ${auCitizenRoll.rollNeeded}+（难度 ${auCitizenRoll.difficulty}）`)}
+                        ? bi(locale, `Roll ${auCitizenRoll.rollNeeded}+ (difficulty ${auCitizenRoll.difficulty}, -${auCitizenRoll.difficulty - auCitizenRoll.rollNeeded} DRM, ${approxPercentText(d6AtLeast(auCitizenRoll.rollNeeded), locale)})`, `掷 ${auCitizenRoll.rollNeeded}+（难度 ${auCitizenRoll.difficulty}，修正 -${auCitizenRoll.difficulty - auCitizenRoll.rollNeeded}，${approxPercentText(d6AtLeast(auCitizenRoll.rollNeeded), locale)}）`)
+                        : bi(locale, `Roll ${auCitizenRoll.rollNeeded}+ (difficulty ${auCitizenRoll.difficulty}, ${approxPercentText(d6AtLeast(auCitizenRoll.rollNeeded), locale)})`, `掷 ${auCitizenRoll.rollNeeded}+（难度 ${auCitizenRoll.difficulty}，${approxPercentText(d6AtLeast(auCitizenRoll.rollNeeded), locale)}）`)}
                 </span>
               )}
             </div>

@@ -270,3 +270,17 @@ describe("19.2 combat exceptions", () => {
     expect(navalUnitsIn(G, "brittany").filter((unit) => unit.owner === "UK")).toHaveLength(0);
   });
 });
+
+describe("19.2 the avoid option's printed odds", () => {
+  test("the option names the modified total the die must reach", () => {
+    const G = navalWar();
+    contact(G);
+    const avoid = G.pending!.options.find((entry) => entry.id.startsWith("avoid:"))!;
+    const drm = navalAvoidanceModifiers(G, "UK", "FR", "north-atlantic").drm;
+    const needed = Math.max(1, 5 - drm);
+    // The label carries the total and its rounded share, in both languages.
+    expect(avoid.label).toContain(`${needed}+`);
+    expect(avoid.labelZh).toContain(`需 ${needed}+`);
+    expect(avoid.labelZh).toContain("约");
+  });
+});

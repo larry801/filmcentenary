@@ -827,3 +827,34 @@ describe("war flow guide hand-offs", () => {
     expect(step.text).toContain("combat cards");
   });
 });
+
+
+describe("33.4.1 the citizenship control's printed odds", () => {
+  const text = (node: unknown): string => {
+    if (node === null || node === undefined) return "";
+    if (typeof node === "string" || typeof node === "number") return String(node);
+    if (Array.isArray(node)) return node.map(text).join("");
+    if (!React.isValidElement(node)) return "";
+    return text((node as React.ReactElement<any>).props?.children);
+  };
+  const rollText = (G: ImperialElegyState): string => {
+    const tree = renderTree(G, "AU", moveBag("auAction"));
+    const span = byTestId(tree, "ie-au-citizenship-roll");
+    return span === undefined ? "" : text(span);
+  };
+
+  test("a plain 3+ roll is quoted with its share", () => {
+    const G = fresh("AU", 3);
+    G.powers.AU.rights = ["Hungarians"];
+    expect(rollText(G)).toContain("Roll 3+");
+    expect(rollText(G)).toContain("67%");
+  });
+
+  test("a citizen raises the difficulty and the printed share falls with it", () => {
+    const G = fresh("AU", 3);
+    G.powers.AU.rights = ["Hungarians"];
+    G.powers.AU.citizenship = ["Germans"];
+    expect(rollText(G)).toContain("Roll 4+");
+    expect(rollText(G)).toContain("50%");
+  });
+});
