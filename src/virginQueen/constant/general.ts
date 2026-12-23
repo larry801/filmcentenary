@@ -901,6 +901,13 @@ export interface PowerState {
     treasurePlayed: boolean;
     actionsThisImpulse?: string[];
     cardActionCount?: number;
+    /**
+     * Rule 11: whether the impulse's opening card restricts the action types a
+     * played treasure may use.  `"card"` for a card played for CP and for a
+     * Mandatory Event's 2 CP; `"none"` for a card played as an event (and for
+     * the CP granted by an event, which is not "playing a card for CP").
+     */
+    cardRestriction?: "none" | "card";
     /** Accumulated bonus VP (patronage, piracy, marriages, events). */
     bonusVp: number;
     /** Persistent -1/+1 card markers (foreign wars, Suez, etc.). */
@@ -1779,6 +1786,8 @@ export interface VQGame {
     treasureCounts?: Partial<Record<Power, number>>;
     /** Public count of the face-down treasure pool (rule 6.3). */
     treasurePoolCount?: number;
+    /** Public count of the Portuguese row, whose values no player may view (6.3). */
+    portugueseTreasureCount?: number;
     /** Public count of each power's face-down Home cards (identities hidden). */
     homeCardSetAsideCounts?: Partial<Record<Power, number>>;
     springDone: Power[];

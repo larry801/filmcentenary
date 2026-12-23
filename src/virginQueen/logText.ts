@@ -962,7 +962,7 @@ const RULES: Rule[] = [
     [/^Dragut Falls: (.+)$/, (_m, roll) => `德拉加特陨落：${roll}`],
     [/^Foreign war: (.+) (.+) dice \[(.+)\] = (.+); (.+) (.+) dice \[(.+)\] = (.+)$/, (_m, p, ad, ar, ah, enemy, ed, er, eh) => `境外战争：${p} ${ad} 骰 [${ar}] = ${ah}；${enemy} ${ed} 骰 [${er}] = ${eh}`],
     [/^Navigation \((.+)\): \[(.+)\] \+ (.+)(.*)$/, (_m, captain, dice, nav, rest) => `航海（${captain}）：[${dice}] + ${nav}${rest}`],
-    [/^Colony (.+): \[(.+)\] \+ (.+) plantation \+ (.+) fortress = (.+)$/, (_m, place, dice, plantation, fort, total) => `殖民地 ${place}：[${dice}] + ${plantation} 种植园 + ${fort} 要塞 = ${total}`],
+    [/^Colony (.+): \[(.+)\] \+ (.+) plantation = (.+)$/, (_m, place, dice, plantation, total) => `殖民地 ${place}：[${dice}] + ${plantation} 种植园 = ${total}`],
     [/^Treasure Fleet attack by (.+): (.+) hits vs (.+)$/, (_m, captain, hits, defense) => `${captain} 攻击珍宝舰队：${hits} 次命中对 ${defense}`],
     [/^(.+): \[(.+)\] (.+) hits; defense (.+) \[(.+)\] = (.+) hits$/, (_m, kind, atk, ah, defDice, def, dh) => `${kind}：[${atk}] ${ah} 次命中；防守 ${defDice} 骰 [${def}] = ${dh} 次命中`],
     [/^Menéndez de Avilés: (.+)$/, (_m, roll) => `梅嫩德斯·德·阿维莱斯：${roll}`],

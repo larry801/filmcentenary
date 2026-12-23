@@ -6,6 +6,7 @@ import {
     worldPiracyResponderPower, worldPiracyTargetOptions,
 } from "./moves";
 import {setupGame} from "./util";
+import {VirginQueenGameDef} from "./game";
 
 const context = (values: number[] = [], player = "2"): Ctx => ({
     currentPlayer: player,
@@ -166,6 +167,40 @@ describe("World Map piracy and patrols (rules 16.5/17.3)", () => {
         expect(worldPiracy(G, context([6, 6, 6, 6, 6]), {captain: "drake", target: "portugal"})).toBeUndefined();
         expect(G.pendingWorldPiracy?.target).toBe("portugal");
         expect(G.pendingWorldPiracy?.step).toBe("reward");
+    });
+
+    it("offers the Portugal treasure reward from the redacted box count alone", () => {
+        const G = game();
+        G.powers.england.cp = 10;
+        G.worldCaptains.drake = {power: "england", location: "guineaCoast", damaged: false, colony: false};
+        G.worldControls.guineaCoastColony = "spain";
+        G.portugueseTreasures = [2, 3, 4];
+        G.spanishTreasureRow = [];
+
+        expect(worldPiracy(G, context([1, 5, 5]), {captain: "drake", target: "portugal"})).toBeUndefined();
+        // A client view hides the Portuguese values (rule 6.3) but keeps the count
+        // the piracy reward depends on.
+        const view = VirginQueenGameDef.playerView!(G, context(), "1") as VQGame;
+        expect(view.portugueseTreasures).toBeUndefined();
+        expect(view.portugueseTreasureCount).toBe(3);
+        expect(worldPiracyChoices(view).map((option) => option.id))
+            .toEqual(["reward:treasure", "reward:vp"]);
+    });
+
+    it("draws a Portuguese treasure at random for the piracy reward", () => {
+        const G = game();
+        G.powers.england.cp = 10;
+        G.worldCaptains.drake = {power: "england", location: "guineaCoast", damaged: false, colony: false};
+        G.worldControls.guineaCoastColony = "spain";
+        G.portugueseTreasures = [2, 3, 4];
+        G.spanishTreasureRow = [];
+
+        // Defense die 1, then two hits; the reward die picks box 3 (value 4).
+        expect(worldPiracy(G, context([1, 5, 5, 3]), {captain: "drake", target: "portugal"})).toBeUndefined();
+        expect(chooseWorldPiracy(G, context(), {choice: "reward:treasure"})).toBeUndefined();
+
+        expect(G.portugueseTreasures).toEqual([2, 3]);
+        expect(G.worldCaptains.drake.treasureValues).toEqual([4]);
     });
 
     it("lets Spain choose the reward when Drake is not present", () => {

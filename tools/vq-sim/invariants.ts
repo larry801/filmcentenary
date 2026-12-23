@@ -183,12 +183,9 @@ export const checkTreasureBookkeeping = (G: VQGame): string[] => {
         (state.treasureValues ?? []).forEach((treasure) => add(treasure, `${captain} hold`));
     }
     (G.treasurePool ?? []).forEach((treasure) => add(treasure, "pool"));
-    (G.treasureDiscard ?? []).forEach((treasure) => {
-        if (treasure === "vp") {
-            note(problems, "treasures.vp-never-discarded", "6.3", "A", "the 1 VP treasure is in the discard pile");
-        }
-        add(treasure, "discard");
-    });
+    // Rule 11 only removes the 1 VP counter from play when it is *played*; one
+    // that is discarded unplayed returns to the pool like any other counter.
+    (G.treasureDiscard ?? []).forEach((treasure) => add(treasure, "discard"));
     for (const [key, count] of used) {
         const limit = KNOWN_TREASURE_MIX.get(key) ?? 0;
         if (count > limit) {
