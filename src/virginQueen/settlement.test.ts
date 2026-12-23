@@ -97,12 +97,18 @@ test("only the owner sees face-down cargo and an unplayed cancellation card duri
     state.pendingCardEvent = {kind: "cancelEvent", cardId: "vq-033", responding: "england", power: "france", responseCard: "vq-042"};
     state.worldCaptains.drake = {power: "england", location: "northAtlantic", damaged: false, colony: false, treasureValues: [3, 4]};
     state.spanishTreasureRow = [5, 2];
+    state.portugueseTreasures = [4, 1, "drawCard"];
     report(state);
     for (const seat of [null, "0", "1", "2", "3"]) {
         const view = VirginQueenGameDef.playerView!(state, context("0"), seat) as VQGame;
         expect(view.pendingCardEvent?.kind === "cancelEvent" && view.pendingCardEvent.responseCard).toBe(seat === "2" ? "vq-042" : undefined);
         expect(view.worldCaptains.drake.treasureValues).toEqual(seat === "2" ? [3, 4] : undefined);
         expect(view.spanishTreasureRow).toEqual(seat === "1" ? [5, 2] : undefined);
+        // Rule 6.3: no player, not even Spain, may view the Portuguese row —
+        // only its box count is public.
+        expect(view.portugueseTreasures).toBeUndefined();
+        expect(view.portugueseTreasureCount).toBe(3);
+        expect(JSON.stringify(view)).not.toContain("drawCard");
         expect(JSON.stringify(view.settlementReviews)).not.toContain("vq-042");
     }
 });

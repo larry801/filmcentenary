@@ -12,7 +12,7 @@ import {assassinationResult, catholicRebellionResult} from "./data/espionage";
 import {EspionageState, PendingEspionage} from "./espionageTypes";
 import {addLandFromPool, addLandStackCounts, addNavalUnitsWithSource, addVp, allied, atWar, capitalOf, discardCard, discardTreasure, drawCards, ensureLand, ensureNaval, navalSourcesOfStack, takeLandUnitsFromStack, takeNavalUnitsFromStack,
     ensureDefaultLeader, hits, isFortifiedSpace, pushLog, cleanupLand, cleanupNaval, removeCardFromHand, removeCardFromGame,
-    ROYAL_FOR_ARMY_LEADER, roll, setWar, shuffle, unitReligion, zonePorts} from "./util";
+    ROYAL_FOR_ARMY_LEADER, roll, setWar, shuffle, treasureExtensionBlocks, recordImpulseAction, unitReligion, zonePorts} from "./util";
 
 export const espionageState = (G: VQGame): EspionageState => G.espionage ??= {
     jesuits: [], jesuitsOnCard: G.scenario === "tournament" ? 1 : 0, douai: false,
@@ -95,10 +95,15 @@ const randomDiscard = (G: VQGame, ctx: Ctx, p: Power, allowTreasure: boolean): v
     }
 };
 
-const spend = (G: VQGame, p: Power, cp: number): void => {
+// Rule 11: espionage actions paid for with CP count as one of the printed
+// action colours, so a treasure extension may not repeat them (and vice versa).
+const spend = (G: VQGame, p: Power, cp: number, action?: string): boolean => {
+    if (treasureExtensionBlocks(G, p, action)) return false;
     G.powers[p].cp -= cp;
+    recordImpulseAction(G, p, action);
     G.powers[p].passed = false;
     G.consecutivePasses = 0;
+    return true;
 };
 const stage = (G: VQGame, ctx: Ctx, responding: Power): void => {
     G.pendingEspionage!.responding = responding;
@@ -364,8 +369,8 @@ export const startEspionage = (G: VQGame, ctx: Ctx, kind: "intelligence" | "assa
         G.powers[power].cp < cp || kind !== "intelligence" && G.assassinationUsed.includes(power) ||
         kind === "rebellion" && (power !== "spain" || (allied(G, "england", "spain") || allied(G, "spain", "england"))) ||
         kind === "assassination" && !assassinationTargets(G, power).includes(args.target!)) return INVALID_MOVE;
+    if (!spend(G, power, cp, kind === "intelligence" ? "gainIntelligence" : kind === "assassination" ? "assassinate" : "englishCatholicRebellion")) return INVALID_MOVE;
     espionageState(G);
-    spend(G, power, cp);
     if (kind !== "intelligence") G.assassinationUsed.push(power);
     G.pendingEspionage = {kind, power, targetPower, target: args.target, cp, responding: power, step: "responses", remaining: 0, used: [],
         ...(args.event !== undefined ? {event: args.event} : {}),
@@ -380,7 +385,7 @@ export const plantOperative = (G: VQGame, ctx: Ctx, args: {target?: Power; space
     if (args.space !== undefined) {
         if (args.target !== undefined || power !== "spain" || SPACE_BY_ID[args.space]?.area !== "england" ||
             (G.espionage?.jesuitsOnCard ?? 0) < 1 || G.espionage?.jesuits.includes(args.space)) return INVALID_MOVE;
-        spend(G, power, 2);
+        if (!spend(G, power, 2, "plantInformant")) return INVALID_MOVE;
         espionageState(G).jesuitsOnCard--;
         espionageState(G).jesuits.push(args.space);
         pushLog(G, `Spain plants a Jesuit in ${SPACE_BY_ID[args.space].name}.`);
@@ -392,7 +397,7 @@ export const plantOperative = (G: VQGame, ctx: Ctx, args: {target?: Power; space
     const own = G.informants.filter((i) => i.owner === power);
     const moving = own.find((i) => i.target === args.fromTarget && !i.neutralized);
     if (args.fromTarget !== undefined && !moving || own.length >= 2 && !moving) return INVALID_MOVE;
-    spend(G, power, 2);
+    if (!spend(G, power, 2, "plantInformant")) return INVALID_MOVE;
     if (moving) {moving.target = target; moving.plantedImpulse = G.impulse;}
     else G.informants.push({owner: power, target, plantedImpulse: G.impulse, neutralized: false});
     pushLog(G, `${power} plants an informant on ${target}.`);

@@ -90,20 +90,13 @@ describe("Colony Table at Card Draw (rule 8.4)", () => {
         expect(G.lastRolls).toContain("1 plantation");
     });
 
-    it("adds 1 for a fortress at the colony", () => {
+    it("adds nothing for a fortress at the colony (reference card lists only Plantation)", () => {
         const G = withFlorida();
         G.worldFortresses = {florida: "spain"};
         const treasures = G.powers.spain.treasures.length;
-        resolveColonies(G, context([4, 4, 3]));
-        expect(G.powers.spain.treasures.length).toBe(treasures + 1);
-        expect(G.lastRolls).toContain("1 fortress");
-    });
-
-    it("does not add fortress bonus when owned by another power", () => {
-        const G = withFlorida();
-        G.worldFortresses = {florida: "england"};
         resolveColonies(G, context([4, 4]));
-        expect(G.lastRolls).toContain("0 fortress");
+        expect(G.powers.spain.treasures.length).toBe(treasures);
+        expect(G.lastRolls).not.toContain("fortress");
     });
 
     it("rolls every established colony during the Card Draw phase", () => {
@@ -112,9 +105,10 @@ describe("Colony Table at Card Draw (rule 8.4)", () => {
         G.year = 1;
         const onBegin = VirginQueenGameDef.phases!.cardDraw!.onBegin as (g: VQGame, c: Ctx) => void;
 
-        // The Card Draw first fills the four Spanish treasure boxes (rule 6.3),
-        // then rolls the colony (rule 8.4): 4+4 = 8 = "none".
-        onBegin(G, context([6, 6, 6, 6, 4, 4]));
+        // The Card Draw first fills the four Spanish boxes and the three
+        // Portuguese boxes (rule 6.3), then rolls the colony (rule 8.4):
+        // 4+4 = 8 = "none".
+        onBegin(G, context([6, 6, 6, 6, 6, 6, 6, 4, 4]));
 
         expect(G.dealtYear).toBe(1);
         expect(G.log.join("\n")).toContain("Colony florida");

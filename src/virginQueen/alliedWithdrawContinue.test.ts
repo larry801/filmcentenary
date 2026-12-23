@@ -79,6 +79,29 @@ describe("withdrawal continuation remembers the moving units' owner", () => {
         expect(landCount(G.spaces[destination].land.spain ?? {regular: 0, merc: 0, cav: 0})).toBe(2);
     });
 
+    it("counts the continuation as a land action for rule 11", () => {
+        const G = game();
+        alliedMoveIntoFortress(G);
+        const destination = "taranto";
+        G.spaces[destination].control = "independent";
+        G.spaces[destination].land = {};
+        G.spaces[destination].leaders = [];
+        G.spaces[destination].unrest = false;
+        G.powers.hre.cp = 1;
+        // The impulse's card paid for a land action and a treasure extended it,
+        // so no further land action may be paid for with the extension's CP.
+        G.powers.hre.cardRestriction = "card";
+        G.powers.hre.treasurePlayed = true;
+        G.powers.hre.cardActionCount = 1;
+        G.powers.hre.actionsThisImpulse = ["land"];
+        G.pendingContinue = {power: "hre", unitPower: "spain", origin: "rome", space: "naples",
+            units: {regular: 2, merc: 0, cav: 0}, leaders: []};
+
+        expect(continueMove(G, context("4"), {to: destination})).toBe(INVALID_MOVE);
+        expect(G.pendingContinue).toBeDefined();
+        expect(G.powers.hre.cp).toBe(1);
+    });
+
     it("still works for a power moving its own units", () => {
         const G = game();
         alliedMoveIntoFortress(G);

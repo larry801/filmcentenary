@@ -262,13 +262,24 @@ describe("Treasure Fleet escorts and Portuguese treasures", () => {
         expect(G.portugueseTreasures).toEqual([]);
     });
 
-    it("refills the three-box Portuguese row at Card Draw", () => {
+    it("fills the three-box Portuguese row at Card Draw, entered or not", () => {
         const G = game();
-        G.portugalEntered = true;
         G.portugueseTreasures = [];
 
         refreshPortugueseTreasures(G, context([2, 3, 4]));
 
+        expect(G.portugueseTreasures).toHaveLength(3);
+    });
+
+    it("tops the Portuguese row up without losing a counter already on it", () => {
+        const G = game();
+        const counter = G.treasurePool!.indexOf(2);
+        G.treasurePool!.splice(counter, 1);
+        G.portugueseTreasures = [2];
+
+        refreshPortugueseTreasures(G, context([1, 1]));
+
+        expect(G.portugueseTreasures![0]).toBe(2);
         expect(G.portugueseTreasures).toHaveLength(3);
     });
 });

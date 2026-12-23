@@ -10,6 +10,7 @@ import {
     ensureTreasurePool,
     freshTreasurePool,
     mixTreasureDiscards,
+    refreshTreasureRow,
     setupGame,
     treasuresInPlay,
     winter,
@@ -111,6 +112,19 @@ describe("the treasure pool is physical and exhaustible (rule 6.3)", () => {
         expect(everyCounter(G)).toBe(29);
     });
 
+    it("returns an unplayed 1 VP treasure to the pool (rule 11 applies only to playing it)", () => {
+        const G = game();
+        give(G, "spain", "vp");
+        // Rule 20.2: unused treasures are discarded at Winter.
+        winter(G, context([1, 1]));
+        expect(G.treasureDiscard).toContain("vp");
+        expect(everyCounter(G)).toBe(30);
+
+        mixTreasureDiscards(G, context());
+        expect(G.treasureDiscard).toEqual([]);
+        expect(G.treasurePool).toContain("vp");
+    });
+
     it("mixes spent counters back in only at the final Card Draw step", () => {
         const G = game();
         give(G, "france", 2);
@@ -125,11 +139,11 @@ describe("the treasure pool is physical and exhaustible (rule 6.3)", () => {
 
         expect(G.treasureDiscard).toEqual([]);
         expect(G.spanishTreasureRow).toHaveLength(4);
-        // Spanish row only: Portugal has not entered play in this setup.
-        expect(G.spanishTreasureRow).toHaveLength(4);
-        expect(G.treasurePool).toHaveLength(poolBefore + 2 - 4);
-        // Four row treasures plus Spain's starting hand treasure stay in play.
-        expect(treasuresInPlay(G)).toHaveLength(5);
+        // Rule 6.3 fills the 3 Portuguese boxes every Card Draw, entry or not.
+        expect(G.portugueseTreasures).toHaveLength(3);
+        expect(G.treasurePool).toHaveLength(poolBefore + 2 - 7);
+        // Seven row treasures plus Spain's starting hand treasure stay in play.
+        expect(treasuresInPlay(G)).toHaveLength(8);
         expect(everyCounter(G)).toBe(30);
     });
 
@@ -145,8 +159,28 @@ describe("the treasure pool is physical and exhaustible (rule 6.3)", () => {
 
         // Only two counters existed, so only two boxes can be filled.
         expect(G.spanishTreasureRow).toHaveLength(2);
+        expect(G.portugueseTreasures).toEqual([]);
         expect(G.treasurePool).toEqual([]);
         expect(G.log.join("\n")).toContain("treasure pool holds only 2");
+    });
+
+    it("tops the row up instead of overwriting counters already on it", () => {
+        const G = game();
+        // Place a real counter on the row (out of the pool, not duplicated).
+        const index = G.treasurePool!.indexOf(3);
+        expect(index).toBeGreaterThanOrEqual(0);
+        G.treasurePool!.splice(index, 1);
+        G.spanishTreasureRow = [3];
+        const before = G.treasurePool!.length;
+
+        // Die always returns 1, so each draw takes pool[0].
+        refreshTreasureRow(G, context(Array.from({length: 10}, () => 1)), 4, "spanish");
+
+        expect(G.spanishTreasureRow).toHaveLength(4);
+        // The counter that was already on the row survives the top-up.
+        expect(G.spanishTreasureRow![0]).toBe(3);
+        expect(G.treasurePool).toHaveLength(before - 3);
+        expect(everyCounter(G)).toBe(30);
     });
 
     it("adds treasures from the pool, or nothing when it is empty", () => {
