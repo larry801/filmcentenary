@@ -95,6 +95,13 @@ export interface MapPanelProps {
    */
   hud?: React.ReactNode;
   /**
+   * The hand, floated over the map's bottom edge on a desktop: a strip that
+   * opens upward from a small chip and never takes a row from the table. Kept
+   * apart from `hud`: `data-hud` changes the legend inset and a phone's
+   * controls, and a desktop's hand is neither of those.
+   */
+  overlay?: React.ReactNode;
+  /**
    * Start with the framing menu open (tests and embeds); it stays mounted and
    * `hidden` while closed, so its controls are always in the DOM.
    */
@@ -113,7 +120,7 @@ export const MapPanel = ({
   view = "sheet", art = "felt", counters = "standee", onViewChange, onArtChange, onCountersChange,
   directMoveEnabled = false, onDirectMoveChange, directMove = null,
   onOpenReference, onOpenOrders,
-  renderActions, mpit = null, renderTracks, fullscreen = false, onToggleFullscreen, hud, menuDefaultOpen = false,
+  renderActions, mpit = null, renderTracks, fullscreen = false, onToggleFullscreen, hud, overlay, menuDefaultOpen = false,
   phone = false,
 }: MapPanelProps) => {
   // The printed map is 6693 units wide (four pixels per space on a phone), so it
@@ -733,6 +740,7 @@ export const MapPanel = ({
         )}
 
         {hud}
+        {overlay}
       </div>
 
       <footer className="ie-map-footer">

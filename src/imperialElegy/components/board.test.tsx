@@ -754,10 +754,11 @@ describe("Imperial Elegy board controls", () => {
       moves: {},
       playerID: "0",
     }));
-    // The desktop hand is the board's bottom bar, not an archive page: folded by
-    // default, with the tray header (the fold control) still on screen.
+    // The desktop hand floats over the map, not an archive page: folded by
+    // default the tray shows only its head as the map's own chip.
     expect(markup).toContain('data-testid="ie-hand-bar"');
     expect(markup).toMatch(/data-testid="ie-hand-bar"[^>]*data-open="false"/);
+    expect(markup).toContain('data-testid="ie-tray-toggle"');
     expect(markup).toContain('data-testid="ie-hand-tray"');
     expect(markup).not.toContain('data-testid="ie-turn-tab-hand"');
     expect(markup).not.toContain("ie-turn-panel-hand");
@@ -777,11 +778,13 @@ describe("Imperial Elegy board controls", () => {
     expect(spectator).toContain('data-testid="ie-private-info"');
   });
 
-  test("a seat gets the bottom hand bar rather than an archive Hand page", () => {
+  test("a seat gets the floating hand, never an archive Hand page", () => {
     const markup = html(freshGame(), "0");
     expect(markup).toContain('data-testid="ie-hand-bar"');
     expect(markup).not.toContain('data-testid="ie-turn-tab-hand"');
-    // The seat strip is in the menu, not the board's bottom row.
+    // The hand floats inside the map stage, so no board row (the grid's third
+    // row) and no seat strip row survives it.
+    expect(markup.indexOf('data-testid="ie-map-stage"')).toBeLessThan(markup.indexOf('data-testid="ie-hand-bar"'));
     expect(markup).toContain('data-testid="ie-menu-seats"');
     expect(markup.indexOf('data-testid="ie-menu"')).toBeLessThan(markup.indexOf('data-testid="ie-seat-strip"'));
   });

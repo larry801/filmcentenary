@@ -20,9 +20,9 @@
   height: calc(100dvh - 48px - env(safe-area-inset-top, 0px));
   min-height: 0;
   display: grid;
-  /* The third row is the hand bar: 48 px folded, its own height opened. A
-     spectator or a bot seat mounts no bar, so `auto` collapses to nothing. */
-  grid-template-rows: 56px minmax(0, 1fr) auto;
+  /* Two rows: the status strip and the table. The desktop hand floats over the
+     map, so no row is reserved for it; a spectator or a bot seat mounts none. */
+  grid-template-rows: 56px minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   /* `clip`, not `hidden`: `hidden` makes this element a scroll container, and
@@ -71,13 +71,9 @@ body.ie-map-fullscreen .ie-local {
 
 body.ie-map-fullscreen .ie-track-strip { display: none; }
 
-/* The bottom hand bar survives the mode: folded it steps aside (the HUD's Hand
-   button is the route), open it takes the map's bottom edge as a second row.
+/* The hand floats over the map in the mode too: its chip sits beside the HUD's
+   Hand button (which opens it), and the strip rises from the map's bottom edge.
    A phone's hand lives in its dock, which the mode leaves alone. */
-body.ie-map-fullscreen .ie-board { grid-template-rows: minmax(0, 1fr) auto; }
-
-body.ie-map-fullscreen .ie-board > .ie-hand-bar[data-open="false"] { display: none; }
-
 body.ie-map-fullscreen .ie-table {
   grid-template-rows: minmax(0, 1fr);
 
@@ -95,7 +91,9 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
    individual panel chip, so no second container floats over the map.  It sits
    in the map stage's bottom-left, above the map's zoom stack (6) and the
    framing bar (6), below the Orders drawer (30) and the reference drawer
-   (1300). */
+   (1300).  The hand itself floats over the map's bottom edge (the board's
+   `ie-hand-overlay`); in full screen its folded chip steps aside and this bar's
+   Hand button is the way in. */
 .ie-map-hud {
   position: absolute;
   left: 8px;
