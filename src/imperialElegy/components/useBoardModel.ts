@@ -14,6 +14,7 @@ import {cpBudgetFor, deployReserveSpaceProblem, friendlySpace, gwAllyImpulseFor,
 import {CARD_BY_ID, cardById, decadeLabel} from "../engine/deck";
 import {Decade} from "../constant/cards";
 import {cpChainResolution, cpChainSpent} from "../engine/economy";
+import {reservedResponseList} from "../engine/reservedResponse";
 import {GOALS_BY_ID} from "../constant/goals";
 import {ieT} from "./i18n";
 import {cardDisplayName} from "./cardDisplay";
@@ -1868,6 +1869,8 @@ export const useBoardModel = ({
     return card ? cardDisplayName(card, actualLocale) : id;
   };
   const saveList = String(me?.flags.savedCards ?? "").split(",").filter(Boolean);
+  // 9.1.3: reservations live on the seat's private flag bag, same shape as `savedCards`.
+  const reservedList = reservedResponseList(me?.flags);
   const ngChoices = String(me?.flags.ngChoices ?? "").split(",").filter(Boolean);
   // 33.1/33.3 progress sentences for the Goal pick: the ranked kind compares all
   // powers' live metrics, achievements read as met/unmet; held goals get the same
@@ -2371,6 +2374,7 @@ export const useBoardModel = ({
     canDeployHere,
     homeCardTitle,
     saveList,
+    reservedList,
     ngChoices,
     shownCards,
     cardsShownToMe,

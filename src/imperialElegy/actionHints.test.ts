@@ -227,3 +227,23 @@ test("the diplomacy hint follows the step the seat actually owes", () => {
   homeCard.powers.GE.flags.homeChosen = true;
   expect(keys(actionHints(homeCard, "GE", "en", en))).toEqual(["diplomacyDone"]);
 });
+
+test("9.1.3 the end phase privately reminds a seat holding an unreserved response card", () => {
+  const G = setupImperialElegy(makeCtx());
+  G.phase = "end";
+  G.activePower = "GE";
+  for (const power of ["GE", "UK", "FR", "AU", "RU", "OT"] as ["GE", "UK", "FR", "AU", "RU", "OT"]) {
+    G.powers[power].hand = [];
+    delete G.powers[power].flags.endDone;
+  }
+  G.powers.UK.hand = ["IE-A054"];
+
+  // Only the UK reads the line; the other seats' hands are not consulted.
+  const uk = actionHints(G, "UK", "en", en);
+  expect(keys(uk)).toContain("reserveResponseHint");
+  expect(actionHints(G, "FR", "en", en).map((hint) => hint.key)).not.toContain("reserveResponseHint");
+
+  // Already reserved → no reminder.
+  G.powers.UK.flags.reservedResponses = "IE-A054";
+  expect(keys(actionHints(G, "UK", "en", en))).not.toContain("reserveResponseHint");
+});

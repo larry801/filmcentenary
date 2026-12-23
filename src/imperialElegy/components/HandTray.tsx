@@ -57,6 +57,8 @@ export interface HandTrayProps {
   forcedCardIds: string[];
   hand: string[];
   saveList: string[];
+  /** 9.1.3: the response cards this seat has reserved for their printed windows (optional so older embeds/tests compile). */
+  reservedList?: string[];
   /** 11.0: the cards this seat has shown to the table (or to one power). */
   shownCards: string[];
   /** 11.0: the private shows addressed to this seat, for the read-only list. */
@@ -122,7 +124,7 @@ export interface HandTrayProps {
 export const HandTray = (props: HandTrayProps) => {
   const {
     G, viewer, me, locale, t, phase, isActive, eliminated, pending, canActionCard, isBelligerent, war,
-    forcedCardIds, hand, saveList, cardsShownToMe,
+    forcedCardIds, hand, saveList, reservedList = [], cardsShownToMe,
     responseInHand, responseWindow, chainNonEmpty, chainSpendable, chainCap,
     chainReady, chainDisabledReason, cpBudget, doAction, moves, handChoicesHint,
     cardFaceMode, open, onToggleOpen, expanded = false, onToggleExpanded, decisionPeek = false,
@@ -215,6 +217,7 @@ export const HandTray = (props: HandTrayProps) => {
     war,
     canActionCard,
     saveList,
+    reservedList,
     forcedCardIds,
     industryCard: me.industryCard,
     cpChainLength: me.cpChain.length,
@@ -364,6 +367,32 @@ export const HandTray = (props: HandTrayProps) => {
           </button>
         )}
         {all && <button key="industry" data-testid={`ie-industrialize-${id}`} disabled={!a.industOk} title={!a.industOk ? a.firstReason : undefined} onClick={() => doAction(() => moves.industrialize(id), {label: t.industrialize, reason: a.firstReason})}>{t.industrialize}</button>}
+        {/* 9.1.3: reserve the card for its printed window, so the holder does
+            not race the acting seat's first click; the reservation is private. */}
+        {all && a.showReserve && !a.reserved && (
+          <button
+            key="reserve"
+            data-testid={`ie-reserve-${id}`}
+            disabled={!a.reserveOk}
+            title={!a.reserveOk ? bi(locale, "Reserve only during your own action impulse", "仅可在自己的行动阶段行动轮预约") : undefined}
+            onClick={() => doAction(() => moves.reserveResponse(id), {
+              label: t.reserveResponse,
+              reason: !a.reserveOk ? bi(locale, "Reserve only during your own action impulse", "仅可在自己的行动阶段行动轮预约") : undefined,
+            })}
+          >
+            {t.reserveResponse}
+          </button>
+        )}
+        {all && a.reserved && (
+          <button
+            key="unreserve"
+            data-testid={`ie-unreserve-${id}`}
+            aria-pressed={true}
+            onClick={() => doAction(() => moves.cancelReservedResponse(id), {label: t.cancelReserve})}
+          >
+            {t.cancelReserve}
+          </button>
+        )}
         {/* 12.13: the end-phase die is fixed once this card is committed, so name
             the face it needs before the player spends the impulse's card play. */}
         {all && a.industOk && (() => {
@@ -531,6 +560,7 @@ export const HandTray = (props: HandTrayProps) => {
         <div className="ie-hand-meta">
           {!gwActive && <IEChip>{t.cpChain}: {me.cpChain.length}/2</IEChip>}
           {saveList.length > 0 && <IEChip>{t.savedCards}: {saveList.map(homeCardTitle).join(", ")}</IEChip>}
+          {reservedList.length > 0 && <IEChip>{t.reservedChip}: {reservedList.map(homeCardTitle).join(", ")}</IEChip>}
           {responseInHand && <IEChip>{t.responseCard}: {hand.filter((id) => ["response", "mandatoryResponse"].includes(cardById(id).type)).length}</IEChip>}
           {me.industryCard && <IEChip>{t.industryCard}: {homeCardTitle(me.industryCard)}</IEChip>}
         </div>

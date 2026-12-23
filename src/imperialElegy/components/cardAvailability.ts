@@ -7,6 +7,7 @@ import type {ImperialElegyState, Power} from "../types";
 import {cardById} from "../engine/deck";
 import {cpChainResolution, cpChainSpent} from "../engine/economy";
 import {RESPONSE_CARDS_WITH_NORMAL_EVENT, cpPlayability, eventPlayability} from "../engine/playability";
+import {RESERVABLE_RESPONSE_CARDS} from "../engine/responseWindows";
 import {impulseAlreadyUsed, printedResponsePower, responseCardEligibility} from "../moves";
 
 export interface CardAvailability {
@@ -24,6 +25,17 @@ export interface CardAvailability {
   eventBlockKey: string | undefined;
   responseOk: boolean;
   showResponse: boolean;
+  /**
+   * 9.1.3's private reservation: the card may be committed now (the seat's own
+   * action impulse) and is a reservable response card.  The printed gate is
+   * deliberately *not* applied — A54 is reserved during the UK's impulse for the
+   * Ottoman window, when `responseCardEligibility` already refuses it.
+   */
+  reserveOk: boolean;
+  /** The card is already reserved. */
+  reserved: boolean;
+  /** Whether the reservation control is drawn at all (a reservable response card in hand). */
+  showReserve: boolean;
   industOk: boolean;
   chainOk: boolean;
   /**
@@ -54,6 +66,8 @@ export interface CardAvailabilityInput {
   war: ImperialElegyState["war"];
   canActionCard: boolean;
   saveList: string[];
+  /** 9.1.3: the cards this seat has reserved for their printed windows (optional so older callers/tests compile). */
+  reservedList?: string[];
   /**
    * The printed no-pass cards in hand (A047 / GW-10): the tray unfolds their
    * row, but they grant no extra play because 12.0's one-card-per-impulse rule
@@ -73,6 +87,7 @@ export interface CardAvailabilityInput {
 export const cardAvailability = (input: CardAvailabilityInput): CardAvailability => {
   const {
     G, power, cardId, phase, isActive, isBelligerent, war, canActionCard, saveList,
+    reservedList = [],
     industryCard, cpChainLength, homeCards, playBlock, responseBlock, bi,
   } = input;
   const card = cardById(cardId);
@@ -153,6 +168,22 @@ export const cardAvailability = (input: CardAvailabilityInput): CardAvailability
     G.cpRemaining === 0 && !impulseSpent && !cpChainSpent(G, power) &&
     cpChainResolution(G, power).cpSpendable > 0 && cpGate.ok;
   const saveOk = (phase === "action" || phase === "end") && card.kind !== "home" && !isMandatory;
+  // 9.1.3: reserving a response for its printed window is committed inside the
+  // seat's own action impulse; the printed gate is asked at fire time, not here.
+  // Like the engine move, reservation is private bookkeeping, not the impulse's
+  // card play, so a spent impulse may still reserve (for the next window).
+  const showReserve = RESERVABLE_RESPONSE_CARDS(cardId);
+  // Read the reservation list the caller passes (same source as `saveList`), so
+  // the button and the tray chip cannot disagree about one card.
+  const reserved = showReserve && reservedList.includes(cardId);
+  // Same windows as `moves.ts#reserveResponse`; the banner's `isActive` is the
+  // action phase's active seat, so wartime/GW need the war status alongside it.
+  const reserveWindowOpen = isActive && (
+    (phase === "action" && canActionCard) ||
+    (phase === "wartime" && war?.status === "maneuver") ||
+    phase === "gwManeuver"
+  );
+  const reserveOk = showReserve && !reserved && reserveWindowOpen;
 
   // A response card is gated by its printed text first (the right seat, or "no
   // effect during the Great War"), then by whether a window is open, and the
@@ -217,7 +248,7 @@ export const cardAvailability = (input: CardAvailabilityInput): CardAvailability
   const unique = [...new Set([...ownReasons, ...reasons])];
   return {
     cpAllowed, cpModeOk, showCp, eventAllowed, eventModeOk, eventBlockReason, eventBlockKey,
-    responseOk, showResponse, industOk, chainOk, showChainFund, chainFundOk, saveOk, saved, homeOk: homeIndustryOk, isMandatory,
+    responseOk, showResponse, reserveOk, reserved, showReserve, industOk, chainOk, showChainFund, chainFundOk, saveOk, saved, homeOk: homeIndustryOk, isMandatory,
     reasons: unique,
     firstReason: unique[0],
   };

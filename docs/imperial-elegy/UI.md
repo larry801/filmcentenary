@@ -96,6 +96,7 @@ yarn ie:table:check   # 3D 派生纹理校验和
 - 数据：`G.negotiation` 是可选字段（`engine/migrations.ts#ensureStateDefaults` 补齐），`give`/`take` 只是数字，随机抽取只发生在 `settleDeals`。状态机：提议 → 确认 / 拒绝 / 还价（反向新提议，旧提议 `countered`）/ 撤回；阶段结束按 `status === "accepted"` 依印序座位与 `seq` 结算，牌池来自 `dealableCards`（排除本土牌），手牌不足记 `shortfall`，`settledTurn` 保证幂等。
 - 隐私：未确认提议只给双方，第三方读到空数组；`history` 公开，`shown` 中公开展示公开、指定对象只有双方可见；`redactLog` 把 `cardShownPublic`、`dealCardDrawn` 视为公开牌面。
 - 界面：明牌列表 → 提议表单（「给出 / 获取」开关一次一个方向，默认单向；最多 3 条许诺并标注“引擎不强制执行”；非法条件禁用并说明原因）→ 收件箱（确认/拒绝/还价/撤回）→ 本回合结算记录。手牌行在外交阶段有「向他人展示」按钮（全桌或指定强国私下），已展示的牌在托盘下方按收件人列出并可收回。
+- 响应预约（9.1.3，`ie-reserve-<id>` / `ie-unreserve-<id>`）：可预约的响应牌在自己行动阶段行动轮的行内/检查器出现「预约自动打出」，已预约改为「取消预约」并在托盘头 `reservedChip` 处具名；预约只写本方私有旗标，不画全桌徽标、不进入他席日志。结算由引擎在窗口打开时自动完成（日志出现 `responsePlayed`），持牌者无需切席或抢点击。结束阶段若手中仍有未预约的可预约响应牌，`actionHints` 只在本方棋盘给出「下次可预约」的私有提示。
 - 先结束谈判，再选本土牌：外交阶段开始时不开放本土牌选择；每个席位经 `ie-deals-negotiation-step` / `ie-finish-negotiation` 结束谈判，全桌结束后才出现 `ie-open-home-card`。单人对局中唯一真人席位在阶段开始时由 `closeLoneHumanNegotiation` 自动结束谈判并记 `negotiationFinished`（`args.auto`），不再显示按钮。
 - 机器人收到提议直接 `respondDeal(id, false)` 后 `finishNegotiation`，不还价；未确认提议在阶段结束时失效。
 - 验证：`negotiation.test.ts`、`negotiationSettlement.test.ts`、`negotiationPrivacy.test.ts`、`negotiationStage.test.ts`、`components/diplomacyPanel.test.tsx`。

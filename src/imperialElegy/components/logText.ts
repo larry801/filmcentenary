@@ -3448,6 +3448,20 @@ const FORMATTERS: Record<string, Formatter> = {
     return withActor(entry, locale, `stopped saving ${card}.`, `取消保留 ${card}。`);
   },
 
+  // 9.1.3's private reservation: the table only learns that a response was
+  // reserved (never which card), so an opponent's line names no card.
+  reservedResponse: (entry, locale) => {
+    const card = cardLabel(entry.args?.card, locale);
+    return withActor(entry, locale,
+      `reserved ${card} for its printed window.`,
+      `预约了 ${card}，在卡面窗口自动打出。`);
+  },
+
+  cancelReservedResponse: (entry, locale) => {
+    const card = cardLabel(entry.args?.card, locale);
+    return withActor(entry, locale, `cancelled the reservation on ${card}.`, `取消了 ${card} 的预约。`);
+  },
+
   mpitPlaced: (entry, locale) => {
     const target = powerLabel(entry.args?.target, locale);
     const track = trackLabel(entry.args?.track, locale);
