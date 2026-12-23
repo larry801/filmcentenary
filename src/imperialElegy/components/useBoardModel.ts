@@ -63,6 +63,7 @@ import {
 } from "./moveFeedback";
 import {pendingOptionSafety} from "./pendingSafety";
 import {useRandomDiscardNotice} from "./randomDiscardNotice";
+import {useRollNoticeToast} from "./rollNotice";
 import {pendingDeclinesItself} from "./PendingPanel";
 import {engineReasonText} from "./reasonText";
 import {landBattleBlocker, legalLandBattleTargets} from "./landBattleStatus";
@@ -1135,6 +1136,10 @@ export const useBoardModel = ({
   // The prep random discard's card is named in the seat's own log; tell the seat
   // which card just left its hand instead of letting it vanish silently.
   useRandomDiscardNotice(G.log, viewer, actualLocale, setToast);
+  // A die the engine rolled for this seat (or for the table) either raises a
+  // report dialog (the four bought-or-lost rolls, `RollNoticeModal`) or says
+  // its result here; a bot's own rolls and other seats' stays in the log.
+  useRollNoticeToast(G.log, isCurrentSeat ? viewer : null, actualLocale, setToast, !isBotViewer);
 
   const doAction: DoAction = React.useCallback((fn, describe?: MoveDescription) => {
     // Only the newest control matters: an older probe must not toast after the player moved on.

@@ -29,6 +29,7 @@ jest.mock("./map", () => {
 import {useBoardModel} from "./useBoardModel";
 import {BoardLayout} from "./BoardLayout";
 import {ieStringsOf, setPanelLocale} from "./panelLocale";
+import {GOD_SAVE_TSRR_KEY} from "./rollNotice";
 
 /**
  * Whole-hook board for static markup: the board's `useContext` hooks are safe to
@@ -1601,6 +1602,47 @@ describe("the industrialization result dialog", () => {
     expect(html(G, "0")).not.toContain('data-testid="ie-industrialization-modal"');
     G.pending = null;
     expect(html(G, "0")).toMatch(/ie-industrialization-GE[^]*成功[^]*工业 7 → 7[^]*骰点 2 \+ 2 CP \+ 1 DRM = 5 ≥ 5[^]*已达上限/);
+  });
+});
+
+describe("the roll result dialog", () => {
+  const withRoll = (key: string, power: Power, args: Record<string, unknown>): ImperialElegyState => {
+    const G = freshGame();
+    G.battle = null;
+    G.log.push({id: G.nextLogId++, turn: G.turn, phase: "action", key, power, args});
+    return G;
+  };
+
+  test("opens for the seat that rolled", () => {
+    const G = withRoll("auCitizenshipRoll", "AU", {nationality: "Hungarians", roll: 4, needed: 3, success: true});
+    const markup = html(G, "3");
+    expect(markup).toContain('data-testid="ie-roll-modal"');
+    expect(markup).toContain("扩大公民权");
+    expect(markup).toContain("奥匈帝国为匈牙利争取完整公民权掷出 4（需要 3）：成功。");
+  });
+
+  test("stays quiet for another seat's roll and for a line without a die", () => {
+    const G = withRoll("auCitizenshipRoll", "AU", {nationality: "Hungarians", roll: 4, needed: 3, success: true});
+    expect(html(G, "0")).not.toContain('data-testid="ie-roll-modal"');
+    // GW #2's US half shifts a box and logs `roll: null`.
+    const noDie = withRoll("gwMajorEntry", "GE", {major: "US", roll: null, box: "teAligned", entered: false});
+    expect(html(noDie, "0")).not.toContain('data-testid="ie-roll-modal"');
+  });
+
+  test("waits while this seat owes a decision", () => {
+    const G = withRoll("auCitizenshipRoll", "AU", {nationality: "Hungarians", roll: 4, needed: 3, success: true});
+    G.pending = {
+      id: "d-1", createdAt: 1, kind: "confirm", power: "AU",
+      prompt: "Confirm?", options: [{id: "yes", label: "Yes"}],
+    } as never;
+    expect(html(G, "3")).not.toContain('data-testid="ie-roll-modal"');
+  });
+
+  test("God Save the Tsar's failed railroad is a dialog for the Russian seat", () => {
+    const G = withRoll(GOD_SAVE_TSRR_KEY, "RU", {roll: 2, complete: false});
+    const markup = html(G, "4");
+    expect(markup).toContain('data-testid="ie-roll-modal"');
+    expect(markup).toContain("铁路未建成");
   });
 });
 

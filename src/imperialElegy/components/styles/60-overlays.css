@@ -929,6 +929,23 @@
 .ie-pacification-result .is-miss,
 .ie-industry-result .is-miss, .ie-industry-note { color: var(--ie-warn-text-dark); }
 
+/* A roll that decided something bought or lost (33.4.1, God Save the Tsar,
+   22.3.1, GW #2): the entry's own sentence, then the die and what it needed. */
+.ie-roll-result {
+  display: grid;
+  gap: var(--ie-space-2);
+  overflow-wrap: anywhere;
+  font-size: var(--ie-font-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.ie-roll-sentence { margin: 0; line-height: 1.45; }
+
+.ie-roll-facts { display: grid; gap: var(--ie-space-1); margin: 0; }
+.ie-roll-facts > div { display: flex; flex-wrap: wrap; gap: var(--ie-space-2); justify-content: space-between; }
+.ie-roll-facts dt { color: var(--ie-on-dark-2); }
+.ie-roll-facts dd { margin: 0; font-weight: 700; }
+
 .ie-choice-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--ie-space-3); }
 
 .ie-choice-foot {
