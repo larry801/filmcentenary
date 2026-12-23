@@ -166,6 +166,54 @@ test("12.0 a used impulse offers no second card in the industry slot or the CP c
     .not.toContain("disabled");
 });
 
+test("the desktop fan draws card faces, overlapped, with plays floating over each foot", () => {
+  const G = game();
+  G.powers.GE.hand = ["IE-A029", "IE-A104", "IE-A041"];
+  const html = renderToStaticMarkup(<HandTray {...props(G, true)} fan/>);
+
+  // The hand is a fan strip, not ledger rows.
+  expect(html).toMatch(/class="ie-hand"[^>]*data-fan="true"/);
+  // Each bare tile carries a real card face and a plate with CP and name.
+  for (const id of G.powers.GE.hand) {
+    expect(html).toContain(`data-testid="ie-card-${id}"`);
+    expect(html).toContain(`data-testid="ie-card-cp-${id}"`);
+  }
+  expect(html).toContain("ie-card-fan-face");
+  expect(html).toContain("ie-card-fan-plate");
+  // A tile's two printed plays float over its foot; the rest stay in the pinned body.
+  expect(html).toContain('data-testid="ie-card-fan-actions-IE-A029"');
+  expect(html).toContain('data-testid="ie-play-cp-IE-A029"');
+  expect(html).toContain('data-testid="ie-play-event-IE-A029"');
+  // The fan replaces the row strip: a bare tile carries no compact row actions.
+  expect(html).not.toContain('data-testid="ie-card-row-actions-IE-A029"');
+  // The middle card sits square; the ends lean outward via the inline `--fan-tilt`.
+  expect(html).toMatch(/--fan-tilt:[^;"]*-?[1-9][\d.]*deg/);
+});
+
+test("a fan tile pinned by a tap still opens the inspector's enlarge control", () => {
+  // The e2e suites click .ie-card-open then .ie-card-zoom; the fan keeps both.
+  const G = game();
+  const id = G.powers.GE.hand[0];
+  const html = renderToStaticMarkup(<HandTray {...props(G, true)} fan/>);
+  expect(html).toContain(`data-testid="ie-card-fan-actions-${id}"`);
+
+  // Pinned via expandAll, the body (face holder and zoom) is drawn.
+  const pinned = renderToStaticMarkup(<HandTray {...props(G, true)} fan expandAll/>);
+  expect(pinned).toContain(`data-testid="ie-card-face-${id}"`);
+  expect(pinned).toContain("ie-card-zoom");
+  // expandAll is the pre-fan body: `data-fan` is off so the CSS row layout does not fight it.
+  expect(pinned).toMatch(/class="ie-hand"[^>]*data-fan="false"/);
+});
+
+test("the phone dock keeps its ledger rows: no fan without the prop", () => {
+  const G = game();
+  const id = G.powers.GE.hand[0];
+  const html = renderToStaticMarkup(<HandTray {...props(G, true)} isPhone/>);
+  expect(html).toMatch(/class="ie-hand"[^>]*data-fan="false"/);
+  expect(html).not.toContain("ie-card-fan-face");
+  expect(html).not.toContain(`data-testid="ie-card-fan-actions-${id}"`);
+});
+
 test("a phone row keeps its operations in the inspector, not on the row", () => {
   const G = game();
   const id = G.powers.GE.hand[0];

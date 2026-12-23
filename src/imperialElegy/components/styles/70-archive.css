@@ -336,8 +336,13 @@ body.ie-chrome-merged .ie-board {
     overflow: hidden;
   }
   .ie-board > .ie-hand-bar[data-open="true"] { height: clamp(220px, 34dvh, 360px); }
+  /* A pinned fan card needs the height for its face and operations; the strip
+     gives it a taller band while one card is open, then folds back. */
+  .ie-board > .ie-hand-bar:has(.ie-hand[data-pinned="true"]) { height: clamp(300px, 46dvh, 440px); }
   /* Full screen gives the bar the map's bottom edge and no gap above it. */
   body.ie-map-fullscreen .ie-board > .ie-hand-bar[data-open="true"] { height: clamp(200px, 32dvh, 320px); }
+  /* The same pin lift in full screen: the bar takes the map's bottom edge. */
+  body.ie-map-fullscreen .ie-board > .ie-hand-bar:has(.ie-hand[data-pinned="true"]) { height: clamp(280px, 42dvh, 400px); }
   .ie-board > .ie-hand-bar > .ie-hand-tray {
     flex: 1 1 auto;
     width: 100%;
