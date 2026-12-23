@@ -343,6 +343,8 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
   allyJoinedWar: {key: "allyJoinedWar", power: "GE", args: {ally: "AU"}},
   responsePlayed: {key: "responsePlayed", power: "GE", args: {card: CARD_ID}},
   saveCard: {key: "saveCard", power: "GE", args: {card: CARD_ID, saved: true}},
+  reservedResponse: {key: "reservedResponse", power: "GE", args: {card: CARD_ID}},
+  cancelReservedResponse: {key: "cancelReservedResponse", power: "GE", args: {card: CARD_ID}},
   mpitPlaced: {key: "mpitPlaced", power: "GE", args: {target: "FR", track: "te"}},
   mpitInfluenceAllocated: {key: "mpitInfluenceAllocated", power: "GE", args: {target: "OT", track: "neutral", remaining: 2}},
   divideAndConquer: {key: "divideAndConquer", power: "GE", args: {mode: "pacify", space: "saxony"}},

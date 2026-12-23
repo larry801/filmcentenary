@@ -49,6 +49,7 @@ const plantFlags = (G: ImperialElegyState): void => {
       navalDiscountThrough: 3,
       // Private bookkeeping.
       savedCards: `SAVED-${power}`,
+      reservedResponses: `IE-A054,RES-${power}`,
       ngChoices: `NG-${power}`,
       cpChainActive: true,
       alreadyInfluenced: true,
@@ -62,7 +63,7 @@ test("the allowlist contains only rule-public flags and no secret bookkeeping", 
   expect(PUBLIC_POWER_FLAGS).toEqual(
     expect.arrayContaining(["powerProjection", "plusCards", "reserveLimitBonus", "industryDrm", "rapidMobilization"]),
   );
-  for (const secret of ["savedCards", "ngChoices", "pendingCard", "cpChainActive", "cpChainSpent", "alreadyInfluenced"]) {
+  for (const secret of ["savedCards", "reservedResponses", "ngChoices", "pendingCard", "cpChainActive", "cpChainSpent", "alreadyInfluenced"]) {
     expect(isPublicPowerFlag(secret)).toBe(false);
   }
   expect(publicPowerFlags({powerProjection: 8, savedCards: "IE-A017", plusCards: 1})).toEqual({
@@ -113,6 +114,7 @@ test("an opponent sees the public flags but none of the private ones", () => {
     expect(flags.navalDiscount).toBe(1);
     expect(flags.navalDiscountThrough).toBe(3);
     expect(flags.savedCards).toBeUndefined();
+    expect(flags.reservedResponses).toBeUndefined();
     expect(flags.ngChoices).toBeUndefined();
     expect(flags.pendingCard).toBeUndefined();
     expect(flags.cpChainActive).toBeUndefined();

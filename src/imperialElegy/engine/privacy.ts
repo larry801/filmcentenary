@@ -259,6 +259,18 @@ const logEntryOwner = (
 export const matchFinished = (G: ImperialElegyState): boolean =>
   G.result != null && !(G.settlementReviews?.length);
 
+/**
+ * Log keys that record private bookkeeping about a seat's *hand* — the fact of
+ * the entry itself, not just the card name, is the secret.  9.1.3's reserved
+ * responses: "this seat holds a response card" is exactly what a reservation
+ * must not reveal, so a non-owner sees no line at all, not even with the card
+ * masked.
+ */
+const OWNER_ONLY_LOG_KEYS: ReadonlySet<string> = new Set([
+  "reservedResponse",
+  "cancelReservedResponse",
+]);
+
 const redactLog = (G: ImperialElegyState, entries: LogEntry[], seat: string | null): LogEntry[] => {
   const owners = cardOwnersFromLog(G);
   // Cards announced by a `cardPlayed` line so far this turn. A played card cannot
@@ -275,6 +287,10 @@ const redactLog = (G: ImperialElegyState, entries: LogEntry[], seat: string | nu
     }
     if (entry.key === "deckReshuffled" || entry.key === "deckPrepared") {
       publiclyPlayed = new Set<CardId>();
+    }
+    // A private reservation is not the table's information, not even as a masked line.
+    if (OWNER_ONLY_LOG_KEYS.has(entry.key) && !(entry.power !== undefined && isOwner(seat, entry.power))) {
+      return null;
     }
     // 25.5: the drawn and returned options name private NG deck cards; only the
     // deciding seat reads those lists before the scored goals are revealed.
@@ -308,7 +324,7 @@ const redactLog = (G: ImperialElegyState, entries: LogEntry[], seat: string | nu
       masked = true;
     }
     return masked ? {...entry, args} : entry;
-  });
+  }).filter((entry): entry is LogEntry => entry !== null);
 };
 
 /**

@@ -91,6 +91,8 @@ import {
   playBalanceOfPower,
   playCard,
   playResponseCard,
+  reserveResponse,
+  cancelReservedResponse,
   polishRecruit,
   proposeDeal,
   proposeWarPeace,
@@ -131,6 +133,8 @@ const ALL_MOVES = {
   setSeatBot,
   playCard,
   playResponseCard,
+  reserveResponse,
+  cancelReservedResponse,
   pass,
   finishPrep,
   finishNegotiation,
@@ -229,7 +233,7 @@ const ALL_MOVES = {
 // 11.0/11.1: these moves read a hand and both sides' offers, and settlement draws from
 // `ctx.random`; `redact` keeps arguments out of other seats' logs. They stay
 // `client: true` because a hotseat reducer runs them locally.
-const SENSITIVE_MOVES = new Set(["playCard", "playGwCardMove", "playResponseCard", "chooseHomeCard", "chooseGoal", "chooseWarAim", "resolvePending", "declinePending", "industrialize", "cpChain", "useCpChain", "saveCard", "showCard", "hideCard", "proposeDeal", "respondDeal", "counterDeal", "withdrawDeal", "botImpulsiveRuler"]);
+const SENSITIVE_MOVES = new Set(["playCard", "playGwCardMove", "playResponseCard", "reserveResponse", "cancelReservedResponse", "chooseHomeCard", "chooseGoal", "chooseWarAim", "resolvePending", "declinePending", "industrialize", "cpChain", "useCpChain", "saveCard", "showCard", "hideCard", "proposeDeal", "respondDeal", "counterDeal", "withdrawDeal", "botImpulsiveRuler"]);
 export const reviewMoves = {
   adjustSettlement,
   resetSettlementAdjustment,

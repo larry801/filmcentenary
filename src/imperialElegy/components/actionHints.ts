@@ -9,6 +9,8 @@
 import {ImperialElegyState, Power} from "../types";
 import {cpBudgetFor, freeGrantCp} from "../engine/rules";
 import {cpChainLastCard} from "../engine/economy";
+import {RESERVABLE_RESPONSE_CARDS} from "../engine/responseWindows";
+import {reservedResponseList} from "../engine/reservedResponse";
 import {hasActedThisImpulse} from "../moves";
 import {CARD_BY_ID} from "../engine/deck";
 import {currentGwImpulse, gwFinishImpulseProblem} from "../engine/gwImpulse";
@@ -161,6 +163,19 @@ export const actionHints = (
     const opportunity = opportunityHint(G, viewer, locale);
     if (opportunity !== null) out.push(opportunity);
     return out;
+  }
+
+  // 9.1.3: at the end of the turn, tell the seat privately if it still holds a
+  // response card it could reserve for the printed window (only its own hand is
+  // read, so nothing leaks to the table).
+  if (G.phase === "end" && G.powers[viewer]?.flags.endDone !== true) {
+    const reserves = reservedResponseList(G.powers[viewer]?.flags);
+    const handResponse = G.powers[viewer].hand.some((id) => RESERVABLE_RESPONSE_CARDS(id) && !reserves.includes(id));
+    if (handResponse) {
+      push("reserveResponseHint",
+        "Before you finish: a response card in hand can be reserved next turn to play itself at its printed window.",
+        "结束前：手中的响应牌可预约在下次自己的行动轮于卡面窗口自动打出。");
+    }
   }
 
   if (G.phase === "diplomacy") {
