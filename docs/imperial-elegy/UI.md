@@ -41,7 +41,8 @@ yarn ie:table:check   # 3D 派生纹理校验和
 
 - 图标为单一家族内联 SVG（16 × 16、1.5 px 描边、`currentColor`），无其他可访问名称时需 `aria-label`（`components/Icon.tsx`）。
 - 主操作至少 44×44 px，长标签换行。二次确认由 `ConfirmButton.tsx` 两次点击（出 CP、事件、停牌/结束、结束外交、继续、宣战）；投降独立确认；其他操作读取 `confirmActions`（默认开启，失焦、Esc 或 5 秒解除）。
-- 读记录时的提示延后（`ie_defer_while_reading`，默认开启）：停在记录页时，他人席位的待决不再把手机 dock 切到指令、也不再把桌面档案栏顶开；战报与结算结果（战斗、城市之光、意大利表、平定、工业化、8.6 同盟结算）暂不弹出，离开记录页后按 `dismissed*` 正常补弹一次。「正在读记录」唯一由 `components/readingPrompts.ts` 判定（手机＝Log 页签且面板展开；桌面＝档案栏 Log 页签且玩家面板未覆盖；参考抽屉 `rules:log` 亦算）；本席位自己的必选决策、强制结算核对不受影响。☰ 菜单的 `ie-defer-while-reading` 关闭即恢复即时弹出。
+- 读记录时的提示延后（`ie_defer_while_reading`，默认开启）：停在记录页时，他人席位的待决不再把手机 dock 切到指令、也不再把桌面档案栏顶开；战报与结算结果（战斗、城市之光、意大利表、平定、工业化、8.6 同盟结算、掷骰结果）暂不弹出，离开记录页后按 `dismissed*` 正常补弹一次。「正在读记录」唯一由 `components/readingPrompts.ts` 判定（手机＝Log 页签且面板展开；桌面＝档案栏 Log 页签且玩家面板未覆盖；参考抽屉 `rules:log` 亦算）；本席位自己的必选决策、强制结算核对不受影响。☰ 菜单的 `ie-defer-while-reading` 关闭即恢复即时弹出。
+- 掷骰结果提示（`components/rollNotice.ts`）：引擎每次掷骰都会写日志，棋盘把这条日志说出来，而不是让花钱掷骰的席位只去翻记录。花钱或丢位置的四项用结果弹窗（`RollNoticeModal.tsx`，`ie-roll-modal`、`ie-roll-dismiss`、`ie-roll-<logKey>`；正文是日志原句＋关键数）：放宽公民权（`auCitizenshipRoll`）、天佑沙皇的西伯利亚铁路（`godSaveTsrr`）、意土战争（`italyOttomanWar` 的 `won`/`lost`）、GW #2 意大利参战（`gwMajorEntry` 有骰点的行）。其余只写日志的掷骰用轻提示 toast（标题按 `ROLL_NOTICES`，正文即 `logText` 原句）：动荡局势、苛刻条款、小国参战/拒绝、事件反噬、拦截、避战、冲动的统治者、求援掷骰、意大利爆发判定、25.2.2 爆发同盟、美国内战、殖民战争、危机表（跳过 `impossible` 的 0 点行）、8.2 意大利随机换框（仅 `random: true`）。已有结果弹窗的战斗/城市之光/意大利表/绥靖/工业化/同盟不重复弹（`EXCLUDED_ROLL_KEYS`，`rollNoticeCoverage.test.ts` 解析引擎源码，新增掷骰键必须进表或进排除表）。归属：有 `power` 的只弹给该席位；无 `power` 的是桌面公开掷骰（美国内战、危机表、殖民战争、25.2.2、25.3、求援掷骰）弹给所有席位。弹窗按条目 id 记录关闭、重连后仍补弹未关闭的一条（与战报同约）；toast 用挂载水位，重连不重播旧骰；热座换席位时两者都按席位重置；机器人席位自己掷骰不弹。
 - 所有拒绝经 `doAction` 包装提示 `ie-toast`（`role="status"`、`aria-live`）；本地等 400 ms、远程等 4 s 看 `_stateID` 是否推进，避免静默失败。
 - `?` 打开规则参考（`referenceShortcut.ts`）：桌面就地展开、手机打开对话框；参考抽屉（`ReferenceDrawer.tsx`）只含 CRT/费用/流程表、分数、图表与日志，不再含玩家面板；`ie-chart-<id>` 打开全屏灯箱（`ie-chart-image`、`ie-chart-close`），焦点初始在关闭按钮并困在框内。
 - 桌面导航是纵向 `tablist`，支持方向键与 Home/End；☰ 菜单里的席位条整体只占一个 tab 停靠点（roving tablist），选中一个席位即关闭菜单并把焦点交回该席。地图画布只在存在合法目标时是 tab 停靠点，合法目标以屏外按钮（`ie-space-*`）暴露给读屏器，避免上百个 Tab 停留点。
@@ -142,7 +143,7 @@ yarn ie:table:check   # 3D 派生纹理校验和
 - [ ] 宣战表单自足：`ie-war-declare-defender`、`ie-war-second-power`、`ie-war-nonplayer-aid`、`ie-war-declare-summary`、`ie-declare-war` 两次点击；本土牌宣战在同一面板完成并锁定字段。说明文字在 `ie-war-declare-notes` 折叠内，选玩家目标时默认收起，选无玩家盟友的非玩家目标时默认展开；折叠时目标、目标空间与宣战按钮仍可直接操作。
 - [ ] 出 CP、出事件两次点击；强制事件保留印刷类型标签（A105 例外）；`ie-pass` 依偏好一或两次点击；`ie-display-menu` 的 `ie-confirm-actions` 可即时关闭二次确认；`ie-defer-while-reading` 开启时停在记录页，他席待决不切页、战报不弹，离开记录页后战报补弹，关闭后恢复即时弹出。
 - [ ] 本土牌与目标选择、11.0 展示（`ie-show-card-<id>`、`ie-show-target-table`/`ie-show-target-<POWER>`）、11.1 协议表单（`ie-deals-direction-give|take`、`ie-deals-count`）均按 §6.4。
-- [ ] 本席位待决弹出 `ie-decision-modal`（`role="dialog"`、`aria-modal="true"`、`ie-decision-modal-backdrop`），战斗结束弹出 `ie-battle-result-modal`，意大利表弹出 `ie-italy-table-modal`，同盟结算（8.6）弹出 `ie-alliance-resolution-modal`（任意席位可见，`ie-alliance-resolution-dismiss` 关闭）。
+- [ ] 本席位待决弹出 `ie-decision-modal`（`role="dialog"`、`aria-modal="true"`、`ie-decision-modal-backdrop`），战斗结束弹出 `ie-battle-result-modal`，意大利表弹出 `ie-italy-table-modal`，同盟结算（8.6）弹出 `ie-alliance-resolution-modal`（任意席位可见，`ie-alliance-resolution-dismiss` 关闭）；花钱换结果的掷骰（33.4.1 放宽公民权、天佑沙皇铁路、22.3.1 意土战争、GW #2 意大利参战）弹出 `ie-roll-modal`（`ie-roll-dismiss` 关闭），其余掷骰弹 `ie-toast`，有 `power` 的只给该席位、无 `power` 的给所有席位。
 - [ ] 地图图例 `ie-map-key` 为每种目标样式（`move`/`attack`/`rail`/`choice`/`pending`）给出不同颜色与 `data-*`。
 - [ ] 触发引擎拒绝（不可负担的宣战、窗口不允许的牌）显示 `ie-toast`。
 

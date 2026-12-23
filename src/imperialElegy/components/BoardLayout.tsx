@@ -57,6 +57,8 @@ import {CityOfLightResultModal} from "./CityOfLightResultModal";
 import {ItalyTableResultModal} from "./ItalyTableResultModal";
 import {PacificationResultModal} from "./PacificationResultModal";
 import {IndustrializationResultModal} from "./IndustrializationResultModal";
+import {RollNoticeModal} from "./RollNoticeModal";
+import {useRollNoticeModal} from "./rollNotice";
 import {AllianceResolutionResultModal} from "./AllianceResolutionResultModal";
 import {Toast} from "./Toast";
 import {SettlementPanel} from "./SettlementPanel";
@@ -868,6 +870,20 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   const [dismissedAllianceReport, setDismissedAllianceReport] = React.useState<string | null>(null);
   const allianceReportOpen = canShowNextReport && !pacificationReport && industryResults.length === 0 &&
     allianceReport !== null && allianceReport.id !== dismissedAllianceReport;
+
+  /**
+   * The four bought-or-lost rolls (AU citizenship, God Save the Tsar, the
+   * Italy–Ottoman war, GW #2's Italy entry) raise a dialog instead of a toast.
+   * It queues behind every report above and the required decision, and the
+   * reading preference holds it the same way.  Like the battle report, it is
+   * raised until dismissed by id, so a reload does not swallow a paid roll.
+   */
+  const rollModal = useRollNoticeModal(
+    G.log,
+    isCurrentSeat ? viewer : null,
+    canShowNextReport && !pacificationReport && industryResults.length === 0 && !allianceReportOpen,
+    !isBotViewer,
+  );
 
   /**
    * The optional prep discard is skippable, so it stays one line atop the Actions
@@ -1846,6 +1862,12 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           if (allianceReport !== null) setDismissedAllianceReport(allianceReport.id);
         }}
       />
+
+      {/* The bought-or-lost rolls (33.4.1, God Save the Tsar, 22.3.1, GW #2):
+          a report the seat can read and dismiss, never a silent log line. */}
+      {rollModal.entry !== null && (
+        <RollNoticeModal entry={rollModal.entry} locale={locale} onClose={rollModal.dismiss}/>
+      )}
 
       {/* A refused move is explained here: the engine answers a bare
           INVALID_MOVE, so the board says what it tried and why it is not allowed,
