@@ -112,6 +112,8 @@ describe("copy", () => {
     expect(notice.title).toBe("扩大公民权");
     expect(notice.body).toBe("奥匈帝国为匈牙利争取完整公民权掷出 4（需要 3）：成功。");
     expect(notice.tone).toBe("info");
+    // The notice carries its own log line, so the toast can jump back to it.
+    expect(notice.logEntryId).toBe(9);
   });
 
   test("the dialog names the nationality, the die, the threshold and the outcome", () => {

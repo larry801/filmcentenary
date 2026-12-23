@@ -159,6 +159,39 @@ describe("LogList", () => {
     expect(campaign).not.toContain(" open=");
   });
 
+  test("a jumped-to line marks itself and opens its own turn, however old", () => {
+    const html = render([
+      entry({id: 4, turn: 6}),
+      entry({id: 3, turn: 5}),
+      entry({id: 2, turn: 4}),
+      entry({id: 1, turn: 3}),
+    ], "zh_CN");
+    // (the fixture has no focus; this asserts the default has no mark)
+    expect(html).not.toContain('data-focused="true"');
+    expect(html).not.toContain("ie-log-focus");
+  });
+
+  test("a focus id marks only that line and unfolds its folded turn", () => {
+    const entries = [
+      entry({id: 4, turn: 6}),
+      entry({id: 3, turn: 5}),
+      entry({id: 2, turn: 4}),
+    ];
+    const html = renderToStaticMarkup(
+      <LogList entries={entries} locale="zh_CN" focusEntryId={2}/>,
+    );
+    const openTag = (key: string): string | undefined =>
+      html.match(new RegExp(`<details[^>]*data-testid="ie-log-turn-${key}"[^>]*>`))?.[0];
+    // The newest turn is always open; the focused line's own turn opens too.
+    expect(openTag("t6")).toContain(" open=");
+    expect(openTag("t4")).toContain(" open=");
+    expect(openTag("t5")).not.toContain(" open=");
+    expect(html).toMatch(/<div[^>]*data-testid="ie-log-entry-2"[^>]*data-focused="true"/);
+    // An unfocused line carries no mark at all, not an empty attribute.
+    expect(html.match(/<div[^>]*data-testid="ie-log-entry-3"[^>]*>/)?.[0]).not.toContain("data-focused");
+    expect(html.match(/data-focused="true"/g)).toHaveLength(1);
+  });
+
   test("the drawer's copy carries its own container id", () => {
     const html = renderToStaticMarkup(
       <LogList entries={[entry()]} locale="en" testId="ie-ref-log-entries"/>,

@@ -371,6 +371,9 @@
 @media (max-width: 767px) {
   /* Phones: clear of the bottom sheet's peek bar and the turn panel above it. */
   .ie-toast { bottom: 104px; font-size: var(--ie-font-xs); }
+  /* The jump to the record is a primary answer here, not a footnote: a full
+     44 px fingertip row across the notice. */
+  .ie-toast-action { min-height: 44px; width: 100%; }
 }
 
 /* ---- phone: the setup pages (/localIE's new-game screen, /localIE/solo) ----

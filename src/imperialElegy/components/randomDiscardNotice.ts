@@ -35,6 +35,8 @@ export interface RandomDiscardToast {
   title: string;
   body?: string;
   tone: "info" | "warn" | "error";
+  /** The log line the notice came from, so the toast can open it. */
+  logEntryId?: number;
 }
 
 /** The card id a log entry discarded, or null when hidden/absent/unknown. */
@@ -58,6 +60,7 @@ export const randomDiscardNotice = (
     title: locale === "zh_CN" ? title.zh : title.en,
     body: locale === "zh_CN" ? `你弃掉了：${name}` : `You discarded ${name}.`,
     tone: "info",
+    logEntryId: entry.id,
   };
 };
 

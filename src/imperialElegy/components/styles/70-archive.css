@@ -151,6 +151,9 @@ body.ie-chrome-merged .ie-board {
 .ie-log .ie-log-turn-group[open] > .ie-log-turn::before { transform: rotate(90deg); }
 .ie-log .ie-log-turn-count { margin-left: auto; font-family: inherit; font-weight: 400; font-size: var(--ie-font-xs); color: var(--ie-on-dark-muted); font-variant-numeric: tabular-nums; }
 .ie-turn-body .ie-log-line { padding: 6px 10px; border-left: 2px solid var(--ie-gilt); }
+/* The line a notice jumped to: marked for the visit, not a lasting badge. */
+.ie-log-line.ie-log-focus { background: var(--ie-panel-2); border-left-color: var(--ie-overprint); }
+.ie-log-line.ie-log-focus:focus-visible { outline: 2px solid var(--ie-brass); outline-offset: -2px; }
 .ie-verdict { background: var(--ie-felt); color: var(--ie-paper); padding: 16px; }
 .ie-verdict strong { display: block; font: 700 20px var(--ie-font-display); }
 .ie-verdict ol { margin: 10px 0 0; padding-left: 20px; }

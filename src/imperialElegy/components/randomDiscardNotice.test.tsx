@@ -151,10 +151,11 @@ describe("random prep discard notice", () => {
       viewer: "GE",
       locale: "zh_CN",
     });
-    expect(toast).toEqual({
+    expect(toast).toMatchObject({
       title: "随机弃牌换取 +1 稳定",
       body: `你弃掉了：${cardDisplayNameById("IE-A019", "zh_CN")}`,
       tone: "info",
+      logEntryId: 6,
     });
   });
 
@@ -166,10 +167,11 @@ describe("random prep discard notice", () => {
       viewer: "FR",
       locale: "zh_CN",
     });
-    expect(toast).toEqual({
+    expect(toast).toMatchObject({
       title: "经济恐慌：随机弃牌",
       body: `你弃掉了：${cardDisplayNameById("IE-A020", "zh_CN")}`,
       tone: "info",
+      logEntryId: 6,
     });
   });
 

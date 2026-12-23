@@ -148,6 +148,8 @@ export interface RollNoticeToast {
   title: string;
   body: string;
   tone: "info";
+  /** The log line the notice came from: the toast offers to open it. */
+  logEntryId: number;
 }
 
 /** The toast for one roll entry: the table's heading and the entry's sentence. */
@@ -155,6 +157,7 @@ export const rollToastNotice = (entry: RollLogEntry, locale: LogLocale): RollNot
   title: rollNoticeTitle(entry, locale),
   body: logText(entry as LogTextEntry, locale),
   tone: "info",
+  logEntryId: entry.id,
 });
 
 const covers = (entry: RollLogEntry, viewer: string | null | undefined): boolean =>
