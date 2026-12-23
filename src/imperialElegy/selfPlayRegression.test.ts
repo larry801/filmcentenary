@@ -196,8 +196,10 @@ describe("4 — resolving the winter opens no stage event from onBegin", () => {
       state = next;
     }
     expect(sawError).toBeNull();
-    // The winter resolved to a pending decision or straight on to planning; the hook completed.
-    expect(["gwWinter", "gwPlanning", "gameOver"]).toContain(phaseOf());
+    // The winter resolved to a pending decision, straight on to planning, or into
+    // the next maneuver when a bot impulse still had budget to spend; the hook
+    // completed without a plugin error in every case.
+    expect(["gwWinter", "gwPlanning", "gwManeuver", "gameOver"]).toContain(phaseOf());
   });
 });
 
@@ -498,10 +500,10 @@ describe("11 — a rebel space is not a legal GW naval destination", () => {
   });
 });
 
-// 12. The Rule 34 B1 die is rolled, not fixed
+// 12. The Rule 34 B1 die is rolled once per impulse, not fixed
 
-describe("12 — the B1 priority die is actually rolled", () => {
-  test("different dice reach different priority rows", () => {
+describe("12 — the B1 priority die is rolled per impulse", () => {
+  test("different impulses reach different priority rows", () => {
     const G = fresh();
     G.phase = "action";
     G.activePower = "FR";
@@ -513,13 +515,16 @@ describe("12 — the B1 priority die is actually rolled", () => {
     // 3-4 = build armies, 5-6 = play an event.  A constant die collapsed all of
     // them onto one row, so the bot behaved identically in every game and most
     // of the move vocabulary was unreachable.
+    //
+    // B1 also prints one roll per impulse ("Roll a die to conduct priority 2
+    // actions"), so the face is derived from the state — turn, active power and
+    // the impulse card — and held; `ctx.random` no longer reaches it.  Distinct
+    // impulses must therefore still reach distinct rows.
     const seen = new Set<string>();
-    for (const die of [1, 2, 3, 4, 5, 6]) {
-      const ctx = {
-        ...makeCtx("2"),
-        random: {Die: () => die},
-      } as unknown as Ctx;
-      seen.add(botDecision(G, ctx, "FR").move);
+    for (let turn = 1; turn < 40 && seen.size < 2; turn += 1) {
+      const state = JSON.parse(JSON.stringify(G)) as ImperialElegyState;
+      state.turn = turn;
+      seen.add(botDecision(state, makeCtx("2"), "FR").move);
     }
     expect(seen.size).toBeGreaterThan(1);
   });

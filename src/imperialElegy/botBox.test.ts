@@ -4,7 +4,7 @@
  * for its event; keyed by card number in `BOT_BOX` and copied to `CardDef.botBox`.
  */
 import {ACTION_CARDS, BOT_BOX, HOME_CARDS, GREAT_WAR_CARDS} from "./constant/cards.data";
-import {botDecision} from "./engine/bot";
+import {botDecision, pinImpulseDice} from "./engine/bot";
 import {flashpointController} from "./engine/rules";
 import {setupImperialElegy} from "./engine/setup";
 import {POWERS} from "./types";
@@ -81,6 +81,9 @@ test("a bot plays its own boxed card for the event", () => {
 test("a bot ignores a box that does not name it", () => {
   // #40 lists UK only: the French bot may spend it for CP but never for the event.
   const G = actionState("FR", "IE-A040");
+  // B1's 5-6 event row is off: the impulse's priority die is pinned below it,
+  // so the only card play open is the CP one.
+  pinImpulseDice(G, "FR", {priorityTwo: 2});
   const move = botDecision(G, ctx, "FR");
   if (move.move === "playCard") expect(move.args?.[1]).toBe("cp");
 });

@@ -8,11 +8,11 @@ import type {BattleState, ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {placeUnit} from "./engine/effects";
-import {pileHomeCard, proposeWarPeace} from "./moves";
+import {pileHomeCard, proposeWarPeace, setAsideWarBudgetCard} from "./moves";
 import {createWarState} from "./engine/limitedWar";
 import {CARDS} from "./constant/cards.data";
 import {decision, openDecision, option} from "./engine/pending";
-import {botDecision, botPendingMove, withinDeclarationStrength} from "./engine/bot";
+import {botDecision, botPendingMove, pinImpulseDice, withinDeclarationStrength} from "./engine/bot";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
   let index = 0;
@@ -52,6 +52,9 @@ describe("34.3.2 automatic bot pacification", () => {
     const state = fresh();
     actionImpulse(state, "FR");
     state.cpRemaining = 1;
+    // Row 3 (FR's -1) with no army to build: the chart's auto-pacification.
+    state.powers.FR.manpower = 0;
+    pinImpulseDice(state, "FR", {priorityTwo: 4, bdit: 1});
     expect(botDecision(state, makeCtx([2], seat("FR")), "FR")).toEqual({move: "pacify", args: ["algeria"]});
   });
 
@@ -67,7 +70,8 @@ describe("34.3.2 automatic bot pacification", () => {
     G.spaces[space].pacificationMarker = true;
     G.spaces[space].pacification = 2;
     placeUnit(G, "AU", "army", space, 2);
-    // 2d6 with a constant 2 -> priority-2 row 4 (auto-pacify band).
+    // B1: the impulse's priority die is pinned to the auto-pacify band.
+    pinImpulseDice(G, "AU", {priorityTwo: 2, bdit: 1});
     const move = botDecision(G, makeCtx([2], seat("AU")), "AU");
     expect(move.move).toBe("pacify");
     expect(move.args?.[0]).toBe(space);
@@ -307,7 +311,10 @@ describe("34.2 bot home-card pile", () => {
 });
 
 describe("34.4.3 bot war-budget card", () => {
-  test("the defender plays its top non-home, non-mandatory card for the budget", () => {
+  test("a home card on top of the pile is set aside, then the next card funds the budget", () => {
+    // B2 "Bot War Budget": "Defending bots play their top card for their war budget.
+    // If their top card is their home card or a mandatory event, draw the next card
+    // and return the other to the deck."
     const G = fresh();
     G.phase = "wartime";
     G.activePower = "GE";
@@ -318,9 +325,30 @@ describe("34.4.3 bot war-budget card", () => {
     G.war.status = "alliance";
     const homeCard = G.powers.FR.homeCards[0];
     const eventCard = CARDS.actions.find((card) => card.kind === "action" && card.type === "event")!.id;
-    G.powers.FR.hand = [homeCard, "IE-A072", eventCard];
-    const move = botDecision(G, makeCtx([1], seat("FR")), "FR");
-    expect(move).toEqual({move: "playWarBudgetCard", args: [eventCard]});
+    G.powers.FR.hand = [homeCard, eventCard];
+    G.bots = ["FR"];
+    expect(botDecision(G, makeCtx([1], seat("FR")), "FR")).toEqual({move: "setAsideWarBudgetCard", args: [homeCard]});
+
+    // After the set-aside the home card sits under the pile, so the event is the
+    // top card now and funds the budget.
+    setAsideWarBudgetCard(G, makeCtx([1], seat("FR")), homeCard);
+    expect(G.powers.FR.hand).toEqual([eventCard]);
+    expect(G.deck[0]).toBe(homeCard);
+    expect(botDecision(G, makeCtx([1], seat("FR")), "FR")).toEqual({move: "playWarBudgetCard", args: [eventCard]});
+  });
+
+  test("a human's hand is never set aside and a lone home card is kept", () => {
+    const G = fresh();
+    G.phase = "wartime";
+    G.activePower = "GE";
+    G.pending = null;
+    G.cpRemaining = 0;
+    G.wtt = 1;
+    G.war = createWarState(G, "GE", "FR", "conquest", ["alsace-lorraine"], 2);
+    G.war.status = "alliance";
+    G.powers.FR.hand = [G.powers.FR.homeCards[0]];
+    // Not a bot seat: the move refuses, so a human's pile order is untouched.
+    expect(setAsideWarBudgetCard(G, makeCtx([1], seat("FR")), G.powers.FR.hand[0])).toBe("INVALID_MOVE");
   });
 
   test("a defending bot answers the mandatory 8.2 box before finishing setup", () => {

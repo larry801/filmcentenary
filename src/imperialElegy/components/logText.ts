@@ -2463,6 +2463,16 @@ const FORMATTERS: Record<string, Formatter> = {
     );
   },
 
+  // B2's bot war-budget procedure: a bot's top card is private, so the line
+  // names no card at all.
+  warBudgetCardSetAside: (entry, locale) =>
+    withActor(
+      entry,
+      locale,
+      "set a card aside and drew the next one for the war budget.",
+      "为战争预算将一张牌放回牌堆，改抽下一张。",
+    ),
+
   cardTaken: (entry, locale) => {
     const card = cardLabel(entry.args?.card, locale);
     const from = str(entry.args?.from);

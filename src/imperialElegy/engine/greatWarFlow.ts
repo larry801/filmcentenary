@@ -779,7 +779,7 @@ const landSpace = (G: ImperialElegyState, space: SpaceId): boolean =>
   Boolean(G.spaces[space]) && !isNavalBox(space);
 
 // 12.2 / 33.2.1 / 33.6: one draft spends one point from the track paying for both armies.
-const draftManpowerTrack = (power: Power, space: SpaceId): "manpower" | "secondaryManpower" => {
+export const draftManpowerTrack = (power: Power, space: SpaceId): "manpower" | "secondaryManpower" => {
   if (power === "UK" && (isIndianArmySpace(space) || isCwArmySpace(space))) return "secondaryManpower";
   if (power === "OT" && ottomanArmyTypeFor(space) === "arab") return "secondaryManpower";
   return "manpower";

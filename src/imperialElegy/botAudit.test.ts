@@ -8,7 +8,7 @@ import type {ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {placeUnit} from "./engine/effects";
-import {alliedBmpitDice, botDecision, botPendingMove} from "./engine/bot";
+import {alliedBmpitDice, botDecision, botPendingMove, pinImpulseDice} from "./engine/bot";
 import {
   prohibitedMpit,
   victoriaMayDeclare,
@@ -106,6 +106,8 @@ describe("priority-2 event row is reachable from a fresh impulse", () => {
     actionImpulse(G, "OT");
     G.powers.OT.manpower = 0;
     G.powers.OT.hand = ["IE-A022"];
+    // B1: the impulse's priority die is pinned to the 5-6 event row.
+    pinImpulseDice(G, "OT", {priorityTwo: 5});
     expect(botDecision(G, makeCtx([5], seat("OT")), "OT")).toEqual({
       move: "playCard",
       args: ["IE-A022", "event"],

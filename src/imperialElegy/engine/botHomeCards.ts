@@ -380,8 +380,19 @@ export const auUnificationCandidates = (G: ImperialElegyState, profile: HomeBotP
   const distances = landDistances(G, "AU");
   const minority = (space: SpaceId): number =>
     spaceNationalities(space).some((nationality) => !present.has(nationality)) ? 0 : 1;
+  // B2's AU row: "Use the BDIT to choose war aim(s)."  The printed AU column is
+  // 1-2 Germany, 3-4 Italy, 5-6 Balkans; the die is state-keyed so one impulse
+  // keeps one region, and a region no objective falls in leaves the sort alone.
+  const bditRegionForRule34 = (): "germany" | "italy" | "balkans" => {
+    const die = homeStableDie(`${G.seed ?? ""}|${G.turn}|${G.activePower ?? ""}|AU-bdit`);
+    return die <= 2 ? "germany" : die <= 4 ? "italy" : "balkans";
+  };
+  const region = profile === "rule34" ? bditRegionForRule34() : null;
+  const inRegion = (space: SpaceId): number =>
+    region !== null && spaceInAuBditRegion(space, region) ? 0 : 1;
   return filtered.slice().sort((a, b) =>
-    (distances.get(a.objective) ?? Infinity) - (distances.get(b.objective) ?? Infinity)
+    inRegion(a.objective) - inRegion(b.objective)
+    || (distances.get(a.objective) ?? Infinity) - (distances.get(b.objective) ?? Infinity)
     || minority(a.objective) - minority(b.objective)
     || a.objective.localeCompare(b.objective));
 };
