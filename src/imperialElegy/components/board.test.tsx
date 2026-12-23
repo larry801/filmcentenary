@@ -580,28 +580,33 @@ describe("Imperial Elegy board controls", () => {
     expect(ready).not.toContain("data-testid=\"ie-cp-chain-card\"");
     expect(ready).not.toContain("data-testid=\"ie-cp-chain-reason\"");
 
-    // A half-spent impulse cannot start a chain-funded action.
+    // A half-spent impulse cannot start a chain-funded action, so the funding
+    // control is not drawn at all (a greyed twin is a button nobody can press);
+    // the chain bar carries the reason.
     G.cpRemaining = 2;
     const halfSpent = html(G, "0");
-    expect(buttonTag(halfSpent, `ie-use-cp-chain-${funder}`)).toContain("disabled");
+    expect(buttonTag(halfSpent, `ie-use-cp-chain-${funder}`)).toBe("");
     expect(halfSpent).toContain("请先结束本次行动");
 
-    // Once used, the chain stays disabled for the phase; faceup cards stay visible.
+    // Once used, the chain stays shut for the phase; faceup cards stay visible.
     G.cpRemaining = 0;
     G.powers.GE.flags.cpChainSpent = true;
     const used = html(G, "0");
-    expect(buttonTag(used, `ie-use-cp-chain-${funder}`)).toContain("disabled");
+    expect(buttonTag(used, `ie-use-cp-chain-${funder}`)).toBe("");
     expect(used).toContain("本行动阶段已使用");
     expect(used).toContain(first.titleZh);
 
+    // A full chain takes no third card, so no add control is drawn.
+    expect(ready).not.toMatch(/data-testid="ie-cp-chain-add-[^"]*"/);
+
     G.powers.GE.flags.cpChainSpent = false;
-    // Another seat's view draws its own cards, so the GE funder's control is not
-    // there and every chain control the UK rows do draw is refused.
+    // Another seat's view draws its own cards: the GE funder's control is not
+    // there, and no chain-fund control appears on the UK rows either — outside
+    // the active seat's impulse the operation is hidden, not greyed out.
     const inactive = html(G, "1");
     expect(inactive).toContain("data-testid=\"ie-cp-chain\"");
     expect(buttonTag(inactive, `ie-use-cp-chain-${funder}`)).toBe("");
-    const inactiveChainButtons = inactive.match(/<button[^>]*data-testid="ie-use-cp-chain-[^"]*"[^>]*>/g) ?? [];
-    for (const tag of inactiveChainButtons) expect(tag).toContain("disabled");
+    expect(inactive).not.toMatch(/data-testid="ie-use-cp-chain-[^"]*"/);
   });
 
   test("engine-supplied pending option text renders in Chinese, with no decorated id", () => {
