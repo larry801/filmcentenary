@@ -1,14 +1,15 @@
 /**
  * 34.3 — "Bots will always spend all their CP to influence a single power.
  * Exception: Neutral bots may split their CP, see below BMPIT on bot PAC."  The
- * excess-CP step follows it: an allied bot keeps to one power, a neutral bot
- * spreads CP over the BMPIT neutral column, deterministically per board.
+ * BMPIT row itself is still the printed "roll two dice" table, so a neutral bot
+ * rolls it exactly like an allied one and only the split differs: alternate the
+ * remaining CP between itself (odd) and the rolled power (even).
  */
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
-import {botDecision, excessCp, neutralBmpitTarget} from "./engine/bot";
+import {alliedBmpitDice, botDecision, bmpitTarget, excessCp, neutralBmpitTarget} from "./engine/bot";
 import {impulseAlreadyUsed} from "./moves";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
@@ -51,35 +52,30 @@ const impulse = (power: Power): ImperialElegyState => {
 };
 
 describe("34.3 — a neutral bot may split its BMPIT spending", () => {
-  test("the split targets the least-influenced power, deterministically", () => {
+  test("the split uses the printed BMPIT dice, and never its own column as the other half", () => {
     const G = impulse("GE");
-    // Pin every column: the neighbour with the smallest total wins.
-    G.powers.UK.mpit = {te: 2, ta: 2, neutral: 2};
-    G.powers.FR.mpit = {te: 0, ta: 0, neutral: 0};
-    G.powers.AU.mpit = {te: 5, ta: 5, neutral: 5};
-    expect(neutralBmpitTarget(G, "GE")).toEqual({power: "FR", track: "te"});
-    expect(neutralBmpitTarget(G, "GE")).toEqual(neutralBmpitTarget(G, "GE"));
-    // The track is the field furthest from the target, as in the allied branch.
-    G.powers.UK.mpit = {te: 2, ta: 2, neutral: 2};
-    G.powers.AU.mpit = {te: 5, ta: 5, neutral: 5};
-    G.powers.RU.mpit = {te: 6, ta: 6, neutral: 6};
-    G.powers.OT.mpit = {te: 6, ta: 6, neutral: 6};
-    G.powers.FR.mpit = {te: 3, ta: 0, neutral: 0};
-    expect(neutralBmpitTarget(G, "GE")).toEqual({power: "FR", track: "ta"});
-    G.powers.FR.mpit = {te: 0, ta: 3, neutral: 0};
-    expect(neutralBmpitTarget(G, "GE")).toEqual({power: "FR", track: "te"});
+    const [col, row] = alliedBmpitDice(G, "GE");
+    const rolled = bmpitTarget(col, row);
+    const target = neutralBmpitTarget(G, "GE");
+    const expected = rolled.power === "GE"
+      ? POWERS[(POWERS.indexOf("GE") + 1) % POWERS.length]
+      : rolled.power;
+    expect(target).toEqual({power: expected, track: rolled.track});
+    expect(target.power).not.toBe("GE");
   });
 
-  test("a neutral bot's BMPIT row names several powers across impulses", () => {
+  test("the row is stable within the impulse and rolls anew in a later turn", () => {
     const G = impulse("GE");
     G.powers.GE.alliance = "neutral";
-    for (const power of POWERS) G.powers[power].mpit = {te: 1, ta: 1, neutral: 1};
-    const first = neutralBmpitTarget(G, "GE");
-    expect(POWERS).toContain(first.power);
-    // Add the first call's influence; the second aims at what is still lowest.
-    G.powers[first.power].mpit = {te: 2, ta: 1, neutral: 1};
-    const second = neutralBmpitTarget(G, "GE");
-    expect(second.power).not.toBe(first.power);
+    expect(neutralBmpitTarget(G, "GE")).toEqual(neutralBmpitTarget(G, "GE"));
+    const later = {...G, turn: 4} as ImperialElegyState;
+    const seen = new Set<string>();
+    for (let turn = 1; turn <= 12; turn += 1) {
+      const target = neutralBmpitTarget({...G, turn} as ImperialElegyState, "GE");
+      seen.add(`${target.power}:${target.track}`);
+    }
+    expect(seen.size).toBeGreaterThan(1);
+    void later;
   });
 
   test("an allied bot keeps its influence on one power", () => {

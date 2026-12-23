@@ -320,6 +320,8 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
   eliteColonialEfRebuilt: {key: "eliteColonialEfRebuilt", power: "GE", args: {space: "berlin"}},
   cardTaken: {key: "cardTaken", power: "FR", args: {card: CARD_ID, from: "discard"}},
   warBudgetCard: {key: "warBudgetCard", power: "FR", args: {card: CARD_ID, cp: 2, budget: 4}},
+  // B2's bot war-budget procedure names no card: the bot's hand is its pile.
+  warBudgetCardSetAside: {key: "warBudgetCardSetAside", power: "FR", args: {deck: 12}},
   minorJoinedWar: {key: "minorJoinedWar", power: "GE", args: {minor: "Saxony", side: "attacker"}},
   minorAllyAsked: {key: "minorAllyAsked", power: "GE", args: {minor: "Belgium", power: "FR", step: 0, diplomacy: false}},
   minorAidRoll: {key: "minorAidRoll", power: "GE", args: {minor: "Belgium", order: "UK,GE", rolls: "UK:5,GE:2"}},

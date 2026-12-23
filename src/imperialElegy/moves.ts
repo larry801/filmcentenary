@@ -4378,6 +4378,41 @@ export const playWarBudgetCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardI
   return undefined;
 };
 
+/**
+ * B2 "Bot War Budget": "Defending bots play their top card for their war budget.
+ * If their top card is their home card or a mandatory event, draw the next card
+ * and return the other to the deck."
+ *
+ * Only a seat the bot drives may use it, so a human's hand is never touched.  The
+ * card goes under the pile (the deck is drawn from its end), which is the printed
+ * "return to the deck" and keeps the bot's own hand order intact.  The log records
+ * that a card was set aside, never which card: a bot's hand is private information.
+ */
+export const setAsideWarBudgetCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardId): string | void => {
+  const power = actor(G, ctx.playerID ?? null);
+  if (power === null) return INVALID_MOVE;
+  const war = G.war;
+  if (!war || G.gw?.active) return INVALID_MOVE;
+  if (!["warAim", "alliance"].includes(war.status)) return INVALID_MOVE;
+  if (war.defenderSetupDone === true) return INVALID_MOVE;
+  const defending = power === war.defender || war.defenderAllies.includes(power);
+  if (!defending) return INVALID_MOVE;
+  if ((war.defenderBudgetCards ?? []).some((entry) => entry.power === power)) return INVALID_MOVE;
+  if (!isBotPower(G, power) && G.powers[power]?.flags?.isBot !== true) return INVALID_MOVE;
+  const p = G.powers[power];
+  if (!p.hand.includes(cardId)) return INVALID_MOVE;
+  const card = cardById(cardId);
+  // Only the two printed exclusions are set aside; any other card is played for the budget.
+  if (card.kind !== "home" && card.type !== "mandatory") return INVALID_MOVE;
+  // The budget still needs a funder: with no other legal budget card the set-aside
+  // would strand the step, so the engine keeps this card and the bot plays it.
+  if (warBudgetCardIds(G, power).filter((id) => id !== cardId).length === 0) return INVALID_MOVE;
+  p.hand = p.hand.filter((id) => id !== cardId);
+  G.deck.unshift(cardId);
+  log(G, power, "warBudgetCardSetAside", {deck: G.deck.length});
+  return undefined;
+};
+
 /** Rule 8.2 / 14.2: one declaration-driven defender shift. When the chits decide it the shift is immediate and logged; when both are neutral the war records the choice (`war.defenderShift.choice`) for `chooseAllianceShift`, and `startWarManeuver` applies the documented default (Triple Entente first) if unanswered. Rule 8.4's exception allows a fourth player. */
 const applyDefenderDeclarationShift = (
   G: ImperialElegyState,
@@ -4501,14 +4536,21 @@ export const chooseWarAim = (G: ImperialElegyState, ctx: Ctx, aim: "liberation" 
     ? warDeclarationPolicy(G.war.declarationCard)
     : null;
   if (policy !== null && !policy.aims.includes(aim)) return INVALID_MOVE;
-  // Re-check the aim against the live board: objectives may have changed hands, and a two-power declaration validates against both.
-  const validation = validateWarAim(G, G.war.attacker, G.war.defender, aim, G.war.objectives, {
-    ruRussoTurkishWars: policy?.russianBalkanLiberation === true,
-    conquestKeyLimit: policy?.conquestKeyLimit,
-    ...(G.war.italianBeneficiary !== undefined ? {italianBeneficiary: G.war.italianBeneficiary} : {}),
-    ...(warDeclaredDefenders(G.war).length > 0 ? {defenders: warDeclaredDefenders(G.war)} : {}),
-  });
-  if (!validation.ok) return INVALID_MOVE;
+  // 13.2: the aim is the one the declaration was validated with, so re-choosing the
+  // recorded aim confirms it.  The live re-check guards a *different* aim against
+  // the current board (objectives may have changed hands, and a two-power
+  // declaration validates against both).  Applying it to the recorded aim as well
+  // could leave the aim step with no legal option at all — an objective that moved
+  // between the declaration and this step would deadlock the war before maneuver.
+  if (aim !== G.war.warAim) {
+    const validation = validateWarAim(G, G.war.attacker, G.war.defender, aim, G.war.objectives, {
+      ruRussoTurkishWars: policy?.russianBalkanLiberation === true,
+      conquestKeyLimit: policy?.conquestKeyLimit,
+      ...(G.war.italianBeneficiary !== undefined ? {italianBeneficiary: G.war.italianBeneficiary} : {}),
+      ...(warDeclaredDefenders(G.war).length > 0 ? {defenders: warDeclaredDefenders(G.war)} : {}),
+    });
+    if (!validation.ok) return INVALID_MOVE;
+  }
   G.war.warAim = aim;
   G.war.status = "alliance";
   return undefined;

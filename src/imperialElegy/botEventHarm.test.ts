@@ -1,0 +1,110 @@
+/**
+ * B1 Priority 2 roll 5-6: "Play card for its event unless (1) it hurts the bot,
+ * (2) hurts one of the bot's allies, or (3) helps one of the bot's enemies; bots
+ * will never play a 3 CP event that doesn't help them".
+ *
+ * `eventHelpsBot` reads only printed effects with a definite direction; the tests
+ * pin one card per direction so a regression names the exact clause it breaks.
+ * Where a card is picked from the data rather than named, the search asserts it
+ * found a subject, so a data edit fails loudly instead of silently skipping.
+ */
+import type {Ctx} from "boardgame.io";
+import type {ImperialElegyState} from "./types";
+import {setupImperialElegy} from "./engine/setup";
+import {eventHelpsBot, worthPlayingForEvent} from "./engine/bot";
+import {cardById} from "./engine/deck";
+import {CARDS} from "./constant/cards.data";
+
+const makeCtx = (): Ctx =>
+  ({
+    playerID: "0",
+    random: {Die: () => 3, Number: () => 0.5, Shuffle: (items: unknown[]) => items},
+    events: {
+      setPhase: () => undefined,
+      setActivePlayers: () => undefined,
+      endGame: () => undefined,
+      endTurn: () => undefined,
+    },
+    turn: 3,
+    phase: "action",
+  }) as unknown as Ctx;
+
+const fresh = (): ImperialElegyState => setupImperialElegy(makeCtx());
+
+/** A Great War with GE on the Central side and `enemies` on the Entente side. */
+const gwAgainst = (G: ImperialElegyState, ...enemies: string[]): void => {
+  G.gw = {
+    active: true,
+    te: [...enemies],
+    ta: ["GE"],
+    belligerents: ["GE", ...enemies],
+    order: ["GE", ...enemies],
+  } as unknown as ImperialElegyState["gw"];
+};
+
+describe("eventHelpsBot reads the printed direction", () => {
+  test("a card that lifts the bot's own stability helps it", () => {
+    const G = fresh();
+    const helping = CARDS.actions.find((card) =>
+      card.effects.length > 0
+      && card.effects.every((effect) => effect.type === "stability" && (effect as {target?: string}).target === undefined
+        && ((effect as {delta?: number}).delta ?? 0) > 0));
+    expect(helping).toBeDefined();
+    expect(eventHelpsBot(G, "GE", helping!.id)).toBe(true);
+  });
+
+  test("a card that lowers an enemy's stability is never played", () => {
+    const G = fresh();
+    gwAgainst(G, "FR");
+    // A44 Paris Commune: "Decrease French stability by 1" — FR is GE's enemy here,
+    // so a stability drop helps the bot; the card's own `drawReplacement` says
+    // nothing.  A named harm to an *ally* is the barring case: the same effect on
+    // an Entente member.
+    gwAgainst(G, "FR");
+    expect(eventHelpsBot(G, "FR", "IE-A044")).toBe(false);
+  });
+
+  test("a card that helps an enemy is never played", () => {
+    const G = fresh();
+    gwAgainst(G, "RU");
+    // A89 Cossacks: "Russia gains 1 stability" — RU is GE's enemy here.
+    expect(eventHelpsBot(G, "GE", "IE-A089")).toBe(false);
+  });
+
+  test("a card with no definite direction answers null, so its CP decides", () => {
+    const G = fresh();
+    // A48 Multicultural Empire's whole event is one `special` handler: the printed
+    // effects give no direction, so the CP rule is the only one left.
+    expect(eventHelpsBot(G, "AU", "IE-A048")).toBeNull();
+    // A47 names one power only, so the same card says nothing to another seat.
+    expect(eventHelpsBot(G, "GE", "IE-A047")).toBeNull();
+  });
+});
+
+describe("worthPlayingForEvent applies the printed order", () => {
+  test("a 3 CP event with no direction is not played, a ≤2 CP one is", () => {
+    const G = fresh();
+    const pool = CARDS.actions.filter((card) => card.type === "event" && eventHelpsBot(G, "GE", card.id) === null);
+    const threeCp = pool.find((card) => card.cp >= 3);
+    const twoCp = pool.find((card) => card.cp <= 2);
+    expect(threeCp).toBeDefined();
+    expect(twoCp).toBeDefined();
+    expect(worthPlayingForEvent(G, "GE", threeCp!.id)).toBe(false);
+    expect(worthPlayingForEvent(G, "GE", twoCp!.id)).toBe(true);
+  });
+
+  test("a definite harm bars the event even at 1 CP", () => {
+    const G = fresh();
+    gwAgainst(G, "RU");
+    expect(cardById("IE-A089").cp).toBeLessThan(3);
+    expect(worthPlayingForEvent(G, "GE", "IE-A089")).toBe(false);
+  });
+
+  test("a definite help plays the event even at 3 CP", () => {
+    const G = fresh();
+    const pool = CARDS.actions.filter((card) =>
+      card.type === "event" && card.cp >= 3 && eventHelpsBot(G, "GE", card.id) === true);
+    expect(pool.length).toBeGreaterThan(0);
+    expect(worthPlayingForEvent(G, "GE", pool[0].id)).toBe(true);
+  });
+});

@@ -16,7 +16,7 @@ import {placeDiplomacy, removeInfluence} from "./moves";
 import {createWarState} from "./engine/limitedWar";
 import {beginGwImpulse} from "./engine/gwImpulse";
 import {performGwManeuver} from "./engine/greatWarFlow";
-import {alliedBmpitDice, alliedBmpitTarget, bditRegion, botDecision, botPendingMove, botPreferredHomeCard, priorityTwoModifier} from "./engine/bot";
+import {alliedBmpitDice, alliedBmpitTarget, bditRegion, botDecision, botPendingMove, botPreferredHomeCard, pinImpulseDice, priorityTwoModifier} from "./engine/bot";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
   let index = 0;
@@ -82,6 +82,8 @@ describe("BDIT priority-2 pacification price", () => {
 
   test("AU with 2 CP pacifies in the automatic band", () => {
     const G = markerState("AU", 2);
+    // B1: one priority-2 die per impulse; the row after AU's +1 DRM.
+    pinImpulseDice(G, "AU", {priorityTwo: 2, bdit: 2});
     const decision = botDecision(G, makeCtx([2, 2], seat("AU")), "AU");
     expect(decision.move).toBe("pacify");
     expect(decision.args?.[0]).toBe("bosnia-herzegovina");
@@ -126,7 +128,10 @@ describe("B1 priority-2 modifiers", () => {
     G.spaces["bosnia-herzegovina"].pacificationMarker = true;
     G.spaces["bosnia-herzegovina"].pacification = 1;
     placeUnit(G, "AU", "army", "bosnia-herzegovina", 2);
+    // The B1 die is held for the impulse, so each case pins its own face.
+    pinImpulseDice(G, "AU", {priorityTwo: 3, bdit: 5});
     expect(botDecision(G, makeCtx([3, 5], seat("AU")), "AU").move).toBe("pacify");
+    pinImpulseDice(G, "AU", {priorityTwo: 4, bdit: 5});
     expect(botDecision(G, makeCtx([4, 5], seat("AU")), "AU").move).not.toBe("pacify");
     expect(bditRegion("AU", 5, "main")).toBe("balkans");
   });
@@ -167,6 +172,7 @@ describe("B1 roll 2: place, then remove diplomacy", () => {
     G.powers.GE.manpower = 0;
     G.cpRemaining = 3;
     // Priority row 2 (raw 1 + GE's +1) with the BDIT die on the Low Countries.
+    pinImpulseDice(G, "GE", {priorityTwo: 1, bdit: 5});
     const place = botDecision(G, makeCtx([1, 5], seat("GE")), "GE");
     expect(place).toEqual({move: "placeDiplomacy", args: ["netherlands"]});
     expect(placeDiplomacy(G, makeCtx([], seat("GE")), "netherlands")).toBeUndefined();
@@ -316,6 +322,9 @@ describe("B1 BMPIT: doubles influence Italy when the 22.2 grant is live", () => 
     // Spend this impulse's influence action so priority 2 has nothing left to name
     // and the excess-CP step (the BMPIT row) is reached.
     G.powers.GE.flags.alreadyInfluenced = true;
+    // The 5-6 event row with an empty hand names no card, so Priority 2 falls
+    // through to the excess-CP step (the BMPIT row) deterministically.
+    pinImpulseDice(G, "GE", {priorityTwo: 5, bdit: 1});
     return G;
   };
 
@@ -413,6 +422,7 @@ describe("B2 OT footnote: always diplomacy/ally Egypt", () => {
 
   test("a 1 CP priority-2 roll 2 places diplomacy in Egypt, not the Balkans", () => {
     const G = otState(1);
+    pinImpulseDice(G, "OT", {priorityTwo: 2, bdit: 2});
     const decision = botDecision(G, makeCtx([2, 2], seat("OT")), "OT");
     expect(decision).toEqual({move: "placeDiplomacy", args: ["egypt"]});
   });
@@ -420,6 +430,7 @@ describe("B2 OT footnote: always diplomacy/ally Egypt", () => {
   test("2 CP with its own marker in Egypt turns it into an alliance", () => {
     const G = otState(2);
     G.spaces.egypt.diplomacy = "OT";
+    pinImpulseDice(G, "OT", {priorityTwo: 2, bdit: 2});
     const decision = botDecision(G, makeCtx([2, 2], seat("OT")), "OT");
     expect(decision).toEqual({move: "minorAlliance", args: ["egypt"]});
   });
@@ -437,7 +448,8 @@ describe("34.3 rolls between equally valid BDIT targets", () => {
       // 1 CP: the automatic band needs 2 for GE, so the diplomacy step is reached.
       G.cpRemaining = 1;
       // B1's modifier: a pre-unification GE rolls at +1, so the raw 1 is row 2.
-      return botDecision(G, makeCtx([1, 5, pick], seat("GE")), "GE");
+      pinImpulseDice(G, "GE", {priorityTwo: 1, bdit: 5});
+      return botDecision(G, makeCtx([pick], seat("GE")), "GE");
     };
     expect(lowCountries(1)).toEqual({move: "placeDiplomacy", args: ["belgium"]});
     expect(lowCountries(2)).toEqual({move: "placeDiplomacy", args: ["netherlands"]});

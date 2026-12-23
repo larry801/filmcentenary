@@ -52,7 +52,12 @@ test("taking colonial transfers reaches the Great War and ends on AU's automatic
   // territorial-key tally to the printed automatic-victory threshold, before the
   // turn-5 stability tally ends the war.  Those are path facts, not
   // assertions about the rules — the contract is the milestones below.
-  expect(conquest.result).toMatchObject({reason: "autoVictory:AU", winners: ["AU"]});
+  // The bots' war-aim rows (AU's BDIT order, FR's adjacent-target roll, GE's
+  // second unaligned minor) and the B2 war-budget procedure move this seed's
+  // deterministic path once more: the campaign runs a little longer and the
+  // turn-5 stability tally the war ends on puts the UK on top.  Those are path
+  // facts, not assertions about the rules — the contract is the milestones below.
+  expect(conquest.result).toMatchObject({reason: "autoVictory:UK", winners: ["UK"]});
 });
 
 test("declining colonial transfers reaches the Great War turn limit without a refused move", () => {
@@ -67,10 +72,10 @@ test("declining colonial transfers reaches the Great War turn limit without a re
   // The WTT crisis breaks out inside the campaign, GW turns 0–5 are played, and the
   // winter after turn 5 ends the match (GW winters advance `gw.turn`). The
   // milestones below are the contract, not the season.
-  // This fixed seed reaches the outbreak on campaign turn 4 after the bot-audit
-  // fixes and the wartime battle rows moved the deterministic campaign path; the
-  // GW duration is asserted below.
-  expect(game.turn).toBe(4);
+  // This fixed seed reaches the outbreak on campaign turn 6 after the war-aim and
+  // war-budget rows moved the deterministic campaign path; the GW duration is
+  // asserted below.
+  expect(game.turn).toBe(6);
   expect(game.finalState.gw?.budgetTurn).toBe(5);
   expect(game.finalState.gw?.turn).toBe(6);
 });
