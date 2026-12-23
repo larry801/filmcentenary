@@ -5,7 +5,7 @@ import {CardDef} from "../constant/cards";
 import {GoalDef} from "../constant/goals";
 import {GOALS_BY_ID} from "../constant/goals";
 import {cardById} from "../engine/deck";
-import {cpChainLastCard} from "../engine/economy";
+import {CP_CHAIN_MAX_CARDS, cpChainLastCard} from "../engine/economy";
 import {industryRoll} from "../engine/characteristics";
 import {d6AtLeast, needText} from "../engine/diceOdds";
 import {IEChip} from "./theme";
@@ -312,20 +312,22 @@ export const HandTray = (props: HandTrayProps) => {
         {/* 12.14: the chain is spent by playing *this* card for CP plus the chain's
             share, one action capped at 4 CP; so the operation sits on the card,
             not on the tray's chain bar. It spends the impulse's card play, hence
-            the same confirmation the CP play asks for. */}
-        {a.showChainFund && !gwActive && (all || a.chainFundOk) && (
+            the same confirmation the CP play asks for. The control appears only
+            while that play is actually legal — `chainFundOk` holds every gate
+            (chain non-empty, active seat, fresh impulse, unspent chain, chained
+            CP, card's own CP clause), so a disabled twin would be a button nobody
+            can ever press; the chain-wide reason stays on the bar
+            (`ie-cp-chain-reason`). */}
+        {a.chainFundOk && !gwActive && (
           <ConfirmButton
             key="chain-fund"
             data-testid={`ie-use-cp-chain-${id}`}
-            disabled={!a.chainFundOk}
-            title={!a.chainFundOk ? a.firstReason : undefined}
             confirm={confirmActions}
             confirmLabel={bi(locale, `Confirm: fund this impulse with the CP chain`, `确认：用 CP 链支付本次行动`)}
             onConfirm={() => doAction(() => moves.useCpChain(id), {
               label: bi(locale,
                 `Use the CP chain with ${cardDisplayName(cardById(id), "en")}`,
                 `用 ${cardDisplayName(cardById(id), "zh_CN")} 使用 CP 链`),
-              reason: !a.chainFundOk ? a.firstReason : undefined,
             })}
           >
             {bi(locale, "Use CP chain", "使用 CP 链")}
@@ -389,7 +391,11 @@ export const HandTray = (props: HandTrayProps) => {
             {bi(locale, "Show to others", "向他人展示")}
           </button>
         )}
-        {all && !gwActive && <button key="chain" data-testid={`ie-cp-chain-add-${id}`} disabled={!a.chainOk} title={!a.chainOk ? a.firstReason : undefined} onClick={() => doAction(() => moves.cpChain(id), {label: t.cpChain, reason: a.firstReason})}>{t.cpChain}</button>}
+        {/* 12.14: a full chain cannot take a third card, so the control is not
+            drawn at all then; the other refusals (a spent impulse, another seat's
+            turn) keep the disabled button and its reason — that is 12.0's lesson
+            (HandTray.test.tsx). */}
+        {all && !gwActive && me.cpChain.length < CP_CHAIN_MAX_CARDS && <button key="chain" data-testid={`ie-cp-chain-add-${id}`} disabled={!a.chainOk} title={!a.chainOk ? a.firstReason : undefined} onClick={() => doAction(() => moves.cpChain(id), {label: t.cpChain, reason: a.firstReason})}>{t.cpChain}</button>}
         {all && <button key="save" data-testid={`ie-save-${id}`} aria-pressed={a.saved} disabled={!a.saveOk} title={!a.saveOk ? a.firstReason : undefined} onClick={() => doAction(() => moves.saveCard(id), {label: a.saved ? t.unsave : t.saveCard, reason: a.firstReason})}>{a.saved ? t.unsave : t.saveCard}</button>}
       </>
     );

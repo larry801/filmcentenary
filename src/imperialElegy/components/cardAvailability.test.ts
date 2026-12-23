@@ -384,7 +384,8 @@ describe("cardAvailability", () => {
     expect(cardAvailability(input(G, id, {cpChainLength: 1})).chainOk).toBe(true);
     const full = cardAvailability(input(G, id, {cpChainLength: 2}));
     expect(full.chainOk).toBe(false);
-    expect(full.reasons).toContain("CP chain is full");
+    // A full chain draws no add button at all, so there is no reason to print.
+    expect(full.reasons).not.toContain("CP chain is full");
   });
 
   test("12.14 a fundable card offers the chain operation; only a mandatory card never does", () => {
@@ -405,19 +406,21 @@ describe("cardAvailability", () => {
     expect(mandatory.showChainFund).toBe(false);
     expect(mandatory.chainFundOk).toBe(false);
 
-    // Empty, spent or half-spent impressions shut the operation and say why.
+    // Empty, spent or half-spent impressions shut the operation; its control is
+    // not drawn at all then, so no reason is pushed — the chain bar carries the
+    // chain-wide explanation.
     const empty = cardAvailability(input(G, id, {cpChainLength: 0}));
     expect(empty.chainFundOk).toBe(false);
-    expect(empty.reasons).toContain("No chained cards to spend");
+    expect(empty.reasons).not.toContain("No chained cards to spend");
 
     G.powers.GE.flags.cpChainSpent = true;
     const spent = cardAvailability(input(G, id, {cpChainLength: 1}));
     expect(spent.chainFundOk).toBe(false);
-    expect(spent.reasons).toContain("Already used this action phase");
+    expect(spent.reasons).not.toContain("Already used this action phase");
 
     delete G.powers.GE.flags.cpChainSpent;
     const midImpulse = cardAvailability(input(G, id, {G: withCp(G, 2), cpChainLength: 1}));
     expect(midImpulse.chainFundOk).toBe(false);
-    expect(midImpulse.reasons).toContain("Finish this impulse first; the chain starts a fresh one");
+    expect(midImpulse.reasons).not.toContain("Finish this impulse first; the chain starts a fresh one");
   });
 });
