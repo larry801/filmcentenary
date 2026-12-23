@@ -669,6 +669,11 @@ const en = {
     home: {
         title: "Game Hub",
         subtitle: "Choose a game and a play mode",
+        sortGames: "Custom order",
+        finishSorting: "Done",
+        moveUp: "Move up",
+        moveDown: "Move down",
+        resetOrder: "Restore default order",
         description: {
             film: "Run studios and cinemas across a century of film history.",
             songJinn: "Contest the Central Plains through event and operation cards.",

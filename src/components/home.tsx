@@ -5,6 +5,7 @@ import Button from "@mui/material/Button";
 import Container from "@mui/material/Container";
 import Divider from "@mui/material/Divider";
 import Grid from "@mui/material/Grid";
+import IconButton from "@mui/material/IconButton";
 import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
 import {alpha, darken} from "@mui/material/styles";
@@ -12,8 +13,13 @@ import LocalMoviesIcon from "@mui/icons-material/LocalMovies";
 import FortIcon from "@mui/icons-material/Fort";
 import WorkspacePremiumIcon from "@mui/icons-material/WorkspacePremium";
 import DiamondIcon from "@mui/icons-material/Diamond";
+import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
+import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
+import RestartAltIcon from "@mui/icons-material/RestartAlt";
+import SwapVertIcon from "@mui/icons-material/SwapVert";
 import i18n from "../constant/i18n";
 import {getNavGroups, HomeIconKey, NavItem} from "../constant/navigation";
+import {applyGameOrder, clearGameOrder, loadGameOrder, saveGameOrder} from "../constant/gameOrder";
 
 const ICONS: Record<HomeIconKey, React.ElementType> = {
     movie: LocalMoviesIcon,
@@ -30,19 +36,60 @@ type LinkTier = "primary" | "secondary" | "tertiary";
  */
 const HomePage = () => {
     i18n.use();
-    const groups = getNavGroups();
+    const [savedOrder, setSavedOrder] = React.useState<string[]>(() => loadGameOrder());
+    const [sorting, setSorting] = React.useState(false);
+    const groups = applyGameOrder(getNavGroups(), savedOrder);
+    const moveGroup = (index: number, offset: number) => {
+        const next = [...groups];
+        const [group] = next.splice(index, 1);
+        next.splice(index + offset, 0, group);
+        const order = next.map((item) => item.key);
+        setSavedOrder(order);
+        saveGameOrder(order);
+    };
+    const resetOrder = () => {
+        clearGameOrder();
+        setSavedOrder([]);
+    };
+    const home = i18n.chain.home;
     return (
         <Container maxWidth="lg" sx={{py: {xs: 2, sm: 4}}}>
-            <Box sx={{mb: 3}}>
-                <Typography variant="h4" component="h1" gutterBottom sx={{fontWeight: 700}}>
-                    {i18n.chain.home.title}
-                </Typography>
-                <Typography variant="body1" color="text.secondary">
-                    {i18n.chain.home.subtitle}
-                </Typography>
+            <Box sx={{mb: 3, display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 1.5}}>
+                <Box sx={{mr: "auto"}}>
+                    <Typography variant="h4" component="h1" gutterBottom sx={{fontWeight: 700}}>
+                        {home.title}
+                    </Typography>
+                    <Typography variant="body1" color="text.secondary">
+                        {home.subtitle}
+                    </Typography>
+                </Box>
+                {sorting && (
+                    <Button
+                        size="small"
+                        variant="outlined"
+                        startIcon={<RestartAltIcon />}
+                        disabled={savedOrder.length === 0}
+                        onClick={resetOrder}
+                        data-testid="hub-sort-reset"
+                        sx={{mt: {xs: 0, sm: 0.5}}}
+                    >
+                        {home.resetOrder}
+                    </Button>
+                )}
+                <Button
+                    size="small"
+                    variant={sorting ? "contained" : "outlined"}
+                    startIcon={<SwapVertIcon />}
+                    onClick={() => setSorting((value) => !value)}
+                    aria-pressed={sorting}
+                    data-testid="hub-sort-toggle"
+                    sx={{mt: {xs: 0, sm: 0.5}}}
+                >
+                    {sorting ? home.finishSorting : home.sortGames}
+                </Button>
             </Box>
             <Grid container spacing={3}>
-                {groups.map((group) => {
+                {groups.map((group, index) => {
                     const accent = group.accent;
                     const Icon = ICONS[group.icon];
                     const tierOf = (item: NavItem): LinkTier =>
@@ -157,7 +204,7 @@ const HomePage = () => {
                                     >
                                         <Icon fontSize="medium" aria-hidden="true" />
                                     </Box>
-                                    <Box sx={{minWidth: 0}}>
+                                    <Box sx={{minWidth: 0, flexGrow: 1}}>
                                         <Typography variant="h6" component="h2" gutterBottom sx={{fontWeight: 700}}>
                                             {group.title}
                                         </Typography>
@@ -165,6 +212,28 @@ const HomePage = () => {
                                             {group.description}
                                         </Typography>
                                     </Box>
+                                    {sorting && (
+                                        <Box sx={{display: "flex", flexShrink: 0, gap: 0.25}}>
+                                            <IconButton
+                                                size="small"
+                                                aria-label={`${home.moveUp}: ${group.title}`}
+                                                data-testid={`hub-move-up-${group.key}`}
+                                                disabled={index === 0}
+                                                onClick={() => moveGroup(index, -1)}
+                                            >
+                                                <ArrowUpwardIcon fontSize="small" />
+                                            </IconButton>
+                                            <IconButton
+                                                size="small"
+                                                aria-label={`${home.moveDown}: ${group.title}`}
+                                                data-testid={`hub-move-down-${group.key}`}
+                                                disabled={index === groups.length - 1}
+                                                onClick={() => moveGroup(index, 1)}
+                                            >
+                                                <ArrowDownwardIcon fontSize="small" />
+                                            </IconButton>
+                                        </Box>
+                                    )}
                                 </Box>
                                 <Box
                                     sx={{

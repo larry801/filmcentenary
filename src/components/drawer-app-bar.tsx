@@ -22,7 +22,7 @@ import Grid from "@mui/material/Grid";
 import Typography from "@mui/material/Typography";
 import TextField from "@mui/material/TextField";
 import InputAdornment from "@mui/material/InputAdornment";
-import {getNavGroups} from "../constant/navigation";
+import {getOrderedNavGroups} from "../constant/navigation";
 import {loadPlayerName, savePlayerName} from "../api/localStorage";
 import BuildInfo from "./build-info";
 
@@ -107,7 +107,7 @@ const DrawerAppBar = () => {
         }
     };
     const drawer = i18n.chain.drawer;
-    const navGroups = getNavGroups();
+    const navGroups = getOrderedNavGroups();
     return <React.Fragment>
         {/* `viewport-fit=cover` makes the status bar part of the page, so the
             bar pays its own inset back on every route; the IE and VQ boards

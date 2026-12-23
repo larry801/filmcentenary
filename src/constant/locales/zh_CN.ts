@@ -725,6 +725,11 @@ const zh_CN: Locale = {
     home: {
         title: "游戏中心",
         subtitle: "选择游戏与对战模式",
+        sortGames: "自定义排序",
+        finishSorting: "完成",
+        moveUp: "上移",
+        moveDown: "下移",
+        resetOrder: "恢复默认顺序",
         description: {
             film: "经营制片厂与院线，跨越百年电影史。",
             songJinn: "以事件牌与作战计划，在宋金对峙中争夺中原。",
