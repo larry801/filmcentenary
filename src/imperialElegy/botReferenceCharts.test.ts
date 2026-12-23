@@ -14,7 +14,7 @@ import {placeUnit} from "./engine/effects";
 import {ACTION_CARDS} from "./constant/cards.data";
 import {SPACES} from "./constant/spaces";
 import {minorAllianceProblem} from "./engine/foreignAffairs";
-import {bditRegion, botDecision} from "./engine/bot";
+import {bditRegion, botDecision, pinImpulseDice} from "./engine/bot";
 import {industrialize, minorAlliance, pacify} from "./moves";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
@@ -106,7 +106,8 @@ describe("B1 bot-only minor alliance cost", () => {
     G.bots = ["FR"];
     G.cpRemaining = 2;
     // B1's modifier: a FR bot that is not pacifying a space rolls at -1, so the
-    // raw 3 is the alliance/diplomacy row 2.
+    // buffered 3 is the alliance/diplomacy row 2.
+    pinImpulseDice(G, "FR", {priorityTwo: 3, bdit: 1});
     const decision = botDecision(G, makeCtx([3, 1], seat("FR")), "FR");
     expect(decision).toEqual({move: "minorAlliance", args: [space]});
     expect(minorAlliance(G, makeCtx([], seat("FR")), space)).toBeUndefined();
@@ -143,6 +144,11 @@ describe("B1 bot automatic pacification", () => {
   test("a bot's attempt at a marker with value ≥ 1 always succeeds, even on snake eyes", () => {
     const {G, space} = pacifyState(true);
     G.cpRemaining = 1;
+    // Row 3 after FR's -1: raw 4 is the face to pin, and an empty manpower
+    // limit leaves the army band with no build, so the chart's auto-pacification
+    // is the next answer.
+    G.powers.FR.manpower = 0;
+    pinImpulseDice(G, "FR", {priorityTwo: 4, bdit: 1});
     const decision = botDecision(G, makeCtx([2, 1], seat("FR")), "FR");
     expect(decision).toEqual({move: "pacify", args: [space, true]});
     expect(pacify(G, makeCtx([1, 1], seat("FR")), space, true)).toBeUndefined();
@@ -182,20 +188,24 @@ describe("B1 priority-2 army sub-die", () => {
   // is the 3-4 army row whose sub-die each case pins.
   test("sub-roll 1-3 builds a naval unit instead of a fort", () => {
     const G = noArmyState("FR");
-    const decision = botDecision(G, makeCtx([4, 1, 2], seat("FR")), "FR");
+    // Row 3 after FR's -1: pin raw 4; the second die is the army sub-roll.
+    pinImpulseDice(G, "FR", {priorityTwo: 4, bdit: 1});
+    const decision = botDecision(G, makeCtx([2], seat("FR")), "FR");
     expect(decision.move).toBe("constructFleet");
     expect(decision.args?.[1]).toBe("squadron");
   });
 
   test("sub-roll 4-5 builds a fort", () => {
     const G = noArmyState("FR");
-    const decision = botDecision(G, makeCtx([4, 1, 4], seat("FR")), "FR");
+    pinImpulseDice(G, "FR", {priorityTwo: 4, bdit: 1});
+    const decision = botDecision(G, makeCtx([4], seat("FR")), "FR");
     expect(decision.move).toBe("buildFort");
   });
 
   test("sub-roll 6 builds an elite corps", () => {
     const G = noArmyState("FR");
-    const decision = botDecision(G, makeCtx([4, 1, 6], seat("FR")), "FR");
+    pinImpulseDice(G, "FR", {priorityTwo: 4, bdit: 1});
+    const decision = botDecision(G, makeCtx([6], seat("FR")), "FR");
     expect(decision.move).toBe("recruit");
     expect(decision.args?.[1]).toBe("eliteCorps");
   });

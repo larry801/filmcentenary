@@ -101,19 +101,18 @@ test("botDecision prep phase offers discardForStability when stability <= 2", ()
 });
 
 /**
- * 12.13.1 Modernization.  The generic "answer the first option" rule picked
- * `pass` in the offer round, so a bot never offered a card and the Ottoman seat
- * never got to industrialize.  The offer is free for the giver, so the bot gives
- * its cheapest card and the Ottoman seat takes the best offer it gets.
+ * 12.13.1 Modernization.  B1's OT row prints "Bots will not give OT a 3 CP
+ * card", so a bot offers only its cheapest card worth ≤ 2 CP and passes when it
+ * holds nothing cheaper; the Ottoman seat takes the best offer it gets.
  */
-test("the bot offers in the Modernization round and accepts the highest CP offer", () => {
+test("the bot offers only a ≤2 CP card and the Ottoman seat takes the best offer", () => {
   const G = setupImperialElegy({...ctx, phase: "action"});
   G.phase = "action";
   G.activePower = "OT";
   G.cpRemaining = 0;
   G.powers.OT.hand = ["IE-H-OT-11"];
   G.powers.OT.selectedHomeCard = "IE-H-OT-11";
-  // UK holds a 3 CP event, RU a 2 CP one: give the cheaper, take the better.
+  // UK holds a 3 CP event, RU a 2 CP one: the 3 CP card is never given.
   G.powers.UK.hand = ["IE-A035"];
   G.powers.RU.hand = ["IE-A027"];
   for (const power of ["GE", "FR", "AU"] as const) G.powers[power].hand = [];
@@ -124,11 +123,12 @@ test("the bot offers in the Modernization round and accepts the highest CP offer
     const step = G.pending;
     const move = botDecision(G, {...ctx, playerID: String(POWERS.indexOf(step.power))} as never, step.power);
     expect(move.move).toBe("resolvePending");
+    expect(String(move.args?.[0])).not.toBe("offer:IE-A035");
     resolvePending(G, {...ctx, playerID: String(POWERS.indexOf(step.power))} as never, String(move.args?.[0]));
   }
   expect(G.pending).toBeNull();
   expect(G.powers.OT.industryCard).not.toBeNull();
-  expect(cardById(G.powers.OT.industryCard!).cp).toBe(3);
+  expect(cardById(G.powers.OT.industryCard!).cp).toBe(2);
 });
 
 test("34.3 rolls a die for the Franco-Prussian concession instead of always conceding", () => {
