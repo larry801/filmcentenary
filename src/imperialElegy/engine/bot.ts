@@ -449,14 +449,18 @@ const effectDirection = (G: ImperialElegyState, power: Power, effect: {type: str
   }
 };
 
+/** Who a printed handler's line names: the card's own controller, a listed power, or the holder of one space. */
+type SpecialTargets = "actor" | {powers: readonly Power[]} | {controllerOf: SpaceId};
+
 /**
  * Events whose printed line names its beneficiary or victim, read off the card face
  * rather than inferred.  Almost every action card resolves through a `special`
  * handler, and a handler's direction is not in the data, so this table is the only
  * place those cards can be judged; anything absent stays `null` and falls back to
- * B1's "≤2 CP" rule.  `actor` means the event's own controller.
+ * B1's "≤2 CP" rule.  Entries are deliberately limited to lines that name one
+ * outcome — a `choice`, a bidding war or a "choose any player" clause stays out.
  */
-const SPECIAL_DIRECTION: Record<string, {kind: "help" | "harm"; targets: "actor" | readonly Power[]}> = {
+const SPECIAL_DIRECTION: Record<string, {kind: "help" | "harm"; targets: SpecialTargets}> = {
   // "Take control of the two spaces in Libya … Tunisia" — the bot takes them.
   looseGrip: {kind: "help", targets: "actor"},
   // "Place a level 3 fort in a friendly controlled space on the Europe map."
@@ -466,19 +470,49 @@ const SPECIAL_DIRECTION: Record<string, {kind: "help" | "harm"; targets: "actor"
   // "Spend a total of 5 CP on naval movement, construct fleet, expeditionary force
   // and/or pacification actions" — 5 CP the bot spends itself.
   ourPlaceInTheSun: {kind: "help", targets: "actor"},
+  // "Draw three NG cards.  Secretly select one…" — the card improves the bot's own goals.
+  newAdministration: {kind: "help", targets: "actor"},
+  // "Remove an opposing player's diplomacy or ally marker in the Rome space … Then
+  // gain an alliance with the Papal States."
+  papalInfluence: {kind: "help", targets: "actor"},
   // "Central Asia becomes a Russian home space.  Russia places a reserve army…"
-  conquestCentralAsia: {kind: "help", targets: ["RU"]},
+  conquestCentralAsia: {kind: "help", targets: {powers: ["RU"]}},
   // "Austria gains control of Bavaria.  Bavaria becomes an Austrian home space."
-  southGermanConfederation: {kind: "help", targets: ["AU"]},
+  southGermanConfederation: {kind: "help", targets: {powers: ["AU"]}},
   // "Remove any diplomacy markers belonging to another power.  Russia gains an
   // alliance with that power."
-  easternOrthodoxy: {kind: "help", targets: ["RU"]},
+  easternOrthodoxy: {kind: "help", targets: {powers: ["RU"]}},
+  // "The UK player takes the home card they did not choose for this turn."
+  britishTrade: {kind: "help", targets: {powers: ["UK"]}},
+  // "The UK player and French player place a control marker in China."
+  secondOpiumWar: {kind: "help", targets: {powers: ["UK", "FR"]}},
+  // "Gain 1 stability.  Grant rights to a nationality…" — the Austrian home card.
+  kaiserreich: {kind: "help", targets: {powers: ["AU"]}},
   // "Decrease the stability of both the Austrians and the Ottomans."
-  sickMan: {kind: "harm", targets: ["AU", "OT"]},
+  sickMan: {kind: "harm", targets: {powers: ["AU", "OT"]}},
   // "France decreases their stability by 1 and gains a -1 card marker."
-  folieDeGrandeur: {kind: "harm", targets: ["FR"]},
+  folieDeGrandeur: {kind: "harm", targets: {powers: ["FR"]}},
   // "Flip the Indian Stability marker to its unstable side."
-  indianNationalism: {kind: "harm", targets: ["UK"]},
+  indianNationalism: {kind: "harm", targets: {powers: ["UK"]}},
+  // "The player that controls Ireland decreases their stability by 1 and gains a
+  // -1 card marker" — the victim is whichever seat holds the space.
+  uprisingInIreland: {kind: "harm", targets: {controllerOf: "ireland"}},
+  // "Place the Boer pacification marker in South Africa…  The player that controls
+  // South Africa gains a -1 card marker."
+  boerWars: {kind: "harm", targets: {controllerOf: "south-africa"}},
+  // "Place the Zulu army in South Africa…  The player who controls South Africa
+  // gains a -1 card marker."
+  zulus: {kind: "harm", targets: {controllerOf: "south-africa"}},
+};
+
+/** The player holding `space` (control, occupancy, then ally), or null for a lone minor. */
+const spaceControllerPower = (G: ImperialElegyState, space: SpaceId): Power | null => {
+  const state = G.spaces[space];
+  if (state === undefined) return null;
+  if (isPower(state.control)) return state.control;
+  if (isPower(state.occupiedBy)) return state.occupiedBy;
+  if (isPower(state.ally)) return state.ally;
+  return null;
 };
 
 /** A table entry as one direction: harm to the bot/ally bars it, harm to enemies helps it, help to an enemy bars it. */
@@ -489,7 +523,17 @@ const specialDirection = (
 ): EffectDirection | null => {
   const entry = SPECIAL_DIRECTION[handler];
   if (entry === undefined) return null;
-  const relations = (entry.targets === "actor" ? ["self" as const] : entry.targets.map((t) => powerRelation(G, power, t)));
+  let named: Power[];
+  if (entry.targets === "actor") {
+    named = [power];
+  } else if ("powers" in entry.targets) {
+    named = [...entry.targets.powers];
+  } else {
+    const holder = spaceControllerPower(G, entry.targets.controllerOf);
+    if (holder === null) return null;
+    named = [holder];
+  }
+  const relations = named.map((target) => powerRelation(G, power, target));
   if (entry.kind === "harm") {
     const barred = relations.find((relation) => relation === "self" || relation === "ally");
     if (barred !== undefined) return {kind: "harm", toward: barred};

@@ -79,10 +79,10 @@ test("declining colonial transfers reaches the Great War turn limit without a re
   // The WTT crisis breaks out inside the campaign, GW turns 0–5 are played, and the
   // winter after turn 5 ends the match (GW winters advance `gw.turn`). The
   // milestones below are the contract, not the season.
-  // This fixed seed reaches the outbreak on campaign turn 6 after the war-aim,
-  // war-budget and +1 DRM rows moved the deterministic campaign path; the GW
-  // duration is asserted below.
-  expect(game.turn).toBe(6);
+  // This fixed seed reaches the outbreak on campaign turn 7 after the war-aim,
+  // war-budget, +1 DRM and named-event-direction rows moved the deterministic
+  // campaign path; the GW duration is asserted below.
+  expect(game.turn).toBe(7);
   expect(game.finalState.gw?.budgetTurn).toBe(5);
   expect(game.finalState.gw?.turn).toBe(6);
 });
