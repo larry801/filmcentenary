@@ -190,6 +190,29 @@ test("12.0 a used impulse offers no second card in the industry slot or the CP c
   expect(fundRow.slice(0, fundRow.indexOf("</article>")).includes('data-testid="ie-use-cp-chain-IE-A029"')).toBe(true);
 });
 
+test("33.6 the Ottoman row draws no industrialize control at all", () => {
+  const G = game();
+  G.activePower = "OT";
+  G.powers.OT.hand = ["IE-A029"];
+  const otProps = {
+    ...props(G, true),
+    viewer: "OT" as const,
+    me: G.powers.OT,
+    hand: G.powers.OT.hand,
+  };
+  const html = renderToStaticMarkup(<HandTray {...otProps} expandAll/>);
+  // 12.13.1: the move refuses every OT card, so the inspector is the one place
+  // that says why; the control itself is not drawn.
+  expect(html).not.toMatch(/data-testid="ie-industrialize-[^"]*"/);
+  expect(html).not.toMatch(/data-testid="ie-industry-odds-[^"]*"/);
+  // The card keeps its other operations, so the hide is the slot alone.
+  expect(html).toContain('data-testid="ie-play-cp-IE-A029"');
+
+  // The other seats keep the control on the same card.
+  const geHtml = renderToStaticMarkup(<HandTray {...props(G, true)} expandAll/>);
+  expect(geHtml).toMatch(/data-testid="ie-industrialize-[^"]*"/);
+});
+
 test("the desktop fan draws card faces, overlapped, with plays floating over each foot", () => {
   const G = game();
   G.powers.GE.hand = ["IE-A029", "IE-A104", "IE-A041"];

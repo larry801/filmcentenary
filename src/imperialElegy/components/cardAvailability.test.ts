@@ -363,18 +363,26 @@ describe("cardAvailability", () => {
   test("33.6 Europeanization closes the Ottoman industry slot on every card", () => {
     const G = game(0);
     const id = normalActionCard();
-    // The move refuses it (`industryRoll.allowed === false`), so offer no button.
+    // The move refuses it (`industryRoll.allowed === false`), so the control is
+    // not drawn at all (`showIndustry`), even on a fresh impulse where every
+    // other gate is open.
     const ot = cardAvailability(input(G, id, {power: "OT"}));
+    expect(ot.showIndustry).toBe(false);
     expect(ot.industOk).toBe(false);
     expect(ot.firstReason).toBe("Europeanization: the Ottomans industrialize only through Modernization");
 
     // A mandatory event hides its generic reasons, but the prohibition is told.
     const otMandatory = cardAvailability(input(G, mandatoryCard(), {power: "OT"}));
+    expect(otMandatory.showIndustry).toBe(false);
     expect(otMandatory.industOk).toBe(false);
     expect(otMandatory.reasons).toContain("Europeanization: the Ottomans industrialize only through Modernization");
 
+    // The hide is structural (the power), not a transient refusal: a taken slot
+    // or a spent impulse keeps the control drawn and disabled.
     for (const power of ["GE", "UK", "FR", "AU", "RU"] as const) {
-      expect(cardAvailability(input(G, id, {power})).industOk).toBe(true);
+      expect(cardAvailability(input(G, id, {power})).showIndustry).toBe(true);
+      expect(cardAvailability(input(G, id, {power, industryCard: "IE-A002"})).showIndustry).toBe(true);
+      expect(cardAvailability(input(G, id, {power, canActionCard: false})).showIndustry).toBe(true);
     }
   });
 
