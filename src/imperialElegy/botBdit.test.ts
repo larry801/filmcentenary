@@ -166,7 +166,7 @@ describe("B2 joining a war uses the top non-home card", () => {
 });
 
 describe("B1 roll 2: place, then remove diplomacy", () => {
-  test("after this impulse's placement the bot removes the marker it just placed", () => {
+  test("with only this impulse's marker the bot removes that one", () => {
     const G = fresh();
     quietImpulse(G, "GE");
     G.powers.GE.manpower = 0;
@@ -180,6 +180,49 @@ describe("B1 roll 2: place, then remove diplomacy", () => {
     expect(remove).toEqual({move: "removeInfluence", args: ["netherlands"]});
     expect(removeInfluence(G, makeCtx([], seat("GE")), "netherlands")).toBeUndefined();
     expect(G.spaces.netherlands.diplomacy).toBeNull();
+  });
+
+  test("an older marker in the BDIT region is removed instead of the new placement", () => {
+    const G = fresh();
+    quietImpulse(G, "GE");
+    G.powers.GE.manpower = 0;
+    G.cpRemaining = 3;
+    // An earlier planting of GE's own, on the same Low Countries region.  Allied
+    // minors leave the roll-2 alliance step with nothing, so the row reaches its
+    // placement and then its removal.
+    G.spaces.belgium.diplomacy = "GE";
+    G.spaces.belgium.ally = "UK";
+    G.spaces.netherlands.ally = "UK";
+    pinImpulseDice(G, "GE", {priorityTwo: 1, bdit: 5});
+    const place = botDecision(G, makeCtx([1, 5], seat("GE")), "GE");
+    expect(place).toEqual({move: "placeDiplomacy", args: ["netherlands"]});
+    expect(placeDiplomacy(G, makeCtx([], seat("GE")), "netherlands")).toBeUndefined();
+    // The printed row's removal follows the same BDIT region, so the two steps are
+    // not each other's undo.
+    const remove = botDecision(G, makeCtx([1, 5], seat("GE")), "GE");
+    expect(remove).toEqual({move: "removeInfluence", args: ["belgium"]});
+    expect(removeInfluence(G, makeCtx([], seat("GE")), "belgium")).toBeUndefined();
+    expect(G.spaces.belgium.diplomacy).toBeNull();
+    expect(G.spaces.netherlands.diplomacy).toBe("GE");
+  });
+
+  test("an older marker outside the region is still preferred over the new one", () => {
+    const G = fresh();
+    quietImpulse(G, "GE");
+    G.powers.GE.manpower = 0;
+    G.cpRemaining = 3;
+    // GE's own marker in Germany, outside the Low Countries region the die names;
+    // the German minor is allied, so no alliance target competes with the row.
+    G.spaces.saxony.diplomacy = "GE";
+    G.spaces.saxony.ally = "UK";
+    G.spaces.netherlands.ally = "UK";
+    G.spaces.belgium.ally = "UK";
+    pinImpulseDice(G, "GE", {priorityTwo: 1, bdit: 5});
+    expect(botDecision(G, makeCtx([1, 5], seat("GE")), "GE")).toEqual({move: "placeDiplomacy", args: ["netherlands"]});
+    expect(placeDiplomacy(G, makeCtx([], seat("GE")), "netherlands")).toBeUndefined();
+    // No older marker sits in the BDIT region, so the removal falls to the other
+    // older marker rather than undoing the just-placed one.
+    expect(botDecision(G, makeCtx([1, 5], seat("GE")), "GE")).toEqual({move: "removeInfluence", args: ["saxony"]});
   });
 });
 

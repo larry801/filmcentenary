@@ -73,11 +73,21 @@ const gwImpulse = (G: ImperialElegyState, power: Power, budget = 3): ImperialEle
 describe("GW Priority 1 (B2)", () => {
   test("an army beside the enemy capital attacks or enters it", () => {
     const G = gwImpulse(fresh(), "GE");
+    // B2's "+1 DRM or greater" line: two steps to the defender's one is +2 FP.
+    placeUnit(G, "GE", "army", "alsace-lorraine", 2);
     placeUnit(G, "GE", "army", "alsace-lorraine", 2);
     placeUnit(G, "FR", "army", "paris", 2);
     const move = gwPriorityOne(G, "GE", makeCtx([3]));
     expect(move?.move).toBe("landBattle");
     expect(move?.args).toEqual(["alsace-lorraine", "paris"]);
+  });
+
+  test("an even-matched capital attack is refused by the DRM line", () => {
+    const G = gwImpulse(fresh(), "GE");
+    placeUnit(G, "GE", "army", "alsace-lorraine", 2);
+    placeUnit(G, "FR", "army", "paris", 2);
+    const move = gwPriorityOne(G, "GE", makeCtx([3]));
+    expect(move?.move).not.toBe("landBattle");
   });
 
   test("a threatened own capital marches a commanded army toward it", () => {

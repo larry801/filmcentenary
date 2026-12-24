@@ -73,11 +73,38 @@ describe("eventHelpsBot reads the printed direction", () => {
 
   test("a card with no definite direction answers null, so its CP decides", () => {
     const G = fresh();
-    // A48 Multicultural Empire's whole event is one `special` handler: the printed
-    // effects give no direction, so the CP rule is the only one left.
+    // A48 Multicultural Empire's whole event is one `special` handler the table
+    // deliberately leaves out (it is a rights-or-citizenship choice), so the CP
+    // rule is the only one left.
     expect(eventHelpsBot(G, "AU", "IE-A048")).toBeNull();
     // A47 names one power only, so the same card says nothing to another seat.
     expect(eventHelpsBot(G, "GE", "IE-A047")).toBeNull();
+  });
+
+  test("a handler whose printed line names the bot's own gain helps it", () => {
+    const G = fresh();
+    // "Place a level 3 fort in a friendly controlled space on the Europe map."
+    expect(eventHelpsBot(G, "GE", "IE-A057")).toBe(true);
+    // "Spend a total of 5 CP on naval movement, construct fleet…" — the bot's own CP.
+    expect(eventHelpsBot(G, "GE", "IE-A088")).toBe(true);
+  });
+
+  test("a handler whose printed line names a power is judged on the relation", () => {
+    const G = fresh();
+    // "Central Asia becomes a Russian home space.  Russia places a reserve army…"
+    gwAgainst(G, "RU");
+    expect(eventHelpsBot(G, "GE", "IE-A081")).toBe(false);
+    // "Flip the Indian Stability marker to its unstable side." — harm to the UK:
+    // self for the UK, a rival's loss for GE at war with it, and nothing definite
+    // for a third power.
+    expect(eventHelpsBot(G, "UK", "IE-A077")).toBe(false);
+    gwAgainst(G, "UK");
+    expect(eventHelpsBot(G, "GE", "IE-A077")).toBe(true);
+    expect(eventHelpsBot(G, "AU", "IE-A077")).toBeNull();
+    // "Decrease the stability of both the Austrians and the Ottomans."
+    gwAgainst(G, "AU", "OT");
+    expect(eventHelpsBot(G, "GE", "IE-A035")).toBe(true);
+    expect(eventHelpsBot(G, "AU", "IE-A035")).toBe(false);
   });
 });
 

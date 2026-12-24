@@ -80,12 +80,24 @@ describe("wartimePriorityTwo: attacker", () => {
   test("attacks an enemy army standing on the aim", () => {
     const G = fresh();
     maneuver(G, ["alsace-lorraine"]);
+    // B2's "*Bot attacks — Bots will only attack with a +1 DRM or greater": the
+    // attacker's force-point edge is its BDRM, so an even fight is refused.
+    placeUnit(G, "GE", "army", "champagne", 2);
     placeUnit(G, "GE", "army", "champagne", 2);
     placeUnit(G, "FR", "army", "alsace-lorraine", 2);
 
     expect(wartimePriorityTwo(G, "GE")).toEqual({move: "landBattle", args: ["champagne", "alsace-lorraine"]});
     // The engine accepts the printed row's answer.
     expect(M.landBattle(G, makeCtx([], seat("GE")), "champagne", "alsace-lorraine")).toBeUndefined();
+  });
+
+  test("an even-matched attack has no +1 DRM, so the bot marches instead", () => {
+    const G = fresh();
+    maneuver(G, ["alsace-lorraine"]);
+    placeUnit(G, "GE", "army", "champagne", 2);
+    placeUnit(G, "FR", "army", "alsace-lorraine", 2);
+
+    expect(wartimePriorityTwo(G, "GE")?.move).not.toBe("landBattle");
   });
 
   test("marches toward an empty aim instead of passing", () => {
@@ -143,6 +155,9 @@ describe("B2's priority 1 pass waits for a viable attack", () => {
   test("a war-goal battle outranks the pass at budget 2", () => {
     const G = fresh();
     maneuver(G, ["alsace-lorraine"]);
+    // Two army steps to the defender's one: the +2 force-point BDRM clears B2's
+    // "+1 DRM or greater" line.
+    placeUnit(G, "GE", "army", "champagne", 2);
     placeUnit(G, "GE", "army", "champagne", 2);
     placeUnit(G, "FR", "army", "alsace-lorraine", 2);
     G.war!.budgets.GE = 2;
@@ -173,7 +188,9 @@ describe("wartimePriorityTwo: defender", () => {
     const G = fresh();
     maneuver(G, ["alsace-lorraine"]);
     G.activePower = "FR";
-    // GE's army sits next to the FR-held aim; FR must answer there.
+    // GE's army sits next to the FR-held aim; FR must answer there, with the
+    // force-point BDRM that clears B2's "+1 DRM" line.
+    placeUnit(G, "FR", "army", "alsace-lorraine", 2);
     placeUnit(G, "FR", "army", "alsace-lorraine", 2);
     placeUnit(G, "GE", "army", "champagne", 2);
 
@@ -184,6 +201,7 @@ describe("wartimePriorityTwo: defender", () => {
     const G = fresh();
     maneuver(G, ["alsace-lorraine"]);
     G.activePower = "FR";
+    placeUnit(G, "FR", "army", "paris", 2);
     placeUnit(G, "FR", "army", "paris", 2);
     placeUnit(G, "GE", "army", "champagne", 2);
 
