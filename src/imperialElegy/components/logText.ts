@@ -2352,6 +2352,30 @@ const FORMATTERS: Record<string, Formatter> = {
     return withActor(entry, locale, `placed diplomacy in ${space}.`, `在${space}放置外交。`);
   },
 
+  // An event's control-marker write (China, the Balkans, Morocco, Japan's
+  // conquest…). `args.control` is the marker's owner; `entry.power` is who
+  // placed it, which differs for a non-player marker (Japan, Belgium, an
+  // independent minor). `powerLabel` resolves those through
+  // `boardHelpers.ts#minorPowerName`, so "Qing China" reads 清帝国 — not the
+  // 上海 that `minorLabel`'s home-space mapping would print.
+  controlMarkerPlaced: (entry, locale) => {
+    const space = spaceName(entry.args?.space, locale);
+    const control = str(entry.args?.control);
+    const owner = powerLabel(control, locale);
+    if ((POWER_DEFS as Record<string, unknown>)[control] !== undefined) {
+      return withActor(entry, locale, `placed a control marker in ${space}.`, `在${space}放置了 1 个控制标记。`);
+    }
+    if (entry.power === undefined) {
+      return text(locale, `The ${owner} control marker was placed in ${space}.`, `在${space}放置了${owner}控制标记。`);
+    }
+    return withActor(
+      entry,
+      locale,
+      `placed the ${owner} control marker in ${space}.`,
+      `在${space}放置了${owner}控制标记。`,
+    );
+  },
+
   minorAlliance: (entry, locale) => {
     const space = spaceName(entry.args?.space, locale);
     return withActor(entry, locale, `formed a minor alliance with ${space}.`, `与${space}结盟。`);

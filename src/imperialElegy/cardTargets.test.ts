@@ -97,6 +97,9 @@ test("Decline of the Qing lets the player choose which Qing-controlled space to 
   resolvePending(G, ctx, "guangzhou");
   expect(G.spaces.guangzhou.control).toBe("GE");
   expect(G.spaces.manchuria.control).toBe("Qing China");
+  // The chosen marker is public, not only the card play.
+  expect(G.log.some((entry) => entry.key === "controlMarkerPlaced" && entry.power === "GE" &&
+    entry.args?.space === "guangzhou" && entry.args?.control === "GE")).toBe(true);
 });
 
 test("The Great Game offers only the great-game spaces that follow normal placement restrictions", () => {

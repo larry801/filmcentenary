@@ -92,11 +92,16 @@ describe("A38 Second Opium War", () => {
 
     expect(resolvePending(G, ctxFor("UK"), "shanghai")).toBeUndefined();
     expect(G.spaces.shanghai.control).toBe("UK");
+    // Each power's placement is public, under that power's own name.
+    expect(G.log.some((entry) => entry.key === "controlMarkerPlaced" && entry.power === "UK" &&
+      entry.args?.space === "shanghai")).toBe(true);
     expect(G.pending?.power).toBe("FR");
     expect(optionIds(G)).not.toContain("shanghai");
 
     expect(resolvePending(G, ctxFor("FR"), "manchuria")).toBeUndefined();
     expect(G.spaces.manchuria.control).toBe("FR");
+    expect(G.log.some((entry) => entry.key === "controlMarkerPlaced" && entry.power === "FR" &&
+      entry.args?.space === "manchuria")).toBe(true);
     expect(G.pending).toBeNull();
   });
 
@@ -164,6 +169,10 @@ describe("A36 Rebellions in China", () => {
     expect(G.pending?.power).toBe("GE");
     expect(resolvePending(G, ctxFor("GE"), "shanghai")).toBeUndefined();
     expect(G.spaces.shanghai.control).toBe("GE");
+    // The placement is public: the log names the power and the space, so a
+    // reader sees the marker land instead of only the card play.
+    expect(G.log.some((entry) => entry.key === "controlMarkerPlaced" && entry.power === "GE" &&
+      entry.args?.space === "shanghai" && entry.args?.control === "GE")).toBe(true);
 
     expect(G.pending?.kind).toBe("eventTargetPower");
     expect(G.pending?.power).toBe("GE");
@@ -180,6 +189,10 @@ describe("A36 Rebellions in China", () => {
 
     expect(resolvePending(G, ctxFor("FR"), "manchuria")).toBeUndefined();
     expect(G.spaces.manchuria.control).toBe("FR");
+    // The second marker is recorded under the player who placed it, not the
+    // card's player.
+    expect(G.log.some((entry) => entry.key === "controlMarkerPlaced" && entry.power === "FR" &&
+      entry.args?.space === "manchuria" && entry.args?.control === "FR")).toBe(true);
     expect(G.pending).toBeNull();
   });
 });
