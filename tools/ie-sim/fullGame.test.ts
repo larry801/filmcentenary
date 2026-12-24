@@ -14,7 +14,11 @@ import {runSeededGame, type SimOptions, type SimResult} from "./harness";
 jest.setTimeout(1800000);
 
 const campaign: SimOptions = {
-  seed: "IE-FULL-5",
+  // B2's "*Bot attacks — only with a +1 DRM or greater" (2026-12) made even-matched
+  // attacks illegal, so the bots now march where they used to fight; this fixed seed
+  // is the one whose campaign still runs to the outbreak and the GW turn limit.
+  // A path fact from the stricter attack gate, not an assertion about the rules.
+  seed: "IE-FULL-9",
   maxSteps: 30000,
   war: true,
   aggressive: true,
@@ -31,7 +35,7 @@ beforeAll(() => {
 const logKeys = (result: SimResult): Set<string> =>
   new Set(result.finalState.log.map((entry) => entry.key));
 
-test("taking colonial transfers reaches the Great War and ends on AU's automatic victory", () => {
+test("taking colonial transfers reaches the Great War and ends on an automatic victory", () => {
   const conquest = runSeededGame(campaign);
   expect(conquest.issues).toEqual([]);
   expect(conquest.events.filter((event) => event.status !== "ok")).toEqual([]);
@@ -57,6 +61,9 @@ test("taking colonial transfers reaches the Great War and ends on AU's automatic
   // deterministic path once more: the campaign runs a little longer and the
   // turn-5 stability tally the war ends on puts the UK on top.  Those are path
   // facts, not assertions about the rules — the contract is the milestones below.
+  // B2's "+1 DRM or greater" attack line (2026-12) then refused the even-matched
+  // battles this path used to fight, so the bot campaigns run differently again;
+  // this seed reaches the outbreak on turn 6 and the UK's key tally wins it.
   expect(conquest.result).toMatchObject({reason: "autoVictory:UK", winners: ["UK"]});
 });
 
@@ -72,9 +79,9 @@ test("declining colonial transfers reaches the Great War turn limit without a re
   // The WTT crisis breaks out inside the campaign, GW turns 0–5 are played, and the
   // winter after turn 5 ends the match (GW winters advance `gw.turn`). The
   // milestones below are the contract, not the season.
-  // This fixed seed reaches the outbreak on campaign turn 6 after the war-aim and
-  // war-budget rows moved the deterministic campaign path; the GW duration is
-  // asserted below.
+  // This fixed seed reaches the outbreak on campaign turn 6 after the war-aim,
+  // war-budget and +1 DRM rows moved the deterministic campaign path; the GW
+  // duration is asserted below.
   expect(game.turn).toBe(6);
   expect(game.finalState.gw?.budgetTurn).toBe(5);
   expect(game.finalState.gw?.turn).toBe(6);

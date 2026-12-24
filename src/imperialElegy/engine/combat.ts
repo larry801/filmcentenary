@@ -610,13 +610,20 @@ export const canBeginLandBattle = (
   to: SpaceId,
 ): boolean => landBattleProblem(G, actor, from, to) === null;
 
-export const beginLandBattle = (
+/**
+ * Build the land battle and seed every printed BDRM: 18.2.1's firepower, stability,
+ * manpower, reduced-only, characteristics, terrain, card flags and broken-LoC list,
+ * plus the force-point edge `battleDrmTotals` derives.  Pure — it writes nothing to
+ * `G` — so the bot can read the attacker's DRM before committing to an attack (B2's
+ * "only attack with a +1 DRM or greater") and `beginLandBattle` keeps one seeding
+ * rather than a second derivation that could drift.
+ */
+const prepareLandBattle = (
   G: ImperialElegyState,
-  ctx: Ctx,
   actor: Power,
   from: SpaceId,
   to: SpaceId,
-  amphibious = false,
+  amphibious: boolean,
 ): BattleState | null => {
   const forces = landBattleForces(G, actor, from, to);
   if (forces === null) return null;
@@ -686,9 +693,6 @@ export const beginLandBattle = (
     if (nonPlayer !== undefined) battle.defenderNonPlayer = nonPlayer;
   }
   if (overstackedDefence) battle.notes.push("overstackedDefence");
-  // GW-08/09 Political Pressure: record that this power made a land attack in
-  // the current GW turn (the end-of-turn check reads `landAttackTurn`).
-  if (G.gw?.active) G.powers[actor].flags.landAttackTurn = G.gw.turn;
   // Modifiers.  Every clause records its name with `recordBattleDrm` so the panel
   // and result dialog can explain both totals.
   if (amphibious) recordBattleDrm(battle, "attacker", -1, "amphibious", undefined, "rule");
@@ -795,6 +799,38 @@ export const beginLandBattle = (
       battle.notes.push("brokenLocDefender");
     }
   }
+  return battle;
+};
+
+/**
+ * The attacker's pre-support BDRM for a legal land battle, without touching `G`
+ * (B2's "Bots will only attack with a +1 DRM or greater").  Elites are not yet
+ * committed and no support is declared at this point in the printed sequence, so
+ * the preview is the conservative figure the battle would start from.
+ */
+export const landAttackDrm = (
+  G: ImperialElegyState,
+  actor: Power,
+  from: SpaceId,
+  to: SpaceId,
+): number | null => {
+  const battle = prepareLandBattle(G, actor, from, to, false);
+  return battle === null ? null : battleDrmTotals(G, battle).attacker;
+};
+
+export const beginLandBattle = (
+  G: ImperialElegyState,
+  ctx: Ctx,
+  actor: Power,
+  from: SpaceId,
+  to: SpaceId,
+  amphibious = false,
+): BattleState | null => {
+  const battle = prepareLandBattle(G, actor, from, to, amphibious);
+  if (battle === null) return null;
+  // GW-08/09 Political Pressure: record that this power made a land attack in
+  // the current GW turn (the end-of-turn check reads `landAttackTurn`).
+  if (G.gw?.active) G.powers[actor].flags.landAttackTurn = G.gw.turn;
   battle.reviewStart = battleStart(G, battle);
   G.battle = battle;
   // GW tutorial (playbook p. 7): record every land battle fought during GW turn 0

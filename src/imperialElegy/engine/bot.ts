@@ -48,11 +48,11 @@ import {
   minorController,
   unitsOfPower,
 } from "./rules";
-import {diplomacyPlacementProblem, influencePlacementProblem, minorAllianceProblem, removeMarkerProblem} from "./foreignAffairs";
+import {diplomacyHolders, diplomacyPlacementProblem, influencePlacementProblem, minorAllianceProblem, removeMarkerProblem} from "./foreignAffairs";
 import {amphibiousAssaultCheck, buildEf as buildEfMove, constructFleet as constructFleetMove, declareWar as declareWarMove, impulseAlreadyUsed, industrialize as industrializeMove, navalTransportCheck, recruit as recruitMove, responseCardEligibility} from "../moves";
 import {botProfileOf, isBotPower} from "../configuration";
 import {ottomanArmyTypeFor, pacificationCost, passRestriction, recruitmentLimits} from "./characteristics";
-import {battleDrmTotals, canBeginLandBattle, interceptionModifiers, unitFp} from "./combat";
+import {battleDrmTotals, canBeginLandBattle, interceptionModifiers, landAttackDrm, unitFp} from "./combat";
 import {planNavalMove} from "./navalMovement";
 import {canRecruitIn} from "./characteristics";
 import {draftManpowerTrack, gwDraftProblem, gwDraftSpaces, gwLandMoveProblem, GwManeuverRequest, performGwManeuver} from "./greatWarFlow";
@@ -438,11 +438,69 @@ const effectDirection = (G: ImperialElegyState, power: Power, effect: {type: str
       return {kind: "help", toward: toward()};
     case "discard":
       return {kind: "harm", toward: toward()};
+    // A handler's direction is not in the card data; the small table above holds
+    // the events whose printed text names its beneficiary or victim.
+    case "special":
+      return typeof effect.handler === "string" ? specialDirection(G, power, effect.handler) : null;
     default:
-      // `choice`, `if`, `targetSpace`, `targetPower`, `special`, flags and every
-      // bookkeeping effect can resolve either way — no printed direction.
+      // `choice`, `if`, `targetSpace`, `targetPower`, flags and every bookkeeping
+      // effect can resolve either way — no printed direction.
       return null;
   }
+};
+
+/**
+ * Events whose printed line names its beneficiary or victim, read off the card face
+ * rather than inferred.  Almost every action card resolves through a `special`
+ * handler, and a handler's direction is not in the data, so this table is the only
+ * place those cards can be judged; anything absent stays `null` and falls back to
+ * B1's "≤2 CP" rule.  `actor` means the event's own controller.
+ */
+const SPECIAL_DIRECTION: Record<string, {kind: "help" | "harm"; targets: "actor" | readonly Power[]}> = {
+  // "Take control of the two spaces in Libya … Tunisia" — the bot takes them.
+  looseGrip: {kind: "help", targets: "actor"},
+  // "Place a level 3 fort in a friendly controlled space on the Europe map."
+  impregnable: {kind: "help", targets: "actor"},
+  // "Place an elite colonial EF in a colonial key you control."
+  crackColonialTroops: {kind: "help", targets: "actor"},
+  // "Spend a total of 5 CP on naval movement, construct fleet, expeditionary force
+  // and/or pacification actions" — 5 CP the bot spends itself.
+  ourPlaceInTheSun: {kind: "help", targets: "actor"},
+  // "Central Asia becomes a Russian home space.  Russia places a reserve army…"
+  conquestCentralAsia: {kind: "help", targets: ["RU"]},
+  // "Austria gains control of Bavaria.  Bavaria becomes an Austrian home space."
+  southGermanConfederation: {kind: "help", targets: ["AU"]},
+  // "Remove any diplomacy markers belonging to another power.  Russia gains an
+  // alliance with that power."
+  easternOrthodoxy: {kind: "help", targets: ["RU"]},
+  // "Decrease the stability of both the Austrians and the Ottomans."
+  sickMan: {kind: "harm", targets: ["AU", "OT"]},
+  // "France decreases their stability by 1 and gains a -1 card marker."
+  folieDeGrandeur: {kind: "harm", targets: ["FR"]},
+  // "Flip the Indian Stability marker to its unstable side."
+  indianNationalism: {kind: "harm", targets: ["UK"]},
+};
+
+/** A table entry as one direction: harm to the bot/ally bars it, harm to enemies helps it, help to an enemy bars it. */
+const specialDirection = (
+  G: ImperialElegyState,
+  power: Power,
+  handler: string,
+): EffectDirection | null => {
+  const entry = SPECIAL_DIRECTION[handler];
+  if (entry === undefined) return null;
+  const relations = (entry.targets === "actor" ? ["self" as const] : entry.targets.map((t) => powerRelation(G, power, t)));
+  if (entry.kind === "harm") {
+    const barred = relations.find((relation) => relation === "self" || relation === "ally");
+    if (barred !== undefined) return {kind: "harm", toward: barred};
+    // Every named victim is a rival: weakening them is the printed reason to play it.
+    return relations.length > 0 && relations.every((relation) => relation === "enemy")
+      ? {kind: "help", toward: "self"}
+      : null;
+  }
+  if (relations.includes("self")) return {kind: "help", toward: "self"};
+  if (relations.includes("enemy")) return {kind: "help", toward: "enemy"};
+  return null;
 };
 
 /**
@@ -610,6 +668,34 @@ export const lastDiplomacyPlacement = (G: ImperialElegyState, power: Power): Spa
     return typeof space === "string" ? (space as SpaceId) : null;
   }
   return null;
+};
+
+/**
+ * B1 roll 2's "place and remove (in that order) diplomacy on the main map based on
+ * BDIT".  The chart names no marker, so the removal follows the same BDIT region:
+ * the bot's own diplomacy markers on the main map, region first, and — among
+ * equals — a marker older than this impulse's placement before the one just made.
+ * Only when that placement is the only candidate is it removed, which is what the
+ * printed two-step row would otherwise collapse into.  34.3 picks among equals.
+ */
+const diplomacyRemovalTarget = (
+  G: ImperialElegyState,
+  power: Power,
+  region: BditRegion,
+  ctx: Ctx | undefined,
+): SpaceId | null => {
+  const justPlaced = lastDiplomacyPlacement(G, power);
+  const candidates = (Object.keys(SPACES) as SpaceId[]).filter((id) =>
+    SPACES[id].submap === "main"
+    && G.spaces[id] !== undefined
+    && diplomacyHolders(G.spaces[id]).includes(power)
+    && removeMarkerProblem(G, power, id) === null);
+  if (candidates.length === 0) return null;
+  const inRegion = spacesInBditRegion(region);
+  const older = candidates.filter((id) => id !== justPlaced);
+  const pool = older.length > 0 ? older : candidates;
+  const ranked = inRegion.length > 0 ? pool.filter((id) => inRegion.includes(id)) : [];
+  return pickAmong(ctx, ranked.length > 0 ? ranked : pool);
 };
 
 /** Every space 12.5.3 allows a diplomacy marker in (a minor-controlled one, not 12.5.1's uncontrolled land). */
@@ -1075,6 +1161,27 @@ export const attackWithinStrength = (G: ImperialElegyState, power: Power, target
 };
 
 /**
+ * B2's GW footnote "*Bot attacks — Bots will only attack with a +1 DRM or greater",
+ * read as the attacker's pre-support BDRM the engine itself would seed
+ * (`combat.ts#landAttackDrm`).  Uncommitted elites and undeclared support are not
+ * in it, so a battle that would gain its DRM from either is refused here: the
+ * conservative reading of the printed line, and the one a player bot can compute
+ * without seeing other seats' cards.
+ *
+ * The printed bot is the only policy with this line (the Victoria sheet prints none),
+ * so it is gated on the profile.  B2's own army-step guard stays separate and hard.
+ */
+export const attackMeetsDrm = (G: ImperialElegyState, power: Power, from: SpaceId, to: SpaceId): boolean => {
+  if (botProfileOf(G) !== "rule34") return true;
+  const drm = landAttackDrm(G, power, from, to);
+  return drm !== null && drm >= 1;
+};
+
+/** Both printed attack guards: the 34.4.1 army-step bar and, for rule 34, the +1 DRM line. */
+export const botAttackAllowed = (G: ImperialElegyState, power: Power, from: SpaceId, to: SpaceId): boolean =>
+  attackWithinStrength(G, power, to) && attackMeetsDrm(G, power, from, to);
+
+/**
  * B1's "Home Card Revealed" GE row: "GE will only declare war if they have armies
  * equal to their peacetime manpower limit and at least 1 reserve army."
  */
@@ -1532,14 +1639,12 @@ export const priorityTwo = (
       }
     }
     // "then place and remove (in that order) diplomacy on the main map": once this
-    // impulse's placement is spent, the follow-up is removing that same marker (12.6
-    // costs 1 CP).  The space comes from this turn's own log entry, so an older
-    // marker of the bot's is never the one picked.
-    if (G.cpRemaining >= 1 && p.flags.alreadyInfluenced) {
-      const placed = lastDiplomacyPlacement(G, power);
-      if (placed !== null && removeMarkerProblem(G, power, placed) === null) {
-        return {move: "removeInfluence", args: [placed]};
-      }
+    // impulse's placement is spent, the follow-up removal (12.6, 1 CP) follows the
+    // same BDIT region and prefers a marker older than this impulse's own, so the
+    // printed two steps are not merely an undo of one another.
+    if (G.cpRemaining >= 1 && p.flags.alreadyInfluenced && mainRegion !== null) {
+      const target = diplomacyRemovalTarget(G, power, mainRegion, ctx);
+      if (target !== null) return {move: "removeInfluence", args: [target]};
     }
   }
 
@@ -1777,6 +1882,8 @@ export const wartimePriorityOne = (G: ImperialElegyState, power: Power): BotMove
   // an uninvolved power's capital.
   const enemyPowers = [...war.attackerAllies, war.attacker, ...war.defenderAllies, war.defender]
     .filter((p) => p !== power);
+  /** Capitals that clear the army-step bar but fail rule 34's +1 DRM line: only 27.1/15.0's must-act may use them. */
+  let underDrm: {from: SpaceId; to: SpaceId} | null = null;
   for (const enemy of enemyPowers) {
     // War allies can name a minor power; only the six great powers have a `G.powers` entry (and a capital to attack).
     const def = G.powers[enemy];
@@ -1786,11 +1893,15 @@ export const wartimePriorityOne = (G: ImperialElegyState, power: Power): BotMove
     for (const nId of neighboursOf(capital)) {
       const ourUnits = landUnitsIn(G, nId).filter((u) => u.owner === armyOwner);
       // The capital's ports are neighbours, and it is only an enemy while its owner
-      // is at war with us: both settled by the move's own gate.
-      if (ourUnits.length > 0 && budget >= 1 && legalLandBattle(G, power, nId, capital)
-        && attackWithinStrength(G, power, capital)) {
+      // is at war with us: both settled by the move's own gate.  B2's two attack
+      // guards are the army-step bar and rule 34's "+1 DRM or greater".
+      if (ourUnits.length === 0 || budget < 1 || !legalLandBattle(G, power, nId, capital)) continue;
+      if (botAttackAllowed(G, power, nId, capital)) {
         // `landBattle` takes only (from, to): the whole force in `nId` fights.
         return {move: "landBattle", args: [nId, capital]};
+      }
+      if (underDrm === null && attackWithinStrength(G, power, capital)) {
+        underDrm = {from: nId, to: capital};
       }
     }
   }
@@ -1809,6 +1920,13 @@ export const wartimePriorityOne = (G: ImperialElegyState, power: Power): BotMove
     if (space !== null) {
       return {move: "deployReserves", args: [space]};
     }
+  }
+
+  // 27.1/15.0: a budget over 2 (or an unspent card action) forbids passing, so the
+  // only legal move is an action.  Rule 34's "+1 DRM" line is an attack preference,
+  // not a pass condition, so with no in-DRM target the bot still fights one it can.
+  if (underDrm !== null && !canPassWarImpulse(G, power, war)) {
+    return {move: "landBattle", args: [underDrm.from, underDrm.to]};
   }
 
   // Pass if conditions are met.  The engine's own gate decides whether the pass
@@ -1874,7 +1992,12 @@ export const wartimePriorityTwo = (G: ImperialElegyState, power: Power): BotMove
   return wartimeObjectiveMarch(G, power, distances);
 };
 
-/** The land battle B2's war-goals row picks: adjacent to an aim, inside the 4-step guard, nearest first. */
+/**
+ * The land battle B2's war-goals row picks: adjacent to an aim, through both printed
+ * attack guards (the 4-step bar and rule 34's "+1 DRM"), nearest first.  A battle
+ * that only clears the army-step bar is kept as the must-act fallback: 27.1/15.0
+ * forbids passing with a budget over 2, so with no in-DRM target the bot still fights.
+ */
 const wartimeObjectiveBattle = (
   G: ImperialElegyState,
   power: Power,
@@ -1883,6 +2006,7 @@ const wartimeObjectiveBattle = (
   distances: Map<SpaceId, number>,
 ): BotMove | null => {
   const candidates: {from: SpaceId; to: SpaceId; rank: number}[] = [];
+  const underDrm: {from: SpaceId; to: SpaceId; rank: number}[] = [];
   for (const unit of Object.values(G.units)) {
     if (!unit.space || unit.naval || unit.steps <= 0) continue;
     if (!commandsLandUnit(G, power, unit)) continue;
@@ -1895,12 +2019,16 @@ const wartimeObjectiveBattle = (
       // The defender fights only where its aims are at stake, not every border skirmish.
       if (side === "defender" && !targets.includes(to) &&
           !neighboursOf(to).some((space) => targets.includes(space))) continue;
-      candidates.push({from, to, rank: targets.includes(to) ? 0 : (distances.get(to) ?? Infinity)});
+      const rank = targets.includes(to) ? 0 : (distances.get(to) ?? Infinity);
+      if (attackMeetsDrm(G, power, from, to)) candidates.push({from, to, rank});
+      else underDrm.push({from, to, rank});
     }
   }
-  candidates.sort((a, b) =>
-    a.rank - b.rank || a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
-  const pick = candidates[0];
+  const byRank = (a: {from: SpaceId; to: SpaceId; rank: number}, b: {from: SpaceId; to: SpaceId; rank: number}): number =>
+    a.rank - b.rank || a.from.localeCompare(b.from) || a.to.localeCompare(b.to);
+  candidates.sort(byRank);
+  underDrm.sort(byRank);
+  const pick = candidates[0] ?? (canPassWarImpulse(G, power) ? undefined : underDrm[0]);
   return pick === undefined ? null : {move: "landBattle", args: [pick.from, pick.to]};
 };
 
@@ -2252,6 +2380,9 @@ export const gwPriorityOne = (G: ImperialElegyState, power: Power, ctx: Ctx): Bo
         if (isNavalBox(from)) continue;
         if (!landUnitsIn(G, from).some((unit) => commandsLandUnit(G, power, unit))) continue;
         if (!legalLandBattle(G, power, from, capital)) continue;
+        // B2's "+1 DRM or greater" footnote; 27.1's must-act escape belongs to
+        // `gwPriorityTwo`'s rows, which follow this one.
+        if (!botAttackAllowed(G, power, from, capital)) continue;
         if (!gwRequestAccepted(G, ctx, {kind: "landBattle", power, from, to: capital})) continue;
         return {move: "landBattle", args: [from, capital]};
       }
@@ -2347,7 +2478,18 @@ export const gwPriorityTwo = (G: ImperialElegyState, power: Power, rawRoll: numb
     // 34.3: the PAC does not print which equally-close target to take, so roll a die
     // among every legal land battle rather than always walking map order.
     const battleCandidates: {from: SpaceId; to: SpaceId}[] = [];
-    /** B2's strength guard would skip these; they are the only way to act when the pass is illegal. */
+    /**
+     * Attacks that clear B2 Bot Wars' army-step bar but fail rule 34's "+1 DRM"
+     * footnote.  The footnote is the preference, so 27.1/15.0's must-act escape
+     * may still name one of these.
+     */
+    const underDrm: {from: SpaceId; to: SpaceId}[] = [];
+    /**
+     * Attacks that fail B2 Bot Wars' "never attack a side with ≥4 more army steps"
+     * line too.  Only a must-act impulse that has nothing else reaches this pool:
+     * 27.1 forbids the pass in the same position, so the two printed rules
+     * contradict and the bot picks the one that keeps the maneuver step moving.
+     */
     const overStrength: {from: SpaceId; to: SpaceId}[] = [];
     for (const [id] of Object.entries(G.spaces)) {
       // A naval box holds ships: it is never a land-battle origin, and naming one
@@ -2361,16 +2503,19 @@ export const gwPriorityTwo = (G: ImperialElegyState, power: Power, rawRoll: numb
         if (enemies.length === 0) continue;
         if (!gwActionAllowance(G, power, "landBattle").ok || !legalLandBattle(G, power, id, to)) continue;
         if (!gwRequestAccepted(G, ctx, {kind: "landBattle", power, from: id, to})) continue;
-        if (attackWithinStrength(G, power, to)) battleCandidates.push({from: id, to});
-        else overStrength.push({from: id, to});
+        if (!attackWithinStrength(G, power, to)) overStrength.push({from: id, to});
+        else if (attackMeetsDrm(G, power, id, to)) battleCandidates.push({from: id, to});
+        else underDrm.push({from: id, to});
       }
     }
     // 27.1/15.0: a budget over 2 (or a played card still owing an action) forbids
-    // passing, so with no in-strength target the bot must still act or the maneuver
-    // step stalls on its own refused pass.
+    // passing, so with no in-DRM target the bot must still act or the maneuver
+    // step stalls on its own refused pass.  The DRM line gives way first; the
+    // army-step line only when nothing else is left.
+    const mustAct = gwFinishImpulseProblem(G, power) === "mustAct";
     const pool = battleCandidates.length > 0
       ? battleCandidates
-      : gwFinishImpulseProblem(G, power) === "mustAct" ? overStrength : [];
+      : mustAct ? [...underDrm, ...overStrength] : [];
     if (pool.length > 0) {
       // `landBattle` takes (from, to): the whole force in `from` attacks.
       const pick = pool[botChoiceIndex(ctx, pool.length)];
