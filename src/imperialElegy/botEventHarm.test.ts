@@ -106,6 +106,39 @@ describe("eventHelpsBot reads the printed direction", () => {
     expect(eventHelpsBot(G, "GE", "IE-A035")).toBe(true);
     expect(eventHelpsBot(G, "AU", "IE-A035")).toBe(false);
   });
+
+  test("a space controller named by the card is the victim", () => {
+    const G = fresh();
+    // "The player that controls Ireland decreases their stability by 1."
+    G.spaces.ireland.control = "UK";
+    expect(eventHelpsBot(G, "UK", "IE-A039")).toBe(false);
+    gwAgainst(G, "UK");
+    expect(eventHelpsBot(G, "GE", "IE-A039")).toBe(true);
+    // "Place the Zulu army in South Africa…  The player who controls South Africa
+    // gains a -1 card marker."
+    G.spaces["south-africa"].control = "FR";
+    gwAgainst(G, "FR");
+    expect(eventHelpsBot(G, "GE", "IE-A076")).toBe(true);
+    expect(eventHelpsBot(G, "FR", "IE-A076")).toBe(false);
+    // A minor holding the space names no player at all.
+    G.spaces["south-africa"].control = "Zulu";
+    expect(eventHelpsBot(G, "GE", "IE-A076")).toBeNull();
+  });
+
+  test("a second batch of named-handler entries", () => {
+    const G = fresh();
+    // "Draw three NG cards.  Secretly select one…" — the bot's own goals.
+    expect(eventHelpsBot(G, "GE", "IE-A022")).toBe(true);
+    // "The UK player takes the home card they did not choose for this turn."
+    expect(eventHelpsBot(G, "UK", "IE-A040")).toBe(true);
+    expect(eventHelpsBot(G, "FR", "IE-A040")).toBeNull();
+    // "The UK player and French player place a control marker in China."
+    expect(eventHelpsBot(G, "UK", "IE-A038")).toBe(true);
+    expect(eventHelpsBot(G, "FR", "IE-A038")).toBe(true);
+    expect(eventHelpsBot(G, "RU", "IE-A038")).toBeNull();
+    // "Gain 1 stability.  Grant rights to a nationality…" — the Austrian home card.
+    expect(eventHelpsBot(G, "AU", "IE-H-AU-8")).toBe(true);
+  });
 });
 
 describe("worthPlayingForEvent applies the printed order", () => {
