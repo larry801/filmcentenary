@@ -201,6 +201,18 @@ describe("driver labels", () => {
       expect(typeof escape?.move).toBe("string");
     }
   });
+
+  test("an optional decision's escape takes its own exit, not the first stale option", () => {
+    // A German Confederation candidate absorbed by unification is still listed;
+    // the escape must pick the always-legal decline instead of the dead option.
+    const G = fresh();
+    G.phase = "wartime";
+    G.pending = {
+      id: "p1", power: "GE", kind: "germanConfederation",
+      options: [{id: "bavaria"}, {id: "decline"}],
+    } as never;
+    expect(botEscapeMoveFor(G, "GE")).toEqual({move: "resolvePending", args: ["decline"]});
+  });
 });
 
 /* ----------------------- moves the engine accepts ------------------------- */

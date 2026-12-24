@@ -29,7 +29,7 @@ import {
   superiorStaffWorkFreeDeploy,
   superiorStaffWorkGwFreeDeploy,
 } from "./engine/characteristics";
-import {europeanKeys} from "./engine/victory";
+import {checkGermanUnification, europeanKeys} from "./engine/victory";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
   let index = 0;
@@ -301,6 +301,37 @@ describe("33.1 German Confederation", () => {
     expect(resolvePending(G, ctx, "bavaria")).toBeUndefined();
     expect(G.spaces.bavaria.control).toBe("GE");
     expect(G.eliminatedMinors).toContain("Bavaria");
+  });
+
+  test("a cession that unifies Germany before the answer declines the stale choice", () => {
+    const G = fresh();
+    startAction(G, "GE");
+    // A German minor allied to GE is the Confederation candidate; every other
+    // unification space is already GE's except Alsace-Lorraine, the objective.
+    G.spaces.bavaria.ally = "GE";
+    for (const id of ["hanover", "saxony", "schleswig-holstein"]) {
+      G.spaces[id].control = "GE";
+      G.spaces[id].ally = null;
+    }
+    G.spaces["alsace-lorraine"].occupiedBy = "GE";
+    const ctx = makeCtx([3], seat("GE"));
+    expect(declareWar(G, ctx, "FR", "unification", ["alsace-lorraine"], 2)).toBeUndefined();
+    enterSettlementWindow(G);
+
+    expect(resolveWar(G, ctx, [{option: "territorialCession"}])).toBeUndefined();
+    expect(G.pending?.kind).toBe("germanConfederation");
+    // The cession satisfies 33.1.1, and the game's own `onMove` hook then unifies
+    // Germany — which absorbs every minor still on the board.
+    expect(checkGermanUnification(G)).toBe(true);
+    expect(G.powers.GE.unified).toBe(true);
+    expect(G.eliminatedMinors ?? []).toContain("Bavaria");
+
+    // The optional choice declines rather than deadlocking the settlement: the
+    // war demobilizes and the settlement reaches its 17.0 free actions.
+    expect(resolvePending(G, ctx, "bavaria")).toBeUndefined();
+    expect(G.pending?.kind).toBe("demobilizationFreeAction");
+    expect(G.war).toBeNull();
+    expect(G.log.some((entry) => entry.key === "germanConfederationDeclined")).toBe(true);
   });
 
   test("a non-unification victory never opens the Confederation choice", () => {
