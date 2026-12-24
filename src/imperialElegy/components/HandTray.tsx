@@ -368,7 +368,12 @@ export const HandTray = (props: HandTrayProps) => {
             {t.playResponse}
           </button>
         )}
-        {all && <button key="industry" data-testid={`ie-industrialize-${id}`} disabled={!a.industOk} title={!a.industOk ? a.firstReason : undefined} onClick={() => doAction(() => moves.industrialize(id), {label: t.industrialize, reason: a.firstReason})}>{t.industrialize}</button>}
+        {/* 33.6 / 12.13.1: the Ottomans industrialize only through Modernization,
+            so the move refuses every OT card and this control is not drawn for
+            them (`showIndustry`); the inspector lists the Europeanization reason.
+            The other refusals (a spent impulse, a taken slot) keep the disabled
+            button and its title. */}
+        {all && a.showIndustry && <button key="industry" data-testid={`ie-industrialize-${id}`} disabled={!a.industOk} title={!a.industOk ? a.firstReason : undefined} onClick={() => doAction(() => moves.industrialize(id), {label: t.industrialize, reason: a.firstReason})}>{t.industrialize}</button>}
         {/* 9.1.3: reserve the card for its printed window, so the holder does
             not race the acting seat's first click; the reservation is private. */}
         {all && a.showReserve && !a.reserved && (

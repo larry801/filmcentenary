@@ -36,6 +36,16 @@ export interface CardAvailability {
   reserved: boolean;
   /** Whether the reservation control is drawn at all (a reservable response card in hand). */
   showReserve: boolean;
+  /**
+   * Whether the Industry Card control is drawn at all.  33.6 Europeanization /
+   * 12.13.1: the Ottomans industrialize only through their Modernization home
+   * card, so the move refuses every OT card and the control would be a
+   * guaranteed refusal; it is not drawn for them.  Their reason still reaches
+   * the reader through the inspector's `reasons` list, which the tray always
+   * renders as `unavailable`.  Transient refusals (a spent impulse, a taken slot)
+   * keep the disabled button and its title.
+   */
+  showIndustry: boolean;
   industOk: boolean;
   chainOk: boolean;
   /**
@@ -153,8 +163,11 @@ export const cardAvailability = (input: CardAvailabilityInput): CardAvailability
   // mandatory cards may industrialize, since `isMandatory` does not govern
   // this slot. 33.6 Europeanization / 12.13.1: the Ottomans industrialize only
   // through their Modernization home card, so the tray must not offer the slot
-  // either — the move refuses every OT card.
+  // either — the move refuses every OT card.  The refusal is structural, so the
+  // control is not drawn for them at all (`showIndustry`); its reason still
+  // reaches the reader through `reasons`, which the inspector always lists.
   const otIndustryBlocked = power === "OT";
+  const showIndustry = !otIndustryBlocked;
   // 12.0 / 12.13 / 12.14: the industry slot and the CP chain are each "1 Card",
   // so neither is offered once the impulse's card is on the table; the Aux
   // Armes exception covers only the discarded card, never these two.
@@ -244,7 +257,7 @@ export const cardAvailability = (input: CardAvailabilityInput): CardAvailability
   const unique = [...new Set([...ownReasons, ...reasons])];
   return {
     cpAllowed, cpModeOk, showCp, eventAllowed, eventModeOk, eventBlockReason, eventBlockKey,
-    responseOk, showResponse, reserveOk, reserved, showReserve, industOk, chainOk, showChainFund, chainFundOk, saveOk, saved, homeOk: homeIndustryOk, isMandatory,
+    responseOk, showResponse, reserveOk, reserved, showReserve, showIndustry, industOk, chainOk, showChainFund, chainFundOk, saveOk, saved, homeOk: homeIndustryOk, isMandatory,
     reasons: unique,
     firstReason: unique[0],
   };
