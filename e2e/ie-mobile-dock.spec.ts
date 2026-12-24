@@ -167,6 +167,111 @@ test("the phone strip still reports World Tension", async ({page}) => {
     await expect(wtt.locator(".ie-track-wtt-pips i")).toHaveCount(5);
 });
 
+/**
+ * The strip prints one step — the current one — and it has to read whole.  With
+ * a 4 px gap between every strip item, the 320 px row left the step nav 22 px
+ * wide while the chip inside it is 44, so "准备" was shown cut in half (this is
+ * the Chinese label that was actually broken, so it is the one measured at both
+ * widths).  Measured, not looked at: the chip's box and its painted text both
+ * sit inside the nav.
+ */
+for (const [width, height] of [[320, 568], [390, 844]]) {
+    test(`the current step reads whole at ${width}×${height}`, async ({page}) => {
+        await page.setViewportSize({width, height});
+        await page.goto("/localIE");
+        const chip = page.getByTestId("ie-track-step").locator("button[aria-current]");
+        await expect(chip).toHaveText("准备");
+        expect(await chip.evaluate((node) => {
+            const box = node.getBoundingClientRect();
+            const nav = node.parentElement!.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            const widest = Math.max(...[...range.getClientRects()].map((line) => line.right));
+            return box.width >= 44 && box.right <= nav.right + 1 && widest <= box.right + 1;
+        })).toBe(true);
+        // The strip itself never becomes a horizontal scroller.
+        expect(await page.locator(".ie-track-strip").evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+    });
+}
+
+/**
+ * The Great War's ladder titles are longer than the campaign's, and every one
+ * has to fit in the chip — the strip shows only the current step, so a title
+ * clipped at its end is the whole failure.  A Great War is a whole match away, so
+ * each printed title is measured against the live chip instead.
+ */
+test("every printed step title fits the chip at 320 and 390", async ({page}) => {
+    const titlesZh = ["准备", "外交", "行动", "结束", "战争目标", "同盟", "同盟转换", "先手", "机动", "胜利与条约", "复员", "计划", "冬季"];
+    const titlesEn = ["Prep", "Diplomacy", "Action", "End", "War aim", "Alliances", "Alliance shift",
+        "Initiative", "Maneuver", "Victory & treaty", "Demobilization", "Planning", "Winter"];
+    for (const [width, height] of [[320, 568], [390, 844]]) {
+        await page.setViewportSize({width, height});
+        await page.goto("/localIE");
+        const chip = page.getByTestId("ie-track-step").locator("button[aria-current]");
+        await expect(chip).toBeVisible();
+        for (const titles of [titlesZh, titlesEn]) {
+            for (const title of titles) {
+                const box = await chip.evaluate((node, title) => {
+                    node.textContent = title;
+                    const chip = node.getBoundingClientRect();
+                    const nav = node.parentElement!.getBoundingClientRect();
+                    const range = document.createRange();
+                    range.selectNodeContents(node);
+                    const widest = Math.max(...[...range.getClientRects()].map((line) => line.right));
+                    return {
+                        cut: node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1,
+                        paintedOut: widest > chip.right + 1,
+                        outside: chip.right > nav.right + 1,
+                        height: chip.height,
+                    };
+                }, title);
+                expect(box.cut, `${title} is clipped inside the chip`).toBe(false);
+                expect(box.paintedOut, `${title} paints past the chip`).toBe(false);
+                expect(box.outside, `${title} sits outside the step nav`).toBe(false);
+                expect(box.height).toBeGreaterThanOrEqual(44);
+            }
+        }
+    }
+});
+
+test("no control in the ☰ menu is smaller than a fingertip", async ({page}) => {
+    await page.goto("/localIE");
+    await page.getByTestId("ie-menu-toggle").tap();
+    const menu = page.getByTestId("ie-menu");
+    await expect(menu).toBeVisible();
+    const small = await menu.evaluate((root) => {
+        const out: {label: string; height: number}[] = [];
+        for (const el of root.querySelectorAll("button, summary, a, select, .ie-view-chip")) {
+            const box = el.getBoundingClientRect();
+            if (box.height > 0 && box.height < 44) {
+                out.push({label: (el.textContent ?? "").trim().slice(0, 20), height: Math.round(box.height)});
+            }
+        }
+        return out;
+    });
+    expect(small).toEqual([]);
+});
+
+test("a blocked hand row prints its whole reason on a phone", async ({page}) => {
+    for (const [width, height] of [[320, 568], [390, 844]]) {
+        await page.setViewportSize({width, height});
+        await page.goto("/localIE");
+        await page.getByTestId("ie-mobile-tab-hand").tap();
+        const reason = page.locator(".ie-hand .ie-card-status");
+        // The deal is random; a hand of only playable cards prints no reason.
+        if (await reason.count() === 0) continue;
+        await expect(reason.first()).toBeVisible();
+        // The desktop row ellipsizes the reason to 45 % of its line; on the phone
+        // it may wrap to a second line, but it is never truncated.
+        const truncated = await reason.evaluateAll((nodes) => nodes.some((node) =>
+            node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1));
+        expect(truncated).toBe(false);
+        const rowHeights = await page.locator(".ie-hand .ie-card-open").evaluateAll((nodes) =>
+            nodes.map((node) => node.getBoundingClientRect().height));
+        for (const rowHeight of rowHeights) expect(rowHeight).toBeGreaterThanOrEqual(44);
+    }
+});
+
 test("the full-screen exit is a 44 px target", async ({page}) => {
     await page.goto("/localIE");
     // The phone's entry is the view menu's row; the framing bar keeps two chips.

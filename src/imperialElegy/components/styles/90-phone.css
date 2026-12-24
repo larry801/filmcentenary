@@ -69,6 +69,21 @@
   /* The hand is a vertical list at every width now, so a phone gets slightly
      taller rows (a fingertip) rather than narrower fixed-width cards. */
   .ie-hand .ie-card-open { min-height: 44px; }
+  /* A blocked card's row prints its name and then why it cannot be played.  The
+     desktop row ellipsizes the reason to 45 % of the width; on a phone that cut
+     English to a stub ("Only during your Action-phase impulse" showed 123 px of
+     205), which is the whole point of the line.  The row may wrap: the name
+     keeps the first line, and the reason drops to a full-width second line
+     only when it no longer fits beside the name.  Scoped to the dock, so the
+     desktop's single-line row and the fan's printed tiles are untouched. */
+  .ie-mobile-dock .ie-hand .ie-card-open { flex-wrap: wrap; row-gap: 1px; }
+  .ie-mobile-dock .ie-hand .ie-card-open .ie-card-name { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+  .ie-mobile-dock .ie-hand .ie-card-open .ie-card-status {
+    flex: 0 1 auto;
+    max-width: 100%;
+    white-space: normal;
+    overflow: visible;
+  }
   /* The play buttons are not `.ie-btn`, so the sheet's 44 px hit-area
      extension does not reach them: give the buttons themselves the height.
      The `.ie-turn-body` prefix matches the archive's 36 px row rule one
@@ -237,9 +252,29 @@
      and the copy wrap). */
   .ie-next-controls { width: auto; flex: 0 0 auto; gap: 3px; align-content: center; }
   .ie-next-controls .ie-btn { flex: 0 0 auto; font-size: 13px; padding: 3px 6px; }
-  .ie-board .ie-track-strip { height: calc(44px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 4px 0; gap: 4px; }
+  /* The phone keeps one step — the current one — and it must read whole.  At
+     320 px the strip's separators took 24 px and the chip was cut to half
+     ("准备" showed 22 of its 44 px).  Taking the gaps out and letting the
+     decade/CP readouts hug their content widens the step's slot to ~52 px
+     there (72 px in English), which is the chip's 44 px plus its own padding.
+     A ladder title longer than the slot ("Demobilization") wraps inside the
+     chip instead of ellipsizing — a single line broken mid-word does not read
+     as the title. */
+  .ie-board .ie-track-strip { height: calc(44px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 4px 0; gap: 0; }
   .ie-track-step button:not([aria-current]), .ie-track-strip .ie-round-btn[aria-pressed], .ie-atlas-shortcuts { display: none; }
-  .ie-track-step button[aria-current] { padding: 0; min-width: 44px; font-size: 13px; }
+  .ie-board .ie-track-step { gap: 0; }
+  .ie-track-strip .ie-track-round { gap: 0; }
+  .ie-track-step button[aria-current] {
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 0 2px;
+    min-width: 44px;
+    font-size: var(--ie-font-xs);
+    line-height: 1.05;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
   .ie-track-step button::before { display: none; }
   .ie-track-strip .ie-round-btn { height: 44px; width: 44px; }
   .ie-track-decade b { font: 600 13px var(--ie-font-display); }
@@ -266,7 +301,7 @@
   @container (max-height: 140px) {
     .ie-map-stage .ie-map-controls { visibility: hidden; }
   }
-  .ie-track-decade { padding: 1px 5px; }
+  .ie-track-decade { padding: 1px 2px; gap: 2px; }
   .ie-track-decade-label { display: none; }
   /* World Tension 3+ forbids new wars, so a phone keeps the pip strip and the
      number even though the wider rail drops the surrounding status block. */
@@ -284,7 +319,7 @@
     display: inline-flex;
     align-items: baseline;
     gap: 3px;
-    padding: 1px 8px;
+    padding: 1px 5px;
     border: 1px solid var(--ie-brass);
     border-radius: var(--ie-radius-sm);
     background: var(--ie-panel-3);
@@ -323,6 +358,16 @@
     min-height: 44px;
   }
   .ie-track-menu .ie-command-menu .ie-btn { width: 100%; }
+  /* The two rows the menu is read from that the 44 px block above does not
+     reach: the hand-over button is `.ie-mini` (30 px printed) and the keyboard
+     shortcut list is a bare `<summary>` (22 px).  Both become fingertip rows
+     like every other control in the sheet; the printed look stays the same
+     apart from the height, and no markup or test id changes. */
+  .ie-track-menu .ie-mini,
+  .ie-track-menu .ie-btn-xs {
+    min-height: 44px;
+  }
+  .ie-track-menu summary { min-height: 44px; display: flex; align-items: center; }
   .ie-table {
     display: flex;
     flex-direction: column;
