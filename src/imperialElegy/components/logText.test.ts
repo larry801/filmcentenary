@@ -296,6 +296,7 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
   expeditionary: {key: "expeditionary", power: "FR", args: {space: "paris"}},
   influencePlaced: {key: "influencePlaced", power: "FR", args: {space: "paris"}},
   diplomacyPlaced: {key: "diplomacyPlaced", power: "FR", args: {space: "paris"}},
+  controlMarkerPlaced: {key: "controlMarkerPlaced", power: "FR", args: {space: "manchuria", control: "FR"}},
   minorAlliance: {key: "minorAlliance", power: "FR", args: {space: "saxony"}},
   markerRemoved: {key: "markerRemoved", power: "FR", args: {space: "saxony", kind: "diplomacy"}},
   pacified: {key: "pacified", power: "FR", args: {space: "paris", roll: 4}},
@@ -533,6 +534,22 @@ describe("Imperial Elegy engine log localization", () => {
     expect(logText(entry, "en")).not.toContain("unknown space");
     expect(logText(entry, "zh_CN")).toContain("场外预备军框");
     expect(logText(entry, "zh_CN")).not.toContain("未知地区");
+  });
+
+  it("writes a placed control marker with its target space, in Chinese too", () => {
+    const own: LogTextEntry = {key: "controlMarkerPlaced", power: "FR", args: {space: "manchuria", control: "FR"}};
+    expect(logText(own, "en")).toBe("France placed a control marker in Manchuria.");
+    expect(logText(own, "zh_CN")).toBe("法国在满洲放置了 1 个控制标记。");
+
+    // A non-player marker names its owner; the actor stays the event's player,
+    // and 清帝国 must not degrade to the home space's 上海.
+    const qing: LogTextEntry = {key: "controlMarkerPlaced", power: "GE", args: {space: "shanghai", control: "Qing China"}};
+    expect(logText(qing, "en")).toBe("Germany placed the Qing China control marker in Shanghai.");
+    expect(logText(qing, "zh_CN")).toBe("德国在上海放置了清帝国控制标记。");
+
+    // A Japan conquest placed through the card has the same shape.
+    const japan: LogTextEntry = {key: "controlMarkerPlaced", power: "GE", args: {space: "korea", control: "Japan"}};
+    expect(logText(japan, "zh_CN")).toBe("德国在朝鲜放置了日本控制标记。");
   });
 
   it("distinguishes an Indian recruit from a British or CW one", () => {

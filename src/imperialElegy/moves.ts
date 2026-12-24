@@ -5310,7 +5310,16 @@ const resolveGermanConfederation = (
       ? (pending.context!.freeActions as GermanConfederationContinuation["freeActions"])
       : undefined,
   };
-  if (optionId === "decline") {
+  // The offered minors were read when the decision opened. A treaty cession can
+  // satisfy 33.1.1's last condition and unify Germany before this answer, and
+  // unification absorbs every minor still on the board — the remaining options
+  // then fail `germanConfederationCandidates` and would deadlock the settlement.
+  // This choice is optional by print, so a stale option declines instead and the
+  // war still demobilizes.
+  const stillEligible =
+    optionId !== "decline" &&
+    germanConfederationCandidates(G).some((entry) => entry.space === optionId);
+  if (!stillEligible) {
     log(G, "GE", "germanConfederationDeclined", {});
   } else if (!applyGermanConfederation(G, ctx, optionId)) {
     return INVALID_MOVE;

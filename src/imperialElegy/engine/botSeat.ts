@@ -200,8 +200,12 @@ export const botResponseFor = (G: ImperialElegyState, ctx: Ctx, power: Power): B
 export const botEscapeMoveFor = (G: ImperialElegyState, power: Power): BotMove | null => {
   const pending = G.pending;
   if (pending !== null) {
-    const first = pending.options[0];
-    return first === undefined ? {move: "declinePending"} : {move: "resolvePending", args: [first.id]};
+    // Prefer the optional decision's own exit over whichever option happens to
+    // be first: a stale candidate (a German minor absorbed by unification after
+    // the decision opened) would be refused again, and the retry spins forever.
+    const exit = pending.options.find((option) => option.id === "decline" || option.id === "done" || option.id === "skip");
+    const chosen = exit ?? pending.options[0];
+    return chosen === undefined ? {move: "declinePending"} : {move: "resolvePending", args: [chosen.id]};
   }
   const phase = G.phase;
   if (eliminatedSeat(G, power)) return deadSeatMove(G, power);

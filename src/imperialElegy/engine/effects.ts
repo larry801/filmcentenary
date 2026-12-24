@@ -1504,12 +1504,27 @@ export const removeLooseGripIfDue = (
   return true;
 };
 
-/** Give a power a control marker, clearing the minor markers it replaces. */
-export const placeControlMarker = (G: ImperialElegyState, space: SpaceId, control: PowerOrMinor): void => {
+/**
+ * Give a power a control marker, clearing the minor markers it replaces.
+ *
+ * `actor` is who places it, when that differs from the marker's owner (Japan,
+ * Belgium, an independent minor): the public record then names the acting
+ * power, with `control` carrying the marker's own owner. A player-owned marker
+ * is always recorded under its owner.
+ */
+export const placeControlMarker = (
+  G: ImperialElegyState,
+  space: SpaceId,
+  control: PowerOrMinor,
+  actor?: Power,
+): void => {
   const state = G.spaces[space];
   if (!state) return;
   if (rejectIndependentIndiaMarker(G, isPower(control) ? control : undefined, space, "control")) return;
   setSpaceControl(G, space, control, {clearInfluence: true, clearDiplomacy: true});
+  // A player's own marker is logged under that player (the winner of an auction
+  // need not be the card's player); a non-player marker under whoever placed it.
+  log(G, isPower(control) ? control : actor, "controlMarkerPlaced", {space, control});
   // A79: a live control change on Tunisia/Libya can trigger the card's printed
   // removal from the game (this path covers every event/treaty marker write).
   if (LOOSE_GRIP_SPACES.includes(space)) removeLooseGripIfDue(G, "control");
@@ -2487,6 +2502,7 @@ const resolveUrabiAuction = (G: ImperialElegyState, ctx: Ctx): void => {
     const state = G.spaces[id];
     if (!state) continue;
     setSpaceControl(G, id, winner, {clearInfluence: true, clearDiplomacy: true});
+    log(G, winner, "controlMarkerPlaced", {space: id, control: winner});
     state.influence = null;
     clearDiplomacyMarkers(state);
     // "If the UK or France wins, all Egyptian spaces become colonial home
@@ -2611,9 +2627,9 @@ const isIndependentBalkanMinor = (G: ImperialElegyState, space: SpaceId): boolea
 };
 
 /** Give one Balkan space its independence and displace the occupiers. */
-const grantBalkanIndependence = (G: ImperialElegyState, space: SpaceId): void => {
+const grantBalkanIndependence = (G: ImperialElegyState, space: SpaceId, actor?: Power): void => {
   const minor = balkanMinorOf(space) ?? "Independent";
-  placeControlMarker(G, space, minor);
+  placeControlMarker(G, space, minor, actor);
   displaceUnits(G, space, minor);
 };
 
@@ -2654,7 +2670,7 @@ const resolveEmpireOfTheSun = (
   };
   const defender = G.spaces[target].control;
   if (!isPower(defender)) {
-    placeControlMarker(G, target, "Japan");
+    placeControlMarker(G, target, "Japan", owner);
     // "At the end of the war the active player becomes the ally of Japan" — the
     // target space is not itself an alliance marker.  Keep only the pending
     // claim; `demobilizeWar` puts the marker on Japan.
@@ -2676,7 +2692,7 @@ const resolveEmpireOfTheSun = (
   // the defender immediately discards a random card.  On 3 or more Japan wins."
   const roll = die(ctx, 6) - defendingNavy.length - (discard ? 1 : 0);
   const won = roll >= 3;
-  if (won) placeControlMarker(G, target, "Japan");
+  if (won) placeControlMarker(G, target, "Japan", owner);
   changeStability(G, defender, -1, ctx);
   // "The defending player decreases stability by 1 and eliminates all their
   // naval units in or adjacent to the Pacific Ocean" (win or lose).
@@ -3222,7 +3238,8 @@ const resolveCardChain = (
       if (context.stage === "belgium") {
         const queue = (context.queue as {seat: Power; label: string}[] | undefined) ?? [];
         if (optionId !== "done" && africanInfluenceSpaces(G).includes(optionId as SpaceId)) {
-          placeControlMarker(G, optionId, "Belgium");
+          // The Belgian ally answering the decision places the marker.
+          placeControlMarker(G, optionId, "Belgium", pending.power);
         }
         if (!openBerlinConferenceStep(G, ctx, resume, queue, owner, true)) finishCardChain(G, ctx, pending);
         return;
@@ -3345,7 +3362,7 @@ const resolveCardChain = (
     }
     case "balkanWars": {
       if (context.stage === "independence") {
-        grantBalkanIndependence(G, optionId);
+        grantBalkanIndependence(G, optionId, owner);
         const chosen = [...((context.chosen as SpaceId[] | undefined) ?? []), optionId];
         const needed = Number(context.needed ?? 0) - 1;
         const remaining = ((context.candidates as SpaceId[] | undefined) ?? []).filter(
@@ -3363,7 +3380,7 @@ const resolveCardChain = (
         }
         // The remaining choices are forced when every candidate must go.
         for (const space of remaining.slice(0, Math.max(0, needed))) {
-          grantBalkanIndependence(G, space);
+          grantBalkanIndependence(G, space, owner);
         }
         // The remaining effects own the second WTT increase and award; resolving
         // the crisis precedes Macedonia. Legacy saves carry no award effect — resume
@@ -3377,7 +3394,7 @@ const resolveCardChain = (
       }
       const award = optionId;
       const control = award === "OT" ? "OT" : (balkanMinorOf(award) ?? "Independent");
-      placeControlMarker(G, "macedonia", control);
+      placeControlMarker(G, "macedonia", control, owner);
       displaceUnits(G, "macedonia", control);
       finishCardChain(G, ctx, pending);
       return;
@@ -4161,6 +4178,7 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
     }
     case "southGermanConfederation": {
       setSpaceControl(G, "bavaria", "AU");
+      log(G, "AU", "controlMarkerPlaced", {space: "bavaria", control: "AU"});
       G.spaces.bavaria.homeOverride = "AU";
       // The Bavaria minor power ceases to exist; National Goals keep their
       // separate printed exception in `ngMinorAlliesOf`.
@@ -4463,6 +4481,7 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
     case "conquestCentralAsia": {
       G.spaces["central-asia"].homeOverride = "RU";
       setSpaceControl(G, "central-asia", "RU");
+      log(G, actor, "controlMarkerPlaced", {space: "central-asia", control: "RU"});
       placeUnit(G, "RU", "reserveArmy", "central-asia", 2);
       G.persistent.russianAsiaReserve = true;
       return true;
@@ -4578,7 +4597,7 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
         if (needed === 0) return false;
         if (candidates.length <= needed) {
           // No choice to make: every remaining Ottoman Balkan space goes.
-          for (const space of candidates) grantBalkanIndependence(G, space);
+          for (const space of candidates) grantBalkanIndependence(G, space, actor);
           return false;
         }
         openDecision(G, ctx, decision(
@@ -4642,6 +4661,7 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
     }
     case "bosnianCrisis": {
       setSpaceControl(G, "bosnia-herzegovina", "AU");
+      log(G, actor, "controlMarkerPlaced", {space: "bosnia-herzegovina", control: "AU"});
       G.spaces["bosnia-herzegovina"].homeOverride = "AU";
       // A103 grants Bosnians rights; A85 blocks the grant, not the annexation.
       if (!auCitizenshipBlocked(G) && !G.powers.AU.rights.includes("Bosnians")) {
@@ -5327,6 +5347,7 @@ export const performEffect = (
           const id = target;
           if (id && !rejectIndependentIndiaMarker(G, actor, id, "control")) {
             setSpaceControl(G, id, actor, {clearInfluence: true, clearDiplomacy: true});
+            log(G, actor, "controlMarkerPlaced", {space: id, control: actor});
           }
           break;
         }
@@ -5374,7 +5395,9 @@ export const performEffect = (
         case "minorIndependence": {
           const id = target;
           if (id) {
-            setSpaceControl(G, id, G.spaces[id].rebellion?.minor ?? "Independent");
+            const control = G.spaces[id].rebellion?.minor ?? "Independent";
+            setSpaceControl(G, id, control);
+            log(G, actor, "controlMarkerPlaced", {space: id, control});
             G.spaces[id].rebellion = null;
           }
           break;
@@ -6246,7 +6269,10 @@ export const resolveCardDecision = (
         G.flags[`qingIntervention_${space}`] = G.turn;
       }
     } else if (special === "declineOfQing") {
-      if (!rejectIndependentIndiaMarker(G, actor, space, "control")) setSpaceControl(G, space, actor);
+      if (!rejectIndependentIndiaMarker(G, actor, space, "control")) {
+        setSpaceControl(G, space, actor);
+        log(G, actor, "controlMarkerPlaced", {space, control: actor});
+      }
     } else if (special === "nationalistUprising") {
       const controller = G.spaces[space].control;
       const minorities = minorityNationalitiesFor(G, space, controller);
@@ -6426,6 +6452,7 @@ export const resolveCardDecision = (
         const target = optionId.slice("marker:".length) as SpaceId;
         if (G.spaces[target]) {
           setSpaceControl(G, target, "United States", {clearDiplomacy: true});
+          log(G, actor, "controlMarkerPlaced", {space: target, control: "United States"});
           clearDiplomacyMarkers(G.spaces[target]);
           for (const id of [...G.spaces[target].units]) {
             const u = G.units[id];
