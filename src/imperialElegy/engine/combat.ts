@@ -106,15 +106,44 @@ const winsAdvantagedTrenchAttack = (status: TrenchStatus | undefined, winner: "a
   (winner === "attacker" && status === "attacker") ||
   (winner === "defender" && status === "defender");
 
-/** Place / update the 28.1.1 trench battle marker on a space. */
+/**
+ * 28.1.1's roles are fixed when the marker is placed: the Defender is the power(s)
+ * that held the space, the Attacker is the power(s) that attacked into it.  Either
+ * side may launch attacks afterwards, so a battle-relative winner must be mapped
+ * back onto those printed roles before the marker is read or shifted.
+ */
+const trenchWinnerRole = (
+  G: ImperialElegyState,
+  battle: BattleState,
+  winner: "attacker" | "defender",
+): "attacker" | "defender" => {
+  const printedAttacker = G.spaces[battle.to]?.trench?.attacker;
+  // A save or fixture written before the role was recorded keeps the old reading.
+  if (!printedAttacker) return winner;
+  const sameSide = printedAttacker === battle.attacker ||
+    (gwSideOfPower(G, printedAttacker) !== null &&
+      gwSideOfPower(G, printedAttacker) === gwSideOfPower(G, battle.attacker));
+  return (winner === "attacker") === sameSide ? "attacker" : "defender";
+};
+
+/**
+ * Place / update the 28.1.1 trench battle marker on a space.  `attacker` records
+ * the printed Attacker when the marker is created; an update that omits it (the
+ * intra-space battles) keeps the role already on the marker.
+ */
 export const setTrenchBattleMarker = (
   G: ImperialElegyState,
   space: SpaceId,
   status: TrenchStatus,
   turn: number,
+  attacker?: Power,
 ): void => {
   if (!G.spaces[space]) return;
-  G.spaces[space].trench = {status, turn};
+  const prior = G.spaces[space].trench;
+  const printedAttacker = attacker ?? prior?.attacker;
+  G.spaces[space].trench = printedAttacker === undefined
+    ? {status, turn}
+    : {status, turn, attacker: printedAttacker};
   G.spaces[space].trenchLine = true;
   if (G.gw) G.gw.trenches[space] = status;
 };
@@ -624,10 +653,19 @@ const prepareLandBattle = (
   from: SpaceId,
   to: SpaceId,
   amphibious: boolean,
+  // 19.10: the amphibious attacker lands only the armies it selected (1-2); every
+  // other caller leaves the force as the whole stack.
+  attackerUnitIds?: readonly string[],
 ): BattleState | null => {
   const forces = landBattleForces(G, actor, from, to);
   if (forces === null) return null;
-  const {attackUnits, defendUnits, trenchTerrain} = forces;
+  const {attackUnits: gateAttackUnits, defendUnits, trenchTerrain} = forces;
+  // 19.10: filter the main attack force to the selected armies (ids outside the legal
+  // force are ignored); a selection with nothing left fights no battle.
+  const attackUnits = attackerUnitIds === undefined
+    ? gateAttackUnits
+    : gateAttackUnits.filter((unit) => attackerUnitIds.includes(unit.id));
+  if (attackUnits.length === 0) return null;
   // 5.5.3: an overstacked stack that is attacked contributes FP with at most
   // the space's stacking limit.  5.5.1/5.5.2: only armies count against that
   // limit — ECs and EFs have no stacking limit — so only armies are capped and
@@ -825,8 +863,9 @@ export const beginLandBattle = (
   from: SpaceId,
   to: SpaceId,
   amphibious = false,
+  attackerUnitIds?: readonly string[],
 ): BattleState | null => {
-  const battle = prepareLandBattle(G, actor, from, to, amphibious);
+  const battle = prepareLandBattle(G, actor, from, to, amphibious, attackerUnitIds);
   if (battle === null) return null;
   // GW-08/09 Political Pressure: record that this power made a land attack in
   // the current GW turn (the end-of-turn check reads `landAttackTurn`).
@@ -1514,7 +1553,9 @@ export const afterCombatCardWindow = (G: ImperialElegyState, ctx: Ctx): void => 
     const completed = battle.cardSide;
     battle.cardSide = undefined;
     if (completed === "attacker" && openAfterDiceWindow(G, ctx, battle, "defender")) return;
-    applyLosses(G, ctx, "attacker");
+    // A091 / 18.5: the loss step restarts through its shared entry point, so a
+    // GW-05 reroll or a GW-06 card cannot skip the CRT footnotes.
+    beginLossStep(G, ctx, battle);
     return;
   }
   if (battle.cardSide === "attacker") {
@@ -1867,27 +1908,13 @@ const applyHydraulicRecoilLosses = (battle: BattleState): void => {
   if (!battle.notes.includes("hydraulicRecoil")) battle.notes.push("hydraulicRecoil");
 };
 
-const resolveRollOutcome = (G: ImperialElegyState, ctx: Ctx, battle: BattleState): void => {
-  recordDreadnoughtRequirement(G, battle);
-  log(G, battle.attacker, "battleRoll", {
-    from: battle.from,
-    to: battle.to,
-    attackerRoll: battle.attackerRoll,
-    defenderRoll: battle.defenderRoll,
-    attackDrm: battle.attackDrmTotal,
-    defenceDrm: battle.defenceDrmTotal,
-    differential: battle.diff,
-    mines: battle.mines,
-    attackerLosses: battle.attackerLosses,
-    defenderLosses: battle.defenderLosses,
-    winner: battle.winner,
-  });
-  battle.stage = "lossesAttack";
-  // GW-05/GW-06 are played after the dice; open their response windows before any
-  // losses are taken so `noRetreat` can still affect the retreat step.
-  if (openAfterDiceWindow(G, ctx, battle, "attacker")) return;
-  if (openAfterDiceWindow(G, ctx, battle, "defender")) return;
-  // A091 / 18.5: the CRT footnotes apply before the losses, in the same loss step.
+/**
+ * 18.6's loss step: 18.5's permanent CRT footnotes (`**` mandatory, `*` the victor's
+ * option) apply before the attacker's step losses.  Shared by the dice path and the
+ * post-dice GW-05/GW-06 card windows so a played card can never skip the recoil.
+ */
+const beginLossStep = (G: ImperialElegyState, ctx: Ctx, battle: BattleState): void => {
+  // A091 / 18.5: the footnotes apply before the losses, in the same loss step.
   if (hydraulicRecoilApplies(G, battle)) {
     if (battle.doubleStar === true) {
       applyHydraulicRecoilLosses(battle);
@@ -1911,6 +1938,31 @@ const resolveRollOutcome = (G: ImperialElegyState, ctx: Ctx, battle: BattleState
     }
   }
   applyLosses(G, ctx, "attacker");
+};
+
+const resolveRollOutcome = (G: ImperialElegyState, ctx: Ctx, battle: BattleState): void => {
+  recordDreadnoughtRequirement(G, battle);
+  log(G, battle.attacker, "battleRoll", {
+    from: battle.from,
+    to: battle.to,
+    attackerRoll: battle.attackerRoll,
+    defenderRoll: battle.defenderRoll,
+    attackDrm: battle.attackDrmTotal,
+    defenceDrm: battle.defenceDrmTotal,
+    differential: battle.diff,
+    mines: battle.mines,
+    attackerLosses: battle.attackerLosses,
+    defenderLosses: battle.defenderLosses,
+    winner: battle.winner,
+  });
+  battle.stage = "lossesAttack";
+  // GW-05/GW-06 are played after the dice; open their response windows before any
+  // losses are taken so `noRetreat` can still affect the retreat step.
+  if (openAfterDiceWindow(G, ctx, battle, "attacker")) return;
+  if (openAfterDiceWindow(G, ctx, battle, "defender")) return;
+  // A091 / 18.5: the CRT footnotes apply before the losses, in the same loss step —
+  // the shared helper resumes identically after a post-dice card window.
+  beginLossStep(G, ctx, battle);
 };
 
 /** Units that may take a step loss: first from the main force (18.6 priority 1); `includeSupport` adds supporting armies. */
@@ -1990,6 +2042,26 @@ const recordCasualty = (
   casualties[side].push({unitId: target.id, owner: String(target.owner), kind: target.kind, steps, eliminated});
 };
 
+/** 18.6.3: remove the EF coupled to an army step loss and record it on the battle/report. */
+const coupleEfLoss = (
+  G: ImperialElegyState,
+  battle: BattleState,
+  side: "attacker" | "defender",
+  ef: Unit,
+): void => {
+  removeUnit(G, ef.id);
+  battle.efCouplings = [...(battle.efCouplings ?? []), ef.id];
+  // Record it among the casualties too, so the public result dialog lists the EF the
+  // printed coupling destroyed.
+  recordCasualty(battle, side, ef, true);
+  log(G, isPower(ef.owner) ? ef.owner : undefined, "efLossCoupling", {
+    space: ef.space,
+    unit: ef.id,
+    owner: ef.owner,
+    side,
+  });
+};
+
 const applyOneLoss = (
   G: ImperialElegyState,
   battle: BattleState,
@@ -2041,9 +2113,10 @@ const applyOneLoss = (
     if (battle.kind === "naval" && target.kind === "dreadnought") {
       battle.dreadnoughtsSunk = [...(battle.dreadnoughtsSunk ?? []), String(target.owner)];
     }
-    // An eliminated army also eliminates an attached EC (18.6.2).  A078's elite
-    // colonial EF and the Zouave are treated as ECs, so they go with the army too.
-    if (!isEliteKind(target.kind)) {
+    // 18.6.2/18.6.3: an eliminated ARMY also eliminates the EC/EF attached to its
+    // stack.  A078's elite colonial EF and the Zouave are treated as ECs, so they go
+    // with the army too; an eliminated squadron or dreadnought takes no EC with it.
+    if (isArmyKind(target.kind)) {
       const attachedElite = Object.values(G.units).find(
         (u) => isEliteKind(u.kind) && u.space === target.space && u.owner === target.owner,
       );
@@ -2059,7 +2132,7 @@ const applyOneLoss = (
       const attachedEf = Object.values(G.units).find(
         (u) => u.kind === "expeditionary" && u.space === target.space && u.owner === target.owner,
       );
-      if (attachedEf) removeUnit(G, attachedEf.id);
+      if (attachedEf) coupleEfLoss(G, battle, side, attachedEf);
     }
   } else if (target.kind === "army") {
     // 18.6.3's third bullet as the per-unit fallback: when the chosen army of a
@@ -2067,10 +2140,7 @@ const applyOneLoss = (
     const attachedEf = Object.values(G.units).find(
       (u) => u.kind === "expeditionary" && u.space === target.space && u.owner === target.owner,
     );
-    if (attachedEf) {
-      removeUnit(G, attachedEf.id);
-      battle.efCouplings = [...(battle.efCouplings ?? []), attachedEf.id];
-    }
+    if (attachedEf) coupleEfLoss(G, battle, side, attachedEf);
   }
 };
 
@@ -2151,41 +2221,6 @@ const isEfOnlyForce = (G: ImperialElegyState, battle: BattleState, side: "attack
     units.every((unit) => isEliteKind(unit.kind) || unit.kind === "expeditionary");
 };
 
-/** 18.6.3's third bullet: a step loss on an army of a mixed EF+army force also eliminates an EF; an elite colonial EF/Zouave (5.1.5/5.1.6) goes only with elimination (18.6.2). */
-const eliminateCoupledEfs = (G: ImperialElegyState, battle: BattleState, side: "attacker" | "defender"): void => {
-  const space = battle.to;
-  const present = (G.spaces[space]?.units ?? [])
-    .map((id) => G.units[id])
-    .filter((unit): unit is Unit => Boolean(unit) && unit.space === space);
-  const armies = present.filter((unit) => isArmyKind(unit.kind));
-  if (armies.length === 0) return;
-  const efs = present.filter((unit) => unit.kind === "expeditionary");
-  if (efs.length === 0) return;
-  // The exception: an elite colonial EF / Zouave in the force makes it an
-  // EC-bearing force, and the EF coupling does not print for those.
-  if (present.some((unit) => isEliteKind(unit.kind))) return;
-  // One EF per loss group, from the side that lost: the battle space's EFs of that
-  // side's owners.  A mixed force of several allied contingents prints one elimination.
-  const sideOwners = new Set(
-    (side === "attacker" ? battle.mainAttack : battle.mainDefense).map((id) => G.units[id]?.owner),
-  );
-  // One EF per loss group, even when its force fielded several.
-  const coupled = efs.filter((unit) => sideOwners.has(unit.owner)).sort((a, b) => a.id.localeCompare(b.id));
-  if (coupled.length === 0) return;
-  // The first EF of the losing force; its own step already kept it alive on the board.
-  const ef = coupled[0];
-  if (!G.units[ef.id]) return;
-  removeUnit(G, ef.id);
-  // Keep the loss step's own record on the battle: 18.7's retreat and 18.8's
-  // follow-up settle the space afterwards, and the coupling must stay readable.
-  battle.efCouplings = [...(battle.efCouplings ?? []), ef.id];
-  // Record it among the casualties too, so the public result dialog lists the EF the
-  // printed coupling destroyed.
-  const casualties = battle.casualties ?? (battle.casualties = {attacker: [], defender: []});
-  casualties[side].push({unitId: ef.id, owner: String(ef.owner), kind: ef.kind, steps: 1, eliminated: true});
-  log(G, isPower(ef.owner) ? ef.owner : undefined, "efLossCoupling", {space, unit: ef.id, owner: ef.owner, side});
-};
-
 export const applyLosses = (G: ImperialElegyState, ctx: Ctx, side: "attacker" | "defender"): void => {
   const battle = G.battle;
   if (!battle) return;
@@ -2205,15 +2240,8 @@ export const applyLosses = (G: ImperialElegyState, ctx: Ctx, side: "attacker" | 
     }
     return;
   }
-  // 18.6.3: a mixed EF+army force that takes a step loss on an army also eliminates
-  // an EF, applied once for the group after the army losses below.
-  let losesArmyStep = false;
-  const noteArmyLoss = (unitId: string | undefined, allowSupport: boolean): void => {
-    const chosen = unitId
-      ? candidates.find((unit) => unit.id === unitId)
-      : lossCandidates(G, battle, side, allowSupport)[0];
-    if (chosen && isArmyKind(chosen.kind)) losesArmyStep = true;
-  };
+  // 18.6.3's EF coupling is per unit: `applyOneLoss` removes one EF for every army
+  // step loss the force takes (and on the elimination path), so no group pass here.
   // 18.6.3's first bullet: a force of only EFs cannot eliminate non-rebel armies
   // (full-strength armies can still suffer losses), so such a step reduces rather
   // than removes the army.
@@ -2223,11 +2251,9 @@ export const applyLosses = (G: ImperialElegyState, ctx: Ctx, side: "attacker" | 
     // force, then allow supporting armies for the remainder.
     let allowSupport = includeSupport;
     for (let i = 0; i < losses; i += 1) {
-      noteArmyLoss(undefined, allowSupport);
       applyOneLoss(G, battle, side, undefined, allowSupport, {skipElimination: efOnlyBefore && i === losses - 1});
       allowSupport = true;
     }
-    if (losesArmyStep) eliminateCoupledEfs(G, battle, side);
     if (side === "attacker") {
       battle.stage = "lossesDefense";
       applyLosses(G, ctx, "defender");
@@ -2241,11 +2267,9 @@ export const applyLosses = (G: ImperialElegyState, ctx: Ctx, side: "attacker" | 
   if (side === "defender" && !hasDefenderPlayer(G, battle)) {
     let allowSupport = includeSupport;
     for (let i = 0; i < losses; i += 1) {
-      noteArmyLoss(undefined, allowSupport);
       applyOneLoss(G, battle, side, undefined, allowSupport, {skipElimination: efOnlyBefore && i === losses - 1});
       allowSupport = true;
     }
-    if (losesArmyStep) eliminateCoupledEfs(G, battle, side);
     finishBattle(G, ctx);
     return;
   }
@@ -2295,9 +2319,6 @@ export const chooseLoss = (G: ImperialElegyState, ctx: Ctx, unitId: string): voi
   // non-rebel army (see `applyLosses`).
   const efOnlyLoss = isEfOnlyForce(G, battle, side);
   applyOneLoss(G, battle, side, unitId, includeSupport, {skipElimination: efOnlyLoss});
-  if (lossCandidates(G, battle, side, includeSupport).some((unit) => isArmyKind(unit.kind))) {
-    eliminateCoupledEfs(G, battle, side);
-  }
   const remaining = Number(pending.context?.remaining ?? 1) - 1;
   battle[pending.context?.side === "attacker" ? "attackerLosses" : "defenderLosses"] -= 1;
   G.pending = null;
@@ -3405,7 +3426,8 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
   // the advantageous side (not necessarily the current attacker seat) wins.
   // A Deadlock win, a failed attack or a win from the other advantage side
   // shifts or preserves the marker without expelling the opponent.
-  const trenchAttackWins = battle.trench && winsAdvantagedTrenchAttack(G.spaces[battle.to].trench?.status, winner);
+  const trenchAttackWins = battle.trench &&
+    winsAdvantagedTrenchAttack(G.spaces[battle.to].trench?.status, trenchWinnerRole(G, battle, winner));
   // 21.4: under enemy-power defence, rebels in the battle space stand out of the
   // battle and are neither retreated nor eliminated by its result.  A rebel-only
   // defence is still a real battle, so its rebels are combat defenders.
@@ -3664,11 +3686,24 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
     } else {
       // The attacker loses: it falls back to the space it attacked from, where the
       // engine keeps attacking units.  GW-06's no-retreat clause leaves them in place.
+      // 19.7: a battle fought inside one box (19.1 interception, 15.1 start contact,
+      // 19.11 displaced contact) has no origin to fall back to, so its surviving ships
+      // retreat to a legal 19.7 space instead of staying stacked with the victor.
+      const sameBoxBattle = battle.from === battle.to;
       if (!noRetreat) {
         for (const id of battle.mainAttack) {
           const unit = G.units[id];
           if (!unit) continue;
-          if (unit.space !== battle.from) {
+          if (sameBoxBattle && unit.space === battle.to) {
+            const power = unitRetreatPower(unit, battle.attacker) ?? battle.attacker;
+            const retreat = navalRetreatDestinations(G, power, battle.to, undefined)[0] ?? null;
+            if (retreat !== null) {
+              moveUnitTo(G, unit, retreat);
+            } else {
+              recordCasualty(battle, "attacker", unit, true, unit.steps);
+              removeUnit(G, unit.id);
+            }
+          } else if (!sameBoxBattle && unit.space !== battle.from) {
             if (G.spaces[battle.from] && !enemyNavalIn(G, battle.from, battle.attacker)) {
               moveUnitTo(G, unit, battle.from);
             } else {
@@ -3731,8 +3766,11 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
         // 28.1.1: marker on the attacker's stack, shifted to attacker advantage (or
         // deadlocked when the advantaged defender was thrown back).
         const current = G.spaces[battle.to].trench?.status ?? "deadlock";
-        const status = nextTrenchStatus(current, "attacker");
-        setTrenchBattleMarker(G, battle.to, status, G.gw?.turn ?? 0);
+        const status = nextTrenchStatus(current, trenchWinnerRole(G, battle, "attacker"));
+        // The first successful attack into a trench space creates the marker, so its
+        // printed Attacker is the battle's attacker; intra-space updates keep the role.
+        const creating = G.spaces[battle.to].trench === null || G.spaces[battle.to].trench === undefined;
+        setTrenchBattleMarker(G, battle.to, status, G.gw?.turn ?? 0, creating ? battle.attacker : undefined);
         log(G, battle.attacker, "trenchBattle", {space: battle.to, status, turn: G.gw?.turn ?? 0});
       } else {
         // 28.1.4 exception: wiping out the main defence turns it into a normal capture
@@ -3789,7 +3827,7 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
     if (battle.trench) {
       const current = G.spaces[battle.to].trench?.status;
       if (current) {
-        const status = nextTrenchStatus(current, "defender");
+        const status = nextTrenchStatus(current, trenchWinnerRole(G, battle, "defender"));
         setTrenchBattleMarker(G, battle.to, status, G.gw?.turn ?? 0);
         log(G, battle.defender, "trenchBattle", {space: battle.to, status, turn: G.gw?.turn ?? 0});
       }

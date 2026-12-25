@@ -215,10 +215,11 @@ describe("18.6.3 — EF losses are coupled to the force's army losses", () => {
       placeUnit(G, "FR", "expeditionary", "saxony", 1);
     });
     // The army's only step is lost, so it is eliminated and the EF leaves with it
-    // through the coupling; the printed clause leaves no EF coupling behind.
+    // through the coupling; the elimination path now records that EF like the
+    // full→reduced path, so the report lists it instead of losing the counter silently.
     f.take("defender", 1);
     expect(f.board().filter((kind) => kind.startsWith("FR:"))).toEqual([]);
-    expect(f.coupled()).toEqual([]);
+    expect(f.coupled()).toHaveLength(1);
   });
 
   test("18.6.3(1): a full-strength army still suffers the EF-only force's loss", () => {

@@ -8,6 +8,7 @@ import {
   friendlySpace,
   hostileOwner,
   isPower,
+  locFriendlySpace,
   navalHopPassable,
 } from "./rules";
 
@@ -73,7 +74,18 @@ export type BlockadeRule = "17.1" | "29.1";
 const tsrrPacificGateApplies = (G: ImperialElegyState, power: Power, rule: BlockadeRule): boolean =>
   power === "RU" || (rule === "17.1" && ruWarAlly(G, power));
 
-/** 17.1 / 29.1: naval boxes reachable by LoC.  Land crosses friendly spaces only (5.6); boxes with enemy ships are cut (5.6); the Baltic/Black Sea are returned so ending there counts; the rule's TSRR Pacific gate applies only while the railroad is incomplete. */
+/**
+ * 17.1 / 29.1: naval boxes reachable by LoC.  Land crosses friendly spaces only
+ * (5.6); boxes with enemy ships are cut (5.6); the Baltic/Black Sea are returned
+ * so ending there counts; the rule's TSRR Pacific gate applies only while the
+ * railroad is incomplete.
+ *
+ * The land hop uses the 5.6 LoC predicate rather than movement's `friendlySpace`:
+ * 15.3 puts occupation ahead of control, so an own key that an enemy army occupies
+ * is *not* friendly for a LoC even though the control marker is still ours.  With
+ * `friendlySpace` such a space kept the trace alive, so a blockaded power silently
+ * escaped both 17.1's -1 card marker and 16.1.3(2)'s defensive victory.
+ */
 export const blockadeTrace = (G: ImperialElegyState, power: Power, rule: BlockadeRule): SpaceId[] => {
   // 33.5: the OT capital may have moved to Ankara; 30.0 also means an
   // enemy-held capital cannot be traced from at all.
@@ -112,7 +124,7 @@ export const blockadeTrace = (G: ImperialElegyState, power: Power, rule: Blockad
         queue.push(next);
         continue;
       }
-      if (!friendlySpace(G, next, power)) continue;
+      if (!locFriendlySpace(G, next, power)) continue;
       visited.add(next);
       queue.push(next);
     }
