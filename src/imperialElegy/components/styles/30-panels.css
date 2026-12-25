@@ -934,6 +934,12 @@
 
 .ie-war-budgets span.active { border-color: var(--ie-brass); color: var(--ie-brass-soft); }
 
+/* 13.7 / 14.0: the cards that funded a defending budget, printed beside the
+   totals in the same chips so the report reads as one row. */
+.ie-war-budget-cards-report { display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; font-size: var(--ie-font-xs); }
+
+.ie-war-budget-cards-report span { border: 1px solid var(--ie-rule-strong); border-radius: var(--ie-radius-sm); padding: 1px 5px; background: var(--ie-panel-3); }
+
 .ie-war-controls { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; border-top: 1px solid var(--ie-rule); padding-top: 6px; }
 
 /* The War tab's move console: the Orders page's unit picker and "Move &

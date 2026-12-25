@@ -11,6 +11,7 @@ import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {createWarState, warBudgetFor} from "./engine/limitedWar";
 import {ALL_CARDS} from "./engine/deck";
+import {redactForView} from "./engine/privacy";
 import {playWarBudgetCard} from "./moves";
 
 const makeCtx = (playerID: string): Ctx => ({
@@ -58,6 +59,9 @@ describe("13.7 defender war budget card", () => {
     expect(G.powers.FR.hand).not.toContain(id);
     expect(G.discard).toContain(id);
     expect(G.log.some((entry) => entry.key === "warBudgetCard" && entry.args?.card === id)).toBe(true);
+    // The card is played to the table: one line names it, and the discard does
+    // not also announce it.
+    expect(G.log.filter((entry) => entry.args?.card === id)).toHaveLength(1);
 
     // One card per defending power.
     expect(playWarBudgetCard(G, makeCtx(seat("FR")), id)).toBe(INVALID_MOVE);
@@ -75,5 +79,18 @@ describe("13.7 defender war budget card", () => {
     const mandatory = ALL_CARDS.find((c) => c.kind === "action" && c.type === "mandatory")!;
     G.powers.FR.hand = [mandatory.id];
     expect(playWarBudgetCard(G, makeCtx(seat("FR")), mandatory.id)).toBe(INVALID_MOVE);
+  });
+
+  test("the played card is named in every seat's and the spectator's log", () => {
+    const G = begin();
+    const id = card("event", 2);
+    G.powers.FR.hand = [id];
+    expect(playWarBudgetCard(G, makeCtx(seat("FR")), id)).toBeUndefined();
+    const line = G.log.find((entry) => entry.key === "warBudgetCard")!;
+    // The card funds a public budget, so 13.7 is not a hidden hand operation.
+    for (const viewer of ["0", "1", "5", null]) {
+      const view = redactForView(G, viewer);
+      expect(view.log.find((entry) => entry.id === line.id)!.args?.card).toBe(id);
+    }
   });
 });

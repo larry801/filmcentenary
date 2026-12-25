@@ -5,7 +5,8 @@ import {canSurrender, holdsWarImpulse, isLoneMinorWar, loneMinorDefender, neutra
 import {warDeclarationPolicy} from "../engine/rules";
 import {treatyOptionLabel} from "../engine/treatyChoice";
 import {BALANCE_OF_POWER_CARD} from "../moves";
-import {cardById} from "../engine/deck";
+import {CARD_BY_ID, cardById} from "../engine/deck";
+import {cardDisplayNameById} from "./cardDisplay";
 import {IEBadge, IEPanel} from "./theme";
 import {ieT} from "./i18n";
 import {bi, powerOrMinorLabel} from "./boardHelpers";
@@ -312,6 +313,20 @@ export const WarPanel = (props: WarPanelProps) => {
             {warBudgetRows.map((p) => <span key={p} className={!italian && p === active ? "active" : ""}>{t.seats[p]} {war.budgets[p] ?? 0}</span>)}
             {war.italyBudget !== undefined && !war.italyKnockedOut && <span className={italian ? "active" : ""}>{bi(locale, "Italy", "意大利")} {war.italyBudget}</span>}
           </div>
+          {/* 13.7 / 14.0: the cards that funded a defending budget are on the
+              table, so the report names them beside the totals. */}
+          {(war.defenderBudgetCards ?? []).length > 0 && (
+            <div className="ie-war-budget-cards-report" data-testid="ie-war-budget-card-report">
+              <strong>{bi(locale, "Budget cards (13.7 / 14.0)", "预算牌（13.7 / 14.0）")}:</strong>
+              {(war.defenderBudgetCards ?? []).map((entry) => (
+                <span key={`${entry.power}-${entry.card}`}>
+                  {powerOrMinorLabel(t, locale, entry.power)}{" "}
+                  {cardDisplayNameById(entry.card, locale)}
+                  {CARD_BY_ID[entry.card] !== undefined && ` (+${CARD_BY_ID[entry.card].cp} CP)`}
+                </span>
+              ))}
+            </div>
+          )}
           <div><strong>{t.pass}:</strong> {[...war.passed.map((p) => t.seats[p]), ...(war.italyPassed ? [bi(locale, "Italy", "意大利")] : [])].join(", ") || "—"}</div>
           {war.initiative.length > 0 && <div><strong>{bi(locale, "Initiative", "先手")}:</strong> {war.initiative.map((p) => t.seats[p]).join(" → ")}</div>}
           {war.treaties.length > 0 && <div data-testid="ie-war-treaties"><strong>{t.treaty}:</strong> {war.treaties.map((option) => treatyOptionLabel(option, locale)).join(", ")}</div>}
