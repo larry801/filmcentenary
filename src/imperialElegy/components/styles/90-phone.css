@@ -249,6 +249,9 @@
   .ie-track-strip .ie-round-btn { height: 44px; width: 44px; }
   .ie-track-decade b { font: 600 13px var(--ie-font-display); }
   .ie-track-decade-turn { display: none; }
+  /* Keep the step chip's width: the desktop badge padding would eat 8 px from
+     the only step on the 320 px strip. */
+  .ie-track-step-power { padding: 0; }
   .ie-track-strip .ie-track-cp { font-size: 12px; gap: 2px; padding: 0 3px; }
   .ie-track-strip .ie-track-cp b { font-size: 14px; }
   /* The ☰ menu's seat grid is shared with the desktop (70-archive.css): one
