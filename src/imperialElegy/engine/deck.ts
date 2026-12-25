@@ -133,7 +133,13 @@ export const drawCards = (G: ImperialElegyState, ctx: Ctx, power: Power, count: 
   return drawn;
 };
 
-export const discardCard = (G: ImperialElegyState, power: Power, card: CardId, reason = "discard"): void => {
+export const discardCard = (
+  G: ImperialElegyState,
+  power: Power,
+  card: CardId,
+  reason = "discard",
+  options: {log?: boolean} = {},
+): void => {
   const p = G.powers[power];
   p.hand = p.hand.filter((c) => c !== card);
   // A reserved response leaves its printed window when the card leaves the hand.
@@ -142,20 +148,25 @@ export const discardCard = (G: ImperialElegyState, power: Power, card: CardId, r
   if (p.industryCard === card) {
     p.industryCard = null;
   }
+  // A caller that already logged the play (13.7's `warBudgetCard`, 14.0's
+  // `allyJoinedWar`) passes `{log: false}` so the discard is not said twice.
+  const say = (key: string, args: Record<string, unknown>): void => {
+    if (options.log !== false) log(G, power, key, args);
+  };
   const def = cardById(card);
   if (removesAfterPlay(G, card)) {
     G.removed.push(card);
-    log(G, power, "cardRemoved", {card});
+    say("cardRemoved", {card});
     return;
   }
   if (def.kind === "home") {
     // Home cards always return to their owner; they are never shuffled into
     // the action deck.
-    log(G, power, reason, {card});
+    say(reason, {card});
     return;
   }
   G.discard.push(card);
-  log(G, power, reason, {card});
+  say(reason, {card});
 };
 
 export const discardCpChainsAtActionEnd = (G: ImperialElegyState): void => {

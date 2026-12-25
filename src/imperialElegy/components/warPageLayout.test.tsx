@@ -29,6 +29,7 @@ import {ieStringsOf, setPanelLocale} from "./panelLocale";
 import {setupImperialElegy} from "../engine/setup";
 import {placeUnit} from "../engine/effects";
 import {createWarState} from "../engine/limitedWar";
+import {cardById} from "../engine/deck";
 import {beginGwImpulse} from "../engine/gwImpulse";
 import type {GreatWarState, ImperialElegyState, Power} from "../types";
 import {POWERS} from "../types";
@@ -153,6 +154,19 @@ describe("war page ordered by stage", () => {
     // The finish button renders disabled with the reason, and the 8.2 choice is offered.
     expect(defender).toContain("ie-war-finish-defense");
     expect(defender).toContain("disabled");
+  });
+
+  test("the report names the card that funded a defending war budget", () => {
+    const G = warGame("alliance");
+    // 13.7: the defender's card is played to the table, so the report names it
+    // beside the budget totals — for the defender, the attacker and a spectator.
+    G.war!.defenderBudgetCards = [{power: "FR", card: "IE-A056"}];
+    const title = cardById("IE-A056").title;
+    for (const seat of ["FR", "GE", null]) {
+      const markup = html(G, seat);
+      expect(markup).toContain('data-testid="ie-war-budget-card-report"');
+      expect(markup).toContain(title);
+    }
   });
 
   test("a non-belligerent sees the waiting seat and no war controls", () => {

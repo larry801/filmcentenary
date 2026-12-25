@@ -341,7 +341,7 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
     key: "warSettlementIssues",
     args: {issues: "too-many-treaties:2>1,treaty-not-applied:colonialCession"},
   },
-  allyJoinedWar: {key: "allyJoinedWar", power: "GE", args: {ally: "AU"}},
+  allyJoinedWar: {key: "allyJoinedWar", power: "GE", args: {ally: "AU", card: CARD_ID, side: "attacker"}},
   responsePlayed: {key: "responsePlayed", power: "GE", args: {card: CARD_ID}},
   saveCard: {key: "saveCard", power: "GE", args: {card: CARD_ID, saved: true}},
   reservedResponse: {key: "reservedResponse", power: "GE", args: {card: CARD_ID}},
@@ -711,6 +711,25 @@ describe("Imperial Elegy engine log localization", () => {
     expect(logText(entry, "en")).toContain("non-player defender");
     expect(logText(entry, "en")).toContain("defensive");
     expect(logText(entry, "zh_CN")).toContain("非玩家防守方");
+  });
+
+  it("names the card that funds a joining ally's or defender's war budget", () => {
+    // 13.7 / 14.0: both cards are played to the table for a public budget.
+    const joining = logText(SAMPLES.allyJoinedWar, "zh_CN");
+    expect(joining).toContain("参战");
+    expect(joining).toContain(`+${CARD.cp} CP`);
+    expect(joining).not.toContain("隐藏卡牌");
+    const volunteer: LogTextEntry = {
+      key: "allyJoinedWar", power: "UK",
+      args: {ally: "UK", card: CARD_ID, side: "defender", neutralVolunteer: true},
+    };
+    expect(logText(volunteer, "en")).toContain("volunteered");
+    expect(logText(volunteer, "zh_CN")).toContain("志愿");
+    // A save or an older fixture without the card keeps the short sentence.
+    expect(logText({key: "allyJoinedWar", power: "GE", args: {ally: "AU"}}, "en"))
+      .toContain("called");
+    // The budget line itself already names its card; no "hidden card" either way.
+    expect(logText(SAMPLES.warBudgetCard, "zh_CN")).toContain("战争预算");
   });
 
   it("never exposes a hidden card and keeps save state readable", () => {
