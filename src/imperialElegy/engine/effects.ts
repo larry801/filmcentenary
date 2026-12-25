@@ -65,6 +65,8 @@ import {
   pacifiedSpaces,
   africanMarkedSpaces,
   polishNationalitySpaces,
+  qingInterventionSpaces,
+  highSeasFleetGainers,
   woiZeroSpaces,
   ownsKey,
   unitsIn,
@@ -3986,14 +3988,11 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return openSpecialSpace(G, ctx, actor, handler, candidates, "Choose a minor power alliance to remove", resume, "选择一个要解除的小国联盟");
     }
     case "chineseIntervention": {
-      const candidates = Object.values(SPACES)
-        .filter((s) => {
-          if (s.minorHome !== "Qing China") return false;
-          const control = G.spaces[s.id].control;
-          return isPower(control) || control === "Japan";
-        })
-        .map((s) => s.id);
-      return openSpecialSpace(G, ctx, actor, handler, candidates, "Choose a space in Qing China for the Qing army", resume, "在清帝国选择一个空间放置清军");
+      return openSpecialSpace(
+        G, ctx, actor, handler, qingInterventionSpaces(G),
+        "Choose a space in Qing China for the Qing army", resume,
+        "在清帝国选择一个空间放置清军",
+      );
     }
     case "graveyardOfEmpires": {
       G.persistent.goe = "afghanistan";
@@ -4697,8 +4696,7 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       // "A non-British player of your choice gains one dreadnought." 4.2 still
       // caps the physical dreadnought counter pool, so only targets with a
       // counter left are offered.
-      const targets = POWERS.filter((p) =>
-        p !== "UK" && !G.powers[p].eliminated && hasCounterFor(G, p, "dreadnought"));
+      const targets = highSeasFleetGainers(G);
       if (targets.length === 0) {
         log(G, actor, "noLegalTarget", {card: G.resolvingCard});
         return true;

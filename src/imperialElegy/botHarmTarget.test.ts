@@ -7,7 +7,7 @@
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState} from "./types";
 import {setupImperialElegy} from "./engine/setup";
-import {botPendingMove} from "./engine/bot";
+import {botPendingMove, gainTargetMove} from "./engine/bot";
 import {cardById} from "./engine/deck";
 import {decision, openDecision, option} from "./engine/pending";
 
@@ -117,5 +117,72 @@ describe("harmTargetMove steers a printed victim at a rival", () => {
       move: "resolvePending",
       args: ["alsace-lorraine"],
     });
+  });
+});
+
+describe("gainTargetMove steers a chosen beneficiary at the bot's side", () => {
+  /** The handler name of a card, read from the data rather than retyped. */
+  const handlerOf = (cardId: string): string =>
+    String((cardById(cardId as never).effects.find((e) => e.type === "special") as {handler: string}).handler);
+
+  /** Open a choose-the-beneficiary pick over `powers`. */
+  const openGainPick = (G: ImperialElegyState, cardId: string, powers: string[]): void => {
+    G.pending = null;
+    openDecision(G, makeCtx(), decision(
+      "eventTargetPower",
+      "GE",
+      "Choose a player",
+      powers.map((id) => option(id, id)),
+      {resume: [], special: handlerOf(cardId), owner: "GE"},
+    ));
+  };
+
+  test("A108 gives the dreadnought to an ally before a stranger and never to a rival", () => {
+    const G = fresh();
+    gwAgainst(G, "RU");
+    G.powers.GE.alliance = "taAligned";
+    G.powers.AU.alliance = "taAligned";
+    G.powers.RU.alliance = "teAligned";
+    openGainPick(G, "IE-A108", ["RU", "OT", "AU"]);
+    expect(gainTargetMove(G, "GE", G.pending!)).toEqual({move: "resolvePending", args: ["AU"]});
+    // With no ally in the list, a stranger comes before the rival.
+    G.powers.AU.alliance = "neutral";
+    openGainPick(G, "IE-A108", ["RU", "OT", "AU"]);
+    expect(gainTargetMove(G, "GE", G.pending!)).toEqual({move: "resolvePending", args: ["OT"]});
+    // The bot itself is the best recipient when the card allows it.
+    G.powers.GE.alliance = "taAligned";
+    G.powers.RU.alliance = "teAligned";
+    openGainPick(G, "IE-A108", ["RU", "GE", "OT"]);
+    expect(gainTargetMove(G, "GE", G.pending!)).toEqual({move: "resolvePending", args: ["GE"]});
+  });
+
+  test("A27 gives the industrialization card to the seat the bot prefers", () => {
+    const G = fresh();
+    gwAgainst(G, "RU");
+    openGainPick(G, "IE-A027", ["RU", "OT"]);
+    expect(gainTargetMove(G, "GE", G.pending!)).toEqual({move: "resolvePending", args: ["OT"]});
+    // For OT itself the card is the bot's own gain.
+    G.pending = null;
+    openGainPick(G, "IE-A027", ["RU", "OT"]);
+    G.pending!.power = "GE";
+    G.powers.OT.alliance = "te";
+    G.powers.RU.alliance = "ta";
+    gwAgainst(G, "OT", "RU");
+    G.powers.GE.alliance = "taAligned";
+    G.powers.OT.alliance = "teAligned";
+    G.powers.RU.alliance = "taAligned";
+    expect(gainTargetMove(G, "GE", G.pending!)).toEqual({move: "resolvePending", args: ["RU"]});
+  });
+
+  test("a card with no pickGainers keeps 34.3's roll", () => {
+    const G = fresh();
+    G.pending = null;
+    openDecision(G, makeCtx(), decision(
+      "eventTargetPower",
+      "GE",
+      "Choose a player",
+      [option("RU", "a"), option("FR", "b")],
+    ));
+    expect(gainTargetMove(G, "GE", G.pending!)).toBeNull();
   });
 });

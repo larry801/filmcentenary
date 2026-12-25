@@ -174,6 +174,70 @@ describe("eventHelpsBot reads the printed direction", () => {
     expect(eventHelpsBot(G, "GE", "IE-A083")).toBeNull(); // nobody pacifying on a fresh board
     expect(eventHelpsBot(G, "GE", "IE-A084")).toBeNull();
   });
+
+  test("the cards that put a marker on the bot's own board help it", () => {
+    const G = fresh();
+    // A34 "Place a control marker in a Qing-controlled space in China" and A37
+    // "Place an influence marker and an EF…" — the marker is the bot's own, so the
+    // relation never enters it.
+    for (const power of ["GE", "UK", "FR", "RU", "OT"]) {
+      expect(eventHelpsBot(G, power, "IE-A034")).toBe(true);
+      expect(eventHelpsBot(G, power, "IE-A037")).toBe(true);
+      // A25 "Add two to the pacification value… OR eliminate a rebel army" — both
+      // halves are the bot's own improvement.
+      expect(eventHelpsBot(G, power, "IE-A025")).toBe(true);
+    }
+  });
+
+  test("a named beneficiary is judged on its relation to the bot", () => {
+    const G = fresh();
+    // A46 "France places an influence marker and an EF… make a pacification roll."
+    expect(eventHelpsBot(G, "FR", "IE-A046")).toBe(true);
+    gwAgainst(G, "FR");
+    expect(eventHelpsBot(G, "GE", "IE-A046")).toBe(false);
+    expect(eventHelpsBot(G, "RU", "IE-A046")).toBeNull();
+    // A103 "Austria gains control of Bosnia-Herzegovina… grants Bosnians rights",
+    // A112 "Austria-Hungary grants full citizenship…".
+    expect(eventHelpsBot(G, "AU", "IE-A103")).toBe(true);
+    expect(eventHelpsBot(G, "AU", "IE-A112")).toBe(true);
+    gwAgainst(G, "AU");
+    expect(eventHelpsBot(G, "GE", "IE-A112")).toBe(false);
+  });
+
+  test("a chosen beneficiary is judged on the list, not on the pick", () => {
+    const G = fresh();
+    // A27 "…in front of the Ottoman or Russian player": a bot that is neither sees
+    // one stranger and one rival, and the steer can give the card to the stranger,
+    // so the card says nothing definite.
+    expect(eventHelpsBot(G, "GE", "IE-A027")).toBeNull();
+    gwAgainst(G, "RU");
+    gwAgainst(G, "OT", "RU");
+    expect(eventHelpsBot(G, "GE", "IE-A027")).toBe(false); // only rivals left to pick
+    expect(eventHelpsBot(G, "OT", "IE-A027")).toBe(true);
+    // A108 "A non-British player of your choice gains one dreadnought": the list is
+    // every seat but UK, so the UK itself is never the beneficiary.
+    expect(eventHelpsBot(G, "UK", "IE-A108")).toBeNull();
+    expect(eventHelpsBot(G, "FR", "IE-A108")).toBe(true);
+  });
+
+  test("Chinese Intervention harms whoever controls the space it targets", () => {
+    const G = fresh();
+    // "Place a reduced Qing army in a player or Japanese controlled space… If the
+    // Qing army is not eliminated by the end of the turn remove the Qing army and
+    // the control marker from the space."  Every candidate space is held by FR.
+    const qingSpaces = ["manchuria", "shanghai", "shandong-peninsula", "guangzhou"];
+    for (const id of qingSpaces) G.spaces[id].control = "FR";
+    gwAgainst(G, "FR");
+    expect(eventHelpsBot(G, "GE", "IE-A026")).toBe(true);
+    expect(eventHelpsBot(G, "FR", "IE-A026")).toBe(false);
+    // A bot that holds one of them can be rolled onto, so the card bars itself.
+    G.spaces.manchuria.control = "GE";
+    gwAgainst(G, "FR");
+    expect(eventHelpsBot(G, "GE", "IE-A026")).toBe(false);
+    // A minor holding every such space names no player.
+    for (const id of qingSpaces) G.spaces[id].control = "Qing China";
+    expect(eventHelpsBot(G, "GE", "IE-A026")).toBeNull();
+  });
 });
 
 describe("the direction table names handlers the data really uses", () => {
