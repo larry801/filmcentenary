@@ -249,8 +249,13 @@ export interface SpaceState {
   pacificationMarker?: boolean;
   rebellion?: Rebellion | null;
   units: string[];
-  /** Trench battle marker (GW). */
-  trench?: { status: "attacker" | "deadlock" | "defender"; turn: number } | null;
+  /**
+   * Trench battle marker (GW).  `attacker` is 28.1.1's printed Attacker — the
+   * power(s) that attacked into the space when the marker was placed — because
+   * afterwards either side may launch attacks there and the status names are
+   * relative to that role.  Absent in saves written before the field existed.
+   */
+  trench?: { status: "attacker" | "deadlock" | "defender"; turn: number; attacker?: Power } | null;
   /**
    * GW terrain: the space contains trenches (28.1 gives every key one from GW turn
    * 1).  The battle *marker* above is only placed once an attacker has entered.

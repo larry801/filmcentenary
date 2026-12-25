@@ -67,4 +67,23 @@ describe("16.1.3(2) blockading defensive victory", () => {
     const ended = G.log.find((entry) => entry.key === "warEnded");
     expect(ended?.args?.victor).toBe("defender");
   });
+
+  test("own keys that the enemy occupies cut the LoC (15.3), so the attacker is blockaded", () => {
+    const G = fresh();
+    war(G);
+    // GE keeps the control markers of both Baltic ports, but FR armies occupy them:
+    // 15.3 puts occupation ahead of control, so the capital can no longer trace to
+    // any naval box (5.6 wartime LoC).  This was exactly 17.1's blind spot: with
+    // movement's `friendlySpace` the trace followed the control marker and the
+    // attacker escaped both the -1 card marker and 16.1.3(2)'s defensive victory.
+    for (const space of ["pomerania", "prussia"] as const) {
+      expect(G.spaces[space].control).toBe("GE");
+      placeUnit(G, "FR", "army", space, 2);
+      G.spaces[space].occupiedBy = "FR";
+    }
+    expect(blockadedAt(G, "GE", "17.1")).toBe(true);
+    expect(resolveWar(G, makeCtx(seat("GE")), [])).toBeUndefined();
+    const ended = G.log.find((entry) => entry.key === "warEnded");
+    expect(ended?.args?.victor).toBe("defender");
+  });
 });

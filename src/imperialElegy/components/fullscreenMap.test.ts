@@ -116,6 +116,20 @@ describe("full-screen map: the body class carries the mode", () => {
       .toContainEqual({property: "display", value: "none"});
   });
 
+  test("the folded hand keeps its card-stack chip in the mode", () => {
+    // The chip is the second way into the strip beside the HUD's Hand button,
+    // so no full-screen rule may hide a folded overlay.
+    const archive = readStyle("70-archive.css");
+    const hiding = rules(archive).filter((entry) =>
+      entry.selector.includes(".ie-hand-overlay[data-open=\"false\"]") &&
+      !entry.selector.includes(".ie-hand-surface") &&
+      entry.declarations.some((declaration) =>
+        declaration.property === "display" && declaration.value === "none"));
+    expect(hiding).toEqual([]);
+    expect(ruleFor(archive, ".ie-map-stage .ie-hand-overlay[data-open=\"false\"] .ie-hand-surface"))
+      .toContainEqual({property: "display", value: "none"});
+  });
+
   test("the floating bar is a vertical column over the map's bottom-left, under the drawers", () => {
     const hud = ruleFor(shell, ".ie-map-hud");
     expect(hud).toContainEqual({property: "position", value: "absolute"});

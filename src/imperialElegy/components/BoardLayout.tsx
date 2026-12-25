@@ -597,7 +597,7 @@ export const ReferenceRegion = (props: ReferenceSlice) => {
  * the language, so the board passes its own `locale`/`t` or every bilingual
  * string falls back to English.
  */
-export const HandRegion = (props: HandSlice & {locale: "en" | "zh_CN"; t: T; decisionPeek?: boolean; decisionPeekLabel?: string; inert?: boolean; fan?: boolean}) => <HandTray {...props} compact/>;
+export const HandRegion = (props: HandSlice & {locale: "en" | "zh_CN"; t: T; decisionPeek?: boolean; decisionPeekLabel?: string; inert?: boolean; fan?: boolean; bare?: boolean}) => <HandTray {...props} compact/>;
 
 // ---------------------------------------------------------------------------
 // Shell
@@ -1564,13 +1564,45 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             onToggleFullscreen={toggleMapFullscreen}
             hud={hud}
             // The desktop hand floats over the map instead of taking a row from
-            // the table. The tray stays mounted so a folded hand keeps the card
-            // it had open; folded, only its head shows, shrunk to a chip in the
-            // map's bottom-right (`ie-tray-toggle` opens it); open, the fan strip
-            // rises from the map's bottom edge and its own header folds it back.
+            // the table, and it draws no tray header: folded, it is a small
+            // stack of card backs in the map's bottom-right (`ie-tray-toggle`
+            // opens it); open, the fan strip rises from the map's bottom edge
+            // with a close chip in its corner (`ie-tray-toggle` folds it). The
+            // card panel stays mounted under the fold, so a hand reopened keeps
+            // the card it had open.
             overlay={!isPhone && privateSeat ? (
               <div className="ie-hand-overlay" data-testid="ie-hand-bar" data-open={trayOpen ? "true" : "false"}>
-                <HandRegion key={viewer} {...hand} locale={locale} t={t} confirmActions={confirmActions} fan/>
+                <div className="ie-hand-surface">
+                  <HandRegion key={viewer} {...hand} locale={locale} t={t} confirmActions={confirmActions} fan bare
+                    inert={!trayOpen}/>
+                </div>
+                {/* One toggle for both states, so a fold never drops the focus:
+                    open it reads as the close chip in the strip's corner, folded
+                    as the stack of card backs at the map's bottom-right. */}
+                <button
+                  type="button"
+                  className={`ie-hand-toggle${trayOpen ? " ie-hand-close" : " ie-hand-stack"}`}
+                  data-testid="ie-tray-toggle"
+                  aria-expanded={trayOpen ? "true" : "false"}
+                  aria-controls="ie-hand-tray"
+                  aria-label={trayOpen
+                    ? bi(locale, "Fold the hand", "收起手牌")
+                    : bi(locale, `Open the hand (${hand.hand.length} cards)`,
+                      `展开手牌（${hand.hand.length} 张）`)}
+                  title={trayOpen
+                    ? bi(locale, "Fold the hand (Esc)", "收起手牌（Esc）")
+                    : bi(locale, "Open the hand", "展开手牌")}
+                  onClick={() => setTrayOpen(!trayOpen)}
+                >
+                  {trayOpen ? <Icon name="close" size={14}/> : (
+                    <>
+                      <span className="ie-hand-stack-backs" aria-hidden="true"/>
+                      {!G.gw?.active && (
+                        <span className="ie-hand-stack-count" data-testid="ie-hand-stack-count">{hand.hand.length}</span>
+                      )}
+                    </>
+                  )}
+                </button>
               </div>
             ) : undefined}
           />

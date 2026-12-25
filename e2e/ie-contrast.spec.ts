@@ -121,7 +121,9 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 64
                 await page.getByTestId("ie-menu-toggle").click();
                 await page.getByTestId("ie-site-locale").click();
                 if (phone) await expect(tabs("hand")).toContainText("Hand");
-                else await expect(page.getByTestId("ie-hand-tray")).toContainText("Hand");
+                // The desktop strip has no header to print the word: its stack
+                // chip names itself, so the folded hand still reads as English.
+                else await expect(page.getByTestId("ie-tray-toggle")).toHaveAttribute("aria-label", /Open the hand/);
             }
             if (phone) {
                 await expect(page.getByTestId("ie-desktop-nav")).toHaveCount(0);
@@ -156,9 +158,10 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 64
                 expect(center.height).toEqual(navigation.height);
                 expect(center.x + center.width).toBeCloseTo(archive.x, 0);
                 await expect(page.getByTestId("ie-hand-bar")).toHaveAttribute("data-open", "false");
-                // The folded hand is a chip inside the map stage, anchored to
-                // its bottom-right corner above the legend, not a row under it.
-                const chip = (await page.getByTestId("ie-hand-bar").boundingBox())!;
+                // The folded hand is a stack of card backs inside the map stage,
+                // anchored to its bottom-right corner above the legend, not a row
+                // under it.
+                const chip = (await page.getByTestId("ie-tray-toggle").boundingBox())!;
                 const stage = (await page.locator(".ie-map-stage").boundingBox())!;
                 expect(chip.x + chip.width).toBeCloseTo(stage.x + stage.width - 8, 0);
                 expect(chip.y + chip.height).toBeLessThanOrEqual(stage.y + stage.height);

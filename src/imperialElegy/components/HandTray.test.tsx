@@ -252,6 +252,33 @@ test("a fan tile pinned by a tap still opens the inspector's enlarge control", (
   expect(pinned).toMatch(/class="ie-hand"[^>]*data-fan="false"/);
 });
 
+test("the floating strip draws bare cards: no header, its meta rides in the body", () => {
+  const G = game();
+  G.powers.GE.hand = ["IE-A029", "IE-A104"];
+  const html = renderToStaticMarkup(<HandTray {...props(G, true)} fan bare/>);
+  // No tray header and no header toggle: the host owns the way in and out.
+  expect(html).not.toContain("ie-tray-head");
+  expect(html).not.toContain('data-testid="ie-tray-toggle"');
+  expect(html).not.toContain('data-testid="ie-tray-expand"');
+  expect(html).toMatch(/data-bare="true"/);
+  // What the header said reads in one row over the fan instead.
+  expect(html).toContain('data-testid="ie-hand-count"');
+  // The chain has its own bar under the fan; the bare row does not repeat it.
+  expect(html).toContain('data-testid="ie-cp-chain"');
+  expect(html).toMatch(/class="ie-hand"[^>]*data-fan="true"/);
+
+  // Folded, the section stays mounted (so a pinned card survives) but draws no body.
+  const folded = renderToStaticMarkup(<HandTray {...props(G, false)} bare/>);
+  expect(folded).toContain('data-testid="ie-hand-tray"');
+  expect(folded).toContain('data-open="false"');
+  expect(folded).not.toContain('class="ie-hand"');
+  expect(folded).not.toContain('data-testid="ie-hand-count"');
+  // The header stays for every other host (the phone dock above).
+  const dock = renderToStaticMarkup(<HandTray {...props(G, true)} isPhone/>);
+  expect(dock).toContain("ie-tray-head");
+  expect(dock).not.toContain('data-bare="true"');
+});
+
 test("the phone dock keeps its ledger rows: no fan without the prop", () => {
   const G = game();
   const id = G.powers.GE.hand[0];
