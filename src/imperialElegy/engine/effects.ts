@@ -61,6 +61,11 @@ import {
   isPower,
   landUnitsIn,
   log,
+  markerHolderPower,
+  pacifiedSpaces,
+  africanMarkedSpaces,
+  polishNationalitySpaces,
+  woiZeroSpaces,
   ownsKey,
   unitsIn,
   recomputeTracks,
@@ -3920,9 +3925,7 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       // "Give a -1 card marker to any player that is pacifying a space.
       // Additionally, decrease the value of their pacification marker by 2 to a
       // minimum of 0." A 0-value marker is still a marker (12.11).
-      const candidates = Object.values(SPACES)
-        .filter((s) => hasPacificationMarker(G, s.id))
-        .map((s) => s.id);
+      const candidates = pacifiedSpaces(G);
       if (candidates.length === 0) {
         log(G, actor, "noLegalTarget", {card: G.resolvingCard});
         return true;
@@ -4226,9 +4229,9 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       // "Choose a player that controls a space with Polish nationality. Place a
       // Polish army and a 0 WoI marker in two spaces (or one). That player must
       // either decrease stability by 1 or discard a random card."
-      const polish = Object.values(SPACES).filter((s) => s.nationalities?.includes("Poles") || s.id === "poland");
       const controllers = [...new Set(
-        polish.map((s) => G.spaces[s.id].control).filter((c): c is Power => isPower(c) && !G.powers[c].eliminated),
+        polishNationalitySpaces().map((id) => G.spaces[id].control)
+          .filter((c): c is Power => isPower(c) && !G.powers[c].eliminated),
       )];
       if (controllers.length === 0) {
         log(G, actor, "noLegalTarget", {card: G.resolvingCard});
@@ -4502,10 +4505,11 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "mahdistWar": {
-      const candidates = Object.values(SPACES)
-        .filter((s) => s.region === "africa" && (isPower(G.spaces[s.id].influence) || isPower(G.spaces[s.id].control)))
-        .map((s) => s.id);
-      return openSpecialSpace(G, ctx, actor, handler, candidates, "Choose an African space with a player marker", resume, "选择一个带玩家标记的非洲空间");
+      return openSpecialSpace(
+        G, ctx, actor, handler, africanMarkedSpaces(G),
+        "Choose an African space with a player marker", resume,
+        "选择一个带玩家标记的非洲空间",
+      );
     }
     case "ourPlaceInTheSun": {
       G.powers[actor].flags.freeColonialCp = 5;
@@ -4552,13 +4556,7 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
     case "diplomaticRecognition": {
       // "Flip a 0 WoI marker to its +1 side. A space with a +1 WoI marker
       // immediately gains independence." The chosen space runs 20.8's sequence.
-      const targets = Object.values(SPACES)
-        .filter((s) => {
-          const rebellion = G.spaces[s.id]?.rebellion;
-          return rebellion?.step === 0 && rebellion.noWoi !== true
-            && rebellion.minor !== "Boxer" && rebellion.minor !== "Qing";
-        })
-        .map((s) => s.id);
+      const targets = woiZeroSpaces(G);
       if (targets.length === 0) {
         log(G, actor, "noLegalTarget", {card: G.resolvingCard});
         return true;
@@ -6148,8 +6146,7 @@ export const resolveCardDecision = (
       // "decrease the value of their pacification marker by 2 to a minimum of 0"
       applyPacification(G, space, -2);
       // "Give a -1 card marker to any player that is pacifying a space."
-      const p = G.spaces[space].control;
-      const pacifier = isPower(p) ? p : (isPower(G.spaces[space].influence) ? G.spaces[space].influence as Power : null);
+      const pacifier = markerHolderPower(G, space);
       if (pacifier !== null) G.powers[pacifier].cardMarkers -= 1;
       log(G, actor, "quagmire", {space, pacifier});
     } else if (special === "looseGrip") {
