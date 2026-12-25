@@ -52,6 +52,8 @@ import {
   pacifiedSpaces,
   africanMarkedSpaces,
   polishNationalitySpaces,
+  qingInterventionSpaces,
+  highSeasFleetGainers,
   woiZeroSpaces,
 } from "./rules";
 import {eligibleNationalistUprisingSpaces} from "./nationality";
@@ -458,23 +460,28 @@ const effectDirection = (G: ImperialElegyState, power: Power, effect: {type: str
 
 /**
  * Who a printed handler's line names: the card's own controller, a listed power,
- * the controller of one fixed space, the marker holder of one fixed space, or —
- * where the card asks the player to pick a space — the marker holders among the
- * spaces the engine says are legal.  The last kind is a thunk over the engine's
- * own legality helper so the table and the handler cannot drift apart.
+ * the controller of one fixed space, the marker holder of one fixed space, the
+ * marker holders among the spaces the engine says are legal (a victim the player
+ * picks), or the players a "choose who gains" clause can reward.  The list kinds
+ * are thunks over the engine's own legality helpers so the table and the handler
+ * cannot drift apart.
  */
 export type SpecialTargets =
   | "actor"
   | {powers: readonly Power[]}
   | {controlOf: SpaceId}
   | {holderOf: SpaceId}
-  | {holdersAmong: SpaceCandidates; victim: SpaceVictim};
+  | {holdersAmong: SpaceCandidates; victim: SpaceVictim}
+  | {gainersAmong: PlayerCandidates};
 
 /** Which player marker a space-based victim means. */
 type SpaceVictim = "control" | "holder";
 
 /** The legal spaces a pick-one card offers; the engine helper, not a copy of it. */
 type SpaceCandidates = (G: ImperialElegyState) => SpaceId[];
+
+/** The players a choose-the-beneficiary clause can name. */
+type PlayerCandidates = (G: ImperialElegyState) => Power[];
 
 /**
  * Events whose printed line names its beneficiary or victim, read off the card face
@@ -484,7 +491,25 @@ type SpaceCandidates = (G: ImperialElegyState) => SpaceId[];
  * B1's "≤2 CP" rule.  Entries are deliberately limited to lines that name one
  * outcome — a `choice`, a bidding war or a "choose any player" clause stays out.
  */
-export const SPECIAL_DIRECTION: Record<string, {kind: "help" | "harm"; targets: SpecialTargets}> = {
+/** A27's printed list: "the Ottoman or Russian player". */
+const foreignInvestmentGainers = (): Power[] => ["OT", "RU"];
+
+/** A36's second placement names any other surviving player. */
+const rebellionsInChinaSecondGainers = (G: ImperialElegyState): Power[] =>
+  POWERS.filter((p) => !G.powers[p].eliminated);
+
+export type SpecialDirection = {
+  kind: "help" | "harm";
+  targets: SpecialTargets;
+  /**
+   * Set on a help card whose beneficiary the player chooses even though the table
+   * can still judge it: `harmTargetMove`'s mirror picks from this list when the
+   * decision opens (self > ally > neutral > enemy).
+   */
+  pickGainers?: PlayerCandidates;
+};
+
+export const SPECIAL_DIRECTION: Record<string, SpecialDirection> = {
   // "Take control of the two spaces in Libya … Tunisia" — the bot takes them.
   looseGrip: {kind: "help", targets: "actor"},
   // "Place a level 3 fort in a friendly controlled space on the Europe map."
@@ -553,6 +578,40 @@ export const SPECIAL_DIRECTION: Record<string, {kind: "help" | "harm"; targets: 
   // "Flip a 0 WoI marker to its +1 side.  A space with a +1 WoI marker immediately
   // gains independence." — its controller loses stability and the space itself.
   diplomaticRecognition: {kind: "harm", targets: {holdersAmong: woiZeroSpaces, victim: "control"}},
+  // "Add two to the pacification value in a space.  Roll to pacify that space.  OR
+  // eliminate a rebel army in a space you control or influence…" — both halves are
+  // the bot's own improvement, whichever space it picks.
+  divideAndConquer: {kind: "help", targets: "actor"},
+  // "Place a control marker in a Qing-controlled space in China…" (A34) and
+  // "Place an influence marker and an EF in either Persia, Kuwait, Balochistan,
+  // Central Asia or Afghanistan" (A37): the marker is the bot's own.
+  declineOfQing: {kind: "help", targets: "actor"},
+  greatGame: {kind: "help", targets: "actor"},
+  // "France places an influence marker and an EF… They then immediately make a
+  // pacification roll" — France is the beneficiary, and A46 is playable by FR
+  // alone.
+  frenchIntervention: {kind: "help", targets: {powers: ["FR"]}},
+  // "Austria gains control of Bosnia-Herzegovina and immediately grants Bosnians
+  // rights…" and "Austria-Hungary grants full citizenship…" (A112) — AU gains.
+  bosnianCrisis: {kind: "help", targets: {powers: ["AU"]}},
+  grantRightsOrCitizenship: {kind: "help", targets: {powers: ["AU"]}},
+  // "Place a reduced Qing army in a player or Japanese controlled space… If the
+  // Qing army is not eliminated by the end of the turn remove the Qing army and
+  // the control marker from the space" — the victim is the space's controller.
+  chineseIntervention: {kind: "harm", targets: {holdersAmong: qingInterventionSpaces, victim: "control"}},
+  // "Place this card face up in front of the Ottoman or Russian player as that
+  // player's industrialization card" (A27) and "A non-British player of your
+  // choice gains one dreadnought" (A108): the beneficiary is one of a list, so the
+  // direction is judged on that list and the pick steered by the same one.
+  foreignInvestment: {
+    kind: "help",
+    targets: {gainersAmong: foreignInvestmentGainers},
+    pickGainers: foreignInvestmentGainers,
+  },
+  highSeasFleet: {kind: "help", targets: {gainersAmong: highSeasFleetGainers}, pickGainers: highSeasFleetGainers},
+  // "…then choose another player to do the same" (A36): the bot's own marker is the
+  // definite gain, and the second beneficiary is picked to stay away from enemies.
+  rebellionsInChina: {kind: "help", targets: "actor", pickGainers: rebellionsInChinaSecondGainers},
 };
 
 /** The player named by a space: its controller, or its player marker holder. */
@@ -584,9 +643,9 @@ const relationsAmong = (
 
 /**
  * A table entry as one direction: harm to the bot/ally bars it, harm to enemies
- * helps it, help to an enemy bars it.  `holdersAmong` is the one shape whose
- * victim the player picks, so it is judged on the whole list rather than one
- * holder (see `amongDirection`).
+ * helps it, help to an enemy bars it.  `holdersAmong` is the victim-picking shape
+ * and `gainersAmong` the beneficiary-picking one, so both are judged on the whole
+ * list rather than on one player (see `amongDirection` and `gainersDirection`).
  */
 const specialDirection = (
   G: ImperialElegyState,
@@ -598,6 +657,9 @@ const specialDirection = (
   const targets = entry.targets;
   if (targets !== "actor" && "holdersAmong" in targets) {
     return amongDirection(G, power, entry.kind, targets.holdersAmong(G), targets.victim);
+  }
+  if (targets !== "actor" && "gainersAmong" in targets) {
+    return gainersDirection(G, power, targets.gainersAmong(G));
   }
   let relations: Relation[];
   if (targets === "actor") {
@@ -623,6 +685,25 @@ const specialDirection = (
   if (relations.includes("self")) return {kind: "help", toward: "self"};
   if (relations.includes("enemy")) return {kind: "help", toward: "enemy"};
   return null;
+};
+
+/**
+ * A card that lets the player pick which of `gainers` benefits.  The bot steers
+ * that pick, so the entry is judged on what the steer can reach: the bot itself or
+ * an ally in the list means the card can help the bot, and a list of rivals only
+ * is B1's printed "helps one of the bot's enemies" and bars it.  A list of
+ * strangers alone says nothing either way.
+ */
+const gainersDirection = (
+  G: ImperialElegyState,
+  power: Power,
+  gainers: readonly Power[],
+): EffectDirection | null => {
+  const relations = gainers.map((target) => powerRelation(G, power, target));
+  if (relations.length === 0) return null;
+  if (relations.includes("self")) return {kind: "help", toward: "self"};
+  if (relations.includes("ally")) return {kind: "help", toward: "self"};
+  return relations.every((relation) => relation === "enemy") ? {kind: "help", toward: "enemy"} : null;
 };
 
 /**
@@ -935,6 +1016,36 @@ export const harmTargetMove = (
   return {move: "resolvePending", args: [pending.options[best].id]};
 };
 
+/**
+ * The mirror of `harmTargetMove` for a help card whose beneficiary the player
+ * picks: the bot wants the gain to land on itself, then an ally, then a stranger,
+ * and only then a rival.  Same-ray roll within one rank.
+ */
+export const gainTargetMove = (
+  G: ImperialElegyState,
+  power: Power,
+  pending: PendingDecision,
+): BotMove | null => {
+  const special = typeof pending.context?.special === "string" ? pending.context.special : null;
+  if (special === null) return null;
+  const entry = SPECIAL_DIRECTION[special];
+  if (entry === undefined || entry.kind !== "help" || entry.pickGainers === undefined) return null;
+  if (pending.kind !== "eventTargetPower") return null;
+  const eligible = new Set(entry.pickGainers(G).map(String));
+  const RANK: Record<Relation, number> = {self: 0, ally: 1, other: 2, enemy: 3};
+  const ranks: number[] = [];
+  pending.options.forEach((option) => {
+    // An option the card cannot gift (a generated id, an eliminated seat) ranks
+    // last so the steer never names it.
+    ranks.push(isPower(option.id) && eligible.has(option.id)
+      ? RANK[powerRelation(G, power, option.id)]
+      : Number.POSITIVE_INFINITY);
+  });
+  if (ranks.length === 0 || ranks.every((rank) => rank === ranks[0])) return null;
+  const best = ranks.indexOf(Math.min(...ranks));
+  return Number.isFinite(ranks[best]) ? {move: "resolvePending", args: [pending.options[best].id]} : null;
+};
+
 /** The move that answers an open decision of this bot: follow the PAC where it prints an answer, else roll per 34.3. */
 export const botPendingMove = (
   G: ImperialElegyState,
@@ -1152,8 +1263,9 @@ export const botPendingMove = (
     case "eventTargetPower":
       // 34.3 rolls a decision the PAC does not list, but when the card is one
       // whose printed victim the player picks, a roll can land on the bot itself
-      // or an ally.  `harmTargetMove` steers that pick at a rival where it can.
+      // or an ally; a help card with a chosen beneficiary gets the mirror steer.
       return harmTargetMove(G, power, pending)
+        ?? gainTargetMove(G, power, pending)
         ?? {move: "resolvePending", args: [pending.options[botChoiceIndex(ctx, pending.options.length)].id]};
     case "eventChoice":
     case "confirm":

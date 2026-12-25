@@ -17,6 +17,7 @@ import {
   WarState,
 } from "../types";
 import {POWER_DEFS, FLASHPOINTS, StabilityEffect} from "../constant/powers";
+import {hasCounterFor} from "./counters";
 import {auNewWayForwardGranted} from "./nationality";
 import {isItalyUnified} from "./italyEntry";
 import {
@@ -2928,6 +2929,28 @@ export const polishNationalitySpaces = (): SpaceId[] =>
   Object.values(SPACES)
     .filter((def) => def.nationalities?.includes("Poles") || def.id === "poland")
     .map((def) => def.id);
+
+/**
+ * Spaces A26 Chinese Intervention may target: a Qing China space a player or
+ * Japan controls ("Place a reduced Qing army in a player or Japanese controlled
+ * space in Qing China").  Shared with the bot's direction entry so the victim it
+ * judges is the same seat the handler takes the marker from.
+ */
+export const qingInterventionSpaces = (G: ImperialElegyState): SpaceId[] =>
+  Object.values(SPACES)
+    .filter((def) => def.minorHome === "Qing China")
+    .filter((def) => {
+      const control = G.spaces[def.id]?.control;
+      return isPower(control) || control === "Japan";
+    })
+    .map((def) => def.id);
+
+/**
+ * Players A108 High Seas Fleet may gift a dreadnought to: "a non-British player
+ * of your choice", still gated by 4.2's printed counter pool.
+ */
+export const highSeasFleetGainers = (G: ImperialElegyState): Power[] =>
+  POWERS.filter((p) => p !== "UK" && !G.powers[p].eliminated && hasCounterFor(G, p, "dreadnought"));
 
 /**
  * Spaces A97 Diplomatic Recognition may flip: a 0-value War of Independence
