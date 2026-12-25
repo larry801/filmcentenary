@@ -111,6 +111,13 @@ export interface HandTrayProps {
    * order and the accessibility tree too. A phone's dock is always live.
    */
   inert?: boolean;
+  /**
+   * The desktop floating strip draws the cards alone: no tray header, so the
+   * fan rises straight from the map's bottom edge. The host owns the way in
+   * and out (a stack chip when folded, a close chip when open), and the card
+   * panel itself stays mounted, so a folded hand keeps the card it had open.
+   */
+  bare?: boolean;
 }
 
 /**
@@ -130,7 +137,7 @@ export const HandTray = (props: HandTrayProps) => {
     cardFaceMode, open, onToggleOpen, expanded = false, onToggleExpanded, decisionPeek = false,
     decisionPeekLabel,
     onOpenReference, expandAll = false, isPhone = false, isBotViewer = false, compact = false,
-    fan = false, inert = false,
+    fan = false, inert = false, bare = false,
   } = props;
   const [inspector, setInspector] = React.useState<{face: CardChoiceFace; key: string} | null>(null);
   const [openedCard, setOpenedCard] = React.useState<string | null>(null);
@@ -534,14 +541,17 @@ export const HandTray = (props: HandTrayProps) => {
     <section
       id="ie-hand-tray"
       tabIndex={-1}
-      className={`ie-hand-tray${decisionPeek ? " ie-hand-tray-decision" : ""}`}
+      className={`ie-hand-tray${decisionPeek ? " ie-hand-tray-decision" : ""}${bare ? " ie-hand-tray-bare" : ""}`}
       data-testid="ie-hand-tray"
       data-open={shownOpen ? "true" : "false"}
       data-expanded={expanded ? "true" : "false"}
       data-decision-peek={decisionPeek ? "true" : "false"}
+      data-bare={bare ? "true" : "false"}
       inert={inert === true ? true : undefined}
     >
-      <header className="ie-tray-head">
+      {/* The floating strip has no head: the cards alone, and the host owns the
+          way in and out. The rest of the tray keeps its header below. */}
+      {!bare && <header className="ie-tray-head">
         <button
           type="button"
           className="ie-tray-toggle"
@@ -585,10 +595,29 @@ export const HandTray = (props: HandTrayProps) => {
         {handChoicesHint !== null && (
           <span className="ie-hand-hint" data-testid="ie-hand-choices-hint" title={handChoicesHint}>{handChoicesHint}</span>
         )}
-      </header>
+      </header>}
 
       {shownOpen && (
         <div className="ie-tray-body" id="ie-tray-body">
+          {bare && (
+            // No head on the floating strip, so what the head used to say — the
+            // seat's private meta and the guidance line — reads in one quiet row
+            // above the fan instead of a title bar.
+            <div className="ie-hand-bare-strip">
+              <div className="ie-hand-meta">
+                {!gwActive && <span className="ie-chip" data-testid="ie-hand-count">{hand.length} {t.cards}</span>}
+                {/* The CP chain's own bar sits right below the fan, so the bare
+                    row does not repeat its chip. */}
+                {saveList.length > 0 && <IEChip>{t.savedCards}: {saveList.map(homeCardTitle).join(", ")}</IEChip>}
+                {reservedList.length > 0 && <IEChip>{t.reservedChip}: {reservedList.map(homeCardTitle).join(", ")}</IEChip>}
+                {responseInHand && <IEChip>{t.responseCard}: {hand.filter((id) => ["response", "mandatoryResponse"].includes(cardById(id).type)).length}</IEChip>}
+                {me.industryCard && <IEChip>{t.industryCard}: {homeCardTitle(me.industryCard)}</IEChip>}
+              </div>
+              {handChoicesHint !== null && (
+                <div className="ie-hand-hint" data-testid="ie-hand-choices-hint" title={handChoicesHint}>{handChoicesHint}</div>
+              )}
+            </div>
+          )}
           <div className="ie-tray-scroll" data-fan={fan && !expandAll ? "true" : "false"}>
             {/* 27.1/27.2: the Great War card is the one card not in the hand,
                 drawn as a ledger row (CP, title, printed line) with its two
