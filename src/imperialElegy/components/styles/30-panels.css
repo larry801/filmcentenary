@@ -835,7 +835,7 @@
 /* The unit buttons: choosing a unit is the first click of most actions, so the
    picker leads the Actions page.  The Space page prints the same units as
    read-only chips. */
-.ie-unit-picker { display: flex; flex-direction: column; gap: 4px; }
+.ie-unit-picker { display: flex; flex-direction: column; gap: 4px; padding-bottom: var(--ie-space-1); border-bottom: 1px solid var(--ie-rule); }
 
 .ie-space-units .ie-unit-chip[aria-current="true"],
 .ie-unit-picker .ie-unit-chip.selected { border-color: var(--ie-brass); color: var(--ie-brass-soft); }

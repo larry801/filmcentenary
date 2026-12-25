@@ -100,7 +100,7 @@ body.ie-chrome-merged .ie-board {
   background-image: repeating-linear-gradient(112deg, transparent 0 4px, color-mix(in srgb, var(--ie-paper-rule) 3%, transparent) 4px 5px);
 }
 .ie-turn-slot { min-height: 0; min-width: 0; }
-.ie-archive-heading { position: relative; padding: 12px 16px; border-bottom: 1px solid var(--ie-rule); }
+.ie-archive-heading { position: relative; padding: 8px 12px; border-bottom: 1px solid var(--ie-rule); }
 .ie-country-summary {
   display: grid;
   text-align: left;
@@ -112,11 +112,11 @@ body.ie-chrome-merged .ie-board {
   color: var(--ie-ink);
   cursor: pointer;
 }
-.ie-country-summary strong { font-size: 21px; display: flex; align-items: center; gap: 8px; margin-right: 36px; }
+.ie-country-summary strong { font-size: var(--ie-font-lg); display: flex; align-items: center; gap: 8px; margin-right: 36px; }
 .ie-country-summary:hover strong { text-decoration: underline; text-underline-offset: 3px; }
 .ie-country-summary .ie-stats-row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 6px; }
 .ie-country-summary .ie-stat { font-size: 14px; }
-.ie-country-summary .ie-stat b { font-size: 16px; }
+.ie-country-summary .ie-stat b { font-size: var(--ie-font-md); }
 .ie-archive-heading .ie-panel-close { width: 32px; height: 32px; top: 9px; right: 12px; }
 .ie-turn-slot .ie-turn-panel { border: none; background: transparent; box-shadow: none; }
 .ie-turn-slot .ie-turn-tabs { flex: none; padding: 0; gap: 0; border-bottom: 1px solid var(--ie-rule-strong); background: var(--ie-paper-2); }

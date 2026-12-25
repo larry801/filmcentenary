@@ -272,6 +272,8 @@ export interface SpaceActionsPanelProps extends SpaceBaseProps {
   spacelessTestIdPrefix?: string;
   /** Print the space's own heading (default true; the Orders page and War tab supply it instead). */
   showHead?: boolean;
+  /** The heading's one count, passed by the board so the list and heading cannot disagree. */
+  availableCount?: number;
 }
 
 /** The space's name and control, always on screen above the action list. */
@@ -295,6 +297,7 @@ export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
     battleFrom, setBattleFrom, navalFrom, setNavalFrom,
     rowFilter, testIdPrefix = "ie-", spacelessRows = [], spacelessTestIdPrefix = "ie-spaceless-",
     showHead = true,
+    availableCount: liveAvailableCount,
     showUnavailable: liveShowUnavailable, setShowUnavailable: setLiveShowUnavailable,
   } = props;
   const rows = rowFilter === undefined ? allRows : allRows.filter(rowFilter);
@@ -356,7 +359,7 @@ export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
     if (a.key === b.key) return 0;
     return a.key === "spaceless" ? -1 : 1;
   });
-  const availableCount = enabledRows.length + enabledSpaceless.length;
+  const availableCount = liveAvailableCount ?? (enabledRows.length + enabledSpaceless.length);
   /** Refused rows by printed group, so the fold reads like the player aid. */
   const refusedByGroup = React.useMemo(() => {
     const out: {group: ActionGroupId; items: {key: string; item: SpaceAction; prefix: string}[]}[] = [];
@@ -385,7 +388,7 @@ export const SpaceActionsPanel = (props: SpaceActionsPanelProps) => {
         <div className="ie-action-groups" data-testid={`${testIdPrefix}action-list`}>
           <div className="ie-action-section-head">
             {(availableCount > 0 || selected !== null) && (
-              <span className="ie-action-section-title">{bi(locale, "Now available", "现在可做")}</span>
+              <span className="ie-action-section-title">{bi(locale, "Actions", "可做行动")}</span>
             )}
             {/* The player aid's cost list, rendered from ACTION_COSTS. */}
             <RuleLink anchor="rules:costs" locale={locale} onOpenReference={onOpenReference} testId={`${testIdPrefix}rule-ref-action-costs`}/>

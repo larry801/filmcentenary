@@ -403,6 +403,7 @@ export const OrdersRegion = (props: OrdersSlice & {
               // 12.2 / 22.5: the one heading above already names the page and the
               // count; the no-space rows share the one available list and fold.
               spacelessRows={spacelessRows}
+              availableCount={availableCount}
               showHead={false}
               cpRemaining={cpBudget()}
               polishReserve={polishReserve} setPolishReserve={setPolishReserve}
