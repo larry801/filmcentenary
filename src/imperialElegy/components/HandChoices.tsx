@@ -128,11 +128,6 @@ const StabilityHandPreview = ({hand, locale, testIdPrefix}: {
           );
         })}
       </ul>
-      <div className="ie-hint">
-        {bi(locale,
-          "One card is drawn at random from the discardable cards; mandatory events and home cards stay.",
-          "从可弃牌中随机抽 1 张弃掉；强制事件与本土牌不会被弃。")}
-      </div>
     </div>
   );
 };
@@ -302,8 +297,8 @@ export const HandChoices = (props: HandChoicesProps) => {
           <StabilityHandPreview hand={hand} locale={locale} testIdPrefix="ie-india-stability-discard-hand"/>
           <div className="ie-hint">
             {bi(locale,
-              "Optional (10.4): flips the Indian Stability marker to its stable side. The card is drawn at random; mandatory events and home cards stay.",
-              "可选（10.4）：把印度稳定标记翻到稳定面。随机弃 1 张牌；强制事件与本土牌不会被弃。")}
+              "Optional (10.4): flips the Indian Stability marker to its stable side.",
+              "可选（10.4）：把印度稳定标记翻到稳定面。")}
           </div>
         </div>
       )}

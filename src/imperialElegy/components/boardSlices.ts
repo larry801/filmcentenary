@@ -52,7 +52,7 @@ const INTERACTION_KEYS = [
 
 /** The turn panel's Action tab. */
 const ORDERS_KEYS = [
-  "G", "t", "locale", "actualLocale", "viewer", "me", "phase", "eliminated", "canAct", "canSpend", "cpBudget",
+  "G", "t", "locale", "actualLocale", "viewer", "me", "phase", "eliminated", "canAct", "canPhaseAct", "canSpend", "cpBudget",
   "selectedUnitIds", "toggleUnitSelection", "selectUnitGroup", "startMoveTargeting",
   // 11.0/11.1: the diplomacy negotiation table's page.
   "deals", "dealsVisible", "pendingDeals", "myDealOffers", "dealTarget", "setDealTarget",

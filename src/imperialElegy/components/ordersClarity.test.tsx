@@ -90,7 +90,8 @@ describe("the hosted Orders action list", () => {
     expect(html).toContain('data-testid="ie-spaceless-spaceless"');
     expect(html).toContain('data-testid="ie-spaceless-action-now-recruitReserve"');
     expect(html).toContain('data-testid="ie-action-now-recruitArmy"');
-    expect((html.match(/Now available/g) ?? []).length).toBe(1);
+    expect((html.match(/>Actions</g) ?? []).length).toBe(1);
+    expect(html).not.toContain("Now available");
     // The static explanation and the second availability count are gone.
     expect(html).not.toContain("Every action the rules allow");
     expect(html).not.toContain("available now");

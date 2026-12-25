@@ -145,29 +145,6 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
   text-align: center;
 }
 
-/* ---------------------------------------------------------------- header */
-.ie-header {
-  min-height: 44px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ie-space-2);
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--ie-rule);
-  padding: 2px 2px 4px;
-}
-
-.ie-header-title { min-width: 0; }
-
-.ie-title {
-  font-family: var(--ie-font-display);
-  font-size: var(--ie-font-lg);
-  letter-spacing: 0;
-  color: var(--ie-on-dark);
-  margin: 0;
-  line-height: var(--ie-font-lg-line);
-}
-
 .ie-sub { font-size: var(--ie-font-xs); color: var(--ie-on-dark-muted); letter-spacing: 0; }
 
 .ie-status { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: var(--ie-font-xs); }
@@ -217,25 +194,9 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
 }
 
 /* ---------------------------------------------------------------- layout */
-.ie-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  grid-template-rows: minmax(0, 1fr);
-  gap: var(--ie-space-3);
-  min-height: 0;
-  overflow: hidden;
-}
-
-
-.ie-right-col { display: flex; flex-direction: column; gap: var(--ie-space-3); min-width: 0; }
-
 .ie-inline { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
 .ie-inline > .ie-muted { margin-right: 2px; }
-
-.ie-two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--ie-space-2); }
-
-@media (max-width: 900px) { .ie-two-col { grid-template-columns: 1fr; } }
 
 .ie-view-select {
   flex: 0 0 auto;
@@ -303,36 +264,9 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
 .ie-next-reason { font-weight: 600; color: var(--ie-overprint); }
 
 /* ---------------------------------------------------------------- command bar */
-.ie-command-bar {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--ie-space-2);
-  height: 56px;
-  position: relative;
-  z-index: 20;
-  min-width: 0;
-}
-
-.ie-command-meta {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: var(--ie-space-2);
-  padding: 4px 10px;
-  border: 1px solid var(--ie-rule);
-  border-radius: var(--ie-radius-md);
-  background: var(--ie-panel);
-  color: var(--ie-on-dark);
-  font-size: var(--ie-font-xs);
-  max-width: 42%;
-  overflow: hidden;
-}
-
 .ie-command-phase { color: var(--ie-brass-soft); font-weight: 700; white-space: nowrap; }
 
-.ie-command-active, .ie-command-turn { white-space: nowrap; color: var(--ie-on-dark-2); }
-
-.ie-command-sep { color: var(--ie-on-dark-muted); }
+.ie-command-active { white-space: nowrap; color: var(--ie-on-dark-2); }
 
 .ie-command-cp {
   display: inline-flex;
@@ -348,89 +282,15 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
 
 .ie-command-cp b { font-size: var(--ie-font-xl); line-height: var(--ie-font-xl-line); color: var(--ie-brass-soft); font-variant-numeric: tabular-nums lining-nums; }
 
-.ie-command-cp-label { color: var(--ie-on-dark-2); }
-
-.ie-command-menu { flex: 0 0 auto; display: flex; align-items: center; }
-
 /* Display preferences inside the strip's ☰ menu: one settings section of the
    popover, not a popover of its own.  The face chips reuse `.ie-view-chip`; only
    the note and the switch rows are local. */
 .ie-display-note { color: var(--ie-on-dark-muted); font-size: var(--ie-font-xs); line-height: 1.4; }
 
-/* ---------------------------------------------------------------- rail */
-.ie-rail {
-  width: 360px;
-  min-width: 0;
-  min-height: 0;
-  max-height: 100%;
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--ie-rule);
-  border-radius: var(--ie-radius-md);
-  background: var(--ie-panel);
-  overflow: hidden;
-}
-
-.ie-rail-tabs {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 2px;
-  padding: 4px 4px 0;
-  border-bottom: 1px solid var(--ie-rule);
-  background: var(--ie-panel);
-}
-
-.ie-rail-tab {
-  flex: 1 1 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 34px;
-  padding: 4px 8px;
-  border: 1px solid transparent;
-  border-bottom: 0;
-  border-radius: var(--ie-radius-sm) var(--ie-radius-sm) 0 0;
-  background: transparent;
-  color: var(--ie-on-dark-2);
-  font-size: var(--ie-font-xs);
-  cursor: pointer;
-}
-
-.ie-rail-tab[aria-selected="true"] { background: var(--ie-panel); border-color: var(--ie-rule-strong); color: var(--ie-brass-soft); }
-
-.ie-rail-tab:hover:not([aria-selected="true"]) { color: var(--ie-on-dark); }
-
-.ie-rail-badge { color: var(--ie-warn-text-dark); font-weight: 700; }
-
-.ie-rail-panel {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  padding: var(--ie-space-2);
-  display: flex;
-  flex-direction: column;
-  gap: var(--ie-space-2);
-}
-
-.ie-rail-panel[hidden] { display: none; }
-
 /* ---------------------------------------------------------------- focus */
 .ie-board :is(button, select, input, summary, [tabindex]):focus-visible {
   outline: 3px solid var(--ie-focus-dark);
   outline-offset: 2px;
-}
-
-/* ---------------------------------------------------------------- responsive */
-@media (max-width: 1100px) {
-  .ie-layout { grid-template-columns: minmax(0, 1fr) 330px; }
-  .ie-rail { width: 330px; }
-}
-
-@media (max-width: 900px) {
-  .ie-layout { grid-template-columns: 1fr; }
-  .ie-rail { width: auto; height: auto; min-height: 0; }
-  .ie-command-meta { max-width: none; }
 }
 
 /* A short desktop (height < 700 px) keeps the same one-row grid as any other
@@ -443,31 +303,9 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
    screen too. */
 
 /* Header content moved into the 56 px command bar: the map gets the space. */
-.ie-command-status {
-  flex: 1 1 320px;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  overflow: hidden;
-}
-
-.ie-command-status .ie-sub {
-  flex: 0 1 auto;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-right: 4px;
-}
-
-.ie-command-status .ie-badge { flex: 0 0 auto; }
-
 .ie-command-menu { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; }
 
 .ie-command-menu .ie-btn { flex: 0 0 auto; }
-
-.ie-rail-close { display: none; }
 
 .ie-rule-ref {
   font-size: 10px;
@@ -493,8 +331,6 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
 .ie-stat b { color: var(--ie-on-dark); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .ie-round-btn {
-  width: 44px;
-  height: 44px;
   display: grid;
   place-items: center;
   width: 28px;

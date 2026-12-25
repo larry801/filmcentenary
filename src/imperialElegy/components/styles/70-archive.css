@@ -24,7 +24,7 @@ body.ie-chrome-merged .ie-board {
   gap: 14px;
   padding: 0 16px;
 }
-.ie-masthead, .ie-country-summary strong, .ie-board :is(h2, h3, .ie-panel-title, .ie-choice-title) {
+.ie-masthead, .ie-country-summary strong, .ie-board :is(h2, h3, .ie-choice-title) {
   font-family: var(--ie-font-display);
   font-weight: 700;
 }
@@ -61,6 +61,7 @@ body.ie-chrome-merged .ie-board {
   box-shadow: inset 0 -2px var(--ie-gilt);
   font-weight: 700;
 }
+.ie-track-step-power { font: 600 12px var(--ie-font-ui); color: var(--ie-paper-2); padding: 0 4px; }
 .ie-board .ie-track-step button:focus-visible { outline: 2px solid var(--ie-paper); outline-offset: -3px; }
 .ie-track-strip .ie-track-status { flex: 0 0 auto; }
 .ie-track-strip .ie-track-cp { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
@@ -89,6 +90,9 @@ body.ie-chrome-merged .ie-board {
   flex-wrap: nowrap;
   white-space: nowrap;
 }
+@container (max-width: 699px) {
+  .ie-map-stage .ie-table-3d > .ie-map-legend > [data-testid="ie-table-3d-gestures"] { display: none; }
+}
 .ie-table .ie-map-footer { top: 56px; }
 .ie-table .ie-map-footer:has(.ie-space-card-title) { background: var(--ie-panel-2); box-shadow: var(--ie-shadow-1); }
 .ie-board .ie-map-panel { border: 0; border-radius: 0; background: var(--ie-felt); }
@@ -100,7 +104,7 @@ body.ie-chrome-merged .ie-board {
   background-image: repeating-linear-gradient(112deg, transparent 0 4px, color-mix(in srgb, var(--ie-paper-rule) 3%, transparent) 4px 5px);
 }
 .ie-turn-slot { min-height: 0; min-width: 0; }
-.ie-archive-heading { position: relative; padding: 12px 16px; border-bottom: 1px solid var(--ie-rule); }
+.ie-archive-heading { position: relative; padding: 8px 12px; border-bottom: 1px solid var(--ie-rule); }
 .ie-country-summary {
   display: grid;
   text-align: left;
@@ -112,11 +116,11 @@ body.ie-chrome-merged .ie-board {
   color: var(--ie-ink);
   cursor: pointer;
 }
-.ie-country-summary strong { font-size: 21px; display: flex; align-items: center; gap: 8px; margin-right: 36px; }
+.ie-country-summary strong { font-size: var(--ie-font-lg); display: flex; align-items: center; gap: 8px; margin-right: 36px; }
 .ie-country-summary:hover strong { text-decoration: underline; text-underline-offset: 3px; }
 .ie-country-summary .ie-stats-row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 6px; }
 .ie-country-summary .ie-stat { font-size: 14px; }
-.ie-country-summary .ie-stat b { font-size: 16px; }
+.ie-country-summary .ie-stat b { font-size: var(--ie-font-md); }
 .ie-archive-heading .ie-panel-close { width: 32px; height: 32px; top: 9px; right: 12px; }
 .ie-turn-slot .ie-turn-panel { border: none; background: transparent; box-shadow: none; }
 .ie-turn-slot .ie-turn-tabs { flex: none; padding: 0; gap: 0; border-bottom: 1px solid var(--ie-rule-strong); background: var(--ie-paper-2); }
@@ -354,12 +358,17 @@ body.ie-chrome-merged .ie-board {
   .ie-map-stage .ie-hand-overlay[data-open="true"]:has(.ie-hand[data-pinned="true"]) {
     height: clamp(300px, 46dvh, 440px);
   }
-  /* Folded: the chip alone in the bottom-right, above the legend's ⓘ row. */
+  /* Folded: the chip alone in the bottom-right, above the legend's ⓘ row.
+     The 3D table's legend is 33 px tall and sits 60 px from the stage's
+     bottom edge; lift the chip clear of it with a 16 px gap. */
   .ie-map-stage .ie-hand-overlay[data-open="false"] {
     left: auto;
     right: 8px;
     bottom: 40px;
     width: max-content;
+  }
+  .ie-map-stage[data-legend="true"] .ie-hand-overlay[data-open="false"] {
+    bottom: calc(60px + 33px + 16px);
   }
   .ie-map-stage .ie-hand-overlay[data-open="false"] > .ie-hand-tray {
     width: auto;

@@ -71,7 +71,7 @@ const slice = (
   const me = G.powers[power];
   return {
     G, t: ieStringsFor("zh_CN"), locale: "zh_CN", actualLocale: "zh_CN",
-    viewer, me, phase: G.phase, canAct: true, canSpend: () => true, cpBudget: () => G.cpRemaining,
+    viewer, me, phase: G.phase, canAct: true, canPhaseAct: true, canSpend: () => true, cpBudget: () => G.cpRemaining,
     canActionCard: true, pending: null, canDecide: false, war: G.war, onOpenReference: () => undefined,
     selected: "berlin", selectedUnit: null, setSelectedUnit: () => undefined,
     selectedUnitIds: [], toggleUnitSelection: () => undefined, selectUnitGroup: () => undefined,
