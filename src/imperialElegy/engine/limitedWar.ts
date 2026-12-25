@@ -1300,7 +1300,9 @@ export const joinWarAsAlly = (
   const call = allyCallEligibility(G, war, caller, ally, options);
   if (!call.ok || !war || !call.cardId || call.side === null) return {...call, applied: false};
 
-  discardCard(G, ally, call.cardId);
+  // 14.0: the joining card is played to the table for a public budget, so the
+  // `allyJoinedWar` line names it; the discard adds no second line of its own.
+  discardCard(G, ally, call.cardId, "discard", {log: false});
   if (call.side === "attacker") war.attackerAllies.push(ally);
   else {
     war.defenderAllies.push(ally);
@@ -1412,7 +1414,9 @@ export const joinWarAsNeutral = (
   if (!join.ok || war === null || join.cardId === null || join.allianceSide === null) {
     return {...join, applied: false};
   }
-  discardCard(G, power, join.cardId);
+  // As `joinWarAsAlly`: the volunteer's card funds a public budget and is named
+  // by the `allyJoinedWar` line, so the discard is silent.
+  discardCard(G, power, join.cardId, "discard", {log: false});
   if (isLoneMinorWar(war) && war.minorTarget !== undefined) {
     // Rules 13.4/13.4.2: the first player to defend an attacked non-player becomes
     // its defending primary, so the volunteer moves the war out of the lone shape.

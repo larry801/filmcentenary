@@ -100,6 +100,10 @@ describe("14.0 ally-call consent", () => {
     expect(G.powers.RU.hand).not.toContain(EVENT_CARD);
     expect(G.discard).toContain(EVENT_CARD);
     expect(G.war!.refusedAllies ?? []).toEqual([]);
+    // 14.0: the joining card funds a public budget, so one `allyJoinedWar` line
+    // names it and the discard adds no second line.
+    expect(G.log.some((entry) => entry.key === "allyJoinedWar" && entry.args?.card === EVENT_CARD)).toBe(true);
+    expect(G.log.filter((entry) => entry.args?.card === EVENT_CARD)).toHaveLength(1);
 
     // A second eligible ally can be called once the first decision closes.
     G.powers.FR.alliance = "taCommitted";
@@ -107,6 +111,18 @@ describe("14.0 ally-call consent", () => {
     expect(callWarAlly(G, makeCtx("0"), "FR")).toBeUndefined();
     expect(G.pending?.power).toBe("FR");
     expect(G.pending?.kind).toBe("warAllyConsent");
+  });
+
+  test("the joining card is named in every seat's and the spectator's log", () => {
+    const G = fresh();
+    atWar(G);
+    expect(callWarAlly(G, makeCtx("0"), "RU")).toBeUndefined();
+    expect(resolvePending(G, makeCtx(seat("RU")), "accept")).toBeUndefined();
+    const line = G.log.find((entry) => entry.key === "allyJoinedWar")!;
+    for (const playerID of ["0", "1", "5", null]) {
+      expect(pendingView(G, playerID).log.find((entry) => entry.id === line.id)!.args?.card)
+        .toBe(EVENT_CARD);
+    }
   });
 
   test("the called ally chooses which card funds its entry", () => {

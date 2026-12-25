@@ -21,6 +21,7 @@ import {POWER_DEFS} from "./constant/powers";
 import {resolvePending} from "./moves";
 import {endGreatWar} from "./engine/greatWar";
 import {beginGwTurn} from "./engine/greatWarFlow";
+import {logText} from "./components/logText";
 
 const ctxOf = (die = 1, playerID: string | null = "0"): Ctx =>
   ({
@@ -379,6 +380,21 @@ test("a Great-War scenario does not claim the 1850 campaign has begun", () => {
   expect(setup("campaign").log.some((entry) => entry.key === "campaignStarted")).toBe(true);
 });
 
+test("a scenario opening inside the war names no inciting card and prints its neutral Italy", () => {
+  // The setup *is* the printed Outbreak Step, so the line names no card; a unified
+  // non-player Italy in the neutral box is named in the sentence (p. 7's
+  // "Neutral: OT and Italy"), without touching the winter entry list.
+  for (const id of ["gwTutorial", "altGw1", "altGw2", "altGw3"] as const) {
+    const G = setup(id);
+    const outbreak = G.log.find((entry) => entry.key === "greatWarOutbreak");
+    expect(outbreak?.args?.incident).toBe("");
+    const unified = SCENARIOS[id].italy?.unified === true;
+    expect(outbreak?.args?.italy).toBe(unified ? "neutral" : "");
+  }
+  const G = setup("gwTutorial");
+  expect(G.gw?.neutrals).toEqual(["OT"]);
+});
+
 test("the planning step is written to the log once per GW turn", () => {
   const G = setup("gwTutorial");
   const turn = G.gw?.turn ?? 0;
@@ -397,7 +413,14 @@ test("the GW tutorial records Fiji as a UK off-map control marker without invent
   expect(offMapControlMarkers(G)).toEqual([{key: "fiji", power: "UK", name: "Fiji", nameZh: "斐济"}]);
   const logged = G.log.find((entry) => entry.key === "offMapControlMarker");
   expect(logged?.power).toBe("UK");
-  expect(logged?.args).toMatchObject({key: "fiji", name: "Fiji"});
+  expect(logged?.args).toMatchObject({key: "fiji", name: "Fiji", nameZh: "斐济"});
+  // The line is written after the war is live, so it reads GW 0, not the frozen
+  // campaign turn 7, and the Chinese sentence names Fiji from its own data.
+  expect(logged?.gwTurn).toBe(0);
+  const outbreakIndex = G.log.findIndex((entry) => entry.key === "greatWarOutbreak");
+  expect(G.log.indexOf(logged!)).toBeGreaterThan(outbreakIndex);
+  expect(logText(logged!, "zh_CN")).toContain("斐济");
+  expect(logText(logged!, "zh_CN")).not.toContain("Fiji");
 });
 
 test("the last alternate-GW setup pick starts GW turn 0 when the planning phase is active", () => {

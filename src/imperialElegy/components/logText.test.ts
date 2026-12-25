@@ -341,7 +341,7 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
     key: "warSettlementIssues",
     args: {issues: "too-many-treaties:2>1,treaty-not-applied:colonialCession"},
   },
-  allyJoinedWar: {key: "allyJoinedWar", power: "GE", args: {ally: "AU"}},
+  allyJoinedWar: {key: "allyJoinedWar", power: "GE", args: {ally: "AU", card: CARD_ID, side: "attacker"}},
   responsePlayed: {key: "responsePlayed", power: "GE", args: {card: CARD_ID}},
   saveCard: {key: "saveCard", power: "GE", args: {card: CARD_ID, saved: true}},
   reservedResponse: {key: "reservedResponse", power: "GE", args: {card: CARD_ID}},
@@ -647,6 +647,23 @@ describe("Imperial Elegy engine log localization", () => {
     expect(zh).toContain("远征军（德国） ×2");
   });
 
+  it("prints a scenario's outbreak with no inciting card and names its neutral Italy", () => {
+    // A GW scenario's setup *is* the printed Outbreak Step, so the stored incident
+    // is empty; a unified non-player Italy sits in the neutral box.
+    const entry: LogTextEntry = {
+      key: "greatWarOutbreak",
+      args: {incident: "", te: "FR,UK,RU", ta: "GE,AU", neutrals: "OT", italy: "neutral"},
+    };
+    expect(logText(entry, "en")).toBe("The Great War breaks out. TE: France, United Kingdom, Russia; TA: Germany, Austria-Hungary; neutrals: Ottoman Empire, Italy.");
+    expect(logText(entry, "zh_CN")).toBe("大战爆发。TE：法国、英国、俄国；TA：德国、奥匈帝国；中立：奥斯曼帝国、意大利。");
+    expect(logText(entry, "zh_CN")).not.toContain("引发");
+    // A neutral Italy alone still reads in the list, and a non-unified Italy adds nothing.
+    const alone: LogTextEntry = {key: "greatWarOutbreak", args: {incident: "", te: "GE,FR,OT", ta: "UK,AU,RU", neutrals: "", italy: "neutral"}};
+    expect(logText(alone, "zh_CN")).toContain("中立：意大利。");
+    const none: LogTextEntry = {key: "greatWarOutbreak", args: {incident: "", te: "GE,FR,OT", ta: "UK,AU,RU", neutrals: "", italy: ""}};
+    expect(logText(none, "zh_CN")).toContain("中立：无。");
+  });
+
   it("names a single-turn scenario with one turn number", () => {
     // The Historical Great War is printed as turn 7 only; "turns 7-7" read as
     // if the scenario spanned two turns.
@@ -694,6 +711,25 @@ describe("Imperial Elegy engine log localization", () => {
     expect(logText(entry, "en")).toContain("non-player defender");
     expect(logText(entry, "en")).toContain("defensive");
     expect(logText(entry, "zh_CN")).toContain("非玩家防守方");
+  });
+
+  it("names the card that funds a joining ally's or defender's war budget", () => {
+    // 13.7 / 14.0: both cards are played to the table for a public budget.
+    const joining = logText(SAMPLES.allyJoinedWar, "zh_CN");
+    expect(joining).toContain("参战");
+    expect(joining).toContain(`+${CARD.cp} CP`);
+    expect(joining).not.toContain("隐藏卡牌");
+    const volunteer: LogTextEntry = {
+      key: "allyJoinedWar", power: "UK",
+      args: {ally: "UK", card: CARD_ID, side: "defender", neutralVolunteer: true},
+    };
+    expect(logText(volunteer, "en")).toContain("volunteered");
+    expect(logText(volunteer, "zh_CN")).toContain("志愿");
+    // A save or an older fixture without the card keeps the short sentence.
+    expect(logText({key: "allyJoinedWar", power: "GE", args: {ally: "AU"}}, "en"))
+      .toContain("called");
+    // The budget line itself already names its card; no "hidden card" either way.
+    expect(logText(SAMPLES.warBudgetCard, "zh_CN")).toContain("战争预算");
   });
 
   it("never exposes a hidden card and keeps save state readable", () => {

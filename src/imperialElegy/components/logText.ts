@@ -1713,7 +1713,11 @@ const FORMATTERS: Record<string, Formatter> = {
     const incited = incident === "" ? "" : text(locale, ` (incited by ${cardLabel(incident, locale)})`, `（由${cardLabel(incident, locale)}引发）`);
     const te = powerList(entry.args?.te, locale);
     const ta = powerList(entry.args?.ta, locale);
-    const neutrals = powerList(entry.args?.neutrals, locale);
+    // A scenario opening inside the war prints its unified Italy in the neutral
+    // box; `italy: "neutral"` adds it to the sentence only, not to the state.
+    const neutralIds = list(entry.args?.neutrals);
+    if (str(entry.args?.italy) === "neutral" && !neutralIds.includes("IT")) neutralIds.push("IT");
+    const neutrals = powerList(neutralIds.join(","), locale);
     return text(
       locale,
       `The Great War breaks out${incited}. TE: ${te}; TA: ${ta}; neutrals: ${neutrals}.`,
@@ -3453,9 +3457,22 @@ const FORMATTERS: Record<string, Formatter> = {
     );
   },
 
+  // 14.0: a joining ally plays a card whose CP funds its public war budget, so the
+  // card is named (13.7's `warBudgetCard` reads the same way). A save or an older
+  // fixture without the card keeps the short sentence.
   allyJoinedWar: (entry, locale) => {
     const ally = powerLabel(entry.args?.ally, locale);
-    return withActor(entry, locale, `called ${ally} into the war.`, `召唤${ally}参战。`);
+    const card = cardLabel(entry.args?.card, locale);
+    const cp = CARD_BY_ID[str(entry.args?.card)]?.cp;
+    const named = str(entry.args?.card) !== "" && cp !== undefined;
+    if (bool(entry.args?.neutralVolunteer)) {
+      return named
+        ? withActor(entry, locale, `volunteered for the defending side with ${card} (+${cp} CP).`, `以 ${card} 志愿参加防守方（+${cp} CP）。`)
+        : withActor(entry, locale, "volunteered for the defending side.", "志愿参加防守方。");
+    }
+    return named
+      ? withActor(entry, locale, `called ${ally} into the war with ${card} (+${cp} CP).`, `召唤${ally}参战，打出 ${card}（+${cp} CP）。`)
+      : withActor(entry, locale, `called ${ally} into the war.`, `召唤${ally}参战。`);
   },
 
   // ------------------------------------------------------------------ card economy / MPIT
