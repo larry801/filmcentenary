@@ -11,7 +11,7 @@
 import type {Ctx} from "boardgame.io";
 import type {ImperialElegyState} from "./types";
 import {setupImperialElegy} from "./engine/setup";
-import {eventHelpsBot, worthPlayingForEvent} from "./engine/bot";
+import {eventHelpsBot, SPECIAL_DIRECTION, worthPlayingForEvent} from "./engine/bot";
 import {cardById} from "./engine/deck";
 import {CARDS} from "./constant/cards.data";
 
@@ -138,6 +138,56 @@ describe("eventHelpsBot reads the printed direction", () => {
     expect(eventHelpsBot(G, "RU", "IE-A038")).toBeNull();
     // "Gain 1 stability.  Grant rights to a nationality…" — the Austrian home card.
     expect(eventHelpsBot(G, "AU", "IE-H-AU-8")).toBe(true);
+  });
+
+  test("a pick-the-victim card bars itself when the bot can be picked", () => {
+    const G = fresh();
+    // A31 GoE: "The player with an influence or control marker in Afghanistan gains
+    // a -1 card marker" — the victim is fixed, so the relation decides.
+    G.spaces.afghanistan.influence = "GE";
+    expect(eventHelpsBot(G, "GE", "IE-A031")).toBe(false);
+    G.spaces.afghanistan.influence = "RU";
+    gwAgainst(G, "RU");
+    expect(eventHelpsBot(G, "GE", "IE-A031")).toBe(true);
+    // A lone minor holds it: no player is named.
+    G.spaces.afghanistan.influence = null;
+    G.spaces.afghanistan.control = "Afghanistan";
+    expect(eventHelpsBot(G, "GE", "IE-A031")).toBeNull();
+
+    // A87 Mahdist War: "The owner of the chosen space gains a -1 card marker", and
+    // the bot rolls for that space — an African space of its own in the list makes
+    // the roll able to hurt it, which B1 bars.
+    G.spaces.sudan.control = "GE";
+    expect(eventHelpsBot(G, "GE", "IE-A087")).toBe(false);
+    // With the bot's own space out of the list, the remaining African spaces are
+    // a mixed lot (rivals and neutrals), so the card says nothing: it is not a
+    // definite harm to enemies, and B1's ≤2 CP line is what plays it.
+    G.spaces.sudan.control = "RU";
+    gwAgainst(G, "RU");
+    expect(eventHelpsBot(G, "GE", "IE-A087")).toBeNull();
+  });
+
+  test("a localised handler name outside the table answers null", () => {
+    const G = fresh();
+    // A83 and A84 name every player pacifying (or holding a minority space): the
+    // victim is whoever the list holds, so the card is judged on the list.
+    expect(eventHelpsBot(G, "GE", "IE-A083")).toBeNull(); // nobody pacifying on a fresh board
+    expect(eventHelpsBot(G, "GE", "IE-A084")).toBeNull();
+  });
+});
+
+describe("the direction table names handlers the data really uses", () => {
+  test("every key resolves to a printed handler", () => {
+    const handlers = new Set(
+      [...CARDS.actions, ...CARDS.home, ...CARDS.greatWar].flatMap((card) =>
+        (card.effects ?? []).flatMap((effect) =>
+          effect.type === "special" && typeof (effect as {handler?: unknown}).handler === "string"
+            ? [String((effect as {handler: string}).handler)]
+            : [])),
+    );
+    // A typed-by-hand key would silently never match, so the table is checked
+    // against the data rather than trusted.
+    for (const key of Object.keys(SPECIAL_DIRECTION)) expect(handlers.has(key)).toBe(true);
   });
 });
 

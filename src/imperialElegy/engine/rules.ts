@@ -2894,6 +2894,54 @@ export const hasPacificationMarker = (G: ImperialElegyState, space: SpaceId): bo
   return state.pacificationMarker === true || (state.pacification ?? 0) > 0;
 };
 
+/**
+ * Spaces A83 Quagmire may target: every space holding a pacification marker, in
+ * the printed "any player that is pacifying a space" sense.  Shared with the bot
+ * so a direction entry and the handler cannot drift apart.
+ */
+export const pacifiedSpaces = (G: ImperialElegyState): SpaceId[] =>
+  Object.values(SPACES).filter((space) => hasPacificationMarker(G, space.id)).map((space) => space.id);
+
+/**
+ * The player whose player marker stands in `space`: control first, then a bare
+ * influence marker (12.5).  This is the "owner of the space" the printed cards
+ * name (A31 GoE, A83 Quagmire, A87 Mahdist War); occupancy and a minor ally
+ * marker are deliberately not the holder.  A minor-held or empty space names no
+ * power (`null`).
+ */
+export const markerHolderPower = (G: ImperialElegyState, space: SpaceId): Power | null => {
+  const state = G.spaces[space];
+  if (!state) return null;
+  if (isPower(state.control)) return state.control;
+  if (isPower(state.influence)) return state.influence;
+  return null;
+};
+
+/** Spaces A87 Mahdist War may target: an African space carrying a player marker. */
+export const africanMarkedSpaces = (G: ImperialElegyState): SpaceId[] =>
+  Object.values(SPACES)
+    .filter((def) => def.region === "africa" && markerHolderPower(G, def.id) !== null)
+    .map((def) => def.id);
+
+/** Spaces A51 Polish Revolt may target: any space printing Polish nationality. */
+export const polishNationalitySpaces = (): SpaceId[] =>
+  Object.values(SPACES)
+    .filter((def) => def.nationalities?.includes("Poles") || def.id === "poland")
+    .map((def) => def.id);
+
+/**
+ * Spaces A97 Diplomatic Recognition may flip: a 0-value War of Independence
+ * marker that is not the no-WoI form and belongs to neither Chinese rebellion.
+ */
+export const woiZeroSpaces = (G: ImperialElegyState): SpaceId[] =>
+  Object.values(SPACES)
+    .filter((def) => {
+      const rebellion = G.spaces[def.id]?.rebellion;
+      return rebellion?.step === 0 && rebellion.noWoi !== true
+        && rebellion.minor !== "Boxer" && rebellion.minor !== "Qing";
+    })
+    .map((def) => def.id);
+
 export const log = (G: ImperialElegyState, power: Power | undefined, key: string, args?: Record<string, unknown>): void => {
   // `G.turn` stops advancing at the outbreak (27.0), so a Great War entry carries its
   // own clock for the log's marker.

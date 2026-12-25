@@ -10,6 +10,7 @@ import {randomOf} from "../../pluginApi";
 import {
   CardId,
   ImperialElegyState,
+  PendingDecision,
   Power,
   PowerOrMinor,
   POWERS,
@@ -47,7 +48,13 @@ import {
   commandsAlliedMinor,
   minorController,
   unitsOfPower,
+  markerHolderPower,
+  pacifiedSpaces,
+  africanMarkedSpaces,
+  polishNationalitySpaces,
+  woiZeroSpaces,
 } from "./rules";
+import {eligibleNationalistUprisingSpaces} from "./nationality";
 import {diplomacyHolders, diplomacyPlacementProblem, influencePlacementProblem, minorAllianceProblem, removeMarkerProblem} from "./foreignAffairs";
 import {amphibiousAssaultCheck, buildEf as buildEfMove, constructFleet as constructFleetMove, declareWar as declareWarMove, impulseAlreadyUsed, industrialize as industrializeMove, navalTransportCheck, recruit as recruitMove, responseCardEligibility} from "../moves";
 import {botProfileOf, isBotPower} from "../configuration";
@@ -449,8 +456,25 @@ const effectDirection = (G: ImperialElegyState, power: Power, effect: {type: str
   }
 };
 
-/** Who a printed handler's line names: the card's own controller, a listed power, or the holder of one space. */
-type SpecialTargets = "actor" | {powers: readonly Power[]} | {controllerOf: SpaceId};
+/**
+ * Who a printed handler's line names: the card's own controller, a listed power,
+ * the controller of one fixed space, the marker holder of one fixed space, or —
+ * where the card asks the player to pick a space — the marker holders among the
+ * spaces the engine says are legal.  The last kind is a thunk over the engine's
+ * own legality helper so the table and the handler cannot drift apart.
+ */
+export type SpecialTargets =
+  | "actor"
+  | {powers: readonly Power[]}
+  | {controlOf: SpaceId}
+  | {holderOf: SpaceId}
+  | {holdersAmong: SpaceCandidates; victim: SpaceVictim};
+
+/** Which player marker a space-based victim means. */
+type SpaceVictim = "control" | "holder";
+
+/** The legal spaces a pick-one card offers; the engine helper, not a copy of it. */
+type SpaceCandidates = (G: ImperialElegyState) => SpaceId[];
 
 /**
  * Events whose printed line names its beneficiary or victim, read off the card face
@@ -460,7 +484,7 @@ type SpecialTargets = "actor" | {powers: readonly Power[]} | {controllerOf: Spac
  * B1's "≤2 CP" rule.  Entries are deliberately limited to lines that name one
  * outcome — a `choice`, a bidding war or a "choose any player" clause stays out.
  */
-const SPECIAL_DIRECTION: Record<string, {kind: "help" | "harm"; targets: SpecialTargets}> = {
+export const SPECIAL_DIRECTION: Record<string, {kind: "help" | "harm"; targets: SpecialTargets}> = {
   // "Take control of the two spaces in Libya … Tunisia" — the bot takes them.
   looseGrip: {kind: "help", targets: "actor"},
   // "Place a level 3 fort in a friendly controlled space on the Europe map."
@@ -495,27 +519,75 @@ const SPECIAL_DIRECTION: Record<string, {kind: "help" | "harm"; targets: Special
   // "Flip the Indian Stability marker to its unstable side."
   indianNationalism: {kind: "harm", targets: {powers: ["UK"]}},
   // "The player that controls Ireland decreases their stability by 1 and gains a
-  // -1 card marker" — the victim is whichever seat holds the space.
-  uprisingInIreland: {kind: "harm", targets: {controllerOf: "ireland"}},
+  // -1 card marker" — the victim is whichever seat controls the space (the handler
+  // reads `control` alone, not a bare influence marker).
+  uprisingInIreland: {kind: "harm", targets: {controlOf: "ireland"}},
   // "Place the Boer pacification marker in South Africa…  The player that controls
   // South Africa gains a -1 card marker."
-  boerWars: {kind: "harm", targets: {controllerOf: "south-africa"}},
+  boerWars: {kind: "harm", targets: {controlOf: "south-africa"}},
   // "Place the Zulu army in South Africa…  The player who controls South Africa
   // gains a -1 card marker."
-  zulus: {kind: "harm", targets: {controllerOf: "south-africa"}},
+  zulus: {kind: "harm", targets: {controlOf: "south-africa"}},
+  // The five below leave the space to the player.  Their victim is the marker
+  // holder of whichever legal space gets picked, and 34.3 has the bot roll for
+  // that space, so every candidate holder counts as a possible victim: one of
+  // them being the bot or an ally bars the event, because the bot cannot steer
+  // the roll away from it.
+  //
+  // "The player with an influence or control marker in Afghanistan gains a -1
+  // card marker, then remove the marker" — only one space, so the victim is fixed.
+  graveyardOfEmpires: {kind: "harm", targets: {holderOf: "afghanistan"}},
+  // "Give a -1 card marker to any player that is pacifying a space." + "-2 to
+  // their pacification marker."
+  quagmire: {kind: "harm", targets: {holdersAmong: pacifiedSpaces, victim: "holder"}},
+  // "Place a rebel army and a 0 WoI marker in any space controlled by a player that
+  // contains a minority nationality.  The controlling player must either decrease
+  // stability by 1 or discard a random card."
+  nationalistUprising: {kind: "harm", targets: {holdersAmong: eligibleNationalistUprisingSpaces, victim: "control"}},
+  // "Choose a player that controls a space with Polish nationality…  That player
+  // must either decrease stability by 1 or discard a random card."
+  polishRevolt: {kind: "harm", targets: {holdersAmong: polishNationalitySpaces, victim: "control"}},
+  // "Place the reduced Mahdist army and a pacification marker in the chosen space.
+  // The owner of the chosen space gains a -1 card marker."
+  mahdistWar: {kind: "harm", targets: {holdersAmong: africanMarkedSpaces, victim: "holder"}},
+  // "Flip a 0 WoI marker to its +1 side.  A space with a +1 WoI marker immediately
+  // gains independence." — its controller loses stability and the space itself.
+  diplomaticRecognition: {kind: "harm", targets: {holdersAmong: woiZeroSpaces, victim: "control"}},
 };
 
-/** The player holding `space` (control, occupancy, then ally), or null for a lone minor. */
-const spaceControllerPower = (G: ImperialElegyState, space: SpaceId): Power | null => {
+/** The player named by a space: its controller, or its player marker holder. */
+const victimPower = (G: ImperialElegyState, space: SpaceId, victim: SpaceVictim): Power | null =>
+  victim === "control" ? spaceControlPower(G, space) : markerHolderPower(G, space);
+
+/** The controller of `space` (15.3 occupation is not control), or null for a minor. */
+const spaceControlPower = (G: ImperialElegyState, space: SpaceId): Power | null => {
   const state = G.spaces[space];
-  if (state === undefined) return null;
-  if (isPower(state.control)) return state.control;
-  if (isPower(state.occupiedBy)) return state.occupiedBy;
-  if (isPower(state.ally)) return state.ally;
-  return null;
+  return state !== undefined && isPower(state.control) ? state.control : null;
 };
 
-/** A table entry as one direction: harm to the bot/ally bars it, harm to enemies helps it, help to an enemy bars it. */
+type Relation = "self" | "ally" | "enemy" | "other";
+
+/** The relations of every distinct player `spaces` names, via `victim`'s reading. */
+const relationsAmong = (
+  G: ImperialElegyState,
+  power: Power,
+  spaces: readonly SpaceId[],
+  victim: SpaceVictim,
+): Relation[] => {
+  const named = new Set<Power>();
+  for (const space of spaces) {
+    const target = victimPower(G, space, victim);
+    if (target !== null) named.add(target);
+  }
+  return [...named].map((target) => powerRelation(G, power, target));
+};
+
+/**
+ * A table entry as one direction: harm to the bot/ally bars it, harm to enemies
+ * helps it, help to an enemy bars it.  `holdersAmong` is the one shape whose
+ * victim the player picks, so it is judged on the whole list rather than one
+ * holder (see `amongDirection`).
+ */
 const specialDirection = (
   G: ImperialElegyState,
   power: Power,
@@ -523,27 +595,59 @@ const specialDirection = (
 ): EffectDirection | null => {
   const entry = SPECIAL_DIRECTION[handler];
   if (entry === undefined) return null;
-  let named: Power[];
-  if (entry.targets === "actor") {
-    named = [power];
-  } else if ("powers" in entry.targets) {
-    named = [...entry.targets.powers];
-  } else {
-    const holder = spaceControllerPower(G, entry.targets.controllerOf);
-    if (holder === null) return null;
-    named = [holder];
+  const targets = entry.targets;
+  if (targets !== "actor" && "holdersAmong" in targets) {
+    return amongDirection(G, power, entry.kind, targets.holdersAmong(G), targets.victim);
   }
-  const relations = named.map((target) => powerRelation(G, power, target));
+  let relations: Relation[];
+  if (targets === "actor") {
+    relations = ["self"];
+  } else if ("powers" in targets) {
+    relations = targets.powers.map((target) => powerRelation(G, power, target));
+  } else if ("controlOf" in targets) {
+    const controller = spaceControlPower(G, targets.controlOf);
+    // A minor-held or empty space names no player, so the card says nothing.
+    if (controller === null) return null;
+    relations = [powerRelation(G, power, controller)];
+  } else {
+    const holder = markerHolderPower(G, targets.holderOf);
+    if (holder === null) return null;
+    relations = [powerRelation(G, power, holder)];
+  }
   if (entry.kind === "harm") {
     const barred = relations.find((relation) => relation === "self" || relation === "ally");
     if (barred !== undefined) return {kind: "harm", toward: barred};
     // Every named victim is a rival: weakening them is the printed reason to play it.
-    return relations.length > 0 && relations.every((relation) => relation === "enemy")
-      ? {kind: "help", toward: "self"}
-      : null;
+    return relations.every((relation) => relation === "enemy") ? {kind: "help", toward: "self"} : null;
   }
   if (relations.includes("self")) return {kind: "help", toward: "self"};
   if (relations.includes("enemy")) return {kind: "help", toward: "enemy"};
+  return null;
+};
+
+/**
+ * A card that lets the player pick one of `spaces` as the victim.  34.3 has a
+ * bot roll for that pick, so the card is only definite when the list is: a holder
+ * that is the bot or an ally can be rolled onto, which is B1's "hurts the bot" and
+ * bars it; a list of rivals only is the printed harm-to-enemies and helps.  A
+ * mixed list of rivals and strangers says nothing.
+ */
+const amongDirection = (
+  G: ImperialElegyState,
+  power: Power,
+  kind: "help" | "harm",
+  spaces: readonly SpaceId[],
+  victim: SpaceVictim,
+): EffectDirection | null => {
+  const relations = relationsAmong(G, power, spaces, victim);
+  if (relations.length === 0) return null;
+  const mine = relations.find((relation) => relation === "self" || relation === "ally");
+  if (kind === "harm") {
+    if (mine !== undefined) return {kind: "harm", toward: mine};
+    return relations.every((relation) => relation === "enemy") ? {kind: "help", toward: "self"} : null;
+  }
+  if (relations.includes("self")) return {kind: "help", toward: "self"};
+  if (relations.every((relation) => relation === "enemy")) return {kind: "help", toward: "enemy"};
   return null;
 };
 
@@ -798,6 +902,39 @@ export const botChoiceIndex = (ctx: Ctx | undefined, count: number): number => {
   return 0;
 };
 
+/**
+ * The pending answer for a card whose printed victim the player picks.  34.3
+ * rolls such a decision, but the card is only ever played because it hurts a
+ * rival, so a pick naming the bot or an ally is the worst answer available.
+ * Ranks go enemy, then a space naming no player, then a non-aligned power, then
+ * an ally, then the bot itself; a list with one rank throughout keeps the roll,
+ * which changes nothing and keeps the bot's choices varied.
+ */
+export const harmTargetMove = (
+  G: ImperialElegyState,
+  power: Power,
+  pending: PendingDecision,
+): BotMove | null => {
+  const special = typeof pending.context?.special === "string" ? pending.context.special : null;
+  if (special === null) return null;
+  const entry = SPECIAL_DIRECTION[special];
+  if (entry === undefined || entry.kind !== "harm") return null;
+  const targets = entry.targets;
+  if (targets === "actor" || !("holdersAmong" in targets)) return null;
+  const relations = pending.options.map((option): Relation | "none" => {
+    if (pending.kind === "eventTargetPower") {
+      return isPower(option.id) ? powerRelation(G, power, option.id) : "none";
+    }
+    const target = victimPower(G, option.id, targets.victim);
+    return target === null ? "none" : powerRelation(G, power, target);
+  });
+  const RANK: Record<Relation | "none", number> = {enemy: 0, none: 1, other: 2, ally: 3, self: 4};
+  const ranks = relations.map((relation) => RANK[relation]);
+  if (ranks.length === 0 || ranks.every((rank) => rank === ranks[0])) return null;
+  const best = ranks.indexOf(Math.min(...ranks));
+  return {move: "resolvePending", args: [pending.options[best].id]};
+};
+
 /** The move that answers an open decision of this bot: follow the PAC where it prints an answer, else roll per 34.3. */
 export const botPendingMove = (
   G: ImperialElegyState,
@@ -1013,6 +1150,11 @@ export const botPendingMove = (
     case "demobilizationFreeAction":
     case "eventTargetSpace":
     case "eventTargetPower":
+      // 34.3 rolls a decision the PAC does not list, but when the card is one
+      // whose printed victim the player picks, a roll can land on the bot itself
+      // or an ally.  `harmTargetMove` steers that pick at a rival where it can.
+      return harmTargetMove(G, power, pending)
+        ?? {move: "resolvePending", args: [pending.options[botChoiceIndex(ctx, pending.options.length)].id]};
     case "eventChoice":
     case "confirm":
     case "movementDestination":
