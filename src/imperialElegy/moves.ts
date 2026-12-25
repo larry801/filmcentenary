@@ -4376,7 +4376,9 @@ export const playWarBudgetCard = (G: ImperialElegyState, ctx: Ctx, cardId: CardI
   // 13.7: "cannot play a mandatory event to add to their war budget"; any other
   // card may fund it as CP if its own CP gate permits (A105's hand/response clause).
   if (card.type === "mandatory" || !cpPlayability(G, power, cardId).ok) return INVALID_MOVE;
-  discardCard(G, power, cardId, "discard");
+  // The card is played to the table and its CP joins the public budget, so the
+  // `warBudgetCard` line names it; the discard adds no second line of its own.
+  discardCard(G, power, cardId, "discard", {log: false});
   // 14.3: the budget is the card's CP plus the defender's base industry, set when the war began.
   war.budgets[power] = (war.budgets[power] ?? warBudgetFor(G, power, 0)) + card.cp;
   war.defenderBudgetCards = [...(war.defenderBudgetCards ?? []), {power, card: cardId}];

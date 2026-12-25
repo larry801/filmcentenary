@@ -131,7 +131,8 @@ const SENSITIVE_CARD_ARGS = ["card", "incitingCard"] as const;
  * `responsePlayed` (9.1.3), `combatCardPlayed` (9.1.2, 27.2), `gwCardPlayed`
  * (27.1/27.2 — the play is the reveal), `industrializeCard` (12.13 faceup) and
  * `cpChained` (12.14 faceup), `gwCombatCardFaceup`/`gwCombatCardFlipped` (26.1),
- * and the notes a resolving card emits about itself (`noLegalTarget`,
+ * `warBudgetCard` (13.7) and `allyJoinedWar` (14.0) whose cards fund a public
+ * war budget, and the notes a resolving card emits about itself (`noLegalTarget`,
  * `unhandledSpecial`, `gwTurnZero`).
  */
 const PUBLIC_CARD_ARG_KEYS: ReadonlySet<string> = new Set([
@@ -156,6 +157,12 @@ const PUBLIC_CARD_ARG_KEYS: ReadonlySet<string> = new Set([
   "nationalRailroadEvent",
   "reminderCardPlaced",
   "bismarckRemoved",
+  // 13.7 / 14.0: a defending power's war-budget card and the card a called ally
+  // (or an Aux Armes volunteer) plays to join are played to the table — their
+  // printed CP is added to the public `war.budgets`, so the card is named in the
+  // open. `warBudgetCardSetAside` stays unnamed: that is a bot's private pile.
+  "warBudgetCard",
+  "allyJoinedWar",
 ]);
 
 /**
