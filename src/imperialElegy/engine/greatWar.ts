@@ -2802,11 +2802,15 @@ export const beginScenarioGw = (G: ImperialElegyState, def: ScenarioDef): void =
       G.powers.UK.rapidDeployment = {...grant, spent: true};
     }
   }
+  // The setup *is* the printed Outbreak Step, so no card incited it; the line's
+  // neutral list also names a unified Italy the print puts in the neutral box
+  // (25.3 handles its chit separately, and `G.gw.neutrals` stays the winter list).
   log(G, undefined, "greatWarOutbreak", {
-    incident: def.name,
+    incident: "",
     te: te.join(","),
     ta: ta.join(","),
     neutrals: neutrals.join(","),
+    italy: def.italy?.unified === true && !G.gw.italyIn ? "neutral" : "",
     crisis: "",
     blame: "",
     blameMinor: "",
