@@ -92,8 +92,8 @@ body.ie-map-fullscreen .ie-map-region > .ie-map-panel { border-radius: 0; }
    in the map stage's bottom-left, above the map's zoom stack (6) and the
    framing bar (6), below the Orders drawer (30) and the reference drawer
    (1300).  The hand itself floats over the map's bottom edge (the board's
-   `ie-hand-overlay`); in full screen its folded chip steps aside and this bar's
-   Hand button is the way in. */
+   `ie-hand-overlay`); its stack-of-cards chip stays in full screen too, and
+   this bar's Hand button is the second way in. */
 .ie-map-hud {
   position: absolute;
   left: 8px;

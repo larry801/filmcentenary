@@ -755,11 +755,16 @@ describe("Imperial Elegy board controls", () => {
       playerID: "0",
     }));
     // The desktop hand floats over the map, not an archive page: folded by
-    // default the tray shows only its head as the map's own chip.
+    // default it is a small stack of card backs, and its toggle opens it.
     expect(markup).toContain('data-testid="ie-hand-bar"');
     expect(markup).toMatch(/data-testid="ie-hand-bar"[^>]*data-open="false"/);
+    expect(markup).toContain('class="ie-hand-toggle ie-hand-stack"');
+    expect(markup).toContain('class="ie-hand-stack-backs"');
+    expect(markup).toContain('data-testid="ie-hand-stack-count"');
     expect(markup).toContain('data-testid="ie-tray-toggle"');
     expect(markup).toContain('data-testid="ie-hand-tray"');
+    // No tray header anywhere: the strip draws the cards alone.
+    expect(markup).not.toContain('class="ie-tray-head"');
     expect(markup).not.toContain('data-testid="ie-turn-tab-hand"');
     expect(markup).not.toContain("ie-turn-panel-hand");
     expect(markup).toContain('data-orders-open="true"');

@@ -509,16 +509,23 @@ test.describe("the map's framing menu", () => {
         await expect(page.locator("body")).not.toHaveClass(/ie-map-fullscreen/);
     });
 
-    test("the full-screen hand opens the bottom bar and Escape restores the panorama", async ({page}) => {
+    test("the full-screen hand keeps its card stack, opens from the HUD, and Escape restores the panorama", async ({page}) => {
         await page.goto("/localIE");
         await page.getByTestId("ie-map-fullscreen").click();
         const bar = page.getByTestId("ie-hand-bar");
-        await expect(bar).toBeHidden();
-        await page.getByTestId("ie-map-hud-hand").click();
+        const toggle = page.getByTestId("ie-tray-toggle");
+        // The folded chip stays in the mode, beside the HUD's Hand button.
         await expect(bar).toBeVisible();
-        // One Escape folds the bar, the next leaves the mode.
+        await expect(bar).toHaveAttribute("data-open", "false");
+        await expect(toggle).toBeVisible();
+        await expect(toggle).toHaveAttribute("aria-label", /展开手牌/);
+        await page.getByTestId("ie-map-hud-hand").click();
+        await expect(bar).toHaveAttribute("data-open", "true");
+        await expect(toggle).toHaveAttribute("aria-label", /收起手牌/);
+        // One Escape folds the strip back to its stack, the next leaves the mode.
         await page.keyboard.press("Escape");
-        await expect(bar).toBeHidden();
+        await expect(bar).toHaveAttribute("data-open", "false");
+        await expect(toggle).toBeVisible();
         await expect(page.locator("body")).toHaveClass(/ie-map-fullscreen/);
         await page.keyboard.press("Escape");
         await expect(page.locator("body")).not.toHaveClass(/ie-map-fullscreen/);

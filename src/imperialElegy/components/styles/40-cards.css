@@ -16,6 +16,27 @@
 
 .ie-hand-tray[data-open="false"] { height: 44px; }
 
+/* The desktop floating strip draws the cards alone, so it takes the whole
+   surface its host gives it and pays no tray chrome. What the header used to
+   say lives in one quiet row over the fan. */
+.ie-hand-tray-bare {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.ie-hand-bare-strip {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--ie-space-2);
+  min-width: 0;
+  padding: 4px 8px 0;
+  font-size: var(--ie-font-xs);
+}
+.ie-hand-bare-strip .ie-hand-meta { margin: 0; flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; overflow: hidden; }
+.ie-hand-bare-strip .ie-hand-hint { margin-left: auto; min-width: 0; }
+
 .ie-tray-head {
   flex: 0 0 40px;
   display: flex;
