@@ -647,6 +647,23 @@ describe("Imperial Elegy engine log localization", () => {
     expect(zh).toContain("远征军（德国） ×2");
   });
 
+  it("prints a scenario's outbreak with no inciting card and names its neutral Italy", () => {
+    // A GW scenario's setup *is* the printed Outbreak Step, so the stored incident
+    // is empty; a unified non-player Italy sits in the neutral box.
+    const entry: LogTextEntry = {
+      key: "greatWarOutbreak",
+      args: {incident: "", te: "FR,UK,RU", ta: "GE,AU", neutrals: "OT", italy: "neutral"},
+    };
+    expect(logText(entry, "en")).toBe("The Great War breaks out. TE: France, United Kingdom, Russia; TA: Germany, Austria-Hungary; neutrals: Ottoman Empire, Italy.");
+    expect(logText(entry, "zh_CN")).toBe("大战爆发。TE：法国、英国、俄国；TA：德国、奥匈帝国；中立：奥斯曼帝国、意大利。");
+    expect(logText(entry, "zh_CN")).not.toContain("引发");
+    // A neutral Italy alone still reads in the list, and a non-unified Italy adds nothing.
+    const alone: LogTextEntry = {key: "greatWarOutbreak", args: {incident: "", te: "GE,FR,OT", ta: "UK,AU,RU", neutrals: "", italy: "neutral"}};
+    expect(logText(alone, "zh_CN")).toContain("中立：意大利。");
+    const none: LogTextEntry = {key: "greatWarOutbreak", args: {incident: "", te: "GE,FR,OT", ta: "UK,AU,RU", neutrals: "", italy: ""}};
+    expect(logText(none, "zh_CN")).toContain("中立：无。");
+  });
+
   it("names a single-turn scenario with one turn number", () => {
     // The Historical Great War is printed as turn 7 only; "turns 7-7" read as
     // if the scenario spanned two turns.

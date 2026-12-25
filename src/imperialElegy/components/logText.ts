@@ -1713,7 +1713,11 @@ const FORMATTERS: Record<string, Formatter> = {
     const incited = incident === "" ? "" : text(locale, ` (incited by ${cardLabel(incident, locale)})`, `（由${cardLabel(incident, locale)}引发）`);
     const te = powerList(entry.args?.te, locale);
     const ta = powerList(entry.args?.ta, locale);
-    const neutrals = powerList(entry.args?.neutrals, locale);
+    // A scenario opening inside the war prints its unified Italy in the neutral
+    // box; `italy: "neutral"` adds it to the sentence only, not to the state.
+    const neutralIds = list(entry.args?.neutrals);
+    if (str(entry.args?.italy) === "neutral" && !neutralIds.includes("IT")) neutralIds.push("IT");
+    const neutrals = powerList(neutralIds.join(","), locale);
     return text(
       locale,
       `The Great War breaks out${incited}. TE: ${te}; TA: ${ta}; neutrals: ${neutrals}.`,

@@ -158,11 +158,11 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
   for (const entry of def.diplomacy) G.spaces[entry.space].diplomacy = entry.power;
   for (const entry of def.influence) G.spaces[entry.space].influence = entry.power;
   // Printed control markers for places this map does not draw (the GW tutorial's
-  // Fiji): recorded as public persistent state and named in the log, never invented
-  // as a map space.
+  // Fiji): recorded as public persistent state, never invented as a map space.  The
+  // log line is written after `beginScenarioGw` below, so a Great-War marker carries
+  // the GW turn (`GW 0`) instead of the frozen campaign turn.
   for (const marker of def.offMapControlMarkers ?? []) {
     G.persistent[`offMapControl:${marker.key}`] = marker.power;
-    log(G, marker.power, "offMapControlMarker", {key: marker.key, name: marker.name});
   }
   for (const entry of def.pacification) {
     G.spaces[entry.space].pacification = entry.value;
@@ -421,6 +421,11 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
       firstTurn: def.firstTurn,
       lastTurn: def.lastTurn,
     });
+  }
+  // The off-map control markers (Fiji) are named here so a Great-War setup's line
+  // carries `gwTurn`; the state itself was written with the other printed markers.
+  for (const marker of def.offMapControlMarkers ?? []) {
+    log(G, marker.power, "offMapControlMarker", {key: marker.key, name: marker.name, nameZh: marker.nameZh});
   }
   log(G, undefined, "seatOrder", {order: POWERS.join(", ")});
   G.phase = "prep";
