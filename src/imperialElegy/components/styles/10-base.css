@@ -56,7 +56,7 @@
 .ie-btn.danger:hover:not(:disabled) { background: var(--ie-overprint); border-color: var(--ie-overprint-text-dark); }
 
 .ie-surface :is(.ie-btn, .ie-mpit-track, .ie-pending-options button, .ie-card-actions button,
-  .ie-card-more-actions button, .ie-card-inspector-actions button, .ie-inspector-actions button):disabled {
+  .ie-card-inspector-actions button):disabled {
   background: var(--ie-panel-2);
   color: var(--ie-on-dark-muted);
   border: 1px dashed var(--ie-rule-strong);
@@ -245,18 +245,6 @@
   margin-top: var(--ie-space-3);
 }
 
-.ie-solo-match-top .ie-solo-match-power { white-space: nowrap; }
-
-.ie-solo-match-top .ie-solo-match-scenario {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ie-solo-match-top > .ie-btn { margin-left: auto; }
-
 /* Confirm/cancel row shared by the local shell's and the solo page's dialogs. */
 .ie-dialog-actions {
   display: flex;
@@ -271,18 +259,6 @@
 
 .ie-mt-8 { margin-top: 8px; }
 
-.ie-local-top {
-  flex: 0 0 auto;
-  min-height: 40px;
-  display: flex;
-  align-items: center;
-  gap: var(--ie-space-2);
-}
-
-.ie-local-top .ie-seat-strip { flex: 1 1 auto; min-width: 0; }
-
-.ie-local-top .ie-local-title { font-size: var(--ie-font-md); }
-
 .ie-sr-only {
   position: absolute;
   width: 1px;
@@ -294,8 +270,6 @@
   white-space: nowrap;
   border: 0;
 }
-
-.ie-turn-head .ie-section-title { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .ie-surface *, .ie-surface *::before, .ie-surface *::after {

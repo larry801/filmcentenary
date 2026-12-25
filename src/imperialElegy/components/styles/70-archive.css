@@ -24,7 +24,7 @@ body.ie-chrome-merged .ie-board {
   gap: 14px;
   padding: 0 16px;
 }
-.ie-masthead, .ie-country-summary strong, .ie-board :is(h2, h3, .ie-panel-title, .ie-choice-title) {
+.ie-masthead, .ie-country-summary strong, .ie-board :is(h2, h3, .ie-choice-title) {
   font-family: var(--ie-font-display);
   font-weight: 700;
 }

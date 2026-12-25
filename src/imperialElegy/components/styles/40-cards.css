@@ -258,69 +258,6 @@
 
 .ie-card-why-line::before { content: "· "; }
 
-.ie-hand .ie-card-more > summary {
-  flex: 0 0 24px;
-  width: 24px;
-  display: grid;
-  place-items: center;
-  min-height: 26px;
-  border: 1px solid var(--ie-rule-strong);
-  border-radius: 2px;
-  background: var(--ie-panel);
-  color: var(--ie-on-dark);
-  cursor: pointer;
-  list-style: none;
-  font-size: var(--ie-font-sm);
-}
-
-.ie-hand .ie-card-more > summary::-webkit-details-marker { display: none; }
-
-.ie-card-more { position: relative; flex: 0 0 24px; }
-
-.ie-card-more-actions {
-  /* Mounted, not positioned: the menu is part of the hand flow, between the
-     action row and the status line.  Absolute/fixed variants were clipped by
-     the tray's scroller or left a phantom box over other controls. */
-  position: relative;
-  z-index: 2;
-  flex: 1 1 100%;
-  width: 100%;
-  max-height: 44vh;
-  overflow: auto;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-  padding: 5px;
-  border: 1px solid var(--ie-brass);
-  border-radius: var(--ie-radius-md);
-  background: var(--ie-paper-2);
-  box-shadow: var(--ie-shadow-2);
-}
-
-.ie-card-more-actions button {
-  flex: 1 1 calc(50% - 3px);
-  min-height: 26px;
-  padding: 3px 4px;
-  font-size: var(--ie-font-xs);
-  border: 1px solid var(--ie-rule-strong);
-  border-radius: 2px;
-  background: var(--ie-panel);
-  color: var(--ie-on-dark);
-  cursor: pointer;
-}
-
-.ie-card-more[open] { flex: 1 1 auto; display: flex; min-width: 0; }
-
-.ie-card-more[open] > .ie-card-more-actions { align-content: flex-start; }
-
-.ie-card-more[open] > .ie-card-more-actions > button { min-height: 24px; padding: 1px 2px; }
-
-.ie-card-more:not([open]) > .ie-card-more-actions { display: none; }
-
-.ie-hand .ie-card-more-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 44vh; overflow: auto; }
-
-.ie-card-more-actions button:hover:not(:disabled) { background: var(--ie-panel-3); }
-
 /* ---------------------------------------------------------- hand fan (desktop)
    The board's bottom bar lays the hand as a fan of card faces, the way a table
    holds its cards: tiles overlap, the ends lean outward, and a tile straightens
@@ -742,10 +679,6 @@ img.ie-card-face { background: var(--ie-paper-2); }
 
 .ie-inspector-close:focus-visible { outline: 2px solid var(--ie-brass-soft); outline-offset: 2px; }
 
-.ie-inspector-face { background: var(--ie-paper); border: 1px solid var(--ie-paper-rule); border-radius: var(--ie-radius-sm); overflow: hidden; }
-
-.ie-inspector-face svg.ie-card-face, .ie-inspector-face img.ie-card-face { width: 100%; height: auto; max-height: 62vh; object-fit: contain; }
-
 /* The panel shows one language at a time: the vector face (or the scan, when
    the footer toggle asks for it), never both stacked. */
 .ie-card-inspector-body { display: flex; flex-direction: column; }
@@ -770,9 +703,9 @@ img.ie-card-face { background: var(--ie-paper-2); }
   font-size: var(--ie-font-xs);
 }
 
-.ie-card-inspector-actions, .ie-inspector-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.ie-card-inspector-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 
-.ie-card-inspector-actions button, .ie-inspector-actions button {
+.ie-card-inspector-actions button {
   flex: 1 1 calc(50% - 4px);
   min-height: 36px;
   border: 1px solid var(--ie-rule-strong);
@@ -784,7 +717,7 @@ img.ie-card-face { background: var(--ie-paper-2); }
   cursor: pointer;
 }
 
-.ie-card-inspector-unavailable, .ie-inspector-unavailable {
+.ie-card-inspector-unavailable {
   border-top: 1px dashed var(--ie-rule-strong);
   padding-top: 6px;
   color: var(--ie-on-dark-2);

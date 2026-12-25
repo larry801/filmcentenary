@@ -158,36 +158,6 @@
   color: var(--ie-brass-soft);
 }
 
-.ie-command-bar .ie-dock {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 56px;
-  position: relative;
-  top: auto;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.ie-command-bar .ie-dock-bar { flex: 1 1 auto; min-height: 56px; flex-wrap: nowrap; padding: 4px 8px; }
-
-.ie-command-bar .ie-dock-body {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  max-height: min(48vh, 400px);
-  overflow: auto;
-  background: var(--ie-panel-2);
-  border: 1px solid var(--ie-brass);
-  border-top: 0;
-  border-radius: 0 0 var(--ie-radius-md) var(--ie-radius-md);
-  box-shadow: var(--ie-shadow-3);
-  z-index: 60;
-}
-
-.ie-rail-panel > .ie-panel { flex: 0 0 auto; }
-
 .ie-hand, .ie-goal-hand { display: flex; gap: 6px; align-items: flex-start; }
 
 /* Goal cards are a short strip of chips, not the hand: they keep their tile. */
@@ -660,8 +630,6 @@
 
 .ie-spaceless-compact .ie-actions-grid { flex-direction: row; flex-wrap: wrap; }
 
-.ie-cp-remaining { display: none; }
-
 /* Full-width rows: the label takes the free width, the cost stays at the end. */
 .ie-action { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; width: 100%; }
 
@@ -1121,27 +1089,6 @@
 
 .ie-power.eliminated { filter: grayscale(1); border-style: dashed; }
 
-/* ---------------------------------------------------------------- more actions */
-.ie-more-actions { border: 1px dashed var(--ie-rule-strong); border-radius: var(--ie-radius-sm); }
-
-.ie-more-actions-trigger {
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 5px 8px;
-  border: 0;
-  border-radius: var(--ie-radius-sm);
-  background: transparent;
-  color: var(--ie-on-dark-2);
-  font-size: var(--ie-font-xs);
-  cursor: pointer;
-}
-
-.ie-more-actions-trigger:hover { background: var(--ie-panel-3); color: var(--ie-on-dark); }
-
-.ie-more-actions-body { padding: 2px; }
-
 .ie-seat { min-height: 0; }
 
 .ie-seat[data-active="false"] { display: none; }
@@ -1379,21 +1326,6 @@
   color: var(--ie-brass-soft);
   font-weight: 600;
 }
-
-.ie-turn-head {
-  display: flex;
-  align-items: center;
-  gap: var(--ie-space-2);
-  flex-wrap: wrap;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--ie-panel-3);
-}
-
-.ie-turn-head .ie-dock-choice { margin: 0; flex: 1 1 auto; min-width: 0; }
-
-.ie-turn-head .ie-btn { min-height: 44px; padding: 6px 14px; }
-
-.ie-turn-head .ie-command-cp b { font-size: var(--ie-font-lg); }
 
 .ie-turn-tabs {
   display: flex;

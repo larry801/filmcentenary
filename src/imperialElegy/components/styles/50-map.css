@@ -38,7 +38,7 @@
   .ie-table .ie-map-footer > :not(.ie-space-card),
   .ie-table .ie-space-card:not(:has(.ie-space-card-title)) { display: none; }
   .ie-table .ie-map-stage { border-radius: var(--ie-radius-md); }
-  .ie-table[data-lifting] :is(.ie-turn-slot, .ie-hand-bar, .ie-hand-overlay, .ie-hand-tray, .ie-table-history, .ie-table-phase, .ie-mode-pill, .ie-map-hud, .ie-map-footer, .ie-stack-popover-anchor) {
+  .ie-table[data-lifting] :is(.ie-turn-slot, .ie-hand-bar, .ie-hand-overlay, .ie-hand-tray, .ie-mode-pill, .ie-map-hud, .ie-map-footer, .ie-stack-popover-anchor) {
     pointer-events: none;
     opacity: 0.15;
   }
@@ -56,10 +56,12 @@
   top: 8px;
   left: calc(var(--ie-map-inset) + 8px);
   z-index: 6;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 4px;
   max-width: calc(100% - var(--ie-map-inset) - 16px);
+  padding: 0 0 4px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -195,10 +197,6 @@
 
 .ie-map-controls button:hover { background: var(--ie-panel-3); border-color: var(--ie-brass-deep); }
 
-.ie-space-label { fill: var(--ie-ink); font-family: var(--ie-font-ui); font-size: 34px; font-weight: 600; paint-order: stroke; stroke: var(--ie-paper); stroke-width: 6px; stroke-linejoin: round; pointer-events: none; }
-
-.ie-space-label.dark { fill: var(--ie-paper); stroke: var(--ie-ink); }
-
 .ie-map-legend { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; font-size: var(--ie-font-xs); color: var(--ie-on-dark-2); border-top: 1px solid var(--ie-panel-3); }
 
 .ie-map-key { display: flex; align-items: center; gap: var(--ie-space-2); flex-wrap: wrap; padding: 5px 2px 0; font-size: var(--ie-font-xs); color: var(--ie-on-dark-2); }
@@ -324,8 +322,6 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
 .ie-mode-pill-esc { color: var(--ie-on-dark-muted); }
 
 /* Floating space card — parchment content over the dark map. */
-.ie-map-overlay { position: absolute; left: 10px; bottom: 10px; z-index: 7; pointer-events: none; }
-
 .ie-space-overlay {
   min-width: 190px;
   max-width: 280px;
@@ -417,18 +413,6 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
    and the help text then flow to its right instead of under it. */
 .ie-map-stage[data-hud="true"] .ie-map-wrap > .ie-map-legend { padding-left: 140px; }
 
-.ie-map-views {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 0 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.ie-map-views::-webkit-scrollbar { display: none; }
-
 /* "Which space did I tap?" — the two counters under one fingertip. */
 .ie-map-pick {
   position: absolute;
@@ -442,50 +426,6 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
   color: var(--ie-ink);
   box-shadow: var(--ie-shadow-2);
 }
-
-.ie-map-pick-title { font-size: var(--ie-font-xs); color: var(--ie-ink-2); margin-bottom: 4px; }
-
-.ie-map-pick-list { display: flex; flex-direction: column; gap: 3px; }
-
-.ie-map-pick-list button {
-  min-height: 32px;
-  padding: 3px 8px;
-  border: 1px solid var(--ie-rule-strong);
-  border-radius: var(--ie-radius-sm);
-  background: var(--ie-panel);
-  color: var(--ie-on-dark);
-  font-size: var(--ie-font-sm);
-  text-align: left;
-  cursor: pointer;
-}
-
-.ie-map-pick-list button:hover { background: var(--ie-panel-3); }
-
-.ie-map-pick-close {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 24px;
-  height: 24px;
-  border: 0;
-  background: transparent;
-  color: var(--ie-ink-muted);
-  cursor: pointer;
-}
-
-.ie-map-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-
-.ie-map-search-toggle {
-  background: transparent;
-  color: var(--ie-on-dark-2);
-  border: 1px solid var(--ie-rule-strong);
-  border-radius: var(--ie-radius-sm);
-  padding: 3px 8px;
-  font-size: var(--ie-font-xs);
-  cursor: pointer;
-}
-
-.ie-map-search-toggle:hover { color: var(--ie-on-dark); border-color: var(--ie-brass); }
 
 .ie-map-region { grid-area: map; min-width: 0; min-height: 0; display: flex; overflow: hidden; }
 
