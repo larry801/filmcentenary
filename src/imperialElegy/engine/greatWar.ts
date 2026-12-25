@@ -1094,8 +1094,6 @@ export const outbreakGreatWar = (
     delete G.powers[p].flags.homeCardThisTurn;
   }
   formAlliances(G, ctx);
-  // 25.4: every belligerent at 0 stability gains 1 at once.
-  for (const power of POWERS) grantOutbreakStability(G, power);
   const te = POWERS.filter((p) => sideOf(G, p) === "te");
   const ta = POWERS.filter((p) => sideOf(G, p) === "ta");
   const neutrals = POWERS.filter((p) => sideOf(G, p) === null);
@@ -1133,6 +1131,11 @@ export const outbreakGreatWar = (
     nationalWillDone: false,
     bonusImpulses: [],
   };
+  // 25.4: "If a player enters the GW at 0 stability that player immediately gains
+  // 1 stability."  The grant reads `G.gw.belligerents`, so it runs after the roster
+  // above is built; before this move it was called while `G.gw` was still undefined
+  // and silently did nothing at the outbreak (only 29.3's join path was live).
+  for (const power of POWERS) grantOutbreakStability(G, power);
   // 33.2 Rapid Deployment: the UK entered the GW as a belligerent. 33.1 Superior
   // Staff Work: a fresh GW re-arms GE's one free first-impulse deploy.
   if (G.gw.belligerents.includes("UK")) grantRapidDeployment(G, "gw");

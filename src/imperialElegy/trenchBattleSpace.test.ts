@@ -69,6 +69,11 @@ const clearLand = (G: ImperialElegyState, space: string): void => {
   for (const unit of [...landUnitsIn(G, space)]) removeUnit(G, unit.id);
 };
 
+/** Strip every land unit off the map, so a fixture's battle has no stray support. */
+const clearAllLand = (G: ImperialElegyState): void => {
+  for (const space of Object.keys(G.spaces)) clearLand(G, space);
+};
+
 /** GW fixture with no dealt combat cards, so battle windows stay closed. */
 const gw = (turn: number): {G: ImperialElegyState; ctx: Ctx} => {
   const G = fresh();
@@ -87,6 +92,15 @@ const finishSupportWindows = (G: ImperialElegyState, ctx: Ctx): void => {
   while (G.pending?.kind === "combatSupport" && guard++ < 6) {
     G.pending = null;
     chooseSupport(G, ctx, "done");
+  }
+};
+
+/** Answer the deterministic loss/retreat choices so a fixture reaches `finishBattle`. */
+const drainBattleDecisions = (G: ImperialElegyState, ctx: Ctx): void => {
+  let guard = 0;
+  while (G.pending !== null && guard++ < 12) {
+    if (G.pending.kind !== "combatLosses" && G.pending.kind !== "combatRetreat") return;
+    resolvePending(G, ctx, G.pending.options[0].id);
   }
 };
 
@@ -247,6 +261,79 @@ describe("28.1.1 same-space trench battles", () => {
     expect(G.spaces.saxony.trench).toBeFalsy();
     expect(G.gw!.trenches.saxony).toBeUndefined();
     expect(G.spaces.saxony.occupiedBy).toBe("FR");
+  });
+
+  test("28.1.1: the marker records the printed Attacker when the first attack creates it", () => {
+    const {G, ctx} = gw(1);
+    clearAllLand(G);
+    placeUnit(G, "GE", "army", "berlin", 2);
+    placeUnit(G, "GE", "army", "berlin", 2);
+    placeUnit(G, "FR", "army", "saxony", 2);
+    placeUnit(G, "FR", "army", "saxony", 2);
+    expect(G.spaces.saxony.trench).toBeFalsy();
+    // Attacker 6 + 4 FP vs defender 4 + 4 FP − 1 broken LoC: differential 3, the
+    // Att + 3 row (1/2 plus the trench step), so both sides survive with an army.
+    const battleCtx = makeCtx([6, 4]);
+    const battle = beginLandBattle(G, battleCtx, "GE", "berlin", "saxony");
+    expect(battle).not.toBeNull();
+    finishSupportWindows(G, battleCtx);
+    drainBattleDecisions(G, battleCtx);
+    // 28.1.1: the successful attack into the trench space places the marker on the
+    // attacker's stack, so GE is the printed Attacker from now on.
+    expect(G.spaces.saxony.trench?.status).toBe("attacker");
+    expect(G.spaces.saxony.trench?.attacker).toBe("GE");
+    expect(G.gw!.trenches.saxony).toBe("attacker");
+    expect(landUnitsIn(G, "saxony").some((unit) => unit.owner === "GE")).toBe(true);
+    expect(landUnitsIn(G, "saxony").some((unit) => unit.owner === "FR")).toBe(true);
+  });
+
+  test("28.1.1: the printed Defender wins an advantageous attack and expels the printed Attacker", () => {
+    const {G, ctx} = gw(1);
+    clearAllLand(G);
+    placeUnit(G, "FR", "army", "saxony", 2);
+    placeUnit(G, "FR", "army", "saxony", 2);
+    placeUnit(G, "GE", "army", "saxony", 2);
+    placeUnit(G, "GE", "army", "saxony", 2);
+    // FR attacked into Saxony earlier; GE holds Defender Advantage (status "defender").
+    setTrenchBattleMarker(G, "saxony", "defender", 1, "FR");
+    const battleCtx = makeCtx([6, 4]);
+    // GE is the battle-relative attacker here, but FR is 28.1.1's printed Attacker.
+    const battle = beginLandBattle(G, battleCtx, "GE", "saxony", "saxony");
+    expect(battle).not.toBeNull();
+    finishSupportWindows(G, battleCtx);
+    drainBattleDecisions(G, battleCtx);
+    expect(G.battle).toBeNull();
+    // The advantaged side won, so its opponent (the printed Attacker) must leave.
+    expect(landUnitsIn(G, "saxony").some((unit) => unit.owner === "FR")).toBe(false);
+    expect(landUnitsIn(G, "saxony").some((unit) => unit.owner === "GE")).toBe(true);
+    expect(G.spaces.saxony.trench).toBeFalsy();
+    expect(G.gw!.trenches.saxony).toBeUndefined();
+    expect(G.spaces.saxony.occupiedBy).toBe("GE");
+  });
+
+  test("28.1.1: the printed Defender wins while the printed Attacker holds the advantage: Deadlock, nobody leaves", () => {
+    const {G, ctx} = gw(1);
+    clearAllLand(G);
+    placeUnit(G, "FR", "army", "saxony", 2);
+    placeUnit(G, "FR", "army", "saxony", 2);
+    placeUnit(G, "GE", "army", "saxony", 2);
+    placeUnit(G, "GE", "army", "saxony", 2);
+    // FR attacked into Saxony earlier and holds Attacker Advantage (status "attacker").
+    setTrenchBattleMarker(G, "saxony", "attacker", 1, "FR");
+    const battleCtx = makeCtx([6, 4]);
+    const battle = beginLandBattle(G, battleCtx, "GE", "saxony", "saxony");
+    expect(battle).not.toBeNull();
+    finishSupportWindows(G, battleCtx);
+    drainBattleDecisions(G, battleCtx);
+    expect(G.battle).toBeNull();
+    // The power with the advantage was forced back, which 28.1.1 calls a Deadlock:
+    // the printed Attacker is not expelled (that was the pre-fix bug) and the role
+    // recorded on the marker must not be overwritten by GE.
+    expect(G.spaces.saxony.trench?.status).toBe("deadlock");
+    expect(G.spaces.saxony.trench?.attacker).toBe("FR");
+    expect(G.gw!.trenches.saxony).toBe("deadlock");
+    expect(landUnitsIn(G, "saxony").some((unit) => unit.owner === "FR")).toBe(true);
+    expect(landUnitsIn(G, "saxony").some((unit) => unit.owner === "GE")).toBe(true);
   });
 });
 

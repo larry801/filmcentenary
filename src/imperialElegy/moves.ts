@@ -3249,7 +3249,9 @@ export const amphibiousAssault = (
     resolveDeferredNavalWork(G, ctx);
     return undefined;
   }
-  const battle = beginLandBattle(G, ctx, power, box, to, true);
+  // 19.10: the battle fights with the selected 1-2 armies, not every army staged in
+  // the box (land units may legally wait there).
+  const battle = beginLandBattle(G, ctx, power, box, to, true, unitIds);
   if (!battle) return INVALID_MOVE;
   // 19.11: queue the displacement now, so it follows the land battle's outcome.
   queuePortNavalDisplacements(G, power, to);
