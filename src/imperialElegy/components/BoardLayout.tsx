@@ -12,7 +12,7 @@ import {ImperialElegyState, LogEntry, Power, POWERS, SpaceId} from "../types";
 import {fetchIELog} from "../../api/match";
 import {SPACES} from "../constant/spaces";
 import {IEBadge, IESurface} from "./theme";
-import {bi, controlLabel} from "./boardHelpers";
+import {PHASE_LABEL, bi, controlLabel} from "./boardHelpers";
 import {LogList} from "./LogList";
 import {RulesInForce} from "./RulesInForce";
 import {PhaseActions, type PhaseAction} from "./PhaseActions";
@@ -214,7 +214,7 @@ export const OrdersRegion = (props: OrdersSlice & {
   setShowUnavailable?: (open: boolean) => void;
 }) => {
   const {
-    G, viewer, me, locale, t, phase, eliminated, canAct, canSpend, cpBudget, canActionCard, pending, canDecide, war,
+    G, viewer, me, locale, t, phase, eliminated, canAct, canPhaseAct, canSpend, cpBudget, canActionCard, pending, canDecide, war,
     gwJointNavalAllies, gwJointNavalUnitIds,
     polishReserve, setPolishReserve, deployLimit, deployFree, canDeployHere, canGwDraft, canGwDeployHere,
     polishArmyDecision, polishReserveDecision, myOnMapArmies, myForts, myMinorAllies, ownLandInSelected,
@@ -313,7 +313,9 @@ export const OrdersRegion = (props: OrdersSlice & {
         <span className="ie-orders-heading-count">
           {canAct
             ? bi(locale, `${availableCount} available`, `${availableCount} 项可做`)
-            : bi(locale, "read-only", "只读")}
+            : canPhaseAct
+              ? bi(locale, `${PHASE_LABEL(t, phase)} phase`, `${PHASE_LABEL(t, phase)}阶段`)
+              : bi(locale, "read-only", "只读")}
         </span>
       )}
     </>

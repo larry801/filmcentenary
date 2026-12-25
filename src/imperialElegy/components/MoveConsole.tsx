@@ -11,7 +11,7 @@ import React from "react";
 // come from `boardHelpers`, the same helpers the Orders page selects units with.
 import {SPACES, SPACE_IDS, spaceLabel} from "../constant/spaces";
 import type {SpaceId, Unit} from "../types";
-import {bi, unitIsCommanded, unitLabel} from "./boardHelpers";
+import {PHASE_LABEL, bi, unitIsCommanded, unitLabel} from "./boardHelpers";
 import {IEPanel} from "./theme";
 import {SpaceActionsPanel, SpaceUnitPicker} from "./SpacePanel";
 import {useSpaceActions} from "./spaceActionModel";
@@ -53,7 +53,7 @@ export const moveConsoleSpaceLabel = (
 /** The War tab's copy of every move/battle row for the selected space. */
 export const MoveConsole = (props: MoveConsoleProps) => {
   const {
-    G, viewer, me, locale, t, phase, canAct, cpBudget, canActionCard,
+    G, viewer, me, locale, t, phase, canAct, canPhaseAct, cpBudget, canActionCard,
     pending, canDecide, war, moves, doAction,
     selected, selectedUnit, setSelectedUnit, selectedUnitIds, toggleUnitSelection, selectUnitGroup,
     battleFrom, setBattleFrom, navalFrom, setNavalFrom, startMoveTargeting, selectedUnitDef,
@@ -187,7 +187,9 @@ export const MoveConsole = (props: MoveConsoleProps) => {
               <span className="ie-muted">
                 {canAct
                   ? ` · ${bi(locale, `${legal} move/battle available`, `${legal} 项移动或战斗可用`)}`
-                  : ` · ${bi(locale, "read-only", "只读")}`}
+                  : canPhaseAct
+                    ? ` · ${bi(locale, `${PHASE_LABEL(t, phase)} phase`, `${PHASE_LABEL(t, phase)}阶段`)}`
+                    : ` · ${bi(locale, "read-only", "只读")}`}
               </span>
             </div>
             {/* Unit first: choosing one is the first click of every move. */}
