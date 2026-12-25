@@ -22,6 +22,7 @@
      Everything else (the theatre select, the sheet chips) moved into the view
      menu at every width, which is what lets three controls fit at 390 px. */
   .ie-map-views { height: 44px; align-items: center; padding-bottom: 0; }
+  .ie-board .ie-map-views { background: var(--ie-paper); box-shadow: var(--ie-shadow-1); border-radius: var(--ie-radius-lg); }
   .ie-view-chip { position: relative; }
   .ie-view-chip::before { content: ""; position: absolute; inset: -8px -2px; }
   .ie-view-select { height: 44px; }
@@ -800,6 +801,8 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 2px;
+    padding-bottom: 0;
+    border-bottom: 0;
   }
   /* Scoped to the picker: the Space page prints the same `ie-space-units` row
      as read-only chips and keeps its own wrap. */

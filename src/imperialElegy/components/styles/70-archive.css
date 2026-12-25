@@ -61,6 +61,7 @@ body.ie-chrome-merged .ie-board {
   box-shadow: inset 0 -2px var(--ie-gilt);
   font-weight: 700;
 }
+.ie-track-step-power { font: 600 12px var(--ie-font-ui); color: var(--ie-paper-2); padding: 0 4px; }
 .ie-board .ie-track-step button:focus-visible { outline: 2px solid var(--ie-paper); outline-offset: -3px; }
 .ie-track-strip .ie-track-status { flex: 0 0 auto; }
 .ie-track-strip .ie-track-cp { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
@@ -88,6 +89,9 @@ body.ie-chrome-merged .ie-board {
   overflow-x: auto;
   flex-wrap: nowrap;
   white-space: nowrap;
+}
+@container (max-width: 699px) {
+  .ie-map-stage .ie-table-3d > .ie-map-legend > [data-testid="ie-table-3d-gestures"] { display: none; }
 }
 .ie-table .ie-map-footer { top: 56px; }
 .ie-table .ie-map-footer:has(.ie-space-card-title) { background: var(--ie-panel-2); box-shadow: var(--ie-shadow-1); }
@@ -354,12 +358,17 @@ body.ie-chrome-merged .ie-board {
   .ie-map-stage .ie-hand-overlay[data-open="true"]:has(.ie-hand[data-pinned="true"]) {
     height: clamp(300px, 46dvh, 440px);
   }
-  /* Folded: the chip alone in the bottom-right, above the legend's ⓘ row. */
+  /* Folded: the chip alone in the bottom-right, above the legend's ⓘ row.
+     The 3D table's legend is 33 px tall and sits 60 px from the stage's
+     bottom edge; lift the chip clear of it with a 16 px gap. */
   .ie-map-stage .ie-hand-overlay[data-open="false"] {
     left: auto;
     right: 8px;
     bottom: 40px;
     width: max-content;
+  }
+  .ie-map-stage[data-legend="true"] .ie-hand-overlay[data-open="false"] {
+    bottom: calc(60px + 33px + 16px);
   }
   .ie-map-stage .ie-hand-overlay[data-open="false"] > .ie-hand-tray {
     width: auto;

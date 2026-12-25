@@ -966,16 +966,16 @@ export const TableMap = ({
       )}
 
       <div className="ie-map-legend" id="ie-table-3d-legend">
+        {(POWER_KEYS as Power[]).map((power) => (
+          <span key={power}><i className={`ie-map-legend-dot ie-map-legend-dot-${power.toLowerCase()}`}/>{t.seats[power]}</span>
+        ))}
+        <span><i className="ie-map-legend-dot ie-map-legend-dot-neutral"/>{t.neutral}</span>
         <span data-testid="ie-table-3d-gestures">{
           coarse
             ? bi(locale, "Drag to orbit · pinch to zoom · stick to walk", "拖动旋转 · 双指缩放 · 摇杆移动")
             : bi(locale, "Drag to pan · right-drag to orbit · wheel to zoom · WASD to walk · Space to reset",
               "拖拽平移 · 右键拖拽旋转 · 滚轮缩放 · WASD 移动 · 空格复位")
         }</span>
-        {(POWER_KEYS as Power[]).map((power) => (
-          <span key={power}><i className={`ie-map-legend-dot ie-map-legend-dot-${power.toLowerCase()}`}/>{t.seats[power]}</span>
-        ))}
-        <span><i className="ie-map-legend-dot ie-map-legend-dot-neutral"/>{t.neutral}</span>
       </div>
 
       {/* Screen-reader parity without 145 tab stops: the actionable spaces are
