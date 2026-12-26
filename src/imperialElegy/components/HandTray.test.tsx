@@ -384,13 +384,15 @@ test("a mandatory event is one control: 打出强制事件, with no CP alternati
   expect(eventButton).toContain(">打出强制事件<");
 });
 
-test("A105 keeps its CP control: its printed CP play does not trigger the event", () => {
+test("A105 keeps its CP control and draws no event control: its printed CP play does not trigger the event", () => {
   const G = game();
   G.powers.GE.hand = ["IE-A105"];
   const html = renderToStaticMarkup(<HandTray {...props(G, true)} expandAll/>);
   expect(html).toContain('data-testid="ie-play-cp-IE-A105"');
-  const eventButton = html.match(/<button[^>]*data-testid="ie-play-event-IE-A105"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? "";
-  expect(eventButton).toContain(">打出强制响应<");
+  // 9.1.5: A105 is a mandatory *response*; its event has no impulse mode, so a
+  // "打出强制响应" button would be a permanent refusal (and its reason named the
+  // event gate, not the WTT trigger). The response control carries the play.
+  expect(html).not.toContain('data-testid="ie-play-event-IE-A105"');
 });
 
 test("an ordinary card keeps the plain 打出事件 label", () => {

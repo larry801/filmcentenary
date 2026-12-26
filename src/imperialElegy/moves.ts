@@ -159,6 +159,7 @@ import {isIndianArmySpace, ukArmyFlavorOf} from "./engine/ukArmy";
 import {
   cpPlayability,
   eventPlayability,
+  responseOnlySlotBlock,
   removeAfterCpPlay,
   removesAfterEvent,
   removesAfterPlay,
@@ -2511,6 +2512,14 @@ export const industrialize = (G: ImperialElegyState, ctx: Ctx, cardId: CardId): 
   const card = cardById(cardId);
   // 12.13: only the selected home card is live; mandatory events may also be the industrialization card.
   if (card.kind === "home" && p.selectedHomeCard !== cardId) return INVALID_MOVE;
+  // 9.1.5: A105's "MUST be played as a response card if the WTT increases" also
+  // shuts the industrialization slot, which would otherwise resolve its event
+  // (12.13) and raise the WTT again.
+  const responseOnly = responseOnlySlotBlock(G, cardId);
+  if (responseOnly !== null) {
+    log(G, power, "industrializeRejected", {card: cardId, reasons: responseOnly.reason});
+    return INVALID_MOVE;
+  }
   // 33.6 Europeanization: the Ottomans may not play their own card to industrialize.
   const industry = industryRoll(G, power, card.cp, {cardOwner: power, cardId});
   if (!industry.allowed) {
@@ -2748,6 +2757,10 @@ export const cpChain = (G: ImperialElegyState, ctx: Ctx, cardId: CardId): string
   if (p.cpChain.includes(cardId)) return INVALID_MOVE;
   if (!p.hand.includes(cardId)) return INVALID_MOVE;
   const card = cardById(cardId);
+  // 9.1.5: chaining a mandatory card resolves its event now, so A105's own CP
+  // clause applies here too — "MUST be played as a response card if the WTT
+  // increases" and "3 or fewer cards in hand" both bind the card's event.
+  if (card.type === "mandatoryResponse" && !cpPlayability(G, power, cardId).ok) return INVALID_MOVE;
   p.hand = p.hand.filter((id) => id !== cardId);
   p.cpChain.push(cardId);
   G.passed = [];

@@ -201,6 +201,13 @@ export const eventPlayability = (
 ): EventPlayability => {
   const card = CARD_BY_ID[cardId];
   if (card === undefined) return deny("unknown-card");
+  // 9.1.5: A105 is the one mandatory *response*. Its event has no impulse mode,
+  // and the CP mode is asked by `cpPlayability`; while the WTT rise is live that
+  // CP mode is shut and the card's own most specific statement is the MUST
+  // clause, so name it instead of the generic "response only". The test uses
+  // `currentTurn`, the same stamp the CP gate and the response trigger read.
+  const responseOnly = responseOnlySlotBlock(G, cardId);
+  if (responseOnly !== null) return responseOnly;
   if (card.type === "mandatoryResponse") return deny("response-only");
   // Printed "normal event" exceptions keep their event mode; other response or
   // combat cards are battle-window only.
@@ -213,9 +220,6 @@ export const eventPlayability = (
   if (cardId === "IE-A070") {
     const reason = papalInfluenceBlock(G, power);
     return reason === null ? OK : deny(reason);
-  }
-  if (cardId === "IE-A105" && recentTurn(G, G.flags.wttIncreasedTurn)) {
-    return deny("impulsive-ruler-response");
   }
   const listReason = powerListBlock(G, power, cardId);
   if (listReason !== null) return deny(listReason);
@@ -376,3 +380,21 @@ export const cpPlayability = (
 /** Convenience boolean form for the CP button and the move's shared gate. */
 export const canPlayForCp = (G: ImperialElegyState, power: Power, cardId: CardId): boolean =>
   cpPlayability(G, power, cardId).ok;
+
+/**
+ * A105's "MUST be played as a response card if the WTT increases" is a gate on
+ * *every* way of spending the card outside its response window, not just the CP
+ * play: the CP chain, a war-budget payment and the industrialization slot all
+ * spend an impulse's card, and all of them would otherwise resolve the printed
+ * event (12.13) the MUST clause forbids. The printed hand-size clause
+ * ("3 or fewer cards") belongs to the CP mode alone, so it is not repeated here.
+ *
+ * `null` when the card is not A105 or the WTT did not rise this turn.
+ */
+export const responseOnlySlotBlock = (
+  G: ImperialElegyState,
+  cardId: CardId,
+): EventPlayability | null => {
+  if (cardId !== "IE-A105") return null;
+  return currentTurn(G, G.flags.wttIncreasedTurn) ? deny("impulsive-ruler-response") : null;
+};
