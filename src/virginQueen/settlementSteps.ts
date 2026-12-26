@@ -10,7 +10,7 @@ export type SettlementStep =
     | {kind: "piracyAttack" | "casualties"; power: Power}
     | {kind: "foreignReturn"; power: "ottoman" | "hre"}
     | {kind: "landArrival"; power: Power; from: string; to: string; intercepted: boolean; unitPower: Controller;
-        stack: LandStack; leaders: string[]; avoided: boolean; transported?: boolean}
+        stack: LandStack; leaders: string[]; avoided: boolean; transported?: boolean; continued?: boolean}
     | {kind: "event"; power: Power; effect: EventEffect}
     | {kind: "retrieve"; power: Power; card: string; index: number; target?: string}
     | {kind: "response"; action: NonNullable<VQGame["pendingAction"]>}

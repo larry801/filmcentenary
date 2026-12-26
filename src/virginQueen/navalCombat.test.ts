@@ -127,6 +127,44 @@ describe("official naval combat (rule 16.2)", () => {
         expect(navalCount(G.seaZones.northSea.naval.england)).toBe(1);
     });
 
+    it("does not let the mover's ally in a source location bar the enemy stack there", () => {
+        const G = game();
+        // France sails into the Channel.  The North Sea holds an English stack
+        // (at war with France) *and* a Protestant fleet, which is France's ally.
+        // Rule 16.1 step 4 bars a location only when it contains units of the
+        // active power itself, so the English stack must still attempt.
+        delete G.spaces.portsmouth.naval.england;
+        G.powers.france.allies = [...new Set([...G.powers.france.allies, "protestant"])];
+        G.powers.protestant.allies = [...new Set([...G.powers.protestant.allies, "france"])];
+        G.seaZones.northSea.naval.england = {galley: 0, galleon: 1, racebuilt: 0, corsair: 0};
+        G.seaZones.northSea.naval.protestant = {galley: 1, galleon: 0, racebuilt: 0, corsair: 0};
+        G.powers.france.cp = 1;
+        G.spaces.calais.naval.france = {galley: 0, galleon: 1, racebuilt: 0, corsair: 0};
+
+        expect(moveNaval(G, context([6, 6, 6, 6, 6, 6]), {from: "calais", to: "englishChannel"})).toBeUndefined();
+
+        expect(G.log.join("\n")).toContain("naval interception from northSea");
+        expect(navalCount(G.seaZones.englishChannel.naval.england)).toBe(1);
+    });
+
+    it("lets a third-party fleet unrelated to the interceptor be intercepted past", () => {
+        const G = game();
+        setWar(G, "france", "spain");
+        // A Venetian (neutral) fleet sits in the destination sea zone.  It is
+        // not hostile to England, so it must not bar England's interception
+        // even though it is hostile to the arriving French fleet.
+        for (const space of SPACES) delete G.spaces[space.id].naval.england;
+        G.seaZones.englishChannel.naval.venice = {galley: 1, galleon: 0, racebuilt: 0, corsair: 0};
+        G.seaZones.northSea.naval.england = {galley: 0, galleon: 1, racebuilt: 0, corsair: 0};
+        G.powers.france.cp = 1;
+        G.spaces.calais.naval.france = {galley: 0, galleon: 1, racebuilt: 0, corsair: 0};
+
+        expect(moveNaval(G, context([6, 6, 6, 6, 6, 6]), {from: "calais", to: "englishChannel"})).toBeUndefined();
+
+        expect(G.log.join("\n")).toContain("naval interception from northSea");
+        expect(navalCount(G.seaZones.englishChannel.naval.england)).toBe(1);
+    });
+
     it("lets the attacker choose a non-impulse enemy first", () => {
         const G = game();
         setWar(G, "france", "spain");

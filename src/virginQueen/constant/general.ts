@@ -1190,6 +1190,8 @@ export interface VQGame {
         leaders: string[];
         intercepted: boolean;
         transported?: boolean;
+        /** Rule 13.4: the arrival was the paid continuation of a withdrawal march. */
+        continued?: boolean;
         owners: {owner: Controller; major: Power}[];
         owner?: Controller;
         major?: Power;
@@ -1255,6 +1257,8 @@ export interface VQGame {
         succeededPower?: Power;
         skippedPowers?: Power[];
         intercepted: boolean;
+        /** Rule 13.4: this move is the paid continuation of a withdrawal march. */
+        continued?: boolean;
     };
     /** All fleets have moved simultaneously; resolve each destination before another action. */
     pendingNavalMoves?: {power: Power; arrivals: {from: string; to: string; destinationHadEnemy: boolean; destinationHadFriendly?: boolean}[]};
@@ -1269,6 +1273,8 @@ export interface VQGame {
         formationCap?: number;
         /** Rule 16.3.4: units that arrived by naval transport are eliminated if they lose. */
         transported?: boolean;
+        /** Rule 13.4: the arrival was the paid continuation of a withdrawal march. */
+        continued?: boolean;
     };
     pendingReliefSplit?: {space: string; from: string; power: Power; keepLimit: number; pUnits: number};
     /**
@@ -1300,7 +1306,12 @@ export interface VQGame {
         canWithdraw: boolean;
         destinations: string[];
     };
-    /** `unitPower` owns the moving stack; it may be an ally of `power` (rule 13.4 + 9.1). */
+    /**
+     * Rule 13.4: after the defenders withdrew into their fortifications, the
+     * active formation may spend 1 CP (2 across a pass) to continue into an
+     * adjacent space, or return to `origin`, the space the move began from.
+     * `unitPower` owns the moving stack; it may be an ally of `power` (9.1).
+     */
     pendingContinue?: {power: Power; unitPower?: Controller; origin: string; space: string; units: LandStack; leaders: string[]};
     pendingIntercept?: {power: Power; defender: Power; from: string; to: string; phase: "field" | "naval"; attackers: Controller[]; attempted: string[]; succeeded: boolean; transported?: boolean};
     /** #14 response window: a home-port interception attempt waits for the defender before its roll. */
@@ -1312,6 +1323,13 @@ export interface VQGame {
      */
     pendingInterceptionOrder?: {power: Power; defender: Power; moveFrom: string; to: string; destinationHadEnemy: boolean};
     interceptedThisImpulse?: {impulse: number; spaces: string[]};
+    /**
+     * Rule 16.1 step 4: the power whose naval interception into `to` has
+     * already succeeded for this Move action.  Other powers may no longer
+     * attempt; the successful power's own stacks may, and all successes
+     * combine into one stack.
+     */
+    navalInterceptedThisMove?: {from: string; to: string; power: Power};
     /**
      * Rule 13.3: the power whose interception succeeded into a space, keyed by
      * that space.  Only that power is barred from avoiding battle there.
