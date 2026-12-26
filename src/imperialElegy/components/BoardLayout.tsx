@@ -952,6 +952,27 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     if (playerPanelOpen) closePlayerPanel();
     else setPlayerPanelOpen(true);
   };
+  /**
+   * The panel's two bodies are two rail pages on the desktop: "Powers" is the
+   * six-power overview, "My panel" the seat's own display. Opening either pins
+   * its tab and raises the panel; pressing the one already in front folds it.
+   */
+  const powersOpen = playerPanelOpen && playerPanelTabResolved === "powers";
+  const myPanelOpen = playerPanelOpen && playerPanelTabResolved === "mat";
+  const togglePowers = () => {
+    if (powersOpen) closePlayerPanel();
+    else {
+      setPlayerPanelTab("powers");
+      setPlayerPanelOpen(true);
+    }
+  };
+  const toggleMyPanel = () => {
+    if (myPanelOpen) closePlayerPanel();
+    else {
+      setPlayerPanelTab("mat");
+      setPlayerPanelOpen(true);
+    }
+  };
   const openPlayerChart = React.useCallback((anchor: string) => {
     const chart = playerPanelChart(anchor, locale);
     if (chart !== null) setPlayerLightbox(chart);
@@ -1464,8 +1485,11 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
           decision={decisionOwed}
           ownDecision={pending !== null && viewer !== null && pending.power === viewer}
           declarationWaiting={war.declarationWaiting}
-          panelOpen={playerPanelOpen}
-          onTogglePanel={togglePlayerPanel}
+          powersOpen={powersOpen}
+          onTogglePowers={togglePowers}
+          myPanelOpen={myPanelOpen}
+          onToggleMyPanel={toggleMyPanel}
+          hasSeat={viewer !== null}
           onOpen={openPage}
           onCollapse={() => setPanelOpen(false)}
           onClear={() => interaction.dispatch({type: "reset"})}
