@@ -1888,15 +1888,20 @@ export const useBoardModel = ({
   const cardsShownToMe = viewer === null
     ? []
     : deals.shown.filter((entry) => entry.to === viewer).map((entry) => ({card: entry.card, from: entry.from}));
-  // 11.0/11.1: the deals page exists for a seated power in the diplomacy phase.
+  // 11.0/11.1: the deals page exists for a seated power in the diplomacy phase, and
+  // only while the table still negotiates — 9.1 closes it for everyone once every
+  // seat has finished, leaving the home-card pick as the phase's remaining step.
   const diplomacyPhase = phase === "diplomacy";
-  const dealsVisible = diplomacyPhase && viewer !== null && !eliminated && !isBotViewer;
+  const dealsVisible = diplomacyPhase && viewer !== null && !eliminated && !isBotViewer &&
+    !negotiationConcludedNow;
   const myDealOffers = viewer === null ? [] : deals.offers;
   const pendingDeals = myDealOffers.filter((offer) => offer.status === "proposed" && offer.to === viewer);
   // An offer addressed to this seat comes to the front; leaving diplomacy drops it.
+  // A page that stopped existing never gets requested, and the panel falls back to
+  // actions when the table closes under the reader's cursor.
   const dealWasPending = React.useRef(pendingDeals.length > 0);
   React.useEffect(() => {
-    if (pendingDeals.length > 0 && !dealWasPending.current) setOrdersTab("deals");
+    if (pendingDeals.length > 0 && !dealWasPending.current && dealsVisible) setOrdersTab("deals");
     else if (!dealsVisible && ordersTab === "deals") setOrdersTab("actions");
     dealWasPending.current = pendingDeals.length > 0;
   }, [pendingDeals.length, dealsVisible, ordersTab]);
@@ -1982,9 +1987,9 @@ export const useBoardModel = ({
 
   const dockChoices = choiceKinds.required || choiceKinds.optional;
   // The home card is required but no longer a blocker over the table: 9.1's negotiation
-  // comes first and the seat opens the dialog from the dock.  `choiceKinds.required` still
-  // reports it, and only the seat whose diplomacy turn it is may choose (the printed order
-  // advances per pick).
+  // comes first and the seat opens the dialog from the dock.  Once opened it stays
+  // (a blocker); `choiceKinds.required` still reports it, and only the seat whose
+  // diplomacy turn it is may choose (the printed order advances per pick).
   const homeChoice = phaseActions.some((action) => action.key === "chooseHomeCard");
   const goalChoice = phase === "end" && choiceKinds.required && canPhaseAct && !me?.flags.endDone;
   // Choosing the card (or leaving the phase) closes the dialog; the state only means "the reader asked".
@@ -2003,8 +2008,8 @@ export const useBoardModel = ({
       "先结束谈判：所有席位都点击“结束谈判”后，才会开放本土牌选择。")
     : homeChoice
       ? bi(actualLocale,
-        "Choose this turn’s home card in the turn guide.",
-        "请在回合提示区选择本回合的本国牌。")
+        "Negotiation is over. Choose this turn’s home card in the turn guide; the dialog stays until a card is picked.",
+        "谈判已结束。请在回合提示区选择本回合的本国牌；对话框会一直保留到选出一张为止。")
       : goalChoice
         ? bi(actualLocale, "The National Goal choice is in the dialog over the board.", "国家目标选择在覆盖面板的对话框中。")
         : choiceKinds.optional

@@ -60,8 +60,6 @@ const ORDERS_KEYS = [
   // 11.1: the offer form needs the public hand counts (opponents' hands are
   // hidden) to offer a legal "take" count in a player view.
   "handCounts",
-  // 6.0/9.1: the Deals page leads on to the home-card choice once the seat is done negotiating.
-  "homeChoice",
   "canActionCard", "pending", "canDecide", "war", "onOpenReference",
   "gwJointNavalAllies", "gwJointNavalUnitIds", "polishReserve", "setPolishReserve",
   "deployLimit", "deployFree", "canDeployHere", "canGwDraft", "canGwDeployHere", "polishArmyDecision",

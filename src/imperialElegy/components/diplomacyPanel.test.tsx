@@ -263,21 +263,7 @@ describe("the reader's own hand size", () => {
   });
 });
 
-describe("6.0/9.1 the home-card step follows the table", () => {
-  test("an outstanding home card explains the next step without duplicating the guide", () => {
-    const markup = html(diplomacy(), {homeChoice: true});
-    expect(markup).toContain('data-testid="ie-deals-home-step"');
-    expect(markup).not.toContain('data-testid="ie-open-home-card-from-deals"');
-    expect(markup).toContain("下一步：选择本土牌");
-  });
-
-  test("a chosen home card shows no next step", () => {
-    expect(html(diplomacy(), {homeChoice: false}))
-      .not.toContain('data-testid="ie-deals-home-step"');
-  });
-});
-
-describe("9.1 negotiation finishes before any home card is chosen", () => {
+describe("9.1 the table closes before any home card is chosen", () => {
   const negotiating = (): ImperialElegyState => {
     const G = diplomacy();
     for (const power of ["GE", "UK", "FR", "AU", "RU", "OT"] as const) {
@@ -286,32 +272,29 @@ describe("9.1 negotiation finishes before any home card is chosen", () => {
     return G;
   };
 
-  test("while the table is negotiating the finish step replaces the home step", () => {
+  test("while the table is negotiating the finish step leads, and says what closing does", () => {
     const G = negotiating();
-    const markup = html(G, {homeChoice: false});
+    const markup = html(G);
     expect(markup).toContain('data-testid="ie-deals-negotiation-step"');
     expect(markup).not.toContain('data-testid="ie-finish-negotiation-from-deals"');
     expect(markup).toContain('data-testid="ie-deals-still-negotiating"');
+    // The panel owes no home-card step at all: 9.1's pick follows the closed table.
     expect(markup).not.toContain('data-testid="ie-deals-home-step"');
+    const closing = markup.slice(
+      markup.indexOf('data-testid="ie-deals-closes-hint"'),
+      markup.indexOf('data-testid="ie-deals-closes-hint"') + 400,
+    );
+    expect(closing).toContain("谈判桌关闭");
+    expect(closing).toContain("失效");
   });
 
   test("a seat that has finished waits for the rest of the table", () => {
     const G = negotiating();
     G.powers.GE.flags.negotiationDone = true;
-    const markup = html(G, {homeChoice: true});
+    const markup = html(G);
     expect(markup).toContain('data-testid="ie-deals-negotiation-waiting"');
     expect(markup).not.toContain('data-testid="ie-finish-negotiation-from-deals"');
     expect(markup).toContain("英国");
     expect(markup).not.toContain('data-testid="ie-deals-home-step"');
-  });
-
-  test("once every seat is done the home step replaces the finish step", () => {
-    const G = negotiating();
-    for (const power of ["GE", "UK", "FR", "AU", "RU", "OT"] as const) {
-      G.powers[power].flags.negotiationDone = true;
-    }
-    const markup = html(G, {homeChoice: true});
-    expect(markup).toContain('data-testid="ie-deals-home-step"');
-    expect(markup).not.toContain('data-testid="ie-deals-negotiation-step"');
   });
 });
