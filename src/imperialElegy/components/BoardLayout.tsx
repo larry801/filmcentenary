@@ -222,7 +222,6 @@ export const OrdersRegion = (props: OrdersSlice & {
     selected, selectedUnit, setSelectedUnit, selectedUnitIds, toggleUnitSelection, selectUnitGroup,
     startMoveTargeting, battleFrom, setBattleFrom, navalFrom, setNavalFrom,
     ordersTab, setOrdersTab, navalVisible, deals, dealsVisible, pendingDeals, myDealOffers,
-    homeChoice,
     dealTarget, setDealTarget, dealGive, setDealGive, dealTake, setDealTake, dealPromises, setDealPromises,
     handCounts,
     showNationalActions, zouaveInPlay, zouaveReason, auRightsEligible, auReformValue, setAuReformTarget, auReformDecision,
@@ -434,7 +433,6 @@ export const OrdersRegion = (props: OrdersSlice & {
             dealTake={dealTake} setDealTake={setDealTake}
             dealPromises={dealPromises} setDealPromises={setDealPromises}
             handCounts={handCounts}
-            homeChoice={homeChoice}
           />
         ),
         naval: (
@@ -770,10 +768,11 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   const homeModalOpen = choiceReachable && homeChoice && homeCardDialogOpen && !decisionOwed;
   const choiceModalOpen = goalModalOpen || homeModalOpen;
   const choiceModalTitle = goalModalOpen ? t.chooseGoalTitle : t.chooseHomeTitle;
-  // The home card may be closed without answering (the choice stays owed); the Goal pick closes by keeping the first Goal.
+  // Only the Goal pick may be closed (it keeps the first Goal). The home card is a
+  // required step: with the negotiation table already gone it is the one thing left
+  // to do, so its dialog is a blocker and every close path only serves the Goal pick.
   const closeChoice = (): void => {
-    if (goalModalOpen) setDismissedGoals(goalSignature);
-    else setHomeCardDialogOpen(false);
+    setDismissedGoals(goalSignature);
   };
 
   /**
@@ -1817,18 +1816,20 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
 
       {/* The card choices, as dialogs: outside the table so they cover the board,
           and never mounted for a seat the reader is not looking at. The home card
-          has to be opened from the dock, so the negotiation table is reachable
-          first; either may be closed without answering and reopened later. */}
+          is a blocker opened from the dock — 9.1's negotiation table is closed by
+          then, so the pick is the only step left and may not be put off. The Goal
+          pick stays dismissible and keeps the first Goal when it is closed. */}
       <CardChoiceModal
         open={choiceModalOpen}
-        dismissible
+        dismissible={goalModalOpen}
         locale={locale}
         title={choiceModalTitle}
-        // A dismissible choice keeps what the printed rule keeps: the Goal pick keeps
-        // the first Goal, a closed home-card dialog leaves the choice owed.
+        requiredLabel={goalModalOpen
+          ? undefined
+          : bi(locale, "Choose a home card to continue.", "必须选择本国牌才能继续。")}
         continueLabel={goalModalOpen
           ? bi(locale, "Continue with the first Goal", "继续（保留第一张目标）")
-          : bi(locale, "Close for now — choose later", "暂时关闭——稍后再选")}
+          : undefined}
         onClose={closeChoice}
       >
         <HandChoices {...choicesProps}/>

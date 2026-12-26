@@ -3,6 +3,10 @@
  * talk is non-binding; 11.1 alone binds: a formal both-sides agreement to exchange randomly
  * drawn action cards, settled at phase end in the open. It never names a card (the engine draws
  * from `ctx.random`); legality is `engine/negotiation.ts#dealProblem`, mirrored into disabled state.
+ *
+ * The table lives only in 9.1's negotiation segment: the page is unmounted once every seat has
+ * finished (`dealsVisible` reads `negotiationConcluded`), so the home-card pick that follows has
+ * the board to itself and the engine refuses offers nobody could read or answer.
  */
 import React from "react";
 import {DealOffer, Power, POWERS} from "../types";
@@ -29,7 +33,7 @@ export type DiplomacyPanelProps = Pick<
   "G" | "locale" | "viewer" | "me" | "phase" | "eliminated" | "doAction" | "moves" |
   "deals" | "pendingDeals" | "myDealOffers" | "dealTarget" | "setDealTarget" |
   "dealGive" | "setDealGive" | "dealTake" | "setDealTake" | "dealPromises" | "setDealPromises" |
-  "handCounts" | "homeChoice"
+  "handCounts"
 >;
 
 /** Seat names through the shared AU-aware helper (A047 renames Austria). */
@@ -45,7 +49,7 @@ export const DiplomacyPanel = (props: DiplomacyPanelProps) => {
     G, locale, viewer, me, phase, eliminated, doAction, moves,
     deals, pendingDeals, myDealOffers,
     dealTarget, setDealTarget, dealGive, setDealGive, dealTake, setDealTake, dealPromises, setDealPromises,
-    handCounts, homeChoice,
+    handCounts,
   } = props;
   const name = powerName(locale, auFormedForState(G));
 
@@ -156,7 +160,9 @@ export const DiplomacyPanel = (props: DiplomacyPanelProps) => {
 
       {/* 9.1: negotiation runs first, the home-card step second. A seat must not
           choose while anyone is still at the table, so the finish step shows
-          first and the dialog opens only once every seat has pressed it. */}
+          first and the dialog opens only once every seat has pressed it. The
+          table itself closes with that step: `dealsVisible` is false from
+          `negotiationConcluded` on, so this brings the table down for good. */}
       {!concluded && (
         <div className="ie-deals-block" data-testid="ie-deals-negotiation-step">
           <div className="ie-section-title">{bi(locale, "Finish negotiating", "结束谈判")}</div>
@@ -164,6 +170,11 @@ export const DiplomacyPanel = (props: DiplomacyPanelProps) => {
             {bi(locale,
               "Choose a home card once all powers have finished negotiating.",
               "所有国家结束谈判后才可选择本国牌。")}
+          </p>
+          <p className="ie-hint" data-testid="ie-deals-closes-hint">
+            {bi(locale,
+              "Once every seat has finished, this table closes: no new offer may be made, and an offer still unanswered lapses at the end of the diplomacy phase (11.1).",
+              "所有席位结束后谈判桌关闭：不能再提出新交易；仍未获得确认的提议按 11.1 在外交阶段结束时失效。")}
           </p>
           {negotiating.length > 0 && (
             <p className="ie-hint" data-testid="ie-deals-still-negotiating">
@@ -179,28 +190,6 @@ export const DiplomacyPanel = (props: DiplomacyPanelProps) => {
                 "你已结束谈判；所有席位结束后开放本土牌选择。")}
             </p>
           )}
-        </div>
-      )}
-
-      {concluded && homeChoice && (
-        <div className="ie-deals-block" data-testid="ie-deals-home-step">
-          <div className="ie-section-title">{bi(locale, "Next: choose your home card", "下一步：选择本土牌")}</div>
-          <p className="ie-hint">
-            {bi(locale,
-              "Negotiation is over for the table. Choose the Home card you keep for this turn. The choice opens in a dialog and can be closed again without answering.",
-              "全桌谈判已结束。选择本回合保留的本土牌。选择会在对话框中打开，也可关闭后稍再返回。")}
-          </p>
-        </div>
-      )}
-
-      {concluded && !homeChoice && (
-        <div className="ie-deals-block" data-testid="ie-deals-negotiation-done">
-          <div className="ie-section-title">{bi(locale, "Negotiation complete", "谈判已结束")}</div>
-          <p className="ie-hint">
-            {bi(locale,
-              "Every seat has finished negotiating. The home-card step now runs in turn order.",
-              "所有席位都已结束谈判。本土牌步骤按回合顺序进行。")}
-          </p>
         </div>
       )}
 

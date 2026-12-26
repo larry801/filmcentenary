@@ -200,26 +200,27 @@ describe("the diplomacy home-card choice", () => {
     requireNode(tree, "ie-deals-still-negotiating");
   });
 
-  test("once every seat is done, the dock button opens the choice and closing leaves it owed", () => {
+  test("once every seat is done, the dock button opens the choice and it cannot be closed", () => {
     const G = concludeNegotiation(diplomacy());
     click(render(G, "GE", {}), "ie-open-home-card");
     const opened = render(G, "GE", {});
     requireNode(opened, "ie-choice-modal");
     requireNode(opened, "ie-home-card-choice");
-    requireNode(opened, "ie-choice-close");
-
-    // Closing only hides the dialog: the engine still owes the choice.
-    click(opened, "ie-choice-close");
-    const closed = render(G, "GE", {});
-    expect(byTestId(closed, "ie-choice-modal")).toBeUndefined();
-    requireNode(closed, "ie-open-home-card");
+    // The table is gone by this point, so the pick is the only step left: a blocker,
+    // with no close button, no footer and no backdrop dismiss.
+    expect(byTestId(opened, "ie-choice-close")).toBeUndefined();
+    expect(byTestId(opened, "ie-choice-continue")).toBeUndefined();
+    expect(byTestId(opened, "ie-choice-modal")?.props["data-dismissible"]).toBe("false");
+    requireNode(opened, "ie-choice-required");
   });
 
-  test("the deals page leaves opening the dialog to the turn guide", () => {
+  test("the closed table leaves the home card to the turn guide", () => {
     const G = concludeNegotiation(diplomacy());
     const tree = render(G, "GE", {});
-    requireNode(tree, "ie-deals-home-step");
-    expect(byTestId(tree, "ie-open-home-card-from-deals")).toBeUndefined();
+    // 9.1: the negotiation page goes with the table, so it cannot offer the next step.
+    expect(byTestId(tree, "ie-deals")).toBeUndefined();
+    expect(byTestId(tree, "ie-orders-tab-deals")).toBeUndefined();
+    expect(byTestId(tree, "ie-deals-home-step")).toBeUndefined();
     click(tree, "ie-open-home-card");
     requireNode(render(G, "GE", {}), "ie-choice-modal");
   });

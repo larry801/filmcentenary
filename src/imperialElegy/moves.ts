@@ -1177,6 +1177,9 @@ export const proposeDeal = (
   const playerID = ctx.playerID ?? null;
   const power = actor(G, playerID);
   if (power === null) return INVALID_MOVE;
+  // 9.1: once every seat has finished negotiating the table closes — the deals page
+  // goes with it, so a new offer would be one nobody could read or answer.
+  if (negotiationConcluded(G)) return INVALID_MOVE;
   if (dealProblem(G, power, target, give, take) !== null) return INVALID_MOVE;
   const deals = negotiationOf(G);
   const offer: DealOffer = {
@@ -1234,6 +1237,8 @@ export const counterDeal = (
   const playerID = ctx.playerID ?? null;
   const power = actor(G, playerID);
   if (power === null || G.phase !== "diplomacy") return INVALID_MOVE;
+  // 9.1: a counter is a new offer, so it closes with the table exactly as `proposeDeal` does.
+  if (negotiationConcluded(G)) return INVALID_MOVE;
   const deals = negotiationOf(G);
   const previous = deals.offers.find((entry) => entry.id === offerId);
   if (previous === undefined || previous.status !== "proposed" || previous.to !== power) return INVALID_MOVE;
