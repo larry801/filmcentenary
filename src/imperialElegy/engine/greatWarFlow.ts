@@ -1224,6 +1224,19 @@ export const beginGwTurn = (G: ImperialElegyState, ctx: Ctx): GwBeginResult => {
     gw.discard = [...new Set([...(gw.discard ?? []), ...strayGw])];
     G.discard = G.discard.filter((id) => !greatWarIds.has(id));
   }
+  // GW-01/GW-02 reminder cards stay in front of the active player through their
+  // next turn (dueTurn); once that turn has ended they rejoin the GW discard
+  // before the 26.0 reshuffle below.
+  for (const power of POWERS) {
+    const gwReminders = (G.powers[power].reminders ?? []).filter((id) => greatWarIds.has(id));
+    for (const id of gwReminders) {
+      const due = gw.gwReminderDue?.[id];
+      if (due !== undefined && turn <= due) continue;
+      G.powers[power].reminders = (G.powers[power].reminders ?? []).filter((c) => c !== id);
+      if (gw.gwReminderDue) delete gw.gwReminderDue[id];
+      gw.discard = [...new Set([...(gw.discard ?? []), id])];
+    }
+  }
   // 26.0: "At the start of the planning step reshuffle the GW discard pile into
   // the GW card deck, then deal ... one GW card."  Runs once per planning step so a re-entrant phase hook cannot deal a second card.
   if (firstBudgetPass && (gw.discard?.length ?? 0) > 0) {
@@ -1238,6 +1251,10 @@ export const beginGwTurn = (G: ImperialElegyState, ctx: Ctx): GwBeginResult => {
   // Neither discard pile is dealt: a just-played GW-05/GW-06 must not come straight back to a player.
   for (const id of gw.discard ?? []) held.add(id);
   for (const id of G.discard) if (greatWarIds.has(id)) held.add(id);
+  // GW-01/GW-02 still serving as reminders are not available to deal.
+  for (const power of POWERS) {
+    for (const id of G.powers[power].reminders ?? []) if (greatWarIds.has(id)) held.add(id);
+  }
   for (const power of POWERS) {
     const p = G.powers[power];
     const card = p.gwCard;
@@ -4287,6 +4304,7 @@ export const drawReplacementGwCard = (G: ImperialElegyState, ctx: Ctx, power: Po
   for (const p of POWERS) {
     const card = G.powers[p].gwCard;
     if (card) unavailable.add(card);
+    for (const id of G.powers[p].reminders ?? []) unavailable.add(id);
   }
   if (G.resolvingCard) unavailable.add(G.resolvingCard);
   const pool = CARDS.greatWar.map((card) => card.id).filter((id) => !unavailable.has(id));

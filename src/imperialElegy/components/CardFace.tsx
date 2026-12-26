@@ -202,7 +202,7 @@ export const CardFace = React.memo((props: CardFaceProps) => {
   const markers = goal
     ? `${goal.vp} VP${goal.partialVp ? ` / ${goal.partialVp} VP` : ""}`
     : [
-        card!.remove ? (locale === "zh_CN" ? "事件后移出" : "Remove after event") : "",
+        card!.remove || card!.removeAfterEvent ? (locale === "zh_CN" ? "事件后移出" : "Remove after event") : "",
         // A069's removal is conditional on the campaign turn, so the face says
         // so instead of promising an unconditional removal.
         card!.removeFromTurn !== undefined

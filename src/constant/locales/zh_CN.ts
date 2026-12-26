@@ -1196,7 +1196,7 @@ const zh_CN: Locale = {
             homeCards: "本土牌（12）",
             greatWarCards: "大战牌（10）",
             goalCards: "国家目标牌（49）",
-            flags: {remove: "用后移出", draw: "抽牌", warOnly: "仅战争期间", gwOnly: "需大战"},
+            flags: {remove: "用后移出", removeAfterEvent: "事件后移出", draw: "抽牌", warOnly: "仅战争期间", gwOnly: "需大战"},
         },
         virginQueen: {
             title: "童贞女王 · 卡表",

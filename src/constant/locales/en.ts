@@ -779,7 +779,7 @@ const en = {
             homeCards: "Home cards (12)",
             greatWarCards: "Great War cards (10)",
             goalCards: "National goals (49)",
-            flags: {remove: "Remove after use", draw: "Draw", warOnly: "War only", gwOnly: "Requires Great War"},
+            flags: {remove: "Remove after use", removeAfterEvent: "Remove after event", draw: "Draw", warOnly: "War only", gwOnly: "Requires Great War"},
         },
         virginQueen: {
             title: "Virgin Queen · Card list",

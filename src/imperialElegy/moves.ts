@@ -8947,7 +8947,15 @@ export const playGwCardMove = (G: ImperialElegyState, ctx: Ctx, mode: "event" | 
   const removeNow = removesAfterPlay(G, cardId) || G.flags.gwRemoveAfterEvent === cardId;
   if (G.flags.gwRemoveAfterEvent === cardId) G.flags.gwRemoveAfterEvent = "";
   if (removeNow) removeCard(G, cardId);
-  else discardGwCard(G, cardId);
+  else if (cardId === "IE-GW-01" || cardId === "IE-GW-02") {
+    // Printed face: "place this card in front of the active player as a reminder
+    // and discard it at the end of the active players next turn." Held on the
+    // player's public reminder row (out of GW discard) until `beginGwTurn`
+    // releases it after its due turn ends.
+    const reminders = (p.reminders ??= []);
+    if (!reminders.includes(cardId)) reminders.push(cardId);
+    (G.gw.gwReminderDue ??= {})[cardId] = (G.gw.turn ?? 0) + 1;
+  } else discardGwCard(G, cardId);
   if (!done || G.pending !== null) {
     G.flags.pendingCard = cardId;
     G.flags.pendingMandatory = card.type === "mandatory";

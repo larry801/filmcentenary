@@ -25,6 +25,7 @@ const ImperialElegyCardTable = () => {
 
     const flags = (card: CardDef): string => [
         card.remove ? g.flags.remove : null,
+        card.removeAfterEvent ? g.flags.removeAfterEvent : null,
         card.draw ? g.flags.draw : null,
         card.warOnly ? g.flags.warOnly : null,
         card.gwOnly ? g.flags.gwOnly : null,
