@@ -1,8 +1,10 @@
-import {Ctx} from "boardgame.io";
+import {Ctx, PlayerID} from "boardgame.io";
 import {shuffle} from "../../game/util";
 
 export const MAX_ROUND = 8;
 export const MAX_DICES = 30;
+/** 军团编制上限（规则 7.1.2）：同一个军团内最多 10 个部队，多出的部队立即被消灭。 */
+export const MAX_TROOP_UNITS = 10;
 /** 【早期河东路】等计划奖励：一次最多消灭的部队耐久度（按单位基础耐久表累计） */
 export const REWARD_REMOVE_UNIT_BUDGET = 2;
 
@@ -678,8 +680,8 @@ export enum JinnUnit {
     Bu = 0,
     Guai = 1,
     Tie = 2,
-    ErChe = 3,
-    Chuan = 4,
+    Chuan = 3,
+    ErChe = 4,
     Qian = 5,
     Qi = 6
 }
@@ -1153,6 +1155,16 @@ export interface SongJinnGame {
         dispatch: boolean,
         /** 本补充阶段每座城市已经补充的部队数量。 */
         deployPlaced: Record<string, number>,
+        /**
+         * 编制上限裁剪（规则 7.1.2 / 7.4.4）：军团超出 10 个部队时，由拥有方选择
+         * 被立即消灭的部队。units 是要消灭的部队数（不是耐久度）。
+         */
+        trim: { pid: PlayerID, place: TroopPlace, units: number } | null,
+        /**
+         * 撤退握手（规则 8.4.6）：鸣金阶段选择撤退后战斗保持 ongoing，直到撤退方
+         * 选完撤退地（以及被追击的损失）才结束战斗。chasing 表示这次撤退会被追击。
+         */
+        retreat: { pid: PlayerID, from: TroopPlace, chasing: boolean } | null,
     }
     op: number,
     qi: ProvinceID[],
@@ -1199,6 +1211,8 @@ export const setupSongJinn: (ctx: Ctx, setupData: any) => SongJinnGame = (ctx: C
             province: null,
             dispatch: false,
             deployPlaced: {},
+            trim: null,
+            retreat: null,
         },
         qi: [],
         op: 0,

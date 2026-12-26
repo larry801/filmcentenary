@@ -21,7 +21,11 @@ import {
   getGeneralNameByCountry,
   getPlanById,
   getPresentGeneral,
+  getRetreatDsts,
   heYiCities,
+  optionToPlace,
+  placeToOption,
+  placeToStr,
   pid2pub,
   playerById,
   sjCardById,
@@ -70,6 +74,8 @@ export interface DecisionView {
   max?: number;
   unitLabels?: string[];
   unitMax?: number[];
+  /** removeUnit 决策的精确合计：选中的部队总数必须正好等于这个数（编制上限裁剪）。 */
+  unitTotal?: number;
   troops?: DecisionTroop[];
   submit: (value: any) => void;
 }
@@ -143,7 +149,7 @@ export const decisionFor = (
         ...base,
         id: "combat:takeDamage",
         title: "受创结算",
-        instruction: "先分配击溃的部队，再分配被消灭的部队；两种合计不能超过可用耐久。",
+        instruction: "先选择被消灭的部队（至少要承受一半伤害），再把其余伤害分配给被击溃的部队。",
         kind: "damage",
         primaryLabel: "提交受创",
         unitLabels: unitLabels(ctr),
@@ -223,6 +229,54 @@ export const decisionFor = (
           submit: (value: string) =>
             moves.confirmRespond({choice: value, text: confirmRespondLogText(G, value, ctr)}),
         };
+      case "retreat": {
+        const pending = G.pending.retreat;
+        if (pending === null) break;
+        const dsts = getRetreatDsts(G, pid, pending.from);
+        return {
+          ...base,
+          id: "stage:retreat",
+          title: "撤退",
+          instruction: `把${placeToStr(pending.from)}的军团撤退到一个相邻的本方控制区域；`
+            + "没有本方控制区域时只能撤入不受控制的区域。",
+          kind: "choice",
+          choices: dsts.map((p) => choice(placeToOption(p), placeToStr(p))),
+          primaryLabel: "撤退",
+          submit: (value: string) => moves.retreat({
+            src: pending.from,
+            dst: optionToPlace(value) ?? value,
+            country: ctr,
+          }),
+        };
+      }
+      case "trim": {
+        const pending = G.pending.trim;
+        if (pending === null) break;
+        const troops: DecisionTroop[] = pub.troops
+          .filter((t) => t.p === pending.place)
+          .map((t, index) => ({
+            key: `${t.p}-${t.c ?? ""}-${index}`,
+            label: `${t.c ?? ""}${t.p}`,
+            max: [...t.u],
+            src: t.p,
+            city: t.c,
+            country: ctr,
+          }));
+        return {
+          ...base,
+          id: "stage:trim",
+          title: "选择被消灭的部队",
+          instruction: `请选择正好 ${pending.units} 个立即被消灭的部队`
+            + (G.combat.ongoing ? "（撤退被追击的损失）。" : "（军团超过编制上限的部分）。"),
+          kind: "removeUnit",
+          primaryLabel: "消灭",
+          unitTotal: pending.units,
+          unitLabels: unitLabels(ctr),
+          troops,
+          submit: ({units}: {units: number[]}) =>
+            moves.trimUnits({place: pending.place, units}),
+        };
+      }
       case "jianLiDaQi":
         return {
           ...base,

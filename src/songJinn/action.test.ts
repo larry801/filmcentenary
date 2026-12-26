@@ -181,21 +181,31 @@ describe('贴军（规则 7.7）', () => {
         expect(G.player['1'].hand).toContain(JinnBaseCardID.J01);
     });
 
-    it('没有征募许可的兵种（消耗 0）不能贴军', () => {
+    it('没有征募许可的兵种不能贴军，签军走基础许可', () => {
         p1.moves.modifyGameState({
             player: {"1": {hand: [JinnBaseCardID.J01]}},
-            jinn: {standby: [0, 0, 0, 0, 0, 2, 0]},
+            jinn: {standby: [0, 0, 0, 0, 2, 2, 0]},
             op: 5,
         });
+        // 【鹅车】(4) 没有征募许可（INITIAL_RECRUIT_PERMISSION[1][4] 为 false）
         p1.moves.tieJun({
             card: JinnBaseCardID.J01,
             city: CityID.YuanCheng,
-            units: [0, 0, 0, 0, 0, 1, 0], // 签军初始没有征募许可
+            units: [0, 0, 0, 0, 1, 0, 0],
         });
         // 被拒绝：行动力与预备部队都不变，牌还在手上
         expect(p1.getState().G.op).toBe(5);
         expect(p1.getState().G.jinn.standby[5]).toBe(2);
         expect(p1.getState().G.player['1'].hand).toContain(JinnBaseCardID.J01);
+        // 【签军】(5) 走基础许可（修正后不再要求【建立大齐】），可以贴军
+        p1.moves.tieJun({
+            card: JinnBaseCardID.J01,
+            city: CityID.YuanCheng,
+            units: [0, 0, 0, 0, 0, 1, 0],
+        });
+        expect(p1.getState().G.op).toBe(4);
+        expect(p1.getState().G.jinn.standby[5]).toBe(1);
+        expect(p1.getState().G.player['1'].hand).not.toContain(JinnBaseCardID.J01);
     });
 });
 

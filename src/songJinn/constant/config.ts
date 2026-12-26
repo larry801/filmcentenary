@@ -60,7 +60,8 @@ import {
     siege,
     takeDamage,
     takePlan,
-    tieJun
+    tieJun,
+    trimUnits
 } from "../moves";
 import {ActiveEvents, PendingEvents, PlayerPendingEffect, SJPlayer, SongJinnGame, VictoryReason} from "./general";
 import {logger} from "../../game/logger";
@@ -89,6 +90,7 @@ const moves = {
     modifyGameState: modifyGameState,
     returnToHand: returnToHand,
     retreat: retreat,
+    trimUnits: trimUnits,
     removeReadyUnit: removeReadyUnit,
     drawExtraCard: drawExtraCard,
     siege: siege,
@@ -178,6 +180,16 @@ export const StagedTurnConfig: TurnConfig<SongJinnGame> = {
         react: ReactStageConfig,
         emperor: EmperorStageConfig,
         confirmRespond: ConfirmRespondStageConfig,
+        retreat: {
+            moves: {
+                retreat: retreat,
+            }
+        },
+        trim: {
+            moves: {
+                trimUnits: trimUnits,
+            }
+        },
         jianLiDaQi: {
             moves: {
                 jianLiDaQi: jianLiDaQi,
