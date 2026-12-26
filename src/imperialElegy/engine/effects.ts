@@ -2931,8 +2931,9 @@ const resolveCardChain = (
           finishCardChain(G, ctx, pending);
           return;
         }
+        // Printed GW-01 face ("On a roll ≥ 3"): 3+ succeeds; 6.0 defers to the card.
         const roll = die(ctx, 6);
-        if (roll < 5) {
+        if (roll < 3) {
           log(G, owner, "gwMinorDeclined", {space, roll});
           finishCardChain(G, ctx, pending);
           return;
@@ -5059,7 +5060,7 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "gwMinorPowerEntry": {
-      // "Choose an independent minor power and roll; on 5+ it joins the GW on a
+      // "Choose an independent minor power and roll; on 3+ it joins the GW on a
       // side of your choice. OR place a strict neutrality marker (cannot join)."
       const joinable = gwMinorJoinableSpaces(G);
       const markable = gwMinorMarkableSpaces(G);

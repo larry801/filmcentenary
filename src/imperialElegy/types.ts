@@ -946,6 +946,11 @@ export interface GreatWarState {
    * enter neither pile.
    */
   discard?: CardId[];
+  /**
+   * GW-01/GW-02 reminder cards parked in `powers[].reminders`: GW turn at whose
+   * end the card is discarded back to the GW discard (printed card face).
+   */
+  gwReminderDue?: Partial<Record<CardId, number>>;
 }
 
 /** 29.1/29.2 result of the winter step before the neutral-entry decisions. */
