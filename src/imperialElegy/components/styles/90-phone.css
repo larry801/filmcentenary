@@ -21,7 +21,7 @@
      The chips keep their 28 px look and get a 44 px hit area inside a 44 px row.
      Everything else (the theatre select, the sheet chips) moved into the view
      menu at every width, which is what lets three controls fit at 390 px. */
-  .ie-map-views { height: 44px; align-items: center; padding-bottom: 0; }
+  .ie-map-views { height: 46px; align-items: center; padding: 0 2px; gap: 2px; }
   .ie-board .ie-map-views { background: var(--ie-paper); box-shadow: var(--ie-shadow-1); border-radius: var(--ie-radius-lg); }
   .ie-view-chip { position: relative; }
   .ie-view-chip::before { content: ""; position: absolute; inset: -8px -2px; }
@@ -230,7 +230,7 @@
      A ladder title longer than the slot ("Demobilization") wraps inside the
      chip instead of ellipsizing — a single line broken mid-word does not read
      as the title. */
-  .ie-board .ie-track-strip { height: calc(44px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 4px 0; gap: 0; }
+  .ie-board .ie-track-strip { height: calc(44px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 2px 0; gap: 0; }
   .ie-track-step button:not([aria-current]), .ie-track-strip .ie-round-btn[aria-pressed], .ie-atlas-shortcuts { display: none; }
   .ie-board .ie-track-step { gap: 0; }
   .ie-track-strip .ie-track-round { gap: 0; }
@@ -247,13 +247,23 @@
   }
   .ie-track-step button::before { display: none; }
   .ie-track-strip .ie-round-btn { height: 44px; width: 44px; }
+  /* The strip's round buttons are already 44 × 44 boxes; the legacy -4 px
+     hit-extension on top of them reached 4 px past the strip's right edge. */
+  .ie-board .ie-track-strip .ie-round-btn::before { inset: 0; }
   .ie-track-decade b { font: 600 13px var(--ie-font-display); }
   .ie-track-decade-turn { display: none; }
   /* Keep the step chip's width: the desktop badge padding would eat 8 px from
      the only step on the 320 px strip. */
-  .ie-track-step-power { padding: 0; }
-  .ie-track-strip .ie-track-cp { font-size: 12px; gap: 2px; padding: 0 3px; }
-  .ie-track-strip .ie-track-cp b { font-size: 14px; }
+  .ie-board .ie-track-step-power {
+    padding: 2px 3px;
+    gap: 0;
+    border: 0;
+    background: var(--ie-felt-2);
+    color: var(--ie-paper);
+  }
+  .ie-track-step-power-pip { display: none; }
+  .ie-board .ie-track-strip .ie-track-cp { font-size: 12px; gap: 2px; padding: 1px 4px; }
+  .ie-board .ie-track-strip .ie-track-cp b { font-size: 14px; line-height: 16px; }
   /* The ☰ menu's seat grid is shared with the desktop (70-archive.css): one
      two-column block for both shells, so a seat reads as "FR 法国" rather than
      a bare code wherever the menu opens. */
@@ -274,12 +284,12 @@
   @container (max-height: 140px) {
     .ie-map-stage .ie-map-controls { visibility: hidden; }
   }
-  .ie-track-decade { padding: 1px 2px; gap: 2px; }
+  .ie-board .ie-track-decade { padding: 1px 2px; gap: 3px; border: 0; background: transparent; }
   .ie-track-decade-label { display: none; }
   /* World Tension 3+ forbids new wars, so a phone keeps the pip strip and the
      number even though the wider rail drops the surrounding status block. */
   .ie-board .ie-track-strip .ie-track-status { display: inline-flex; align-items: center; }
-  .ie-track-strip .ie-track-wtt { padding: 1px 5px; gap: 3px; }
+  .ie-board .ie-track-strip .ie-track-wtt { min-height: 0; padding: 1px 3px; gap: 2px; border-width: 0; }
   .ie-track-strip .ie-track-wtt-pips { display: inline-flex; gap: 1px; }
   .ie-track-strip .ie-track-wtt-pips i { width: 7px; height: 7px; }
   .ie-track-wtt-label, .ie-track-wtt-note { display: none; }
@@ -288,19 +298,19 @@
   /* The phone's orders live in the bottom dock, not in a drawer. */
   .ie-turn-slot { display: contents; }
   .ie-panel-close { display: none; }
-  .ie-track-cp {
+  .ie-board .ie-track-strip .ie-track-cp {
     display: inline-flex;
     align-items: baseline;
-    gap: 3px;
-    padding: 1px 5px;
-    border: 1px solid var(--ie-brass);
+    gap: 2px;
+    padding: 1px 3px;
+    border: 1px solid var(--ie-paper-rule);
     border-radius: var(--ie-radius-sm);
-    background: var(--ie-panel-3);
-    color: var(--ie-on-dark);
+    background: var(--ie-paper);
+    color: var(--ie-ink);
     font-size: var(--ie-font-xs);
     white-space: nowrap;
   }
-  .ie-track-cp b { font-size: var(--ie-font-md); color: var(--ie-brass-soft); font-variant-numeric: tabular-nums; }
+  .ie-board .ie-track-strip .ie-track-cp b { font-size: 14px; line-height: 16px; color: var(--ie-ink); font-variant-numeric: tabular-nums; }
   /* Phones read CP from the strip; the panel head would be the second readout,
      so on a phone the head keeps its buttons and drops the number. */
   .ie-turn-panel .ie-command-cp { display: none; }

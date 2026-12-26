@@ -1654,16 +1654,25 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         >
           <div className="ie-turn-slot" data-open={panelOpen || isPhone} inert={!isPhone && !panelOpen}>
             {!isPhone && <>
-              <div className="ie-archive-heading">
+              <div
+                className="ie-archive-heading"
+                style={{"--ie-country-color": `var(--ie-power-${country.toLowerCase()})`} as React.CSSProperties}
+              >
                 <button type="button" className="ie-country-summary" data-testid="ie-country-summary"
+                  title={bi(locale, "Open my display and the six-power overview", "打开我的面板与六国总览")}
                   onClick={() => privateSeat ? setPlayerPanelOpen(true) : setPublicPower(country)}>
-                  <strong><i className={`ie-power-pip ie-power-pip-${country.toLowerCase()}`}/>
-                    {seatPowerName(t, country, locale, auFormedForState(G))} ›</strong>
+                  <strong>
+                    <i className={`ie-power-pip ie-power-pip-${country.toLowerCase()}`}/>
+                    <span>{seatPowerName(t, country, locale, auFormedForState(G))}</span>
+                    <span className="ie-country-summary-open" aria-hidden="true">
+                      {bi(locale, "Overview", "总览")}
+                    </span>
+                  </strong>
                   {commandStats}
                 </button>
                 <button type="button" className="ie-panel-close" data-testid="ie-panel-close"
                   aria-label={bi(locale, "Collapse archive", "收起档案栏")} onClick={() => setPanelOpen(false)}>
-                  <Icon name="chevron-right" size={16}/>
+                  <Icon name="close" size={16}/>
                 </button>
               </div>
               {panelOpen && nextBar}

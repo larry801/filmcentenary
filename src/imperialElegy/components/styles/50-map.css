@@ -61,7 +61,11 @@
   align-items: center;
   gap: 4px;
   max-width: calc(100% - var(--ie-map-inset) - 16px);
-  padding: 0 0 4px;
+  padding: 3px;
+  border: 1px solid var(--ie-rule-strong);
+  border-radius: var(--ie-radius-md);
+  background: var(--ie-paper);
+  box-shadow: var(--ie-shadow-1);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -155,6 +159,27 @@
 .ie-view-chip:hover { color: var(--ie-on-dark); border-color: var(--ie-brass); }
 
 .ie-view-chip.selected { background: var(--ie-panel-3); color: var(--ie-on-dark); border-color: var(--ie-brass); border-bottom: 2px solid var(--ie-brass); }
+
+/* One segmented framing bar instead of a row of loose white boxes.  Active
+   crops (Asia / Africa / World) use aria-pressed, so the state is both visible
+   and announced. */
+.ie-map-views .ie-view-chip {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ie-ink-2);
+  transition: background-color var(--ie-motion-press) ease, color var(--ie-motion-press) ease;
+}
+
+.ie-map-views .ie-view-chip:hover { background: var(--ie-panel-3); color: var(--ie-ink); border-color: transparent; }
+
+.ie-map-views .ie-view-chip.selected,
+.ie-map-views .ie-view-chip[aria-pressed="true"] {
+  background: var(--ie-brass);
+  color: var(--ie-paper);
+  border-color: transparent;
+  box-shadow: none;
+  font-weight: 600;
+}
 
 .ie-map {
   width: 100%;
@@ -511,6 +536,7 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
 }
 
 .ie-space-card-actions .ie-btn:hover:not(:disabled) { background: var(--ie-brass); color: var(--ie-table); }
+.ie-space-card-actions .ie-btn.secondary:hover:not(:disabled) { background: var(--ie-paper-2); color: var(--ie-on-dark); border-color: var(--ie-brass-deep); }
 
 .ie-space-card-actions .ie-btn:focus-visible {
   outline: 2px solid var(--ie-focus-paper);
@@ -666,7 +692,7 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
 .ie-tracks-chit.ie-power-pip-au { background: var(--ie-power-au); color: var(--ie-power-au-on-fill); }
 .ie-tracks-chit.ie-power-pip-ru { background: var(--ie-power-ru); color: var(--ie-power-ru-on-fill); border-color: var(--ie-power-ru-edge); }
 .ie-tracks-chit.ie-power-pip-ot { background: var(--ie-power-ot); color: var(--ie-power-ot-on-fill); }
-.ie-tracks-chit.ie-power-pip-it { background: var(--ie-power-it); color: var(--ie-power-it-on-fill); }
+.ie-tracks-chit.ie-power-pip-it { background: var(--ie-power-it); color: var(--ie-panel); }
 
 .ie-tracks-rosters { display: flex; flex-direction: column; gap: 4px; font-size: var(--ie-font-sm); }
 

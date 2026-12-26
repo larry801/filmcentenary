@@ -403,12 +403,12 @@ export const MapPanel = ({
           aria-label={bi(locale, "Map framing", "地图取景")}>
           <div className="ie-atlas-shortcuts">
             {MAP_SECTIONS.map((option) => (
-              <button type="button" className="ie-view-chip" key={option.id}
+              <button type="button" className={`ie-view-chip${section === option.id ? " selected" : ""}`} key={option.id}
                 aria-pressed={section === option.id} onClick={chooseAndClose(() => frameSection(option.id))}>
                 {locale === "zh_CN" ? option.labelZh : option.labelEn}
               </button>
             ))}
-            <button type="button" className="ie-view-chip" aria-pressed={theatre === "all"}
+            <button type="button" className={`ie-view-chip${theatre === "all" ? " selected" : ""}`} aria-pressed={theatre === "all"}
               onClick={chooseAndClose(() => frameTheatre("all"))}>{bi(locale, "World", "全局")}</button>
           </div>
           <button

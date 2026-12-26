@@ -1,5 +1,5 @@
 /**
- * The 52 px track strip: the row above the table, reading like the printed
+ * The 56 px track strip: the row above the table, reading like the printed
  * display — decade, sequence of play (each step opens its reference), World
  * Tension with the "3: no war" warning, the Great War turn, then the round
  * controls.  (The Alliance Track is printed on the map itself, so the strip
@@ -145,7 +145,17 @@ export const TrackStrip = ({
           </button>
         ))}
       </nav>
-      <span className="ie-track-step-power" title={t.seats[active]}>{active}</span>
+      <span
+        className="ie-track-step-power"
+        data-testid="ie-track-step-power"
+        data-power={active}
+        style={{"--ie-actor-color": `var(--ie-power-${active.toLowerCase()})`} as React.CSSProperties}
+        title={t.seats[active]}
+        aria-label={bi(locale, `Acting power: ${t.seats[active]}`, `当前行动方：${t.seats[active]}`)}
+      >
+        <i className="ie-track-step-power-pip" aria-hidden="true"/>
+        {active}
+      </span>
 
       <div className="ie-track-status">
         {/* 3.7 / 13.0's World Tension is settled by the outbreak (`G.wtt` pins

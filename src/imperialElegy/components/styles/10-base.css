@@ -33,27 +33,28 @@
 .ie-btn {
   background: var(--ie-brass);
   color: var(--ie-table);
-  border: 0;
+  border: 1px solid var(--ie-brass);
   padding: 5px 10px;
   border-radius: var(--ie-radius-sm);
   font-size: var(--ie-font-xs);
+  font-weight: 500;
   cursor: pointer;
   letter-spacing: .02em;
-  transition: background .12s;
+  transition: background var(--ie-motion-press) ease, border-color var(--ie-motion-press) ease, box-shadow var(--ie-motion-press) ease;
   min-height: 32px;
 }
 
-.ie-btn:hover:not(:disabled) { background: var(--ie-brass); }
+.ie-btn:hover:not(:disabled) { background: var(--ie-brass-soft); border-color: var(--ie-brass-soft); }
 
-.ie-btn.secondary { background: var(--ie-panel-3); color: var(--ie-on-dark); border: 1px solid var(--ie-rule-strong); }
+.ie-btn.secondary { background: var(--ie-panel); color: var(--ie-on-dark); border-color: var(--ie-rule-strong); }
 
-.ie-btn.secondary:hover:not(:disabled) { background: var(--ie-panel-3); }
+.ie-btn.secondary:hover:not(:disabled) { background: var(--ie-paper-2); border-color: var(--ie-brass-deep); }
 
 .ie-btn.selected, .ie-btn.secondary.selected { outline: 2px solid var(--ie-brass-soft); outline-offset: 1px; }
 
 .ie-btn.danger { background: var(--ie-overprint); color: var(--ie-paper); border-color: var(--ie-overprint-border-dark); }
 
-.ie-btn.danger:hover:not(:disabled) { background: var(--ie-overprint); border-color: var(--ie-overprint-text-dark); }
+.ie-btn.danger:hover:not(:disabled) { background: var(--ie-danger-text-dark); border-color: var(--ie-overprint-text-dark); }
 
 .ie-surface :is(.ie-btn, .ie-mpit-track, .ie-pending-options button, .ie-card-actions button,
   .ie-card-inspector-actions button):disabled {

@@ -255,7 +255,7 @@ export const HandChoices = (props: HandChoicesProps) => {
                 per-card pick: choosing the card would contradict the rule.
                 The preview only shows the hand and which cards are exposed. */}
             <button
-              className="ie-btn"
+              className="ie-btn secondary"
               data-testid="ie-discard-random"
               onClick={() => doAction(
                 () => moves.discardForStability(),
@@ -284,7 +284,7 @@ export const HandChoices = (props: HandChoicesProps) => {
           </div>
           <div className="ie-choice-grid">
             <button
-              className="ie-btn"
+              className="ie-btn secondary"
               data-testid="ie-india-discard-random"
               onClick={() => doAction(
                 () => moves.discardForIndianStability(),

@@ -267,6 +267,30 @@
 }
 .ie-stability-hand .ie-hint { margin-top: 4px; }
 
+/* Optional discards must not compete with Ready / Pass: the block stays open
+   to read, its trigger is secondary, and the hand preview is one quiet strip
+   rather than a second card inside the dashed frame. */
+.ie-dock-choice-optional { background: var(--ie-panel); }
+
+.ie-dock-choice-optional .ie-choice-grid {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.ie-dock-choice-optional .ie-choice-grid > .ie-btn {
+  flex: 0 1 auto;
+  min-width: min(100%, 180px);
+}
+
+.ie-dock-choice-optional .ie-stability-hand {
+  margin-top: 8px;
+  padding: 8px 0 0;
+  border: 0;
+  border-top: 1px solid var(--ie-rule);
+  background: transparent;
+}
+
 .ie-choice-tag {
   display: inline-block;
   margin-left: 6px;
@@ -648,7 +672,19 @@
 
 .ie-action-label { min-width: 0; overflow-wrap: anywhere; }
 
-.ie-action-meta { flex: 0 0 auto; white-space: nowrap; }
+.ie-action-meta {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel-3);
+  color: var(--ie-ink);
+  font-size: var(--ie-font-xs);
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.ie-action > .ie-btn:not(.secondary) .ie-action-meta { background: var(--ie-felt); color: var(--ie-lamp); }
 
 .ie-action-cost { font-variant-numeric: tabular-nums; letter-spacing: 0; }
 
@@ -665,11 +701,11 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
-  border: 1px solid var(--ie-rule-strong);
-  border-left: 3px solid var(--ie-brass);
-  border-radius: 0 var(--ie-radius-sm) var(--ie-radius-sm) 0;
-  padding: 6px;
-  background: var(--ie-panel-2);
+  border: 1px solid var(--ie-rule);
+  border-top: 2px solid var(--ie-brass);
+  border-radius: var(--ie-radius-sm);
+  padding: 8px;
+  background: var(--ie-panel);
 }
 
 /* No-space rows live inside the same available list under a small label. */

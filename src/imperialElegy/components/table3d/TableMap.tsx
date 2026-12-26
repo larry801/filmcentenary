@@ -51,6 +51,7 @@ import {TableScene, type SheetTextureState} from "./scene";
 import type {TableTokenStyle} from "./standee";
 import {type WalkInput, STILL, WALK_PIXELS_PER_SECOND, keysWalk, stickAxis, stickOffset, sumWalk} from "./walk";
 import {TABLE_BOUNDS} from "./panelLayout";
+import {openingTableBox} from "./openingView";
 import {
   CHART_COLUMNS,
   chartHitFromBoard,
@@ -323,8 +324,8 @@ export const TableMap = ({
       scene.resize(rect.width, rect.height, window.devicePixelRatio || 1);
       if (!framedRef.current) {
         framedRef.current = true;
-        const start = section ?? PAPER;
-        cameraRef.current = frameBox(cameraRef.current, viewportRef.current, start);
+        const start = openingTableBox(homeCapital, section, PAPER);
+        cameraRef.current = frameBox({...cameraRef.current, pitch: OVERHEAD_PITCH}, viewportRef.current, start);
         scene.setCamera(cameraRef.current);
         overlayTick();
       }
