@@ -2065,6 +2065,48 @@ export const friendlyController = (G: VQGame, p: Power, owner: Controller): bool
 };
 
 /**
+ * The major power whose seat decides for a controller (rule 24.3).  An active
+ * minor's units are moved, fought and retreated by its allied major, while an
+ * unaligned minor, an independent stack and a deactivated major have no seat
+ * at all.  Naval combat uses this wherever a Controller can be a combatant but
+ * only a major power owns cards, science bonuses or a player seat.
+ */
+export const seatedMajor = (G: VQGame, controller: Controller | undefined): Power | undefined => {
+    if (controller === undefined) return undefined;
+    if (isPower(controller)) return ownerOf(G, controller) === undefined ? undefined : controller;
+    if (controller === "independent") return undefined;
+    const ally = minorAlly(G, controller as MinorPower);
+    return ally !== undefined && ownerOf(G, ally) !== undefined ? ally : undefined;
+};
+
+/** Player seat that answers for a controller, if any. */
+export const seatOwnerOf = (G: VQGame, controller: Controller | undefined): string | undefined => {
+    const major = seatedMajor(G, controller);
+    return major === undefined ? undefined : ownerOf(G, major);
+};
+
+/**
+ * The major a controller belongs to for shared attributes (science bonuses,
+ * Combat cards, allied minors), whether or not that major currently has a seat.
+ */
+export const alliedMajor = (G: VQGame, controller: Controller): Power | undefined =>
+    isPower(controller) ? controller :
+        controller === "independent" ? undefined : minorAlly(G, controller as MinorPower);
+
+/**
+ * Sorting key for "impulse order" when the list can hold minors (rule 24.3:
+ * a minor has no impulse of its own, so it acts with its allied major and
+ * sorts right after that major's own stacks).
+ */
+export const controllerImpulse = (G: VQGame, controller: Controller): number => {
+    if (isPower(controller)) return POWER_INDEX[controller] * 10;
+    if (controller === "independent") return (POWERS.length + MINOR_POWERS.length) * 10;
+    const ally = minorAlly(G, controller as MinorPower);
+    const base = (ally === undefined ? POWERS.length : POWER_INDEX[ally]) * 10;
+    return base + 1 + MINOR_POWERS.indexOf(controller as MinorPower);
+};
+
+/**
  * Rule 12.1: an LOC may start from "a home space for that power or one of its
  * allies (this even includes home spaces of minor powers allied to your major
  * power allies)".  A minor power is friendly when the active power is allied
@@ -4161,6 +4203,33 @@ export const moveLeaders = (G: VQGame, from: string, to: string, ids: string[]):
         }
         G.leaders[id].location = to;
     }
+};
+
+/**
+ * Rule 12.5: displaced land units and army leaders are placed in the nearest
+ * fortified space controlled by their power (or their capital).  A leader that
+ * has no such destination is eliminated and returns to the pool.  Rule 15.1
+ * step 10 uses this when an assaulting force loses every one of its land
+ * units: the surviving army leaders are displaced, not captured.
+ */
+export const displaceArmyLeaders = (G: VQGame, space: string, owners: Controller[]): void => {
+    const leaders = (G.spaces[space]?.leaders ?? []).filter((id) => {
+        const def = LEADER_BY_ID[id];
+        return def !== undefined && owners.includes(def.power) && leaderIsArmy(id);
+    });
+    if (leaders.length === 0) return;
+    const owner = owners.find((controller): controller is Power => isPower(controller));
+    const destination = owner === undefined ? undefined : nearestFriendlyFortifiedFrom(G, owner, space);
+    if (destination === undefined) {
+        for (const id of leaders) {
+            G.spaces[space].leaders = G.spaces[space].leaders.filter((leader) => leader !== id);
+            G.leaders[id] = {id, location: "pool", returnTurn: G.year + 1};
+        }
+        pushLog(G, `Displaced army leader(s) return to the pool (no friendly fortified space).`);
+        return;
+    }
+    moveLeaders(G, space, destination, leaders);
+    pushLog(G, `Displaced army leader(s) retire to ${SPACE_BY_ID[destination].name}.`);
 };
 
 /**
@@ -6716,16 +6785,18 @@ export const assaultSpace = (
         pushLog(G, `${powerLabel(p)} captures ${SPACE_BY_ID[space].name}!`);
         return true;
     }
-    // Rule 15.1 step 10: the siege only breaks when the number of *besieging*
-    // land units no longer exceeds the defenders.  Allied co-besiegers count,
-    // so a single assaulting power taking heavy losses does not lift the siege
-    // while its allies still outnumber the garrison.
+    // Rule 15.1 step 10: an assaulting force that lost every land unit leaves
+    // its surviving army leaders displaced (12.5) rather than standing alone in
+    // the contested space.
+    if (attackerLeft === 0) displaceArmyLeaders(G, space, [p]);
+    // Rule 15.1 step 10 / 15.3: the siege breaks only when the *besieging*
+    // land units no longer exceed the garrison.  Allied co-besiegers count, so
+    // a single assaulting power that took heavy losses does not lift the siege
+    // while its allies still outnumber the garrison; and when the siege does
+    // break, the whole besieging stack retreats (15.3), not just the assailant.
     const besiegingLeft = totalLand(G, space, besiegerOwners(G, space));
     if (besiegingLeft <= defendersListLeft) {
-        delete s.siege;
-        const leaders = leadersAt(G, space).filter((id) => LEADER_BY_ID[id].power === p);
-        retreatLand(G, p, space, [p], leaders, isPower(s.control) ? s.control : p);
-        pushLog(G, "The siege is broken.");
+        reconcileSiege(G, space);
     } else {
         // Rule 15.1: an unsuccessful assault leaves the siege in place.  Keep
         // the original `sinceImpulse` — re-dating it to this impulse would let

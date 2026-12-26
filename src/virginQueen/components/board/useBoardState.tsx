@@ -8,7 +8,7 @@ import {controllerName, powerName, landCount, LandStack, POWER_INFO, POWERS, Pow
 import {cardById, cardName} from "../../constant/cards";
 import {LEADER_BY_ID} from "../../constant/leaders";
 import {SEA_ZONE_BY_ID, SPACE_BY_ID} from "../../mapData";
-import {capitalSpacesFor, controlledKeys, protestantKeysOutsideNetherlands, rulerStats, victoryStandings, formationCapacity, friendlyController, legalTargets, springTargetsFrom} from "../../util";
+import {capitalSpacesFor, controlledKeys, protestantKeysOutsideNetherlands, rulerStats, victoryStandings, formationCapacity, friendlyController, legalTargets, springTargetsFrom, seatedMajor} from "../../util";
 import {defaultFormation, landMoveIssue, springMoveIssue, transportMoveIssue, type MovementIssue} from "../../movement";
 import {controlledPowers, ownerOf, isActivatedMajor} from "../../ownership";
 import {TUTORIAL_POWER_CARDS} from "../../tutorial";
@@ -117,14 +117,17 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
     const piracyResponder = G.pendingPiracy && (G.pendingPiracy.step === "losses" ? G.pendingPiracy.power : G.pendingPiracy.target);
     const worldPiracyResponder = worldPiracyResponderPower(G);
     const fieldRetreatResponder = G.pendingFieldRetreat?.defenderMajor;
-    const navalAvoidResponder = G.pendingNavalAvoid?.defender;
+    // Rule 24.3: a pending minor fleet's window belongs to its allied major's
+    // seat, so resolve the Controller to the major that can answer it.
+    const navalAvoidResponder = seatedMajor(G, G.pendingNavalAvoid?.defender);
     const navalRetreatResponder = G.pendingNavalRetreat?.decider;
-    const navalLossResponder = G.pendingNavalCasualties?.decider;
+    const navalLossResponder = seatedMajor(G, G.pendingNavalCasualties?.decider);
+    const navalInterceptionResponder = seatedMajor(G, G.pendingInterceptionOrder?.defender);
     const landAvoidResponder = G.pendingLandAvoid?.major;
     const landInterceptResponder = G.pendingLandIntercept?.current?.power;
     const fieldCardsResponder = G.pendingFieldCards?.responder;
     const assaultCardsResponder = G.pendingAssaultCards?.responder;
-    const navalCombatCardsResponder = G.pendingNavalCards?.responder ?? G.pendingNavalAfterRoll?.responder;
+    const navalCombatCardsResponder = seatedMajor(G, G.pendingNavalCards?.responder ?? G.pendingNavalAfterRoll?.responder);
     const actionResponders = actionWindowResponders(G);
     const myActionChoices = actionResponderChoices(G, playerID);
     const myActionResponders = myActionChoices.map((choice) => choice.responder);
@@ -138,8 +141,8 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
     const responsePower = G.pendingPolishElection && ownerOf(G, G.pendingPolishElection.remaining[0]) === playerID ? G.pendingPolishElection.remaining[0] :
         G.gregorianResponse && ownerOf(G, G.gregorianResponse.responder) === playerID ? G.gregorianResponse.responder :
         G.pendingBeacon && ownerOf(G, G.pendingBeacon.defender) === playerID ? G.pendingBeacon.defender :
-        G.pendingInterceptionOrder && ownerOf(G, G.pendingInterceptionOrder.defender) === playerID ? G.pendingInterceptionOrder.defender :
         G.pendingIntercept && ownerOf(G, G.pendingIntercept.defender) === playerID ? G.pendingIntercept.defender :
+        navalInterceptionResponder && ownerOf(G, navalInterceptionResponder) === playerID ? navalInterceptionResponder :
         navalAvoidResponder && ownerOf(G, navalAvoidResponder) === playerID ? navalAvoidResponder :
         navalRetreatResponder && ownerOf(G, navalRetreatResponder) === playerID ? navalRetreatResponder :
         navalLossResponder && ownerOf(G, navalLossResponder) === playerID ? navalLossResponder :
@@ -601,7 +604,7 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
         return list;
     };
 
-    const pendingPower = G.pendingPolishElection?.remaining[0] ?? G.gregorianResponse?.responder ?? G.pendingBeacon?.defender ?? G.pendingInterceptionOrder?.defender ?? G.pendingIntercept?.defender ?? G.pendingNavalAvoid?.defender ?? navalRetreatResponder ?? navalLossResponder ?? landAvoidResponder ?? landInterceptResponder ?? fieldCardsResponder ?? assaultCardsResponder ?? navalCombatCardsResponder ?? actionResponder ?? piracyResponder ?? worldPiracyResponder ?? fieldRetreatResponder ??
+    const pendingPower = G.pendingPolishElection?.remaining[0] ?? G.gregorianResponse?.responder ?? G.pendingBeacon?.defender ?? navalInterceptionResponder ?? G.pendingIntercept?.defender ?? navalAvoidResponder ?? navalRetreatResponder ?? navalLossResponder ?? landAvoidResponder ?? landInterceptResponder ?? fieldCardsResponder ?? assaultCardsResponder ?? navalCombatCardsResponder ?? actionResponder ?? piracyResponder ?? worldPiracyResponder ?? fieldRetreatResponder ??
         G.pendingNavigation?.holder ?? G.pendingGouvernante?.chooser ?? G.pendingNostradamus?.power ?? G.pendingBlackQueen?.power ?? G.pendingTreasureFleet?.power ??
         G.pendingEspionage?.responding ?? G.pendingTribute?.responding ?? G.pendingPuritans?.responding ?? G.pendingIntercession?.responding ?? G.pendingCardEvent?.responding ?? G.pendingTutorialEvent?.responding ?? G.pendingBattle?.responding ?? G.pendingWithdraw?.defender ?? G.pendingContinue?.power ?? G.pendingActivation?.ally ?? G.pendingBetrothal?.target ?? G.pendingIrishLoss?.power ?? G.pendingRebelMove?.power ??
         G.pendingReliefSplit?.power ?? G.pendingReliefWithhold?.power ?? G.pendingForeignWar?.power ?? G.pendingMinorWarDeclarations?.remaining[0] ?? G.pendingMinorIntervention?.remaining[0] ??

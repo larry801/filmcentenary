@@ -1,7 +1,7 @@
 import React from "react";
 import i18n from "../../../../constant/i18n";
-import {NavalKind, powerName} from "../../../constant/general";
-import {ownerOf} from "../../../ownership";
+import {NavalKind, controllerName} from "../../../constant/general";
+import {seatOwnerOf} from "../../../util";
 import {armadaAbsorbChoices, navalLossChoices} from "../../../navalCombat";
 import {placeLabel, vqLocaleNow} from "../helpers";
 import {PendingPanelProps} from "./types";
@@ -25,17 +25,17 @@ export const PendingNavalCasualtiesPanel = ({G, moves, playerID}: PendingPanelPr
     const en = vqLocaleNow() === "en";
     const sidePower = pending.side === "attacker" ? pending.attacker : pending.enemy;
     const decider = pending.decider ?? sidePower;
-    const mine = ownerOf(G, decider) === playerID;
+    const mine = seatOwnerOf(G, decider) === playerID;
     const hits = pending.hits[pending.side];
     const losses = navalLossChoices(G);
     return <VqStack spacing="sm">
         <VqText variant="subtitle">
-            {en ? `${powerName(sidePower, "en")} chooses the naval casualties at ${placeLabel(pending.location)}`
-                : `${powerName(sidePower, "zh_CN")} 选择 ${placeLabel(pending.location)} 海战的损失`}
+            {en ? `${controllerName(sidePower, "en")} chooses the naval casualties at ${placeLabel(pending.location)}`
+                : `${controllerName(sidePower, "zh_CN")} 选择 ${placeLabel(pending.location)} 海战的损失`}
         </VqText>
         <VqText variant="caption" muted>
-            {en ? `${hits} hit(s) remain against ${powerName(sidePower, "en")}.`
-                : `${powerName(sidePower, "zh_CN")} 还剩 ${hits} 点命中需要承受。`}
+            {en ? `${hits} hit(s) remain against ${controllerName(sidePower, "en")}.`
+                : `${controllerName(sidePower, "zh_CN")} 还剩 ${hits} 点命中需要承受。`}
         </VqText>
         {pending.step === "armada" ? <VqStack spacing="sm">
             <VqText variant="caption">
@@ -49,7 +49,7 @@ export const PendingNavalCasualtiesPanel = ({G, moves, playerID}: PendingPanelPr
                     : (en ? `Armada absorbs ${absorb} hit(s)` : `无敌舰队吸收 ${absorb} 点命中`)}
             </VqButton>)}
             {!mine && <VqText variant="caption">
-                {en ? `Waiting for ${powerName(decider, "en")}.` : `等待${powerName(decider, "zh_CN")}决定。`}
+                {en ? `Waiting for ${controllerName(decider, "en")}.` : `等待${controllerName(decider, "zh_CN")}决定。`}
             </VqText>}
         </VqStack> : <VqStack spacing="sm">
             {mine && losses.map((choice) => <VqButton key={choice.kind} variant="primary" small
@@ -57,7 +57,7 @@ export const PendingNavalCasualtiesPanel = ({G, moves, playerID}: PendingPanelPr
                 {en ? `Lose 1 ${KIND_LABEL[choice.kind].en}` : `损失 1 艘${KIND_LABEL[choice.kind].zh_CN}`}
             </VqButton>)}
             {!mine && <VqText variant="caption">
-                {en ? `Waiting for ${powerName(decider, "en")}.` : `等待${powerName(decider, "zh_CN")}决定。`}
+                {en ? `Waiting for ${controllerName(decider, "en")}.` : `等待${controllerName(decider, "zh_CN")}决定。`}
             </VqText>}
         </VqStack>}
     </VqStack>;

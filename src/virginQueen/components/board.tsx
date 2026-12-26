@@ -50,6 +50,7 @@ import {TutorialGuide} from "./tutorial-guide";
 import {ownerOf} from "../ownership";
 
 import {CardArt, VirginQueenBoardProps, cardKindLabel, gameOverReasonText, placeLabel, vpTieBreakSummary} from "./board/helpers";
+import {VictoryReport} from "./board/VictoryReport";
 import {useBoardState} from "./board/useBoardState";
 import {VQBoardContext} from "./board/BoardContext";
 import {CardDrawPanel} from "./board/panels/CardDrawPanel";
@@ -81,7 +82,7 @@ const readSidebarWidth = (): number | null => {
 export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
     const board = useBoardState(props);
     const review = props.G.settlementReviews?.[0];
-    const {setMode, G, ctx, log, moves, playerID, matchID, vqLocale, militaryGoal, selected, isDesktop, mobileView, setMobileView, handExpanded, setHandExpanded, selectedCard, setSelectedCard, actionRef, sidebarRef, panelID, mode, from, setFrom, movingUnits, movingLeaders, setTransportZones, actionNotice, setActionNotice, openCard, gregorianTarget, setGregorianTarget, setSelectedActionResponder, selectedAbjurationPower, setSelectedAbjurationPower, confirmAction, setConfirmAction, formationSheetOpen, setFormationSheetOpen, setViewPower, owned, piracyResponder, actionResponders, myActionChoices, actionResponder, responsePower, me, myTurn, switchToTab, phase, ps, cp, hand, canAct, vqCombatRetrieve, mapHighlights, stepInfo, stackPicker, formationSummary, onSelect, space, spaceDef, selectedSea, pendingPower, hasResponse, winterChoiceRequired, needsAction, winterChoiceLabel, winterReturnHint, panelProps} = board;
+    const {setMode, G, ctx, log, moves, playerID, matchID, vqLocale, selected, isDesktop, mobileView, setMobileView, handExpanded, setHandExpanded, selectedCard, setSelectedCard, actionRef, sidebarRef, panelID, mode, from, setFrom, movingUnits, movingLeaders, setTransportZones, actionNotice, setActionNotice, openCard, gregorianTarget, setGregorianTarget, setSelectedActionResponder, selectedAbjurationPower, setSelectedAbjurationPower, confirmAction, setConfirmAction, formationSheetOpen, setFormationSheetOpen, setViewPower, owned, piracyResponder, actionResponders, myActionChoices, actionResponder, responsePower, me, myTurn, switchToTab, phase, ps, cp, hand, canAct, vqCombatRetrieve, mapHighlights, stepInfo, stackPicker, formationSummary, onSelect, space, spaceDef, selectedSea, pendingPower, hasResponse, winterChoiceRequired, needsAction, winterChoiceLabel, winterReturnHint, panelProps} = board;
     const [sidebarWidth, setSidebarWidth] = React.useState<number | null>(readSidebarWidth);
     const sidebarWidthNow = React.useRef(sidebarWidth);
     sidebarWidthNow.current = sidebarWidth;
@@ -367,12 +368,11 @@ export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
                     <VqText variant="title">{i18n.chain.vq.shell.gameOver} · {i18n.chain.vq.shell.winner}{i18n.chain.vq.punct.colon}P{Number(ctx.gameover.winner) + 1} {powerName((ctx.gameover.power ?? powerAt(String(ctx.gameover.winner))) as Power, vqLocale)}</VqText>
                     <VqText variant="caption" block>{i18n.chain.vq.shell.reason}: {gameOverReasonText(ctx.gameover.reason, vqLocale, G)}</VqText>
                     {tieBreakSummary !== undefined && <VqText variant="caption" block>{tieBreakSummary}</VqText>}
-                    {ctx.gameover.reason === "military" && ctx.gameover.power !== undefined && <VqText variant="caption" block>
-                        {militaryGoal(ctx.gameover.power as Power)}
-                    </VqText>}
                     {ctx.gameover.reason === "catholicReligious" && <VqText variant="caption" block>
                         {i18n.chain.vq.shell.catholicReligiousRule}
                     </VqText>}
+                    <VictoryReport G={G} locale={vqLocale} reason={ctx.gameover.reason}
+                        winner={(ctx.gameover.power ?? powerAt(String(ctx.gameover.winner))) as Power}/>
                     {matchID !== undefined && <ExportLogButton gameName="virginQueen" matchID={matchID} log={log}/>}
                 </div> : actionPanel()}
             </section>
@@ -393,8 +393,10 @@ export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
                         const card = cardById(id);
                         return <button key={id} className="vq-card" aria-label={`${i18n.chain.vq.cardTray.viewCard} ${cardName(id, vqLocale)} · ${card.cp} CP`} onClick={() => openCard(id)}>
                             <CardArt def={card} className="vq-card-art" lazy/>
-                            <small>{cardKindLabel(card)}<span className="vq-card-cp">{card.cp} CP</span></small>
-                            <strong>{cardName(id, vqLocale)}</strong><small>{i18n.chain.vq.cardTray.viewDetails} ↗</small>
+                            <span className="vq-card-id">
+                                <strong>{cardName(id, vqLocale)}</strong>
+                                <small>{cardKindLabel(card)}<span className="vq-card-cp">{card.cp} CP</span></small>
+                            </span>
                         </button>;
                     })}</div>
                 </div>

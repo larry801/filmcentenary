@@ -1,5 +1,5 @@
 import i18n from "../../../../constant/i18n";
-import {powerName, landCount, VQGame} from "../../../constant/general";
+import {controllerName, landCount, VQGame} from "../../../constant/general";
 import {LEADER_BY_ID, leaderIsArmy} from "../../../constant/leaders";
 import {SPACES} from "../../../mapData";
 import {continueTargets, landNeighbors} from "../../../util";
@@ -38,7 +38,7 @@ export const ActionPhasePanel = () => {
             <VqText variant="subtitle">{i18n.chain.vq.board.chooseNavalTarget}</VqText>
             <VqStack direction="row" spacing="sm" wrap sx={{flexWrap: "wrap", mt: 0.5}}>
                 {G.pendingNavalOrder.enemies.map((enemy) => <VqButton small key={enemy} disabled={!myTurn}
-                    onClick={() => moves.chooseNavalOrder({enemy})}>{powerName(enemy, vqLocale)}</VqButton>)}
+                    onClick={() => moves.chooseNavalOrder({enemy})}>{controllerName(enemy, vqLocale)}</VqButton>)}
             </VqStack>
         </div>}
         {G.pendingWithdraw !== undefined && G.pendingWithdraw.defender === me && <div className="vq-card vq-card--pad">
