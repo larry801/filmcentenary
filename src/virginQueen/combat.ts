@@ -5,7 +5,7 @@ import {deferStep} from "./settlementSteps";
 import {Controller, MinorPower, POWERS, Power, VQGame, isPower, landCount, navalCount, spaceHomes, controllerName} from "./constant/general";
 import {cardById, cardName} from "./constant/cards";
 import i18n from "../constant/i18n";
-import {LEADER_BY_ID, leaderIsArmy} from "./constant/leaders";
+import {LEADER_BY_ID, isNavalKind, leaderIsArmy, leaderIsNaval} from "./constant/leaders";
 import {LAND_NEIGHBORS, SEA_ZONE_BY_ID, SPACE_BY_ID, SPACES, mapName} from "./mapData";
 import {ownerOf} from "./ownership";
 import {resolveNavalMoves} from "./moves";
@@ -13,7 +13,7 @@ import {tutorialSpaceAllowed} from "./tutorial";
 import {navalRetreatCandidates} from "./navalCombat";
 import {
     addBesieger,
-    addLandFromPool, addLandStackCounts, addNavalUnitsWithSource, atWar, bestBattle, captureLeaders, checkCyprusVp, defenderOwners, discardCard, ensureLand, ensureNaval, formationCapacity, friendlyControlled, landDistance,
+    addLandFromPool, addLandStackCounts, addNavalUnitsWithSource, atWar, bestBattle, besiegerOwners, captureLeaders, checkCyprusVp, defenderOwners, discardCard, displaceArmyLeaders, ensureLand, ensureNaval, formationCapacity, friendlyControlled, landDistance,
     friendlyController, hits, isFortifiedSpace, isSeaZone, minorAlly, moveLeaders, navalSourcesOfStack,
     ownersWithLand, ownersWithNaval, powerLabel, pushLog, recordNavalLoss, removeCardFromHand, retreatLand, roll, takeLandUnitsFromStack, takeNavalUnitsFromStack, totalLand, totalNaval, cleanupLand, cleanupNaval,
     offerDragutFalls,
@@ -26,6 +26,42 @@ const sideOwners = (battle: Battle, attacker: boolean): Controller[] => attacker
 const sideUnits = (G: VQGame, battle: Battle, attacker: boolean): number => battle.phase === "naval"
     ? totalNaval(G, battle.location, sideOwners(battle, attacker)) : totalLand(G, battle.location, sideOwners(battle, attacker));
 const navalStacks = (G: VQGame, location: string) => isSeaZone(location) ? G.seaZones[location as keyof VQGame["seaZones"]].naval : G.spaces[location].naval;
+
+/** Leaders present at a battle location (land spaces and sea zones alike). */
+const battleLeaders = (G: VQGame, location: string): string[] =>
+    isSeaZone(location) ? G.seaZones[location as keyof VQGame["seaZones"]].leaders : G.spaces[location].leaders;
+
+/**
+ * Rule 15.1 step 9: an assault that takes a fortress captures its besieged
+ * army leaders, while the defender's naval units and naval leaders still in
+ * the space go on the next turn of the Turn Record Track (the units may then
+ * be rebuilt, the leaders re-enter play).  Kept in step with `assaultSpace`
+ * in util.ts, which resolves the same step for the non-interactive engine.
+ */
+const captureAssaultedFortress = (G: VQGame, battle: Battle): void => {
+    const stacks = navalStacks(G, battle.location);
+    for (const owner of ownersWithNaval(G, battle.location)) {
+        if (owner === battle.attacker) continue;
+        const stack = stacks[owner];
+        if (stack === undefined) continue;
+        for (const source of navalSourcesOfStack(battle.location, owner, stack)) {
+            for (const kind of ["galley", "galleon", "racebuilt", "corsair"] as const) {
+                if (source[kind] > 0) recordNavalLoss(G, source.owner, kind, source[kind], source.origin);
+            }
+        }
+        delete stacks[owner];
+    }
+    const leaders = battleLeaders(G, battle.location);
+    const navalLeaders = leaders.filter((id) => {
+        const def = LEADER_BY_ID[id];
+        return def !== undefined && battle.defenders.includes(def.power) && isNavalKind(def);
+    });
+    for (const id of navalLeaders) {
+        leaders.splice(leaders.indexOf(id), 1);
+        G.leaders[id] = {id, location: "pool", returnTurn: G.year + 1};
+    }
+    captureLeaders(G, battle.location, battle.defenders, battle.attacker);
+};
 
 /**
  * Seat holding the Virgin Queen (#36) while England is fighting.  That seat
@@ -197,7 +233,10 @@ export const battleOptions = (G: VQGame): BattleOption[] => {
             if (number === 7 || number === 10) return battle.phase === "assault" && power === battle.attacker;
             if (number === 8) return battle.phase === "field";
             if (number === 9) return battle.phase === "naval";
-            if (number === 13) return battle.phase !== "naval";
+            // Errata (p. 20, Assault Procedure step 2): the Reiters sentence is
+            // removed from the assault procedure — "this card cannot be played
+            // in a space under siege" — so #13 is a field-battle card only.
+            if (number === 13) return battle.phase === "field";
             if (number === 40) return true;
             // #39 Flooding cannot prevent a #31 Treachery assault (printed
             // card text), so it is never offered to the defender there.
@@ -234,23 +273,38 @@ const finishCasualties = (G: VQGame, ctx: Ctx): void => {
     const attackerUnits = sideUnits(G, battle, true);
     const defenderUnits = sideUnits(G, battle, false);
     if (battle.phase === "naval") {
-        const leaders = isSeaZone(battle.location) ? G.seaZones[battle.location as keyof VQGame["seaZones"]].leaders : G.spaces[battle.location].leaders;
+        // Rule 16.2 step 10: naval leaders of a completely eliminated side go
+        // on the next turn of the Turn Record Track.
+        const leaders = battleLeaders(G, battle.location);
         for (const id of [...leaders]) {
             const owner = LEADER_BY_ID[id]?.power;
-            if (!owner || (owner === battle.attacker ? attackerUnits : defenderUnits) > 0) continue;
+            if (owner === undefined) continue;
+            const attackerSide = battle.attackers.includes(owner) ? true : battle.defenders.includes(owner) ? false : undefined;
+            if (attackerSide === undefined || (attackerSide ? attackerUnits : defenderUnits) > 0) continue;
             G.leaders[id] = {id, location: "pool", returnTurn: G.year + 1};
             leaders.splice(leaders.indexOf(id), 1);
         }
     } else {
-        if (!attackerUnits) captureLeaders(G, battle.location, battle.attackers, battle.defender);
-        if (!defenderUnits) captureLeaders(G, battle.location, battle.defenders, battle.attacker);
+        if (!attackerUnits) {
+            // Rule 15.1 step 10: an assaulting force whose land units were all
+            // eliminated leaves its surviving army leaders displaced (12.5).
+            // Rule 14 step 9 (field battles) is what captures them instead.
+            if (battle.phase === "assault") displaceArmyLeaders(G, battle.location, battle.attackers);
+            else captureLeaders(G, battle.location, battle.attackers, battle.defender);
+        }
+        // An assault settles a fortress's leaders in `captureAssaultedFortress`
+        // (army leaders captured, naval leaders to the Turn Track), so only a
+        // field battle captures on the spot here.
+        if (!defenderUnits && battle.phase !== "assault") {
+            captureLeaders(G, battle.location, battle.defenders, battle.attacker);
+        }
     }
     if (battle.phase === "assault") {
         if (battle.treachery && attackerUnits > defenderUnits) {
             const control = G.spaces[battle.location].control;
             const defenders = isPower(control) ? [control] : [];
             for (const owner of battle.defenders) delete G.spaces[battle.location].land[owner];
-            captureLeaders(G, battle.location, battle.defenders, battle.attacker);
+            captureAssaultedFortress(G, battle);
             G.spaces[battle.location].control = battle.attacker;
             delete G.spaces[battle.location].siege;
             G.lastCapture = {space: battle.location, attacker: battle.attacker, impulse: G.impulse, defenders};
@@ -261,15 +315,25 @@ const finishCasualties = (G: VQGame, ctx: Ctx): void => {
         if (attackerUnits > 0 && defenderUnits === 0 && battle.hitCounts!.attacker > 0) {
             const control = G.spaces[battle.location].control;
             const defenders = isPower(control) ? [control] : [];
+            captureAssaultedFortress(G, battle);
             G.spaces[battle.location].control = battle.attacker;
             delete G.spaces[battle.location].siege;
             G.lastCapture = {space: battle.location, attacker: battle.attacker, impulse: G.impulse, defenders};
             checkCyprusVp(G, battle.attacker, battle.location);
         } else if (attackerUnits <= defenderUnits) {
-            delete G.spaces[battle.location].siege;
-            battle.loser = battle.attacker;
+            // Rule 15.1 step 10: the siege breaks only when the whole besieging
+            // stack (allied co-besiegers included) no longer outnumbers the
+            // garrison.  While it still does, the assaulting survivors stay and
+            // the space remains under siege.
+            const besiegers = besiegerOwners(G, battle.location);
+            if (besiegers.length === 0 || totalLand(G, battle.location, besiegers) <= defenderUnits) {
+                delete G.spaces[battle.location].siege;
+                battle.loser = battle.attacker;
+            }
         }
-    } else if (attackerUnits > 0 && defenderUnits > 0) {
+    } else if (attackerUnits > 0 || defenderUnits > 0) {
+        // Rule 14 steps 7 and 10: the losing side retreats even when the
+        // winning side lost every unit it had.
         battle.loser = battle.hitCounts!.attacker > battle.hitCounts!.defender ? battle.defender : battle.attacker;
     }
     if (battle.phase === "naval" && !isSeaZone(battle.location) && attackerUnits > 0) battle.loser = battle.attacker;
@@ -293,7 +357,21 @@ const finishCasualties = (G: VQGame, ctx: Ctx): void => {
                 delete navalStacks(G, battle.location)[owner];
             } else delete G.spaces[battle.location].land[owner];
         }
-        captureLeaders(G, battle.location, owners, battle.loser === battle.attacker ? battle.defender : battle.attacker);
+        if (battle.phase === "naval") {
+            // Rule 16.2 step 10: a fleet with no legal retreat is destroyed and
+            // its naval leaders go on the next turn of the Turn Record Track.
+            const leaders = battleLeaders(G, battle.location);
+            const navalLeaders = leaders.filter((id) => {
+                const def = LEADER_BY_ID[id];
+                return def !== undefined && leaderIsNaval(id) && owners.includes(def.power);
+            });
+            for (const id of navalLeaders) {
+                leaders.splice(leaders.indexOf(id), 1);
+                G.leaders[id] = {id, location: "pool", returnTurn: G.year + 1};
+            }
+        } else {
+            captureLeaders(G, battle.location, owners, battle.loser === battle.attacker ? battle.defender : battle.attacker);
+        }
     }
     if (battle.phase === "field" && sideUnits(G, battle, true) > 0 && battle.loser !== battle.attacker && isFortifiedSpace(G, battle.location) && !friendlyControlled(G, battle.attacker, battle.location)) {
         addBesieger(G, battle.location, battle.attacker);
