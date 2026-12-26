@@ -37,8 +37,29 @@ describe("continue-march destinations (rules 13.1/13.4)", () => {
 
         // Orleans is friendly and empty, so it is offered.
         expect(targets).toContain("orleans");
-        // Rouen holds enemy units, so it is not offered.
-        expect(targets).not.toContain("rouen");
+        // Rule 13.4 continues with a full Move action, so a space holding only
+        // enemies is legal: the continuation is intercepted/fought there.  It
+        // used to be hidden, which silently dropped the whole arrival procedure.
+        expect(targets).toContain("rouen");
+    });
+
+    it("does not offer a space holding a neutral power's stack", () => {
+        const G = game();
+        G.spaces.paris.control = "france";
+        G.spaces.paris.unrest = false;
+        G.spaces.paris.land = {};
+        // Amiens holds a Spanish stack; France and Spain are not at war here.
+        G.spaces.amiens.control = "independent";
+        G.spaces.amiens.unrest = false;
+        G.spaces.amiens.land = {spain: {regular: 1, merc: 0, cav: 0}};
+
+        const targets = continueTargets(G, {
+            space: "paris", origin: "chartres", power: "france",
+            units: {regular: 2, merc: 0, cav: 0}, leaders: [],
+        });
+
+        // Rule 13.1: a neutral power's stack may not be walked into.
+        expect(targets).not.toContain("amiens");
     });
 
     it("never offers the space the formation came from", () => {
