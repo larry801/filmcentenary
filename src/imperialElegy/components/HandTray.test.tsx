@@ -263,8 +263,14 @@ test("the floating strip draws bare cards: no header, its meta rides in the body
   expect(html).toMatch(/data-bare="true"/);
   // What the header said reads in one row over the fan instead.
   expect(html).toContain('data-testid="ie-hand-count"');
-  // The chain has its own bar under the fan; the bare row does not repeat it.
-  expect(html).toContain('data-testid="ie-cp-chain"');
+  // The chain reads in that same row: the strip draws no second bar under the
+  // fan, so the id appears once, and a held response card gets no count chip
+  // (its printed type already says what it is).
+  expect(html.match(/data-testid="ie-cp-chain"/g)).toHaveLength(1);
+  expect(html).toContain('data-testid="ie-cp-chain-total"');
+  const withResponse = renderToStaticMarkup(<HandTray {...props(G, true)} fan bare responseInHand/>);
+  expect(withResponse).not.toContain("响应牌");
+  expect(withResponse).not.toContain("Response card");
   expect(html).toMatch(/class="ie-hand"[^>]*data-fan="true"/);
 
   // Folded, the section stays mounted (so a pinned card survives) but draws no body.

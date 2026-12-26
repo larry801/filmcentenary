@@ -39,6 +39,38 @@
 .ie-hand-bare-strip .ie-hand-meta { margin: 0; flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; overflow: hidden; }
 .ie-hand-bare-strip .ie-hand-hint { margin-left: auto; min-width: 0; }
 
+/* The CP chain read inline in the quiet row: the chain's operations sit on the
+   cards, so the strip needs only its sum, the chained cards and a stuck
+   reason. Plain text, not a chip inside a chip; the reason ellipsizes. */
+.ie-hand-bare-strip .ie-cp-chain {
+  min-height: 0;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.ie-hand-bare-strip .ie-cp-chain .ie-tray-chain-title { font-size: inherit; }
+.ie-hand-bare-strip .ie-cp-chain .ie-tray-chain-card {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ie-on-dark);
+}
+.ie-hand-bare-strip .ie-cp-chain .ie-tray-chain-reason {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .ie-tray-head {
   flex: 0 0 40px;
   display: flex;

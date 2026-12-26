@@ -567,15 +567,16 @@ body.ie-chrome-merged .ie-board {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* The side blocks — the Great War row, the CP chain, the extras pile — keep
-     their own paper for the same reason. */
+  /* The side blocks — the Great War row, the extras pile — keep their own
+     paper for the same reason. (The CP chain reads in the quiet row instead,
+     so it draws no block of its own.) */
   .ie-map-stage .ie-hand-overlay[data-open="true"] :is(.ie-tray-gw, .ie-tray-extras) {
     padding: 4px;
     border-radius: var(--ie-radius-sm);
     background: var(--ie-panel);
     box-shadow: var(--ie-shadow-1);
   }
-  .ie-map-stage .ie-hand-overlay[data-open="true"] :is(.ie-card-fan, .ie-tray-gw, .ie-cp-chain,
+  .ie-map-stage .ie-hand-overlay[data-open="true"] :is(.ie-card-fan, .ie-tray-gw,
     .ie-tray-extras, .ie-hand-bare-strip, .ie-hand > .ie-card, .ie-hand-toggle) {
     pointer-events: auto;
   }

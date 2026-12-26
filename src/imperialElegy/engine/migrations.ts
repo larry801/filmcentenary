@@ -294,6 +294,7 @@ const ensureGreatWar = (G: ImperialElegyState, gw: GreatWarState): void => {
   gw.combatCardsInFront ??= [];
   // The GW discard pile (never reshuffled into the action deck).
   gw.discard ??= [];
+  gw.gwReminderDue ??= {};
 };
 
 // ---------------------------------------------------------------------------

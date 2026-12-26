@@ -112,14 +112,21 @@ describe("GW-01 Minor Power Entry", () => {
     });
   });
 
-  test("a roll of 4 or less declines without marking the minor as a belligerent", () => {
+  test("a roll of 2 or less declines without marking the minor as a belligerent (printed roll ≥ 3)", () => {
     const G = gwGame();
-    chooseJoinTarget(G, "greece", 4);
+    chooseJoinTarget(G, "greece", 2);
     expect(G.pending).toBeNull();
     expect(G.spaces.greece.ally).toBeNull();
     expect(gwMinorBelligerents(G)).not.toContain("greece");
     const declined = G.log.find((entry: any) => entry.key === "gwMinorDeclined");
-    expect(declined?.args).toMatchObject({space: "greece", roll: 4});
+    expect(declined?.args).toMatchObject({space: "greece", roll: 2});
+  });
+
+  test.each([3, 4])("a roll of %i succeeds per the printed 'On a roll ≥ 3' face", (roll) => {
+    const G = gwGame();
+    chooseJoinTarget(G, "greece", roll);
+    expect(G.pending?.kind).toBe("eventChoice");
+    expect(G.pending?.options.map((o: any) => o.id)).toEqual(["te", "ta"]);
   });
 
   test("the minor gains one army only if its counter row has one", () => {

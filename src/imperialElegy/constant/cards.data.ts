@@ -466,8 +466,8 @@ export const PRINT_BANDS: Record<CardId, CardBand> = {
   "IE-GW-01": {
     clauses: [
       plain(
-        "Choose an independent minor power and roll a die. On a roll of 5 or more that power joins the GW on a side of your choice. This event cannot cause a minor power to join the war against its pre-GW player ally (exception: Balkan powers). The minor power gains one army (if able). Choose a member of their alliance to control the minor power and place that player's alliance marker in the minor power's space. When a power enters the GW its units cannot move or attack until after the active player's next impulse.",
-        "选择一个小国掷骰，5+ 则该国加入你选择的一方（不能加入对抗其战前盟友的一方，巴尔干例外）。该国获得 1 个军团，由你选择同盟成员控制。该国下一行动轮前不能移动/攻击。",
+        "Choose an independent minor power and roll a die. On a roll of 3 or more that power joins the GW on a side of your choice. This event cannot cause a minor power to join the war against its pre-GW player ally (exception: Balkan powers). The minor power gains one army (if able). Choose a member of their alliance to control the minor power and place that player's alliance marker in the minor power's space. When a power enters the GW their units cannot move or attack until after the active player's next impulse; place this card in front of the active player as a reminder and discard it at the end of the active player's next turn.",
+        "选择一个小国掷骰，3+ 则该国加入你选择的一方（不能加入对抗其战前盟友的一方，巴尔干例外）。该国获得 1 个军团，由你选择同盟成员控制。该国下一行动轮前不能移动/攻击；将此牌放在当前玩家面前作为提醒，并在其下一回合结束时弃置。",
       ),
       grey(
         "Place a strict neutrality marker on a minor power; powers with a strict neutrality marker cannot join the GW.",
@@ -1046,8 +1046,8 @@ export const HOME_CARDS: CardDef[] = [
 
 export const GREAT_WAR_CARDS: CardDef[] = [
   GW(1, 1, "event", "Minor Power Entry", "小国参战",
-    "Choose an independent minor power and roll a die. On a roll of 5 or more that power joins the GW on a side of your choice. This event cannot cause a minor power to join the war against its pre-GW player ally (exception: Balkan powers). The minor power gains one army (if able). Choose a member of their alliance to control the minor power and place that player's alliance marker in the minor power's space. When a power enters the GW its units cannot move or attack until after the active player's next impulse. OR place a strict neutrality marker on a minor power; powers with a strict neutrality marker cannot join the GW.",
-    "选择一个小国掷骰，5+ 则该国加入你选择的一方（不能加入对抗其战前盟友的一方，巴尔干例外）。该国获得 1 个军团，由你选择同盟成员控制。该国下一行动轮前不能移动/攻击。或放置严格中立标记。",
+    "Choose an independent minor power and roll a die. On a roll of 3 or more that power joins the GW on a side of your choice. This event cannot cause a minor power to join the war against its pre-GW player ally (exception: Balkan powers). The minor power gains one army (if able). Choose a member of their alliance to control the minor power and place that player's alliance marker in the minor power's space. When a power enters the GW their units cannot move or attack until after the active player's next impulse; place this card in front of the active player as a reminder and discard it at the end of the active player's next turn. OR place a strict neutrality marker on a minor power; powers with a strict neutrality marker cannot join the GW.",
+    "选择一个小国掷骰，3+ 则该国加入你选择的一方（不能加入对抗其战前盟友的一方，巴尔干例外）。该国获得 1 个军团，由你选择同盟成员控制。该国下一行动轮前不能移动/攻击；将此牌放在当前玩家面前作为提醒，并在其下一回合结束时弃置。或放置严格中立标记。",
     [{type: "special", handler: "gwMinorPowerEntry"}]),
   GW(2, 1, "event", "Major Power Entry", "大国参战",
     "Choose to shift either Italy or the US on the Alliance Track. If Italy is chosen roll a die: on 4-6 Italy shifts into the chosen alliance and joins the GW, otherwise no effect. If the US is chosen it automatically shifts into the chosen alliance, but the US only joins once it reaches the committed box. Remove from the game and draw another card if neither Italy nor the US can join. Cannot be played on GW turn 0.",
