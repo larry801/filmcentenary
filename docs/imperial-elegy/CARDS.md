@@ -34,7 +34,9 @@
 
 ## 4. 已确认正确的约束
 - **可打出门控**：`engine/playability.ts` 的 24 个卡牌门控与 10 个 `POWER_LIST_GATES`；`eventPlayability` 与 `cardAvailability` 共用同一谓词；`cpPlayability` 统一 12.0 的「任意牌可当 CP」与 A105「手牌 ≤3」；每行动轮一张牌由 `impulseAlreadyUsed` 判定。
-- **回应触发**：A44/A89/A109 通过 `responseTriggerBlock` 检查 `stabilityDecreased(Turn)`/`frLostWarTurn`；A67 只在 WTT 5；A65 只在 `pacify` 掷骰前。`responseCardEligibility` 强制 A023/A024 仅机动、A063 同盟→机动与机动、A064 仅同盟步、A041/A098 `no-effect-gw`。
+- **回应触发**：A44/A89/A109 通过 `responseTriggerBlock` 检查 `stabilityDecreased(Turn)`/`frLostWarTurn`；A67 只在 WTT 5；A65 只在 `pacify` 掷骰前。`responseCardEligibility` 强制 A023/A024 仅机动、A063 同盟→机动与机动、A064 仅同盟步、A041/A098 `no-effect-gw`。**触发窗口口径是有意不同的**：A44/A109 用 `recentTurn`（当回合或下一回合），A105 用 `currentTurn`（仅 WTT 上升的这一回合），A89「Play if Russian stability **has been** decreased」取过去时=**永久合法**（`stabilityDecreased` 一旦置位即在余下对局有效），响应不消耗本轮出牌，故降稳后可多次使用直到洗回。三者差异是印刷时态的读法，不是遗漏。
+- **A105 的「MUST be played as a response card」**：`responseOnlySlotBlock` 让 WTT 上升回合内 CP 模式、CP 链、工业化槽位、战争预算四路都不再结算其事件（否则会绕开 MUST 再抬 WTT）；`hand ≤3` 只约束 CP 模式。A105 是 `mandatoryResponse`，不进 `RESERVABLE_RESPONSE_CARDS`，只能即时/手动响应，不参与预约。`eventPlayability` 对其先回答 WTT 触发（`impulsive-ruler-response`）再回落到 `response-only`。
+- **响应牌不影响行动席记账**：`settleResponseCard` 只清 `resolvingCard`，绝不改写 `G.impulseCard`/`G.impulseCardCp`——那是行动席本轮那张牌的记录，勘误 12.17「整张牌全部用于宣战」依赖它，他席打响应不得把它抹掉。
 - **持续标记清理**：`TURN_DURATION_FLAG_DEFAULTS` 覆盖 12 个回合标记（含 A41 的 `landDrm`），`WAR_DURATION_FLAG_DEFAULTS` 覆盖 2 个战争标记；所有 31 个 `choice` 处理器都打开 pending；CP 链的 4 CP 上限与强制事件即时结算生效。
 
 ## 5. 模块勘误与数据修正
