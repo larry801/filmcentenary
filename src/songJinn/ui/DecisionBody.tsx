@@ -118,7 +118,11 @@ export const DecisionBody = ({
     selectedMany.length >= (decision.min ?? 0) &&
     (decision.max === undefined || selectedMany.length <= decision.max);
   const unitsValid = units.length > 0 && sum(units) > 0;
-  const removeUnitValid = troop !== null && units.length > 0 && sum(units) > 0;
+  const removeUnitValid =
+    troop !== null &&
+    units.length > 0 &&
+    sum(units) > 0 &&
+    (decision.unitTotal === undefined || sum(units) === decision.unitTotal);
   const damageValid =
     troop !== null &&
     ready.length === troop.max.length &&
@@ -235,23 +239,28 @@ export const DecisionBody = ({
             <>
               <div className="sj-section-title">选择要消灭的部队</div>
               <UnitSteppers labels={decision.unitLabels ?? []} max={troop.max} value={units} onChange={setUnits} />
+              {decision.unitTotal !== undefined && (
+                <p className={cx("sj-sub", removeUnitValid ? "sj-muted" : "sj-chip-owed")}>
+                  须正好消灭 {decision.unitTotal} 个部队，已选 {sum(units)} 个
+                </p>
+              )}
             </>
           )}
           {troop !== null && decision.kind === "damage" && (
             <>
-              <div className="sj-section-title">击溃（进入预备区）</div>
-              <UnitSteppers
-                labels={decision.unitLabels ?? []}
-                max={troop.max.map((m, index) => m - standby[index])}
-                value={ready}
-                onChange={setReady}
-              />
               <div className="sj-section-title">消灭</div>
               <UnitSteppers
                 labels={decision.unitLabels ?? []}
                 max={troop.max.map((m, index) => m - ready[index])}
                 value={standby}
                 onChange={setStandby}
+              />
+              <div className="sj-section-title">击溃（进入预备区）</div>
+              <UnitSteppers
+                labels={decision.unitLabels ?? []}
+                max={troop.max.map((m, index) => m - standby[index])}
+                value={ready}
+                onChange={setReady}
               />
               <p className={cx("sj-sub", damageValid ? "sj-muted" : "sj-chip-owed")}>
                 剩余未分配：{troop.max.map((m, index) => m - ready[index] - standby[index]).join(" / ")}

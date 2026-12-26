@@ -32,6 +32,7 @@ import {
     MarchDstStatus,
     MAX_DICES,
     MAX_ROUND,
+    MAX_TROOP_UNITS,
     MidPlanID,
     MountainPasses,
     MountainPassID,
@@ -173,6 +174,8 @@ export const stageName = (c: string) => {
         'rescueGeneral': "发展牌救援将领",
         'showCC': "展示战斗牌",
         'freeHeYi': "免费和议",
+        'retreat': "撤退",
+        'trim': "消灭部队",
     }
     // @ts-ignore
     const result = stageMap[c];
@@ -663,6 +666,67 @@ export const getAdj = (G: SongJinnGame, src: TroopPlace): TroopPlace[] => {
     log.push(`|${JSON.stringify(res)}|result`);
     logger.warn(`${G.matchID}|${log.join('')}`);
     return res;
+}
+
+/**
+ * 某个地点现在受哪一方控制（规则 2.1.5 / 2.1.8）。
+ * 野外区域与关隘只有一方军团驻扎时受该方控制，双方都有军团（交战区域）则不受控制；
+ * 没有军团时，区域内的城市按城市控制权判定，其余地点（关隘、国家）不受控制。
+ */
+export const getPlaceControlByCtr = (G: SongJinnGame, ctr: Country, place: TroopPlace): Country | null => {
+    const ownTroop = getTroopByCountryPlace(G, ctr, place);
+    const oppoTroop = getOpponentPlaceTroopByCtr(G, ctr, place);
+    if (ownTroop !== null && oppoTroop !== null) {
+        return null;
+    }
+    if (ownTroop !== null) {
+        return ctr;
+    }
+    if (oppoTroop !== null) {
+        return oppoCtr(ctr);
+    }
+    if (isNationID(place)) {
+        if (ctr2pub(G, ctr).nations.includes(place)) {
+            return ctr;
+        }
+        if (ctr2pub(G, oppoCtr(ctr)).nations.includes(place)) {
+            return oppoCtr(ctr);
+        }
+        return null;
+    }
+    if (isRegionID(place)) {
+        const city = getRegionById(place).city;
+        if (city === null) {
+            return null;
+        }
+        if (checkCtrCity(G, ctr, city)) {
+            return ctr;
+        }
+        if (checkCtrCity(G, oppoCtr(ctr), city)) {
+            return oppoCtr(ctr);
+        }
+        return null;
+    }
+    // 关隘：没有军团驻扎时不受控制
+    return null;
+}
+
+/**
+ * 合法撤退地（规则 8.4.6）：必须相邻、且没有对方军团驻扎；
+ * 优先本方控制区域，只有完全没有本方控制区域时才允许撤入不受控制的区域。
+ * 没有任何合法区域时该方不能撤退（confirmRespondChoices 不提供该选项）。
+ */
+export const getRetreatDsts = (G: SongJinnGame, pid: PlayerID, from: TroopPlace): TroopPlace[] => {
+    const log = [`getRetreatDsts|p${pid}|${placeToStr(from)}`];
+    const ctr = pid2ctr(pid);
+    const adj = getAdj(G, from).filter(p => getOpponentPlaceTroopByCtr(G, ctr, p) === null);
+    const ownControlled = adj.filter(p => getPlaceControlByCtr(G, ctr, p) === ctr);
+    log.push(`|${JSON.stringify(adj)}adj|${JSON.stringify(ownControlled)}own`);
+    logger.debug(`${G.matchID}|${log.join('')}`);
+    if (ownControlled.length > 0) {
+        return ownControlled;
+    }
+    return adj.filter(p => getPlaceControlByCtr(G, ctr, p) === null);
 }
 
 export const getTroopByPlace = (G: SongJinnGame, p: TroopPlace) => {
@@ -3880,29 +3944,6 @@ export const removeUnitByIdx = (G: SongJinnGame, ctx: Ctx, units: number[], pid:
     logger.debug(`${G.matchID}|${log.join('')}`);
 }
 
-export const canRecruitNoCivilLimit = (G: SongJinnGame, units: number[], pid: PlayerID): boolean => {
-    const log = [`canRecruitNoCivilLimit${unitsToString(units)}${pid2ctr(pid)}`];
-    let perm: boolean[];
-    if (pid === SJPlayer.P1) {
-        perm = INITIAL_RECRUIT_PERMISSION[0]
-    } else {
-        perm = INITIAL_RECRUIT_PERMISSION[1];
-        if (G.events.includes(ActiveEvents.JianLiDaQi)) {
-            log.push(`|daQi`);
-            perm[6] = true;
-        }
-    }
-    for (let i = 0; i < units.length; i++) {
-        if (!perm[i] && units[i] > 0) {
-            log.push(`|cannot|${i}`);
-            logger.debug(`${G.matchID}|${log.join('')}`);
-            return false;
-        }
-    }
-    logger.debug(`${G.matchID}|${log.join('')}`);
-    return true;
-}
-
 export const canRecruit = (G: SongJinnGame, units: number[], pid: PlayerID): number => {
     const log = [`canRecruitCost${unitsToString(units)}${pid2ctr(pid)}`];
     let cost = 0;
@@ -3987,10 +4028,13 @@ export const doRecruit = (G: SongJinnGame, units: number[], pid: PlayerID) => {
 
 /**
  * 某个兵种现在是否有征募许可（规则 7.4 / 7.7 注意）。
- * 没有许可的兵种既不能征募也不能贴军；签军需要【大起】类事件解锁。
+ * 没有许可的兵种既不能征募也不能贴军：签军（5）走基础许可
+ * INITIAL_RECRUIT_PERMISSION[1][5]，齐军（6）只有在【建立大齐】之后才能征募。
+ * 注意：规则里【废黜伪齐】后若齐控制城市不多于 4 个则金国失去齐军许可，
+ * 本轮暂不实现（需要统计齐控制城市数），只保留这条注释。
  */
 export const canRecruitUnitType = (G: SongJinnGame, ctr: Country, idx: number): boolean => {
-    if (ctr === Country.JINN && (idx === 5 || idx === 6)) {
+    if (ctr === Country.JINN && idx === 6) {
         return G.events.includes(ActiveEvents.JianLiDaQi);
     }
     const base = ctr === Country.SONG ? INITIAL_RECRUIT_PERMISSION[0] : INITIAL_RECRUIT_PERMISSION[1];
@@ -4345,14 +4389,13 @@ export const canSendLetter = (G: SongJinnGame, ctr: Country, n: NationID) => {
                 if (
                     G.events.includes(ActiveEvents.XiangHaiShangFaZhan)
                 ) {
-                    if (getTroopByCountryPlace(G, ctr, RegionID.R77) !== null) {
+                    // 宋国控制吴县（平江府）或平江府（R73）上有宋国军团
+                    if (
+                        checkCtrCity(G, Country.SONG, CityID.WuXian)
+                        || getTroopByCountryPlace(G, ctr, RegionID.R73) !== null
+                    ) {
                         log.push(`|PingJiangFu`);
                         res = true;
-                    } else {
-                        if (checkCtrCity(G, Country.SONG, CityID.MinXian)) {
-                            log.push(`|MinXian`);
-                            res = true;
-                        }
                     }
                 }
             }
@@ -4785,7 +4828,8 @@ export const getLogText = (G: SongJinnGame, l: LogEntry): string => {
                             log += `在${placeToStr(arg.dst)}放置${unitsToString(arg.units)}`;
                             break;
                         case 'retreat':
-                            log += `${placeToStr(arg.src.p)}${arg.country}撤退到${placeToStr(arg.dst)}`;
+                            log += `${placeToStr(typeof arg.src === 'object' && arg.src !== null ? arg.src.p : arg.src)}`
+                                + `${arg.country === undefined ? '' : arg.country}撤退到${placeToStr(arg.dst)}`;
                             break;
                         case 'moveTroop':
                             log += `${placeToStr(arg.src.p)}${arg.generals.map(
@@ -5342,11 +5386,15 @@ export const countDice = (G: SongJinnGame, ctr: Country): number => {
     } else {
 
     }
+    // 规则 8.4.4 a/d 与 8.4.3 i：军事等级 7 对伤害修正 1 点。吴璘阶段的掷骰
+    // 不根据战斗力得出，因此不受军事等级影响（CombatPhase.WuLin 不在列表内）。
     if (oppo.military >= 7 && dmg > 0 && (
-        ci.phase === CombatPhase.JiaoFeng
+        ci.phase === CombatPhase.YuanCheng
+        || ci.phase === CombatPhase.JiaoFeng
         || ci.phase === CombatPhase.ZhuDuiShiJ2
     )) {
         dmg--;
+        log.push(`|mil7--`);
     }
     log.push(`|${dmg}dmg`);
     logger.debug(`${G.matchID}|${log.join('')}`);
@@ -5706,6 +5754,9 @@ export const confirmRespondChoices = (G: SongJinnGame, ctx: Ctx, pid: PlayerID) 
         }
         if (ci.phase === CombatPhase.MingJin) {
             const ctr = pid2ctr(pid);
+            const troop = ctr === ci.atk ? ciAtkTroop(G) : ciDefTroop(G);
+            // 规则 8.4.6：没有任何符合条件的区域可以撤退时，这一方不能选撤退。
+            const legalRetreat = getRetreatDsts(G, pid, troop.p).length > 0;
             if (ctr === ci.atk) {
                 if (canRoundTwo(G)) {
                     beatGongChoices.push({
@@ -5718,13 +5769,15 @@ export const confirmRespondChoices = (G: SongJinnGame, ctx: Ctx, pid: PlayerID) 
                 if (canStalemate(G)) {
                     beatGongChoices.push(stalemateChoice)
                 }
-                beatGongChoices.push(retreatChoice);
+                if (legalRetreat) {
+                    beatGongChoices.push(retreatChoice);
+                }
                 return beatGongChoices;
             } else {
                 if (canForceRoundTwo(G)) {
                     return yesNoOption;
                 } else {
-                    if(ci.type !== CombatType.SIEGE){
+                    if (legalRetreat) {
                         beatGongChoices.push(retreatChoice);
                     }
                     beatGongChoices.push(stalemateChoice);
@@ -6424,13 +6477,23 @@ export function getRangeStrength(G: SongJinnGame, t: Troop): number {
     const genCCModifier = getGeneralCCRange(G, t);
     log.push(`|${genCCModifier}generalStr`);
     let total = unitStrength + genCCModifier;
+    // 规则 8.4.3 c：宋军作为进攻方时按当前政策等级修正总战斗力
+    if (t.g === G.combat.atk && t.g === Country.SONG) {
+        const policy = getPolicy(G);
+        log.push(`|policy${policy}`);
+        total += policy;
+        log.push(`|total${total}`);
+    }
+    // 规则 8.4.3 d：下限修正放在政策之后——只要有远程部队就至少 1 点战斗力
     if (unitStrength > 0) {
         if (total <= 0) {
             total = 1;
+            log.push(`|to1`);
         }
     } else {
         if (total <= 0) {
             total = 0;
+            log.push(`|to0`);
         }
     }
     logger.warn(`${G.matchID}|${log.join('')}`);
@@ -7886,8 +7949,42 @@ export const changeMilitary = (G: SongJinnGame, pid: PlayerID, a: number) => {
 }
 
 
+/**
+ * 编制上限（规则 7.1.2 / 7.4.4）：合并后的军团最多 MAX_TROOP_UNITS 个部队，
+ * 多出的部队由拥有方选择消灭。这里写入 pending.trim 并把该方切到 trim stage。
+ * 目标地有对方军团时会立刻触发战斗，无法在战斗中插入裁剪，因此跳过（这类
+ * 超过上限的部队留到战斗结束后不再裁剪；规则允许进军中的军团暂时超过上限）。
+ */
+export const checkOverflow = (G: SongJinnGame, ctx: Ctx, place: TroopPlace, ctr: Country): number => {
+    const log = [`checkOverflow|${placeToStr(place)}|${ctr}`];
+    if (getOpponentPlaceTroopByCtr(G, ctr, place) !== null) {
+        log.push(`|opponentTroop|skip`);
+        logger.debug(`${G.matchID}|${log.join('')}`);
+        return 0;
+    }
+    const troop = getTroopByCountryPlace(G, ctr, place);
+    if (troop === null) {
+        log.push(`|noTroop`);
+        logger.debug(`${G.matchID}|${log.join('')}`);
+        return 0;
+    }
+    const count = troop.u.reduce(accumulator);
+    log.push(`|${count}count`);
+    if (count <= MAX_TROOP_UNITS) {
+        logger.debug(`${G.matchID}|${log.join('')}`);
+        return 0;
+    }
+    const overflow = count - MAX_TROOP_UNITS;
+    const pid = ctr2pid(ctr);
+    G.pending.trim = {pid: pid, place: place, units: overflow};
+    log.push(`|${overflow}overflow|trim|p${pid}`);
+    changePlayerStage(G, ctx, 'trim', pid);
+    logger.debug(`${G.matchID}|${log.join('')}`);
+    return overflow;
+}
+
 export const doMoveTroopPart = (
-    G: SongJinnGame, src: TroopPlace, dst: TroopPlace, ctr: Country,
+    G: SongJinnGame, ctx: Ctx, src: TroopPlace, dst: TroopPlace, ctr: Country,
     units: number[], generals: General[]
 ) => {
     const log = [`doMoveTroopPart`];
@@ -7945,6 +8042,7 @@ export const doMoveTroopPart = (
         log.push(`|new|${JSON.stringify(newTroop)}`);
         pub.troops.push(newTroop);
     }
+    checkOverflow(G, ctx, dst, ctr);
     logger.debug(`${G.matchID}|${log.join('')}`);
 }
 
@@ -8101,6 +8199,7 @@ export const doMoveTroopAll = (
             }
         }
     }
+    checkOverflow(G, ctx, dst, ctr);
     logger.debug(`${G.matchID}|${log.join('')}`);
 }
 
