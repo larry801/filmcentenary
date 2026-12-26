@@ -44,13 +44,14 @@ import {moveError} from "./movePolicy";
 import {canYieldSpace} from "./negotiation";
 import {formationIssue, landMoveIssue, transportMoveIssue} from "./movement";
 import {activateMajor, catholicLeagueDealsBlocked, checkCircumnavigation, die, randomSelection, discardTreasure, navigationCheck, treasureExtensionBlocks, recordImpulseAction, resumePendingNavigator, resolvePendingNavigation, resolveMajorDiplomacy, landForceCountController, protestantLandCountByOrigin, protestantNavalCountByOrigin, protestantOriginForSpace, springSeaCrossingBlocked, worldCaptainDamaged, worldCaptainCanReturnHome, retrievableFromDiscard} from "./util";
-import {canPlayBattleCard, playBattleCard, startBattle} from "./combat";
+import {canPlayBattleCard, completeBattleRetreat, playBattleCard, startBattle} from "./combat";
 import {beginTutorialEvent, canPlayTutorialEvent} from "./tutorialEvents";
 import {canPlayHolyLeague, holyLeagueTracks} from "./holyLeague";
 import type {HolyLeagueTrack} from "./holyLeague";
 import {beginGrandVizierEvent, cancelEventResponder, canPlayGrandVizier, canPlayUntimelyDeath, cardEventOptions, chooseGrandVizierEvent, isGrandVizier, resolveUntimelyDeath} from "./cardEvents";
 import {canConductPiracyInZone, recordPiracyAction, startPiracy} from "./piracy";
-import {advanceNavalAvoid, attemptNavalAvoidBattle, attemptNavalInterception, completeNavalInterception, interceptionOrderOptions, navalEnemies, playBeaconFires, resolveNavalAvoidChoice, resolveNavalCombat, resolveNavalCombatEnemy, retreatNaval} from "./navalCombat";
+import {advanceNavalAvoid, attemptNavalAvoidBattle, attemptNavalInterception, chooseArmadaAbsorb, chooseNavalLoss, completeNavalInterception, interceptionOrderOptions, navalEnemies, playBeaconFires, resolveNavalAvoidChoice, resolveNavalCombat, resolveNavalCombatEnemy, retreatNaval} from "./navalCombat";
+export {chooseArmadaAbsorb, chooseNavalLoss};
 import type {InterceptionCandidate} from "./navalCombat";
 import {offerInterception, resolveBeaconInterception} from "./interception";
 import {tutorialSpaceAllowed} from "./tutorial";
@@ -133,6 +134,7 @@ import {
     cleanupLand,
     cleanupNaval,
     controllerLabel,
+    controllersEnemy,
     defenderLandCount,
     defenderOwners,
     besiegerOwners,
@@ -186,6 +188,7 @@ import {
     religionCandidates,
     removeCardFromHand,
     removeCardFromGame,
+    seatOwnerOf,
     reliefBattle,
     retreatLand,
     addForeignWarLandFromPool,
@@ -2179,9 +2182,18 @@ const resolveTreachery = (G: VQGame, ctx: Ctx, target?: string): void => {
     if (state === undefined || state.siege === undefined) return;
     const attacker = state.siege.by;
     if (!isPower(attacker)) return;
+    // Defence in depth for the playCard guard: a Treachery that opened a battle
+    // here would overwrite the battle already in progress, and a besieger with
+    // no seat cannot be given the battle stage at all (that deadlocked the
+    // whole match when the siege was left behind by a deactivated major).
+    if (G.pendingBattle !== undefined || ownerOf(G, attacker) === undefined) {
+        pushLog(G, "Treachery! cannot open another battle now.");
+        return;
+    }
     const defenders = defenderOwners(G, target).filter((owner) => owner !== attacker);
     startBattle(G, ctx, "assault", target, attacker, defenders, target);
-    if (G.pendingBattle !== undefined) G.pendingBattle.treachery = true;
+    const started = G.pendingBattle as VQGame["pendingBattle"];
+    if (started !== undefined) started.treachery = true;
     pushLog(G, `Treachery! forces an assault on ${SPACE_BY_ID[target].name}.`);
 };
 
@@ -5672,6 +5684,12 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
         if (args.target === undefined || G.spaces[args.target]?.siege === undefined || !isFortifiedSpace(G, args.target)) {
             return INVALID_MOVE;
         }
+        // A Treachery play opens a brand-new assault battle.  It cannot replace
+        // the battle already in progress (the #36 retrieve-and-play path would
+        // otherwise discard that battle's dice, cards and casualties), and the
+        // besieging power must own a seat to answer the battle stage.
+        const siege = G.spaces[args.target].siege!;
+        if (G.pendingBattle !== undefined || ownerOf(G, siege.by) === undefined) return INVALID_MOVE;
     }
     if (args.asEvent === true && cardHandler === "germanRecruitmentCurtailed") {
         if (args.target === undefined) return INVALID_MOVE;
@@ -8462,7 +8480,7 @@ export const resumeLandArrival = (G: VQGame, ctx: Ctx, arrival: Extract<Settleme
         }
         if (G.scenario === "tutorial") {
             startBattle(G, ctx, "field", to, p, hostile, from, [unitPower]);
-            if (arrival.transported) G.pendingBattle!.transported = true;
+            if (arrival.transported && G.pendingBattle !== undefined) G.pendingBattle.transported = true;
             return;
         }
         const fortressDefender = hostile.find(isPower);
@@ -8529,12 +8547,18 @@ export const resumeLandArrival = (G: VQGame, ctx: Ctx, arrival: Extract<Settleme
  * kept in G.pendingBeacon / G.pendingInterceptionOrder and this helper is
  * re-entered afterwards.
  */
-export const resolveNavalArrival = (G: VQGame, ctx: Ctx, p: Power, to: string, hit: boolean, avoidDone = false): void => {
+export const resolveNavalArrival = (
+    G: VQGame, ctx: Ctx, p: Power, to: string, hit: boolean, avoidDone = false, destinationHadFriendly = false,
+): void => {
     if (!avoidDone && traceOf(ctx)?.dice.length && deferStep(ctx, {kind: "navalArrival", power: p, to, intercepted: hit})) return;
     if (!countAtLocation(G, to, p)) return;
     if (!hit && !avoidDone) {
-        // Avoid battle is resolved before choosing the order of multiple enemies.
-        attemptNavalAvoidBattle(G, ctx, p, to);
+        // Rule 16.1 step 5: enemy fleets may avoid battle only when the arriving
+        // stack is oriented vertically.  A fleet that joins friendly ships in
+        // the destination is placed normally (step 2), so no avoid-battle
+        // attempt is possible ("avoid battle is resolved before choosing the
+        // order of multiple enemies").
+        if (!destinationHadFriendly) attemptNavalAvoidBattle(G, ctx, p, to);
         if (G.pendingNavalAvoid !== undefined) return;
         if (traceOf(ctx)?.dice.length && deferStep(ctx, {kind: "navalBattle", power: p, to, intercepted: hit})) return;
     }
@@ -8555,7 +8579,7 @@ export const chooseNavalAvoid = (
 ): void | typeof INVALID_MOVE => {
     const pending = G.pendingNavalAvoid;
     if (pending === undefined || pending.defender === undefined) return INVALID_MOVE;
-    if (ownerOf(G, pending.defender) === undefined || ownerOf(G, pending.defender) !== ctx.playerID) return INVALID_MOVE;
+    if (seatOwnerOf(G, pending.defender) === undefined || seatOwnerOf(G, pending.defender) !== ctx.playerID) return INVALID_MOVE;
     const active = pending.active;
     const location = pending.location;
     if (!resolveNavalAvoidChoice(G, ctx, args)) return INVALID_MOVE;
@@ -8619,7 +8643,7 @@ const finishNavalMove = (
         if (result === "paused" || result === "choice") return;
         hit = result;
     }
-    resolveNavalArrival(G, ctx, p, to, hit);
+    resolveNavalArrival(G, ctx, p, to, hit, false, destinationHadFriendly);
 };
 
 /** Continue a paid naval action after an interception or battle choice. */
@@ -8639,7 +8663,7 @@ export const resolveNavalMoves = (G: VQGame, ctx: Ctx): void => {
         if (G.scenario === "tutorial") {
             if (offerInterception(G, ctx, "naval", from, to, p)) return;
             const enemies = ownersWithNaval(G, to).filter((owner) => !friendlyController(G, p, owner) &&
-                (isPower(owner) ? atWar(G, p, owner) : true));
+                owner !== "independent" && controllersEnemy(G, p, owner));
             if (enemies.length) startBattle(G, ctx, "naval", to, p, enemies, from);
         } else {
             finishNavalMove(G, ctx, p, from, to, destinationHadEnemy, false, undefined, undefined, destinationHadFriendly === true);
@@ -8751,7 +8775,7 @@ export const respondBeaconFires = (G: VQGame, ctx: Ctx, args: {choice: "play" | 
 export const chooseInterceptionOrder = (G: VQGame, ctx: Ctx, args: {from: string}): void | typeof INVALID_MOVE => {
     const pending = G.pendingInterceptionOrder;
     if (pending === undefined || ctx.playerID === undefined || ctx.playerID === null ||
-        ownerOf(G, pending.defender) !== ctx.playerID) return INVALID_MOVE;
+        seatOwnerOf(G, pending.defender) !== ctx.playerID) return INVALID_MOVE;
     if (ctx.activePlayers?.[ctx.playerID] !== "interceptionOrder") return INVALID_MOVE;
     const option = interceptionOrderOptions(G).find((entry) => entry.id === args.from);
     if (option === undefined) return INVALID_MOVE;
@@ -8768,7 +8792,7 @@ export const chooseInterceptionOrder = (G: VQGame, ctx: Ctx, args: {from: string
 export const autoInterceptionOrder = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE => {
     const pending = G.pendingInterceptionOrder;
     if (pending === undefined || ctx.playerID === undefined || ctx.playerID === null ||
-        ownerOf(G, pending.defender) !== ctx.playerID) return INVALID_MOVE;
+        seatOwnerOf(G, pending.defender) !== ctx.playerID) return INVALID_MOVE;
     if (ctx.activePlayers?.[ctx.playerID] !== "interceptionOrder") return INVALID_MOVE;
     delete G.pendingInterceptionOrder;
     eventsOf(ctx).endStage();
@@ -8868,7 +8892,7 @@ export const assault = (G: VQGame, ctx: Ctx, args: { space: string }): void | ty
     } else assaultSpace(G, ctx, p, args.space);
 };
 
-export const chooseNavalOrder = (G: VQGame, ctx: Ctx, args: {enemy: Power}): void | typeof INVALID_MOVE => {
+export const chooseNavalOrder = (G: VQGame, ctx: Ctx, args: {enemy: Controller}): void | typeof INVALID_MOVE => {
     const pending = G.pendingNavalOrder;
     if (pending === undefined || power(G, ctx) !== pending.attacker || !pending.enemies.includes(args.enemy)) return INVALID_MOVE;
     resolveNavalCombatEnemy(G, ctx, pending.location, pending.attacker, args.enemy, {kind: "navalOrder"});
@@ -8950,7 +8974,11 @@ export const chooseFieldRetreat = (
     if (pending === undefined) return INVALID_MOVE;
     if (ownerOf(G, pending.defenderMajor) === undefined || ownerOf(G, pending.defenderMajor) !== ctx.playerID) return INVALID_MOVE;
     if (!applyFieldRetreat(G, args)) return INVALID_MOVE;
-    eventsOf(ctx).endStage();
+    // The interactive battle engine opens this window from inside a pending
+    // battle, so its completion must also clear the battle and continue the
+    // action; the formal field-battle path has no `pendingBattle` to finish.
+    if (pending.battle === true && G.pendingBattle !== undefined) completeBattleRetreat(G, ctx);
+    else eventsOf(ctx).endStage();
 };
 
 export const continueMove = (G: VQGame, ctx: Ctx, args: {to: string}): void | typeof INVALID_MOVE => {

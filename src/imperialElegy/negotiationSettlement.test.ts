@@ -50,12 +50,15 @@ const diplomacy = (): ImperialElegyState => {
   G.phase = "diplomacy";
   G.activePower = "GE";
   for (const power of POWERS) G.powers[power].hand = [...HAND];
+  // 9.1: the table is open while every seat still owes its finish step.
+  for (const power of POWERS) G.powers[power].flags.negotiationDone = false;
   return G;
 };
 
-/** Close diplomacy the way the board does: every seat picks a home card. */
+/** Close diplomacy the way the board does: every seat finishes negotiating, then picks a home card. */
 const closeDiplomacy = (G: ImperialElegyState, faces: number[] = []): void => {
   G.phase = "diplomacy";
+  for (const power of POWERS) G.powers[power].flags.negotiationDone = true;
   for (const power of POWERS) {
     G.activePower = power;
     G.powers[power].flags.homeChosen = true;

@@ -145,15 +145,14 @@
 .vq-status-head { display: flex; align-items: center; gap: var(--vq-space-2); min-height: 36px; }
 .vq-status-toggle { color: var(--vq-accent-strong); min-width: 36px; min-height: 36px; padding: 4px; margin-left: auto; }
 .vq-status-turn-dot { width: 11px; height: 11px; box-shadow: 0 0 0 2px var(--vq-paper), 0 0 0 3px var(--vq-turn-color, var(--vq-accent)); }
-.vq-status-summary { font-size: var(--vq-text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.vq-status-summary strong { color: var(--vq-accent-strong); }
+.vq-status-title { flex: 0 1 auto; min-width: 0; color: var(--vq-ink-2); font-size: var(--vq-text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vq-status-current { flex: 0 0 auto; padding: 1px 6px; border-radius: var(--vq-radius-sm); background: var(--vq-paper-3); }
 .vq-status-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--vq-space-2); font-size: var(--vq-text-sm); padding-bottom: 2px; }
 .vq-status-meta[hidden] { display: none; }
 .vq-status--collapsed { gap: 0; }
-.vq-status--collapsed .vq-status-summary { color: var(--vq-ink-2); }
 .vq-status-meta strong { color: var(--vq-accent-strong); }
-.vq-status-current { padding: 1px 6px; border-radius: var(--vq-radius-sm); background: var(--vq-paper-3); }
-.vq-status-me { color: var(--vq-ink); font-weight: 600; }
+.vq-status-me { min-width: 0; color: var(--vq-ink); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vq-status-scenario-name { color: var(--vq-ink-muted); }
 .vq-score { display: inline-flex; gap: 4px; align-items: center; font-variant-numeric: tabular-nums; padding: 1px 5px; border: 1px solid transparent; border-radius: var(--vq-radius-sm); }
 .vq-score--leader { background: var(--vq-paper-3); border-color: var(--vq-rule-2); }
 .vq-score--leader b { color: var(--vq-accent-strong); }
@@ -224,31 +223,42 @@
 .vq-vp-history tbody tr:last-child th, .vq-vp-history tbody tr:last-child td { border-bottom: 0; }
 .vq-vp-history .vq-vp-leader { color: var(--vq-accent-strong); background: var(--vq-paper-3); }
 
+/* Game-over report: final standings plus the threshold notes. */
+.vq-victory { margin-top: var(--vq-space-2); }
+.vq-victory > .vq-text--strong { display: block; margin-bottom: 2px; }
+.vq-victory-list { list-style: none; margin: 0 0 var(--vq-space-2); padding: 0; }
+.vq-victory-row { display: flex; align-items: center; gap: var(--vq-space-2); padding: 1px 4px; border-radius: 3px; font-size: var(--vq-text-sm); }
+.vq-victory-row--winner { background: var(--vq-paper-3); font-weight: 700; }
+.vq-victory-rank { width: 14px; text-align: right; color: var(--vq-ink-muted); font-variant-numeric: tabular-nums; }
+.vq-victory-power { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vq-victory-owner { color: var(--vq-ink-muted); font-size: var(--vq-text-xs); }
+.vq-victory-vp { margin-left: auto; color: var(--vq-accent-strong); font-variant-numeric: tabular-nums; }
+
 /* Hand */
-.vq-hand { flex: 0 0 auto; padding: var(--vq-space-2) var(--vq-space-4); overflow: visible; }
+.vq-hand { flex: 0 0 auto; padding: var(--vq-space-2) var(--vq-space-3); overflow: visible; }
 .vq-hand .vq-panel-heading { margin-bottom: 2px; }
 .vq-card-tray { display: flex; gap: var(--vq-space-2); overflow-x: auto; padding: 2px 2px 6px; }
 .vq-card {
-    flex: 0 0 168px;
-    min-height: 78px;
+    flex: 0 0 136px;
     text-align: left;
     color: var(--vq-ink);
     border: 1px solid var(--vq-rule-2);
     border-radius: var(--vq-radius-sm);
-    padding: 8px;
+    padding: 6px;
     cursor: pointer;
     background: var(--vq-paper-2);
     box-shadow: var(--vq-shadow-2);
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: 4px;
 }
 .vq-card:hover { border-color: var(--vq-accent); background: var(--vq-paper-hover); }
-.vq-card-art { display: block; width: 100%; max-width: 144px; height: auto; margin: 0 auto; border: 1px solid var(--vq-rule-2); border-radius: 3px; background: #fff; }
-.vq-card strong { font: 600 var(--vq-text-sm) var(--vq-font-display); line-height: 1.3; }
-.vq-card small { font-size: var(--vq-text-xs); color: var(--vq-ink-2); }
-.vq-card-cp { float: right; font-weight: 700; color: var(--vq-accent); }
+.vq-card-art { display: block; width: 100%; max-width: 112px; height: auto; margin: 0 auto; border: 1px solid var(--vq-rule-2); border-radius: 3px; background: #fff; }
+.vq-card-id { display: flex; flex-direction: column; gap: 1px; width: 100%; min-width: 0; }
+.vq-card strong { font: 600 var(--vq-text-sm) var(--vq-font-display); line-height: 1.3; overflow-wrap: anywhere; }
+.vq-card small { display: flex; justify-content: space-between; gap: 4px; font-size: var(--vq-text-xs); color: var(--vq-ink-2); }
+.vq-card-cp { margin-left: auto; font-weight: 700; color: var(--vq-accent); white-space: nowrap; }
 
 /* ---------------------------------------------------------------- bottom dock */
 .vq-mobile-tabs {
@@ -454,22 +464,28 @@
     .vq-intel {
         position: fixed; left: 0; right: 0; bottom: calc(var(--vq-tap) + env(safe-area-inset-bottom));
         z-index: 20;
-        height: 52dvh;
+        /* Size to the panel's content and only cap at 52 dvh.  A short Orders
+           list no longer hides half the map behind an empty sheet. */
+        height: auto;
+        max-height: 52dvh;
         overflow: auto;
         border-top: 1px solid var(--vq-rule-2);
         border-radius: var(--vq-radius-lg) var(--vq-radius-lg) 0 0;
         background: var(--vq-paper);
         box-shadow: 0 -8px 24px #211b1633;
         padding: var(--vq-space-3) var(--vq-space-4) calc(var(--vq-space-4) + env(safe-area-inset-bottom));
+        box-sizing: border-box;
     }
-    .vq-hand { height: auto; max-height: 52dvh; }
 
     .vq-workspace .vq-panel[hidden] { display: none; }
     .vq-card-tray { flex-wrap: nowrap; overflow-x: auto; }
     .vq-card { flex: 0 0 150px; }
+    .vq-card-art { max-width: 132px; }
     .vq-intel .vq-disclosure-content { max-height: none; }
     .vq-map-caption .vq-map-help { display: none; }
     .vq-status-meta { gap: 6px; font-size: var(--vq-text-xs); }
+    /* A phone keeps the one-line pill to turn, phase and the acting power. */
+    .vq-status-scenario-name { display: none; }
     .vq-space-card { max-height: 34%; }
     /* Keep the very first paint on the map; a pending decision opens Orders. */
     .vq-mobile-tabs { position: relative; z-index: 30; }

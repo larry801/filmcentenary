@@ -159,6 +159,7 @@ import {isIndianArmySpace, ukArmyFlavorOf} from "./engine/ukArmy";
 import {
   cpPlayability,
   eventPlayability,
+  responseOnlySlotBlock,
   removeAfterCpPlay,
   removesAfterEvent,
   removesAfterPlay,
@@ -1176,6 +1177,9 @@ export const proposeDeal = (
   const playerID = ctx.playerID ?? null;
   const power = actor(G, playerID);
   if (power === null) return INVALID_MOVE;
+  // 9.1: once every seat has finished negotiating the table closes — the deals page
+  // goes with it, so a new offer would be one nobody could read or answer.
+  if (negotiationConcluded(G)) return INVALID_MOVE;
   if (dealProblem(G, power, target, give, take) !== null) return INVALID_MOVE;
   const deals = negotiationOf(G);
   const offer: DealOffer = {
@@ -1233,6 +1237,8 @@ export const counterDeal = (
   const playerID = ctx.playerID ?? null;
   const power = actor(G, playerID);
   if (power === null || G.phase !== "diplomacy") return INVALID_MOVE;
+  // 9.1: a counter is a new offer, so it closes with the table exactly as `proposeDeal` does.
+  if (negotiationConcluded(G)) return INVALID_MOVE;
   const deals = negotiationOf(G);
   const previous = deals.offers.find((entry) => entry.id === offerId);
   if (previous === undefined || previous.status !== "proposed" || previous.to !== power) return INVALID_MOVE;
@@ -2511,6 +2517,14 @@ export const industrialize = (G: ImperialElegyState, ctx: Ctx, cardId: CardId): 
   const card = cardById(cardId);
   // 12.13: only the selected home card is live; mandatory events may also be the industrialization card.
   if (card.kind === "home" && p.selectedHomeCard !== cardId) return INVALID_MOVE;
+  // 9.1.5: A105's "MUST be played as a response card if the WTT increases" also
+  // shuts the industrialization slot, which would otherwise resolve its event
+  // (12.13) and raise the WTT again.
+  const responseOnly = responseOnlySlotBlock(G, cardId);
+  if (responseOnly !== null) {
+    log(G, power, "industrializeRejected", {card: cardId, reasons: responseOnly.reason});
+    return INVALID_MOVE;
+  }
   // 33.6 Europeanization: the Ottomans may not play their own card to industrialize.
   const industry = industryRoll(G, power, card.cp, {cardOwner: power, cardId});
   if (!industry.allowed) {
@@ -2748,6 +2762,10 @@ export const cpChain = (G: ImperialElegyState, ctx: Ctx, cardId: CardId): string
   if (p.cpChain.includes(cardId)) return INVALID_MOVE;
   if (!p.hand.includes(cardId)) return INVALID_MOVE;
   const card = cardById(cardId);
+  // 9.1.5: chaining a mandatory card resolves its event now, so A105's own CP
+  // clause applies here too — "MUST be played as a response card if the WTT
+  // increases" and "3 or fewer cards in hand" both bind the card's event.
+  if (card.type === "mandatoryResponse" && !cpPlayability(G, power, cardId).ok) return INVALID_MOVE;
   p.hand = p.hand.filter((id) => id !== cardId);
   p.cpChain.push(cardId);
   G.passed = [];
@@ -3249,7 +3267,9 @@ export const amphibiousAssault = (
     resolveDeferredNavalWork(G, ctx);
     return undefined;
   }
-  const battle = beginLandBattle(G, ctx, power, box, to, true);
+  // 19.10: the battle fights with the selected 1-2 armies, not every army staged in
+  // the box (land units may legally wait there).
+  const battle = beginLandBattle(G, ctx, power, box, to, true, unitIds);
   if (!battle) return INVALID_MOVE;
   // 19.11: queue the displacement now, so it follows the land battle's outcome.
   queuePortNavalDisplacements(G, power, to);
@@ -5487,6 +5507,13 @@ const settleWarImmediately = (
     return undefined;
   }
   if (preparePostWarDraws(G, ctx, {mode: "immediate", victory, choices})) return undefined;
+  // 16.1/33.3: the classified victor is known here but `applyVictoryOutcome` only
+  // runs inside `settleLimitedWar`, below. `applyWarEndCharacteristics` reads
+  // `war.victor` (A44's lost-war stamp, the Second Empire→Third Republic switch,
+  // Second Rome), so it must see that victor or a French loss settled here would
+  // silently skip its trigger. Stamping early is harmless: the classification is
+  // final and the interactive path has already written the same value.
+  war.victor = victory.victor;
   applyWarEndCharacteristics(G, ctx);
   drawPostWarCards(G, ctx, war);
   G.flags.postWarWinner = postWarWinnerFor(G, war, victory.victor);

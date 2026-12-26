@@ -65,6 +65,8 @@ import {
   pacifiedSpaces,
   africanMarkedSpaces,
   polishNationalitySpaces,
+  qingInterventionSpaces,
+  highSeasFleetGainers,
   woiZeroSpaces,
   ownsKey,
   unitsIn,
@@ -111,6 +113,7 @@ import {
   usAllianceBox,
 } from "./greatWarFlow";
 import {
+  allianceBoxLabel,
   applyItalyAllianceResolution,
   isCommittedBox,
   isItalyUnified,
@@ -1421,8 +1424,11 @@ export const settleResponseCard = (G: ImperialElegyState, ctx: Ctx, power: Power
     G.discard = G.discard.filter((id) => !removed.has(id));
   }
   G.resolvingCard = null;
-  G.impulseCard = null;
-  G.impulseCardCp = null;
+  // `G.impulseCard` / `G.impulseCardCp` describe the *acting seat's* card for this
+  // impulse (errata 12.17: a declaration must commit that card whole). A response
+  // card is not that card, and the responder is often another seat, so settling
+  // one here must leave the record alone — clearing it would let the acting seat
+  // pay for a war declaration with a fraction of the card it played.
 };
 
 /**
@@ -2403,6 +2409,9 @@ const berlinConferenceOrder = (
   return order;
 };
 
+const berlinConferencePlayerZh = (entry: {seat: Power; label: string}): string =>
+  entry.label === "Italy" ? "意大利" : POWER_DEFS[entry.seat]?.nameZh ?? entry.label;
+
 const openBerlinConferenceStep = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -2452,7 +2461,7 @@ const openBerlinConferenceStep = (
       spaceOptions(G, spaces),
       {resume, special: "berlinConference", stage: "influence", queue: rest.slice(1), seat: entry.seat, label: entry.label, owner, belgiumDone, required: true},
       undefined,
-      `柏林会议：${entry.label} 在非洲放置 1 个影响标记`,
+      `柏林会议：${berlinConferencePlayerZh(entry)} 在非洲放置 1 个影响标记`,
     ));
     return true;
   }
@@ -3986,14 +3995,11 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return openSpecialSpace(G, ctx, actor, handler, candidates, "Choose a minor power alliance to remove", resume, "选择一个要解除的小国联盟");
     }
     case "chineseIntervention": {
-      const candidates = Object.values(SPACES)
-        .filter((s) => {
-          if (s.minorHome !== "Qing China") return false;
-          const control = G.spaces[s.id].control;
-          return isPower(control) || control === "Japan";
-        })
-        .map((s) => s.id);
-      return openSpecialSpace(G, ctx, actor, handler, candidates, "Choose a space in Qing China for the Qing army", resume, "在清帝国选择一个空间放置清军");
+      return openSpecialSpace(
+        G, ctx, actor, handler, qingInterventionSpaces(G),
+        "Choose a space in Qing China for the Qing army", resume,
+        "在清帝国选择一个空间放置清军",
+      );
     }
     case "graveyardOfEmpires": {
       G.persistent.goe = "afghanistan";
@@ -4697,8 +4703,7 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       // "A non-British player of your choice gains one dreadnought." 4.2 still
       // caps the physical dreadnought counter pool, so only targets with a
       // counter left are offered.
-      const targets = POWERS.filter((p) =>
-        p !== "UK" && !G.powers[p].eliminated && hasCounterFor(G, p, "dreadnought"));
+      const targets = highSeasFleetGainers(G);
       if (targets.length === 0) {
         log(G, actor, "noLegalTarget", {card: G.resolvingCard});
         return true;
@@ -5095,21 +5100,26 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
         "eventChoice",
         actor,
         "Major Power Entry: shift Italy or the US toward your alliance",
-        majors.map((major) => major === "IT"
-          ? option(
+        majors.map((major) => {
+          if (major === "IT") {
+            const box = italyAllianceBox(G);
+            return option(
               major,
-              `Italy (in ${italyAllianceBox(G)}; ${italyEntryOdds(italyAllianceBox(G))})`,
+              `Italy (in ${allianceBoxLabel("en", box)}; ${italyEntryOdds(box, "en")})`,
               undefined,
               false,
-              `意大利（${italyAllianceBox(G)}；${italyEntryOdds(italyAllianceBox(G))}）`,
-            )
-          : option(
-              major,
-              `United States (now ${usAllianceBox(G)})`,
-              undefined,
-              false,
-              `美国（当前 ${usAllianceBox(G)}）`,
-            )),
+              `意大利（${allianceBoxLabel("zh_CN", box)}；${italyEntryOdds(box, "zh_CN")}）`,
+            );
+          }
+          const box = usAllianceBox(G);
+          return option(
+            major,
+            `United States (now ${allianceBoxLabel("en", box)})`,
+            undefined,
+            false,
+            `美国（当前 ${allianceBoxLabel("zh_CN", box)}）`,
+          );
+        }),
         {resume, special: "gwMajorEntry"},
       ));
       return false;

@@ -25,6 +25,32 @@ const EXACT_ZH: Readonly<Record<string, string>> = {
   "the special takes Manchuria or Korea": "该特制取得满洲或朝鲜",
   "A build needs a space": "建造需要指定一个空间",
   "A unit deployed this impulse cannot move (15.2.3)": "本行动轮部署的单位不能移动（15.2.3）",
+  "A unit entering the Great War cannot move until after the active player's next impulse":
+    "进入大战的单位须等到当前行动玩家下一次行动轮后才能移动",
+  "A unit leaving a trench battle space must first enter a friendly or trench space (28.1.5)":
+    "离开战壕战空间的单位必须先进入友好或战壕空间（28.1.5）",
+  "A space formerly controlled by an eliminated power must be occupied before rail may pass through it (30.1)":
+    "曾被已消灭势力控制的空间须先被占领，铁路才能通过（30.1）",
+  "An army cannot enter a naval base": "军团不能进入海军基地",
+  "An army needs a space": "军团需要指定一个空间",
+  "Destination must be a land space": "目的地必须是陆地空间",
+  "March destination must be free of enemy land units, forts and neutral territory":
+    "行军目的地不得有敌方陆军单位、要塞或中立领土",
+  "March is one space or two clear connections": "行军为一个空间或经两条畅通连接",
+  "No friendly rail path to that space": "没有通往该空间的友方铁路路径",
+  "That is not your land unit on the map": "地图上的那不是你的陆军单位",
+  "That move is not legal for the selected stack": "选中的堆叠不能执行该移动",
+  "That move would end overstacked (5.5.3)": "该移动会导致终点堆叠超限（5.5.3）",
+  "That move would end with too many naval units in the port (5.5.4)":
+    "该移动会导致港口内海军单位超限（5.5.4）",
+  "That space contains rebels (32.5: rebels and non-rebels cannot coexist during the GW)":
+    "该空间有叛军（32.5：大战期间叛军与非叛军不能共存）",
+  "The CW army can only be built during the GW": "自治领军只能在大战期间建造",
+  "The CW army must be built in Australia/New Zealand or Canada":
+    "自治领军必须建在澳大利亚／新西兰或加拿大",
+  "The Ottomans may field one elite corps until The Young Turks (33.6)":
+    "在“青年土耳其党”（33.6）之前，奥斯曼只能部署 1 个精英军",
+  "The unit starts in an unfriendly space": "该单位起始于非友方空间",
   "A draft needs a controlled home key with room for one more army and no trench battle marker (27.5.2)":
     "征召需要一个由你控制的本土关键区，且该区还能再容纳一支军团、没有战壕标记（27.5.2）",
   "Agrarian: needs a 6 after DRMs": "农业国：掷骰加修正后需 6",
@@ -195,6 +221,10 @@ const PATTERN_ZH: ReadonlyArray<[RegExp, string | Translator]> = [
   [/^Polish army counters already equal the 22\.5 limit \((\d+)\)$/, (m) => `波兰军团棋子已达 22.5 上限（${m[1]}）`],
   [/^(.+) may not build reserve armies$/, (m) => `${powerName(m[1])}不能建造预备军`],
   [/^(.+) does not have enough army counters for a draft$/, (m) => `${powerName(m[1])}已无足够的军团棋子来征召（4.2）`],
+  [/^The elite corps limit (\d+) is reached$/, (m) => `精英军上限 ${m[1]} 已达`],
+  [/^([A-Z]{2}) standing armies must be built in a home territorial key$/, (m) => `${powerName(m[1])}常备军必须建在本土领土关键区`],
+  [/^(.+) can only have 1 EC \(12\.8\)$/, (m) => `${minorLabel(m[1], "zh_CN")}只能拥有 1 个精英军（12.8）`],
+  [/^Indian army cap (\d+) reached$/, (m) => `印度军团上限 ${m[1]} 已达`],
 ];
 
 /** The board joins reasons with " · " and the log with " | "; split on either, translate each part. */

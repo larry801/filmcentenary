@@ -1,5 +1,5 @@
 /** Pure (non-React) helpers shared across the Imperial Elegy board panels. */
-import {AllianceBox, ImperialElegyState, Power, SpaceId, Unit, UnitIdentity} from "../types";
+import {ImperialElegyState, Power, SpaceId, Unit, UnitIdentity} from "../types";
 import {SPACES, spaceLabel} from "../constant/spaces";
 import {POWER_DEFS} from "../constant/powers";
 import {MINOR_POWER_HOMES} from "../constant/setup";
@@ -471,19 +471,7 @@ export const spaceTypeLabel = (locale: "en" | "zh_CN", type: string): string => 
   }
 };
 
-export const ALLIANCE_BOX_LABEL: Record<AllianceBox, {en: string; zh: string}> = {
-  neutral: {en: "neutral box", zh: "中立框"},
-  teAligned: {en: "TE aligned", zh: "协约国倾向框"},
-  teCommitted: {en: "TE committed", zh: "协约国承诺框"},
-  taAligned: {en: "TA aligned", zh: "同盟国倾向框"},
-  taCommitted: {en: "TA committed", zh: "同盟国承诺框"},
-};
-
-/** One printed Alliance Track box, in the board's language. */
-export const allianceBoxLabel = (locale: "en" | "zh_CN", box: AllianceBox): string => {
-  const label = ALLIANCE_BOX_LABEL[box];
-  return bi(locale, label.en, label.zh);
-};
+export {ALLIANCE_BOX_LABEL, allianceBoxLabel} from "../engine/italyEntry";
 
 /** Engine battle-note tokens and their player-facing labels. */
 export const BATTLE_NOTE_LABEL: Record<string, {en: string; zh: string}> = {

@@ -17,7 +17,7 @@ import {placeUnit, removeUnit} from "./engine/effects";
 import {canRecruitIn} from "./engine/characteristics";
 import {cardsToDraw} from "./engine/rules";
 import {ImperialElegyGameDef} from "./game";
-import {buildForMinor, declareWar, discardForIndianStability, playCard, redeploy, removeInfluence, resolvePending} from "./moves";
+import {buildForMinor, declareWar, discardForIndianStability, playCard, playResponseCard, redeploy, removeInfluence, resolvePending} from "./moves";
 import {CARDS} from "./constant/cards.data";
 
 type PhaseHooks = Record<string, {onBegin?: (G: ImperialElegyState, ctx: Ctx) => void}>;
@@ -159,6 +159,34 @@ describe("12.17 errata: the whole card pays for the war", () => {
     expect(declare(G, 4)).toBeUndefined();
     expect(G.war?.attacker).toBe("GE");
     expect(G.cpRemaining).toBe(0);
+  });
+
+  test("another seat's response leaves the acting seat's impulse card on the record", () => {
+    // The bug: `settleResponseCard` cleared `G.impulseCardCp`, so a responder in
+    // another seat wiped the acting seat's errata-12.17 record and let a 3-CP
+    // card fund a 1-CP declaration.
+    const G = fresh();
+    G.phase = "action";
+    G.activePower = "GE";
+    G.wtt = 1;
+    G.pending = null;
+    const three = CARDS.actions.find((card) => card.cp === 3 && card.kind === "action" && card.type === "event")!;
+    for (const power of POWERS) G.powers[power].hand = [];
+    G.powers.GE.hand.push(three.id);
+    expect(playCard(G, makeCtx([], seat("GE")), three.id, "cp")).toBeUndefined();
+    expect(G.impulseCardCp).toBe(3);
+
+    // OT answers a WTT rise with A105 as a response, mid-GE's impulse.
+    G.powers.OT.hand = ["IE-A105"];
+    G.flags.wttIncreasedTurn = G.turn;
+    expect(playResponseCard(G, makeCtx([], seat("OT")), "IE-A105")).toBeUndefined();
+
+    // Errata 12.17 still holds: the whole 3-CP card must pay.
+    expect(G.impulseCardCp).toBe(3);
+    expect(declare(G, 1)).toBe(INVALID_MOVE);
+    expect(G.war).toBeNull();
+    expect(declare(G, 3)).toBeUndefined();
+    expect(G.war?.attacker).toBe("GE");
   });
 });
 

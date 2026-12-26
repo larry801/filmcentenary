@@ -983,7 +983,7 @@ describe("Imperial Elegy board controls", () => {
     expect(markup.match(/data-testid="ie-home-card-choice"/g)).toBeNull();
   });
 
-  test("once every seat has finished negotiating the dock opens the home-card step", () => {
+  test("once every seat has finished negotiating, the table closes and the dock opens the home-card step", () => {
     const G = freshGame();
     G.phase = "diplomacy";
     G.activePower = "GE";
@@ -992,27 +992,33 @@ describe("Imperial Elegy board controls", () => {
     expect(markup).not.toContain("data-testid=\"ie-choice-modal\"");
     expect(markup).toContain("请选择本回合本国牌");
     expect(markup).toContain("data-testid=\"ie-open-home-card\"");
-    expect(markup).toContain("data-testid=\"ie-deals-home-step\"");
+    // 9.1: the negotiation page goes with the closed table, so the dock button is its
+    // only successor and nothing on a deals page can duplicate it.
+    expect(markup).not.toContain("data-testid=\"ie-orders-tab-deals\"");
+    expect(markup).not.toContain("data-testid=\"ie-deals\"");
+    expect(markup).not.toContain("data-testid=\"ie-deals-home-step\"");
     expect(markup).not.toContain("data-testid=\"ie-open-home-card-from-deals\"");
     expect(markup).not.toContain("data-testid=\"ie-finish-negotiation\"");
   });
 
-  test("the home-card dialog is dismissible: the choice stays owed when it is closed", () => {
-    // The dialog is reader-opened, so it must be closable; `endDiplomacy` still needs a card.
+  test("the home-card dialog is a blocker: it stays until a card is chosen", () => {
+    // 9.1 closes the negotiation table before this step, so the pick is the only
+    // thing left to do and may not be put off.
     const html = renderToStaticMarkup(
       React.createElement(CardChoiceModal, {
         open: true,
-        dismissible: true,
+        dismissible: false,
         locale: "zh_CN" as const,
         title: "选择本土牌",
-        continueLabel: "暂时关闭——稍后再选",
+        requiredLabel: "必须选择本国牌才能继续。",
         onClose: () => undefined,
         children: React.createElement("p", {"data-testid": "choice-body"}, "cards"),
       }),
     );
-    expect(html).toContain('data-dismissible="true"');
-    expect(html).toContain('data-testid="ie-choice-close"');
-    expect(html).toContain("暂时关闭——稍后再选");
+    expect(html).toContain('data-dismissible="false"');
+    expect(html).not.toContain('data-testid="ie-choice-close"');
+    expect(html).not.toContain('data-testid="ie-choice-continue"');
+    expect(html).toContain("必须选择本国牌才能继续。");
   });
 
   test("a home-card choice renders the printed face, not just its title", () => {
@@ -1325,6 +1331,8 @@ describe("Imperial Elegy board controls", () => {
     G.phase = "diplomacy";
     G.activePower = "GE";
     G.powers.GE.hand = ["IE-A018", "IE-A019"];
+    // The negotiation segment is open, so the table's page exists for this seat.
+    for (const power of POWERS) G.powers[power].flags.negotiationDone = false;
     const markup = html(G, "0");
 
     // 11.0: players may show other players their action cards.

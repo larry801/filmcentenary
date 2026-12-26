@@ -2,6 +2,7 @@ import {Ctx} from "boardgame.io";
 import {CardId, GreatWarState, ImperialElegyState, Power} from "../types";
 import {setupImperialElegy} from "./engine/setup";
 import {placeUnit} from "./engine/effects";
+import {outbreakGreatWar} from "./engine/greatWar";
 import {resolvePending} from "./moves";
 import {beginGwImpulse} from "./engine/gwImpulse";
 import {
@@ -744,6 +745,20 @@ describe("25.2 / 25.4 printed entry rules", () => {
     expect(joinNeutralAlliance(G, makeCtx(), "UK", "te")).toBe(true);
     expect(G.powers.UK.stability).toBe(1);
     expect(G.gw!.belligerents).toContain("UK");
+  });
+
+  test("25.4: a belligerent at 0 stability gains 1 at the Outbreak Step itself", () => {
+    const G = setupImperialElegy(makeCtx());
+    G.powers.GE.alliance = "taCommitted";
+    G.powers.FR.alliance = "teCommitted";
+    G.powers.FR.stability = 0;
+    outbreakGreatWar(G, makeCtx(), "GE", "test-incident");
+    expect(G.gw!.active).toBe(true);
+    expect(G.gw!.belligerents).toContain("FR");
+    // 25.4 is the printed step between 25.3 and 25.5: the entrant must not start the
+    // GW at 0 stability (which the first winter would otherwise treat as a surrender).
+    expect(G.powers.FR.stability).toBe(1);
+    expect(G.log.some((entry) => entry.key === "outbreakStabilityGrant" && entry.power === "FR")).toBe(true);
   });
 });
 

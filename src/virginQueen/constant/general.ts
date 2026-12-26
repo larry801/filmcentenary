@@ -1159,13 +1159,13 @@ export interface VQGame {
     piracyUsed?: Partial<Record<Power, SeaZoneID[]>>;
     pendingAction?: {power: Power; responder?: Power; /** Every eligible responder; `responder` is the first. */ responders?: Power[]; move: "moveLand" | "moveNaval" | "navalTransport" | "assault" | "piracy" | "impulse"; args: {from?: string; to?: string; fleets?: {from: string; to: string}[]; space?: string; zone?: string; target?: Power; units?: Partial<LandStack>; leaders?: string[]; unitPower?: Controller; zones?: string[]}};
     resumeAction?: boolean;
-    pendingNavalOrder?: {attacker: Power; location: string; enemies: Power[]};
+    pendingNavalOrder?: {attacker: Power; location: string; enemies: Controller[]};
     /** Rule 16.1 step 5: the enemy fleet chooses whether/how to avoid battle. */
     pendingNavalAvoid?: {
         active: Power;
         location: string;
-        enemies: Power[];
-        defender?: Power;
+        enemies: Controller[];
+        defender?: Controller;
         candidates?: string[];
     };
     /** Rule 16.2 step 9: the losing (or port-attacking) fleet chooses its retreat. */
@@ -1201,25 +1201,48 @@ export interface VQGame {
     pendingNavalCards?: {
         location: string;
         attacker: Power;
-        enemy: Power;
+        enemy: Controller;
         continuation?: {kind: "combat"; attacker: Power; intercepted: boolean} | {kind: "navalOrder"} | {kind: "warNaval"};
-        remaining: Power[];
-        responder?: Power;
-        cards: Partial<Record<Power, string[]>>;
+        remaining: Controller[];
+        responder?: Controller;
+        cards: Partial<Record<Controller, string[]>>;
     };
     /** Rule 16.2 step 6: Galleasses may be declared after both sides roll. */
     pendingNavalAfterRoll?: {
         location: string;
         attacker: Power;
-        enemy: Power;
+        enemy: Controller;
         continuation?: {kind: "combat"; attacker: Power; intercepted: boolean} | {kind: "navalOrder"} | {kind: "warNaval"};
         aRolls: number[];
         dRolls: number[];
         aDice: number;
         dDice: number;
-        remaining: Power[];
-        responder?: Power;
-        cards: Partial<Record<Power, string[]>>;
+        remaining: Controller[];
+        responder?: Controller;
+        cards: Partial<Record<Controller, string[]>>;
+    };
+    /**
+     * Rule 16.2 step 8: the side taking the losses chooses which of its own
+     * ships are removed, and Spain may choose to satisfy hits by downgrading
+     * the Armada (23.2) before any ship is lost.
+     */
+    pendingNavalCasualties?: {
+        location: string;
+        attacker: Power;
+        enemy: Controller;
+        continuation?: {kind: "combat"; attacker: Power; intercepted: boolean} | {kind: "navalOrder"} | {kind: "warNaval"};
+        aHits: number;
+        dHits: number;
+        aRolls: number[];
+        dRolls: number[];
+        aDice: number;
+        dDice: number;
+        winner: "attacker" | "defender";
+        before: {attacker: NavalStack; enemy: NavalStack};
+        hits: {attacker: number; defender: number};
+        side: "attacker" | "defender";
+        step: "armada" | "ships";
+        decider?: Controller;
     };
     /** Rule 14 step 1: each side declares Combat cards before the field battle. */
     pendingFieldCards?: {
@@ -1305,6 +1328,8 @@ export interface VQGame {
         attackerLeaders: string[];
         canWithdraw: boolean;
         destinations: string[];
+        /** Opened by the interactive battle engine: its completion also ends the battle. */
+        battle?: true;
     };
     /**
      * Rule 13.4: after the defenders withdrew into their fortifications, the
@@ -1321,7 +1346,7 @@ export interface VQGame {
      * adjacent stacks attempts next.  Only opened when that power has more
      * than one eligible stack; impulse order still decides between powers.
      */
-    pendingInterceptionOrder?: {power: Power; defender: Power; moveFrom: string; to: string; destinationHadEnemy: boolean};
+    pendingInterceptionOrder?: {power: Power; defender: Controller; moveFrom: string; to: string; destinationHadEnemy: boolean};
     interceptedThisImpulse?: {impulse: number; spaces: string[]};
     /**
      * Rule 16.1 step 4: the power whose naval interception into `to` has
@@ -1329,7 +1354,7 @@ export interface VQGame {
      * attempt; the successful power's own stacks may, and all successes
      * combine into one stack.
      */
-    navalInterceptedThisMove?: {from: string; to: string; power: Power};
+    navalInterceptedThisMove?: {from: string; to: string; power: Controller};
     /**
      * Rule 13.3: the power whose interception succeeded into a space, keyed by
      * that space.  Only that power is barred from avoiding battle there.
@@ -1348,6 +1373,8 @@ export interface VQGame {
         treachery?: boolean;
         intercepted?: boolean;
         transported?: boolean;
+        /** Rule 14 step 5: the defender-side majors still to declare Combat cards. */
+        defenderCardQueue?: Power[];
         cards: Partial<Record<Power, string[]>>;
         rolls?: {attacker: number[]; defender: number[]};
         hitCounts?: {attacker: number; defender: number};

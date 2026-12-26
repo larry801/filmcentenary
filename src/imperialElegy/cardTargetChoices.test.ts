@@ -229,6 +229,12 @@ describe("A74 Berlin Conference", () => {
         expect(resolvePending(G, ctxFor("OT"), belgianSpace)).toBeUndefined();
         continue;
       }
+      expect(pending.promptZh).toBe([
+        "柏林会议：德国 在非洲放置 1 个影响标记",
+        "柏林会议：英国 在非洲放置 1 个影响标记",
+        "柏林会议：法国 在非洲放置 1 个影响标记",
+        "柏林会议：德国 在非洲放置 1 个影响标记",
+      ][seen.length]);
       seen.push(pending.power);
       const space = ids[0];
       expect(africanSpaces).toContain(space);

@@ -346,32 +346,80 @@ body.ie-chrome-merged .ie-board {
     z-index: 13;
     min-height: 0;
     display: flex;
+    /* The open strip is bare cards, so its box must not eat the map: only the
+       cards, the quiet meta row, the side panels and the toggles take the
+       pointer; every gap between and around them passes clicks, drags and
+       right-clicks through to the map underneath. */
+    pointer-events: none;
   }
   .ie-map-stage .ie-hand-overlay[data-open="true"] {
     height: clamp(220px, 34dvh, 360px);
+    /* Bare cards half-cover what they overlap, so the open strip sits above the
+       2D sheet's legend row and its zoom stack (which the folded stack's own
+       `bottom: 40px` clears) instead of covering them. */
+    bottom: 92px;
+  }
+  .ie-map-stage[data-legend="true"] .ie-hand-overlay[data-open="true"] {
+    bottom: calc(60px + 33px + 16px);
   }
   /* A pinned fan card needs the height for its face and operations; the strip
      grows while one card is open, then returns. */
   .ie-map-stage .ie-hand-overlay[data-open="true"]:has(.ie-hand[data-pinned="true"]) {
     height: clamp(300px, 46dvh, 440px);
   }
-  /* The strip itself: the framed surface, slung under the overlay so the
-     overlay can carry the close chip just above it. */
+  /* The strip itself: no drawer behind the cards. The surface is an unframed
+     column whose own paper lives on the chips, tiles and blocks it holds. It
+     stays `overflow: visible` so the close chip can float above the strip. */
   .ie-map-stage .ie-hand-surface {
     position: absolute;
     inset: 0;
     display: flex;
-    overflow: hidden;
-    border: 1px solid var(--ie-rule-strong);
-    border-radius: var(--ie-radius-md);
-    background: var(--ie-panel);
-    box-shadow: var(--ie-shadow-3);
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
   }
   .ie-map-stage .ie-hand-overlay[data-open="true"] .ie-hand-surface > .ie-hand-tray {
     flex: 1 1 auto;
     width: 100%;
     height: 100%;
     min-height: 0;
+  }
+  /* The quiet meta row and the guidance line are text over the map, so they
+     carry their own paper pill instead of reading on the scan. */
+  .ie-map-stage .ie-hand-overlay[data-open="true"] .ie-hand-bare-strip {
+    width: max-content;
+    max-width: 100%;
+    margin: 0 8px;
+    padding: 3px 8px;
+    border: 1px solid var(--ie-rule-strong);
+    border-radius: var(--ie-radius-sm);
+    background: var(--ie-panel);
+    box-shadow: var(--ie-shadow-1);
+    pointer-events: auto;
+  }
+  /* A long guidance sentence ("finish negotiating first", "the home card
+     opens next") is a real state hint, so it clips to its pill with an
+     ellipsis instead of being dropped; its title keeps the whole sentence. */
+  .ie-map-stage .ie-hand-overlay[data-open="true"] .ie-hand-bare-strip .ie-hand-hint {
+    flex: 0 1 auto;
+    max-width: 28ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* The side blocks — the Great War row, the CP chain, the extras pile — keep
+     their own paper for the same reason. */
+  .ie-map-stage .ie-hand-overlay[data-open="true"] :is(.ie-tray-gw, .ie-tray-extras) {
+    padding: 4px;
+    border-radius: var(--ie-radius-sm);
+    background: var(--ie-panel);
+    box-shadow: var(--ie-shadow-1);
+  }
+  .ie-map-stage .ie-hand-overlay[data-open="true"] :is(.ie-card-fan, .ie-tray-gw, .ie-cp-chain,
+    .ie-tray-extras, .ie-hand-bare-strip, .ie-hand > .ie-card, .ie-hand-toggle) {
+    pointer-events: auto;
   }
   .ie-map-stage .ie-hand-overlay[data-open="true"] .ie-hand-toggle {
     position: absolute;
@@ -402,6 +450,8 @@ body.ie-chrome-merged .ie-board {
     right: 8px;
     bottom: 40px;
     width: max-content;
+    /* Folded, the overlay is exactly the stack chip, so it takes the pointer. */
+    pointer-events: auto;
   }
   .ie-map-stage[data-legend="true"] .ie-hand-overlay[data-open="false"] {
     bottom: calc(60px + 33px + 16px);

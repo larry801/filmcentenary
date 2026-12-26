@@ -192,6 +192,9 @@ describe("27.5.2 allied minor power draft substitution", () => {
     expect(gwDraft(G, draftResolverCtx(), "berlin")).toBeUndefined();
     const option = G.pending?.options.find((entry) => entry.id.startsWith(`minor:${minor}:`));
     expect(option).toBeTruthy();
+    // The minor is named in Chinese, never by its stored English id.
+    expect(option!.labelZh).toBe("皮埃蒙特 军团：皮埃蒙特");
+    expect(option!.labelZh).not.toContain(minor);
 
     expect(resolvePending(G, draftResolverCtx(), option!.id)).toBeUndefined();
     expect(G.pending).toBeNull();
@@ -243,6 +246,10 @@ describe("22.1 Italian Minor Power Table", () => {
     expect(italyTable(G, makeCtx(3), "GE", {interactive: true})).toBe(false);
     expect(G.pending?.kind).toBe("italianPetition");
     expect(G.pending?.options.map((entry) => entry.id).sort()).toEqual([first, second].sort());
+    expect(G.pending?.options.map((entry) => entry.labelZh)).toEqual([
+      "撒丁-皮埃蒙特（德国）",
+      "两西西里王国（法国）",
+    ]);
     expect(resolvePending(G, makeCtx(3, seat("GE")), second)).toBeUndefined();
     expect(G.spaces[MINOR_POWER_HOMES[second]].ally).toBeNull();
     expect(G.spaces[MINOR_POWER_HOMES[first]].ally).toBe("GE");

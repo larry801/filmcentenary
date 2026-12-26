@@ -48,6 +48,7 @@ import {
     navalLostCount,
     navalPoolLimit,
     navalPoolUsed,
+    seatedMajor,
     vpBreakdown,
     victoryStandings,
 } from "../../src/virginQueen/util";
@@ -684,14 +685,25 @@ export const pendingDecider = (G: VQGame): Power | undefined => {
     if (G.pendingPiracy !== undefined) {
         return G.pendingPiracy.step === "losses" ? G.pendingPiracy.power : G.pendingPiracy.target;
     }
-    if (G.pendingNavalAvoid !== undefined) return G.pendingNavalAvoid.defender ?? G.pendingNavalAvoid.enemies[0];
+    if (G.pendingNavalAvoid !== undefined) {
+        return seatedMajor(G, G.pendingNavalAvoid.defender ?? G.pendingNavalAvoid.enemies[0]);
+    }
     if (G.pendingNavalRetreat !== undefined) return G.pendingNavalRetreat.decider;
+    if (G.pendingNavalCasualties !== undefined) {
+        return seatedMajor(G, G.pendingNavalCasualties.decider ??
+            (G.pendingNavalCasualties.side === "attacker"
+                ? G.pendingNavalCasualties.attacker : G.pendingNavalCasualties.enemy));
+    }
     if (G.pendingLandAvoid !== undefined) return G.pendingLandAvoid.major;
     if (G.pendingLandIntercept !== undefined) return G.pendingLandIntercept.current?.power ?? G.pendingLandIntercept.candidates[0]?.power;
     if (G.pendingFieldCards !== undefined) return G.pendingFieldCards.responder ?? G.pendingFieldCards.remaining[0];
     if (G.pendingAssaultCards !== undefined) return G.pendingAssaultCards.responder ?? G.pendingAssaultCards.remaining[0];
-    if (G.pendingNavalCards !== undefined) return G.pendingNavalCards.responder ?? G.pendingNavalCards.remaining[0];
-    if (G.pendingNavalAfterRoll !== undefined) return G.pendingNavalAfterRoll.responder ?? G.pendingNavalAfterRoll.remaining[0];
+    if (G.pendingNavalCards !== undefined) {
+        return seatedMajor(G, G.pendingNavalCards.responder ?? G.pendingNavalCards.remaining[0]);
+    }
+    if (G.pendingNavalAfterRoll !== undefined) {
+        return seatedMajor(G, G.pendingNavalAfterRoll.responder ?? G.pendingNavalAfterRoll.remaining[0]);
+    }
     if (G.pendingFieldRetreat !== undefined) return G.pendingFieldRetreat.defenderMajor;
     if (G.pendingIrishLoss !== undefined) return G.pendingIrishLoss.power;
     if (G.pendingWorldPiracy !== undefined) {
@@ -705,7 +717,7 @@ export const pendingDecider = (G: VQGame): Power | undefined => {
         return G.pendingAction.responder ?? G.pendingAction.responders?.[0] ?? G.pendingAction.power;
     }
     if (G.pendingBeacon !== undefined) return G.pendingBeacon.defender;
-    if (G.pendingInterceptionOrder !== undefined) return G.pendingInterceptionOrder.defender;
+    if (G.pendingInterceptionOrder !== undefined) return seatedMajor(G, G.pendingInterceptionOrder.defender);
     if (G.pendingIntercept !== undefined) return G.pendingIntercept.defender;
     if (G.pendingWithdraw !== undefined) return G.pendingWithdraw.defender;
     if (G.pendingReliefWithhold !== undefined) return G.pendingReliefWithhold.power;
@@ -752,19 +764,29 @@ export const checkPendingWindows = (G: VQGame): string[] => {
     if (decider !== undefined && ownerOf(G, decider) === undefined) {
         note(problems, "pending.owner", "7", "A", `pending decision for ${decider}, which has no controlling seat`);
     }
-    // Rule 15.1: both sides of a battle are seats that must answer in turn.
-    // `pendingDecider` only names the side whose step is open, so a seatless
-    // counter-side is invisible at e.g. the attacker's card step; it would
-    // deadlock as soon as the step passed to that side.  Checked on the stored
-    // battle rather than the current step, so every state of the battle is
-    // covered.
+    // Rule 15.1: the attacker must be a seat and the defender must be the
+    // controlling power.  A controller without a seat (an independent garrison
+    // or a deactivated major) resolves its own steps automatically, so the
+    // battle may stay stored while only the attacker answers -- but the
+    // defender identity must still be the space's controller, never a
+    // substitute power.  `pendingDecider` only names the open step, hence the
+    // extra check on the stored battle.
     const battle = G.pendingBattle;
     if (battle !== undefined) {
-        for (const [role, power] of [["attacker", battle.attacker], ["defender", battle.defender]] as const) {
-            if (ownerOf(G, power) === undefined) {
+        if (ownerOf(G, battle.attacker) === undefined) {
+            note(problems, "pending.battle-seat", "15.1", "A",
+                `attacker ${battle.attacker} of the ${battle.phase} battle at ${battle.location} has no controlling seat`);
+        }
+        if (ownerOf(G, battle.defender) === undefined) {
+            const control = G.spaces[battle.location]?.control;
+            if (!(isPower(control) && control === battle.defender)) {
                 note(problems, "pending.battle-seat", "15.1", "A",
-                    `${role} ${power} of the ${battle.phase} battle at ${battle.location} has no controlling seat`);
+                    `defender ${battle.defender} of the ${battle.phase} battle at ${battle.location} is not the space's controlling power and has no seat`);
             }
+        }
+        if (ownerOf(G, battle.responding) === undefined) {
+            note(problems, "pending.battle-seat", "15.1", "A",
+                `the ${battle.phase} battle at ${battle.location} waits on ${battle.responding}, which has no controlling seat`);
         }
     }
     return problems;

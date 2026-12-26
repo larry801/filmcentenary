@@ -184,8 +184,8 @@ export const actionHints = (
     // while the home card was the step actually owed.
     if (!negotiationDoneFor(G, viewer)) {
       push("diplomacy",
-        "Negotiate on the Deals page, then press “Finish negotiating”; the home-card choice opens once every seat has.",
-        "在「谈判」页与各方交涉，然后点「结束谈判」；所有席位结束后才开放本土牌选择。");
+        "Negotiate on the Deals page, then press “Finish negotiating”; the table closes once every seat has, and the home-card pick is the step that follows.",
+        "在「谈判」页与各方交涉，然后点「结束谈判」；所有席位结束后谈判桌关闭，接着便是选本国牌。");
       return out;
     }
     if (!negotiationConcluded(G)) {
@@ -204,8 +204,8 @@ export const actionHints = (
     const homeCardOwed = me.homeCards.length > 0 && me.selectedHomeCard === null && me.flags?.homeChosen !== true;
     if (homeCardOwed) {
       push("diplomacyHomeCard",
-        "Negotiation is closed. Choose a home card for this turn. You can close the dialog and return later.",
-        "谈判已结束。选择本回合的本国牌，也可以暂时关闭对话框，稍后再选。");
+        "Negotiation is closed and the table is gone. Pick this turn’s home card now — the dialog stays until one is chosen.",
+        "谈判已结束、谈判桌已关闭。现在选择本回合的本国牌——对话框会保留到选出一张为止。");
       return out;
     }
     push("diplomacyDone",
