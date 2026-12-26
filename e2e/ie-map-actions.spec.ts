@@ -580,6 +580,51 @@ test.describe("the map's framing menu", () => {
         await toggle.click();
         await expect(card).toBeVisible();
     });
+
+    test("the pinned card gives its face the strip's height, in the card's own proportions", async ({page}) => {
+        await page.goto("/localIE");
+        await page.getByTestId("ie-tray-toggle").click();
+        const fanStrip = await page.evaluate(() =>
+            document.querySelector(".ie-hand-overlay")!.getBoundingClientRect().height);
+        await page.locator(".ie-hand .ie-card-open").first().click();
+        const pin = await page.evaluate(() => {
+            const strip = document.querySelector(".ie-hand-overlay")!.getBoundingClientRect();
+            const face = document.querySelector(".ie-card.expanded .ie-card-zoom .ie-card-face")!;
+            const r = face.getBoundingClientRect();
+            return {strip: strip.height, aspect: r.width / r.height};
+        });
+        // Pinning one card is the strip's tall state, and the face is drawn by
+        // that height: it keeps the printed card's 3:4 proportions. The old
+        // 28 %-of-width holder drew it at 0.61 of that aspect with the rest of
+        // the strip empty (measured at 1440×900 and 1024×640 pre-fix).
+        expect(pin.strip).toBeGreaterThan(fanStrip * 1.4);
+        expect(pin.aspect).toBeGreaterThan(0.75);
+        expect(pin.aspect).toBeLessThan(0.85);
+    });
+
+    test("the strip's card inspector is reachable over the archive and answers its own controls", async ({page}) => {
+        await page.goto("/localIE");
+        await page.getByTestId("ie-tray-toggle").click();
+        await page.locator(".ie-hand .ie-card-open").first().click();
+        await page.locator(".ie-hand .ie-card-zoom").first().click();
+        const inspector = page.getByTestId("ie-card-inspector");
+        await expect(inspector).toBeVisible();
+        // The dialog opened inside the strip, whose box passes pointers to the
+        // map and whose region is a containment stacking context: without the
+        // fix a click here landed on the archive column behind it. Playwright's
+        // actionability check is the assertion — it refuses to click a covered
+        // target.
+        await expect(page.getByTestId("ie-card-inspector-close")).toBeVisible();
+        await page.getByTestId("ie-card-inspector-original").click();
+        await expect(page.getByTestId("ie-card-inspector-image")).toBeVisible();
+        await page.getByTestId("ie-card-inspector-close").click();
+        await expect(inspector).toHaveCount(0);
+        // Esc closes it too, and the strip stays open behind it.
+        await page.locator(".ie-hand .ie-card-zoom").first().click();
+        await page.keyboard.press("Escape");
+        await expect(inspector).toHaveCount(0);
+        await expect(page.getByTestId("ie-hand-bar")).toHaveAttribute("data-open", "true");
+    });
 });
 
 test.describe("the framing menu and full screen on a phone", () => {
