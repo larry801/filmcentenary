@@ -70,9 +70,15 @@ const value = (source: string, selector: string, property: string): string | und
 const OPEN = '.ie-map-stage .ie-hand-overlay[data-open="true"]';
 const SURFACE = ".ie-map-stage .ie-hand-surface";
 
+/** The table's own height variables: the strip, and the taller pinned strip. */
+const tableVars = (): {property: string; value: string}[] => ruleFor(archive, ".ie-table");
+
 describe("the open hand is bare cards over the map, not a drawer", () => {
   test("the strip reserves its height but draws no frame", () => {
-    expect(value(archive, OPEN, "height")).toBe("clamp(220px, 34dvh, 360px)");
+    // The height is one variable on the table, so the strip, its pin rule and
+    // the guide's offsets cannot drift apart.
+    expect(tableVars()).toContainEqual({property: "--ie-hand-strip-h", value: "clamp(220px, 34dvh, 360px)"});
+    expect(value(archive, OPEN, "height")).toBe("var(--ie-hand-strip-h)");
     // The bare strip sits above the map's own bottom furniture rather than on
     // it: the 2D sheet's legend row and zoom stack, the 3D table's legend band.
     expect(value(archive, OPEN, "bottom")).toBe("92px");
@@ -98,9 +104,40 @@ describe("the open hand is bare cards over the map, not a drawer", () => {
     expect(value(cards, ".ie-hand-tray-bare", "box-shadow")).toBe("none");
   });
 
-  test("a pinned card still grows the strip", () => {
+  test("a pinned card still grows the strip, enough to draw its face", () => {
+    // A pinned card is one card shown whole — face plus every operation. At
+    // `clamp(300px, 46dvh, 440px)` the face was the last thing to get the
+    // space, so it printed smaller than a fan tile and most of the strip was
+    // empty; the taller strip plus the card's own layout (below) give it the
+    // height a 3:4 face needs.
+    expect(tableVars()).toContainEqual({property: "--ie-hand-pinned-h", value: "clamp(320px, 52dvh, 520px)"});
     expect(value(archive, `${OPEN}:has(.ie-hand[data-pinned="true"])`, "height"))
-      .toBe("clamp(300px, 46dvh, 440px)");
+      .toBe("var(--ie-hand-pinned-h)");
+  });
+
+  test("the guide lifts by the same variable the strip draws with", () => {
+    // The floating guide sits above the strip; reading its height from the same
+    // variable keeps the two from disagreeing when one is tuned.
+    expect(value(archive, '.ie-table:has(.ie-hand-overlay[data-open="true"]) > .ie-next-bar', "bottom"))
+      .toBe("calc(128px + var(--ie-hand-strip-h))");
+    expect(value(archive,
+      '.ie-table:has(.ie-hand-overlay[data-open="true"] .ie-hand[data-pinned="true"]) > .ie-next-bar', "bottom"))
+      .toBe("calc(128px + var(--ie-hand-pinned-h))");
+  });
+
+  test("a pinned card's face takes the strip's height, not a sliver of its width", () => {
+    // The old split pinned the face to `clamp(110px, 28%, 200px)` of the width,
+    // so a tall strip left most of the body empty and drew the face smaller
+    // than a fan tile. The face now takes the body's height at a centred width
+    // and the operations keep a readable column beside it.
+    const body = ruleFor(cards, '.ie-hand[data-fan="true"] .ie-card.expanded .ie-card-body');
+    expect(body).toContainEqual({property: "align-items", value: "center"});
+    expect(body).toContainEqual({property: "justify-content", value: "center"});
+    const holder = ruleFor(cards, '.ie-hand[data-fan="true"] .ie-card.expanded .ie-card-face-holder');
+    expect(holder).toContainEqual({property: "flex", value: "0 1 clamp(170px, 38%, 340px)"});
+    expect(holder).toContainEqual({property: "align-self", value: "stretch"});
+    expect(ruleFor(cards, '.ie-hand[data-fan="true"] .ie-card.expanded .ie-card-body-actions'))
+      .toContainEqual({property: "flex", value: "0 1 380px"});
   });
 
   test("the quiet meta row and the side blocks keep their own paper", () => {
@@ -139,5 +176,38 @@ describe("the open hand is bare cards over the map, not a drawer", () => {
     // The stack stays the second way in inside full screen: only the surface folds.
     expect(value(archive, '.ie-map-stage .ie-hand-overlay[data-open="false"] .ie-hand-surface', "display"))
       .toBe("none");
+  });
+});
+
+/**
+ * The card inspector opens from this strip, and the strip is a pass-through
+ * box inside `.ie-map-region`, which `container-type: inline-size` turns into a
+ * stacking context. Both of those are invisible in a static render but decide
+ * whether the dialog can be answered at all: with the pass-through in place a
+ * click landed on the map (or the archive column) beneath, and with the
+ * containment box in place the dialog's own `z-index: 1500` still painted
+ * under the archive. Reproduced in Chromium at 1440×900, 1280×720 and 1024×640.
+ */
+describe("the strip's card inspector is answerable", () => {
+  test("the dialog takes the pointer back from the pass-through strip", () => {
+    expect(value(cards, ".ie-inspector-backdrop", "pointer-events")).toBe("auto");
+    // It is still fixed and still the top-most of the overlays.
+    expect(value(cards, ".ie-inspector-backdrop", "position")).toBe("fixed");
+    expect(value(cards, ".ie-inspector-backdrop", "z-index")).toBe("1500");
+  });
+
+  test("the strip lifts its painted order while the dialog is mounted", () => {
+    expect(value(archive, ".ie-map-stage .ie-hand-overlay:has(.ie-inspector-backdrop)", "z-index"))
+      .toBe("1500");
+    // Nothing else is lifted: the strip is back below the framing menu (14) as
+    // soon as the dialog closes, and the folded chip keeps its own order.
+    expect(value(archive, ".ie-map-stage .ie-hand-overlay", "z-index")).toBe("13");
+  });
+
+  test("the map region's containment stays, because the framing bar reads it", () => {
+    // `container-type: inline-size` is what the `@container (max-width: 660px)`
+    // rules query for the short framing rows; the fix lifts the dialog's
+    // ancestor instead of dropping the containment.
+    expect(value(archive, ".ie-table .ie-map-region", "container-type")).toBe("inline-size");
   });
 });

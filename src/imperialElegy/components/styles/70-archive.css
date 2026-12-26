@@ -366,6 +366,14 @@ body.ie-chrome-merged .ie-board {
   border: 0;
 }
 @media (min-width: 768px) {
+  /* The floating hand's two heights: the fan strip, and the taller strip one
+     pinned card needs. Declared on the table itself (every layout mode inherits
+     them) so the strip's own `height`, its `:has()` pin rule and the guide's
+     offsets read the same numbers instead of repeating a `clamp()` three times. */
+  .ie-table {
+    --ie-hand-strip-h: clamp(220px, 34dvh, 360px);
+    --ie-hand-pinned-h: clamp(320px, 52dvh, 520px);
+  }
   .ie-board .ie-table[data-orders-open] {
     --ie-nav-width: 72px;
     display: grid;
@@ -473,16 +481,16 @@ body.ie-chrome-merged .ie-board {
     bottom: calc(60px + 33px + 16px + 44px + 12px);
   }
   .ie-table:has(.ie-hand-overlay[data-open="true"]) > .ie-next-bar {
-    bottom: calc(128px + clamp(220px, 34dvh, 360px));
+    bottom: calc(128px + var(--ie-hand-strip-h));
   }
   .ie-table:has(.ie-map-stage[data-legend="true"]):has(.ie-hand-overlay[data-open="true"]) > .ie-next-bar {
-    bottom: calc(148px + clamp(220px, 34dvh, 360px));
+    bottom: calc(148px + var(--ie-hand-strip-h));
   }
   .ie-table:has(.ie-hand-overlay[data-open="true"] .ie-hand[data-pinned="true"]) > .ie-next-bar {
-    bottom: calc(128px + clamp(300px, 46dvh, 440px));
+    bottom: calc(128px + var(--ie-hand-pinned-h));
   }
   .ie-table:has(.ie-map-stage[data-legend="true"]):has(.ie-hand-overlay[data-open="true"] .ie-hand[data-pinned="true"]) > .ie-next-bar {
-    bottom: calc(148px + clamp(300px, 46dvh, 440px));
+    bottom: calc(148px + var(--ie-hand-pinned-h));
   }
   body.ie-map-fullscreen .ie-table[data-orders-open="false"] { --ie-nav-width: 0px; }
   body.ie-map-fullscreen .ie-table[data-orders-open="false"] .ie-desktop-nav { display: none; }
@@ -511,7 +519,7 @@ body.ie-chrome-merged .ie-board {
     pointer-events: none;
   }
   .ie-map-stage .ie-hand-overlay[data-open="true"] {
-    height: clamp(220px, 34dvh, 360px);
+    height: var(--ie-hand-strip-h);
     /* Bare cards half-cover what they overlap, so the open strip sits above the
        2D sheet's legend row and its zoom stack (which the folded stack's own
        `bottom: 40px` clears) instead of covering them. */
@@ -521,9 +529,19 @@ body.ie-chrome-merged .ie-board {
     bottom: calc(60px + 33px + 16px);
   }
   /* A pinned fan card needs the height for its face and operations; the strip
-     grows while one card is open, then returns. */
+     grows while one card is open, then returns. Both heights are variables so
+     the guide's own offsets (above) cannot drift from what the strip draws. */
   .ie-map-stage .ie-hand-overlay[data-open="true"]:has(.ie-hand[data-pinned="true"]) {
-    height: clamp(300px, 46dvh, 440px);
+    height: var(--ie-hand-pinned-h);
+  }
+  /* The card inspector is `position: fixed; z-index: 1500` but opens inside
+     this overlay, and `.ie-map-region` is a `container-type` containment box:
+     a containment box is a stacking context, so no child's z-index can paint
+     over the archive column or the guide. Lift the overlay's own painted
+     order while the dialog is mounted, then hand it back — the strip is back
+     below the framing menu and picker the moment its dialog closes. */
+  .ie-map-stage .ie-hand-overlay:has(.ie-inspector-backdrop) {
+    z-index: 1500;
   }
   /* The strip itself: no drawer behind the cards. The surface is an unframed
      column whose own paper lives on the chips, tiles and blocks it holds. It
