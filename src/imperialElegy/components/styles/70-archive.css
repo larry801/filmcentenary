@@ -473,10 +473,16 @@ body.ie-chrome-merged .ie-board {
     bottom: calc(60px + 33px + 16px + 44px + 12px);
   }
   .ie-table:has(.ie-hand-overlay[data-open="true"]) > .ie-next-bar {
-    bottom: calc(48px + clamp(220px, 34dvh, 360px));
+    bottom: calc(128px + clamp(220px, 34dvh, 360px));
+  }
+  .ie-table:has(.ie-map-stage[data-legend="true"]):has(.ie-hand-overlay[data-open="true"]) > .ie-next-bar {
+    bottom: calc(148px + clamp(220px, 34dvh, 360px));
   }
   .ie-table:has(.ie-hand-overlay[data-open="true"] .ie-hand[data-pinned="true"]) > .ie-next-bar {
-    bottom: calc(48px + clamp(300px, 46dvh, 440px));
+    bottom: calc(128px + clamp(300px, 46dvh, 440px));
+  }
+  .ie-table:has(.ie-map-stage[data-legend="true"]):has(.ie-hand-overlay[data-open="true"] .ie-hand[data-pinned="true"]) > .ie-next-bar {
+    bottom: calc(148px + clamp(300px, 46dvh, 440px));
   }
   body.ie-map-fullscreen .ie-table[data-orders-open="false"] { --ie-nav-width: 0px; }
   body.ie-map-fullscreen .ie-table[data-orders-open="false"] .ie-desktop-nav { display: none; }
