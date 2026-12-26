@@ -48,6 +48,7 @@ import {
     navalLostCount,
     navalPoolLimit,
     navalPoolUsed,
+    seatedMajor,
     vpBreakdown,
     victoryStandings,
 } from "../../src/virginQueen/util";
@@ -684,14 +685,20 @@ export const pendingDecider = (G: VQGame): Power | undefined => {
     if (G.pendingPiracy !== undefined) {
         return G.pendingPiracy.step === "losses" ? G.pendingPiracy.power : G.pendingPiracy.target;
     }
-    if (G.pendingNavalAvoid !== undefined) return G.pendingNavalAvoid.defender ?? G.pendingNavalAvoid.enemies[0];
+    if (G.pendingNavalAvoid !== undefined) {
+        return seatedMajor(G, G.pendingNavalAvoid.defender ?? G.pendingNavalAvoid.enemies[0]);
+    }
     if (G.pendingNavalRetreat !== undefined) return G.pendingNavalRetreat.decider;
     if (G.pendingLandAvoid !== undefined) return G.pendingLandAvoid.major;
     if (G.pendingLandIntercept !== undefined) return G.pendingLandIntercept.current?.power ?? G.pendingLandIntercept.candidates[0]?.power;
     if (G.pendingFieldCards !== undefined) return G.pendingFieldCards.responder ?? G.pendingFieldCards.remaining[0];
     if (G.pendingAssaultCards !== undefined) return G.pendingAssaultCards.responder ?? G.pendingAssaultCards.remaining[0];
-    if (G.pendingNavalCards !== undefined) return G.pendingNavalCards.responder ?? G.pendingNavalCards.remaining[0];
-    if (G.pendingNavalAfterRoll !== undefined) return G.pendingNavalAfterRoll.responder ?? G.pendingNavalAfterRoll.remaining[0];
+    if (G.pendingNavalCards !== undefined) {
+        return seatedMajor(G, G.pendingNavalCards.responder ?? G.pendingNavalCards.remaining[0]);
+    }
+    if (G.pendingNavalAfterRoll !== undefined) {
+        return seatedMajor(G, G.pendingNavalAfterRoll.responder ?? G.pendingNavalAfterRoll.remaining[0]);
+    }
     if (G.pendingFieldRetreat !== undefined) return G.pendingFieldRetreat.defenderMajor;
     if (G.pendingIrishLoss !== undefined) return G.pendingIrishLoss.power;
     if (G.pendingWorldPiracy !== undefined) {
@@ -705,7 +712,7 @@ export const pendingDecider = (G: VQGame): Power | undefined => {
         return G.pendingAction.responder ?? G.pendingAction.responders?.[0] ?? G.pendingAction.power;
     }
     if (G.pendingBeacon !== undefined) return G.pendingBeacon.defender;
-    if (G.pendingInterceptionOrder !== undefined) return G.pendingInterceptionOrder.defender;
+    if (G.pendingInterceptionOrder !== undefined) return seatedMajor(G, G.pendingInterceptionOrder.defender);
     if (G.pendingIntercept !== undefined) return G.pendingIntercept.defender;
     if (G.pendingWithdraw !== undefined) return G.pendingWithdraw.defender;
     if (G.pendingReliefWithhold !== undefined) return G.pendingReliefWithhold.power;

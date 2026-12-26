@@ -2,7 +2,7 @@ import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {eventsOf} from "../pluginApi";
 import {deferStep} from "./settlementSteps";
-import {Controller, MinorPower, POWERS, Power, VQGame, isPower, landCount, navalCount, spaceHomes, controllerName} from "./constant/general";
+import {Controller, POWERS, Power, VQGame, isPower, landCount, navalCount, spaceHomes, controllerName} from "./constant/general";
 import {cardById, cardName} from "./constant/cards";
 import i18n from "../constant/i18n";
 import {LEADER_BY_ID, isNavalKind, leaderIsArmy, leaderIsNaval} from "./constant/leaders";
@@ -14,7 +14,7 @@ import {navalRetreatCandidates} from "./navalCombat";
 import {
     addBesieger,
     addLandFromPool, addLandStackCounts, addNavalUnitsWithSource, atWar, bestBattle, besiegerOwners, captureLeaders, checkCyprusVp, defenderOwners, discardCard, displaceArmyLeaders, ensureLand, ensureNaval, formationCapacity, friendlyControlled, landDistance,
-    friendlyController, hits, isFortifiedSpace, isSeaZone, minorAlly, moveLeaders, navalSourcesOfStack,
+    friendlyController, hits, isFortifiedSpace, isSeaZone, moveLeaders, navalSourcesOfStack, seatedMajor,
     ownersWithLand, ownersWithNaval, powerLabel, pushLog, recordNavalLoss, removeCardFromHand, retreatLand, roll, takeLandUnitsFromStack, takeNavalUnitsFromStack, totalLand, totalNaval, cleanupLand, cleanupNaval,
     offerDragutFalls,
 } from "./util";
@@ -171,20 +171,6 @@ const moveSide = (G: VQGame, battle: Battle, attacker: boolean, destination: str
     const leaders = (isSeaZone(battle.location) ? G.seaZones[battle.location as keyof VQGame["seaZones"]].leaders : G.spaces[battle.location].leaders)
         .filter((id) => owners.includes(LEADER_BY_ID[id]?.power) && LEADER_BY_ID[id]?.kind === (battle.phase === "naval" ? "naval" : "army"));
     moveLeaders(G, battle.location, destination, leaders);
-};
-
-/**
- * The major power whose seat decides for a controller, if one exists.  A minor's
- * stack is decided by its allied major (its own army is only a garrison), while
- * an unaligned minor, an independent space and a deactivated major have no seat
- * at all.
- */
-const seatedMajor = (G: VQGame, controller: Controller | undefined): Power | undefined => {
-    if (controller === undefined) return undefined;
-    if (isPower(controller)) return ownerOf(G, controller) === undefined ? undefined : controller;
-    if (controller === "independent") return undefined;
-    const ally = minorAlly(G, controller as MinorPower);
-    return ally !== undefined && ownerOf(G, ally) !== undefined ? ally : undefined;
 };
 
 export const startBattle = (G: VQGame, ctx: Ctx, phase: Battle["phase"], location: string, attacker: Power, defenders: Controller[], from: string, attackers: Controller[] = [attacker]): void => {

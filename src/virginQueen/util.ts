@@ -2065,6 +2065,48 @@ export const friendlyController = (G: VQGame, p: Power, owner: Controller): bool
 };
 
 /**
+ * The major power whose seat decides for a controller (rule 24.3).  An active
+ * minor's units are moved, fought and retreated by its allied major, while an
+ * unaligned minor, an independent stack and a deactivated major have no seat
+ * at all.  Naval combat uses this wherever a Controller can be a combatant but
+ * only a major power owns cards, science bonuses or a player seat.
+ */
+export const seatedMajor = (G: VQGame, controller: Controller | undefined): Power | undefined => {
+    if (controller === undefined) return undefined;
+    if (isPower(controller)) return ownerOf(G, controller) === undefined ? undefined : controller;
+    if (controller === "independent") return undefined;
+    const ally = minorAlly(G, controller as MinorPower);
+    return ally !== undefined && ownerOf(G, ally) !== undefined ? ally : undefined;
+};
+
+/** Player seat that answers for a controller, if any. */
+export const seatOwnerOf = (G: VQGame, controller: Controller | undefined): string | undefined => {
+    const major = seatedMajor(G, controller);
+    return major === undefined ? undefined : ownerOf(G, major);
+};
+
+/**
+ * The major a controller belongs to for shared attributes (science bonuses,
+ * Combat cards, allied minors), whether or not that major currently has a seat.
+ */
+export const alliedMajor = (G: VQGame, controller: Controller): Power | undefined =>
+    isPower(controller) ? controller :
+        controller === "independent" ? undefined : minorAlly(G, controller as MinorPower);
+
+/**
+ * Sorting key for "impulse order" when the list can hold minors (rule 24.3:
+ * a minor has no impulse of its own, so it acts with its allied major and
+ * sorts right after that major's own stacks).
+ */
+export const controllerImpulse = (G: VQGame, controller: Controller): number => {
+    if (isPower(controller)) return POWER_INDEX[controller] * 10;
+    if (controller === "independent") return (POWERS.length + MINOR_POWERS.length) * 10;
+    const ally = minorAlly(G, controller as MinorPower);
+    const base = (ally === undefined ? POWERS.length : POWER_INDEX[ally]) * 10;
+    return base + 1 + MINOR_POWERS.indexOf(controller as MinorPower);
+};
+
+/**
  * Rule 12.1: an LOC may start from "a home space for that power or one of its
  * allies (this even includes home spaces of minor powers allied to your major
  * power allies)".  A minor power is friendly when the active power is allied

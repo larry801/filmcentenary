@@ -132,6 +132,7 @@ import {
     cleanupLand,
     cleanupNaval,
     controllerLabel,
+    controllersEnemy,
     defenderLandCount,
     defenderOwners,
     besiegerOwners,
@@ -185,6 +186,7 @@ import {
     religionCandidates,
     removeCardFromHand,
     removeCardFromGame,
+    seatOwnerOf,
     reliefBattle,
     retreatLand,
     addForeignWarLandFromPool,
@@ -8603,7 +8605,7 @@ export const chooseNavalAvoid = (
 ): void | typeof INVALID_MOVE => {
     const pending = G.pendingNavalAvoid;
     if (pending === undefined || pending.defender === undefined) return INVALID_MOVE;
-    if (ownerOf(G, pending.defender) === undefined || ownerOf(G, pending.defender) !== ctx.playerID) return INVALID_MOVE;
+    if (seatOwnerOf(G, pending.defender) === undefined || seatOwnerOf(G, pending.defender) !== ctx.playerID) return INVALID_MOVE;
     const active = pending.active;
     const location = pending.location;
     if (!resolveNavalAvoidChoice(G, ctx, args)) return INVALID_MOVE;
@@ -8687,7 +8689,7 @@ export const resolveNavalMoves = (G: VQGame, ctx: Ctx): void => {
         if (G.scenario === "tutorial") {
             if (offerInterception(G, ctx, "naval", from, to, p)) return;
             const enemies = ownersWithNaval(G, to).filter((owner) => !friendlyController(G, p, owner) &&
-                (isPower(owner) ? atWar(G, p, owner) : true));
+                owner !== "independent" && controllersEnemy(G, p, owner));
             if (enemies.length) startBattle(G, ctx, "naval", to, p, enemies, from);
         } else {
             finishNavalMove(G, ctx, p, from, to, destinationHadEnemy, false, undefined, undefined, destinationHadFriendly === true);
@@ -8795,7 +8797,7 @@ export const respondBeaconFires = (G: VQGame, ctx: Ctx, args: {choice: "play" | 
 export const chooseInterceptionOrder = (G: VQGame, ctx: Ctx, args: {from: string}): void | typeof INVALID_MOVE => {
     const pending = G.pendingInterceptionOrder;
     if (pending === undefined || ctx.playerID === undefined || ctx.playerID === null ||
-        ownerOf(G, pending.defender) !== ctx.playerID) return INVALID_MOVE;
+        seatOwnerOf(G, pending.defender) !== ctx.playerID) return INVALID_MOVE;
     if (ctx.activePlayers?.[ctx.playerID] !== "interceptionOrder") return INVALID_MOVE;
     const option = interceptionOrderOptions(G).find((entry) => entry.id === args.from);
     if (option === undefined) return INVALID_MOVE;
@@ -8812,7 +8814,7 @@ export const chooseInterceptionOrder = (G: VQGame, ctx: Ctx, args: {from: string
 export const autoInterceptionOrder = (G: VQGame, ctx: Ctx): void | typeof INVALID_MOVE => {
     const pending = G.pendingInterceptionOrder;
     if (pending === undefined || ctx.playerID === undefined || ctx.playerID === null ||
-        ownerOf(G, pending.defender) !== ctx.playerID) return INVALID_MOVE;
+        seatOwnerOf(G, pending.defender) !== ctx.playerID) return INVALID_MOVE;
     if (ctx.activePlayers?.[ctx.playerID] !== "interceptionOrder") return INVALID_MOVE;
     delete G.pendingInterceptionOrder;
     eventsOf(ctx).endStage();
@@ -8912,7 +8914,7 @@ export const assault = (G: VQGame, ctx: Ctx, args: { space: string }): void | ty
     } else assaultSpace(G, ctx, p, args.space);
 };
 
-export const chooseNavalOrder = (G: VQGame, ctx: Ctx, args: {enemy: Power}): void | typeof INVALID_MOVE => {
+export const chooseNavalOrder = (G: VQGame, ctx: Ctx, args: {enemy: Controller}): void | typeof INVALID_MOVE => {
     const pending = G.pendingNavalOrder;
     if (pending === undefined || power(G, ctx) !== pending.attacker || !pending.enemies.includes(args.enemy)) return INVALID_MOVE;
     resolveNavalCombatEnemy(G, ctx, pending.location, pending.attacker, args.enemy, {kind: "navalOrder"});
