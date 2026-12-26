@@ -418,7 +418,7 @@ body.ie-chrome-merged .ie-board {
     box-shadow: var(--ie-shadow-1);
   }
   .ie-map-stage .ie-hand-overlay[data-open="true"] :is(.ie-card-fan, .ie-tray-gw, .ie-cp-chain,
-    .ie-tray-extras, .ie-hand-bare-strip, .ie-hand > .ie-card) {
+    .ie-tray-extras, .ie-hand-bare-strip, .ie-hand > .ie-card, .ie-hand-toggle) {
     pointer-events: auto;
   }
   .ie-map-stage .ie-hand-overlay[data-open="true"] .ie-hand-toggle {

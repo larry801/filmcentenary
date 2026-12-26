@@ -123,9 +123,13 @@ describe("the open hand is bare cards over the map, not a drawer", () => {
     // Folded, the overlay is exactly the stack chip, so it takes the pointer.
     expect(value(archive, '.ie-map-stage .ie-hand-overlay[data-open="false"]', "pointer-events")).toBe("auto");
     const targets = rules(archive).find((rule) => rule.selector ===
-      `${OPEN} :is(.ie-card-fan, .ie-tray-gw, .ie-cp-chain, .ie-tray-extras, .ie-hand-bare-strip, .ie-hand > .ie-card)`);
+      `${OPEN} :is(.ie-card-fan, .ie-tray-gw, .ie-cp-chain, .ie-tray-extras, .ie-hand-bare-strip, .ie-hand > .ie-card, .ie-hand-toggle)`);
     expect(targets).toBeDefined();
     expect(targets!.declarations).toContainEqual({property: "pointer-events", value: "auto"});
+    // The close chip floats above the strip, outside the overlay's own box, so
+    // it must be named here too or the map swallows its clicks.
+    expect(ruleFor(archive, `${OPEN} .ie-hand-toggle`))
+      .toContainEqual({property: "position", value: "absolute"});
   });
 
   test("the folded stack and full-screen behaviour are unchanged", () => {
