@@ -23,6 +23,10 @@ const initialCollapsed = (): boolean => {
  * Game status (scenario, turn, phase, active power, scores) as a card that
  * floats over the map instead of taking a full row above it. It can be
  * collapsed to a one-line pill.
+ *
+ * The first line always carries the live state (turn, phase and the power to
+ * act) so the expanded card never opens on an empty band; scores move to the
+ * second line, which is the only part the collapse hides.
  */
 export const StatusOverlay = () => {
     const {G, ctx, me, cp, vqLocale, displayYear, phaseText, standings} = useVQBoard();
@@ -39,7 +43,8 @@ export const StatusOverlay = () => {
         });
     };
     const gameOver = ctx.gameover !== undefined;
-    const turnText = `${scenarioName(G.scenario, vqLocale)} · ${i18n.chain.vq.header.turn} ${displayYear}${G.scenario === "tutorial" ? " / 3" : ""}`;
+    const scenarioText = scenarioName(G.scenario, vqLocale);
+    const turnText = `${i18n.chain.vq.header.turn} ${displayYear}${G.scenario === "tutorial" ? " / 3" : ""}`;
     const currentText = gameOver ? i18n.chain.vq.header.gameOver
         : `${i18n.chain.vq.header.current}${i18n.chain.vq.punct.colon}${powerName(G.activePower, vqLocale)}`;
     const toggleLabel = collapsed ? i18n.chain.vq.header.expandStatus : i18n.chain.vq.header.collapseStatus;
@@ -51,9 +56,12 @@ export const StatusOverlay = () => {
             {/* No game title here: the panel shows game status only.  The <h1>
                 stays for accessibility and search, visually hidden. */}
             <h1 className="vq-sr-only">Virgin Queen</h1>
-            {collapsed && <span className="vq-status-summary">
-                {`${i18n.chain.vq.header.turn} ${displayYear}`}{phaseText !== "" ? ` · ${phaseText}` : ""} · <strong>{currentText}</strong>
-            </span>}
+            <span className="vq-status-title">
+                <span className="vq-status-scenario-name">{scenarioText} · </span>
+                {turnText}{phaseText !== "" ? ` · ${phaseText}` : ""}
+            </span>
+            <strong className="vq-status-current">{currentText}</strong>
+            {!collapsed && <span className={me ? "vq-status-me" : undefined}>{me ? `${i18n.chain.vq.header.viewing} ${powerName(me, vqLocale)} · ${cp} CP` : i18n.chain.vq.header.spectator}</span>}
             <button type="button" className="vq-btn vq-btn--text vq-btn--sm vq-status-toggle"
                     aria-label={toggleLabel} title={toggleLabel}
                     aria-expanded={!collapsed} aria-controls={contentId} onClick={toggle}>
@@ -61,10 +69,6 @@ export const StatusOverlay = () => {
             </button>
         </div>
         <div className="vq-status-meta" id={contentId} hidden={collapsed}>
-            <span>{turnText}</span>
-            {phaseText !== "" && <span> / {phaseText}</span>}
-            <strong className="vq-status-current">{currentText}</strong>
-            <span className={me ? "vq-status-me" : undefined}>{me ? `${i18n.chain.vq.header.viewing} ${powerName(me, vqLocale)} · ${cp} CP` : i18n.chain.vq.header.spectator}</span>
             {standings.map((entry) => <span key={entry.power}
                 className={`vq-score${entry.vp === leaderVp && leaderVp > 0 ? " vq-score--leader" : ""}${me === entry.power ? " vq-score--me" : ""}${G.activePower === entry.power ? " vq-score--active" : ""}`}>
                 <i className="vq-dot" style={{background: CONTROLLER_COLORS[entry.power]}}/>{powerShortName(entry.power, vqLocale)} <b>{entry.vp} VP</b>
