@@ -536,7 +536,7 @@ export const chooseTutorialEvent = (G: VQGame, ctx: Ctx, args: {choice: string})
         const defenders = ownersWithLand(G, target).filter((owner) => !friendlyController(G, attacker, owner));
         finish(G, ctx);
         startBattle(G, ctx, "assault", target, attacker, defenders, target);
-        G.pendingBattle!.treachery = true;
+        if (G.pendingBattle !== undefined) G.pendingBattle.treachery = true;
         return;
     }
     pushLog(G, `${cardById(pending.cardId).name}: ${args.choice}`);

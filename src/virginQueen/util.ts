@@ -5731,7 +5731,18 @@ export const fieldBattle = (
     // and non-interactive tests keep the automatic path below.
     if (winner === "attacker" && ctx.events?.setActivePlayers !== undefined) {
         const defendersLeft = totalLand(G, space, defenderOwners);
-        const defenderMajor = defenderOwners.find((c) => isPower(c)) as Power | undefined;
+        // The deciding seat is the major that owns the defenders: a defending
+        // minor's units are decided by its allied major (rule 24.3), so an
+        // activated minor's garrison gets the 14.1 choice too.  An independent
+        // or unaligned garrison has no seat and keeps the automatic path.
+        const defenderMajor = defenderOwners
+            .map((c): Power | undefined => {
+                if (isPower(c)) return ownerOf(G, c) === undefined ? undefined : c;
+                if (c === "independent") return undefined;
+                const ally = minorAlly(G, c as MinorPower);
+                return ally !== undefined && ownerOf(G, ally) !== undefined ? ally : undefined;
+            })
+            .find((p): p is Power => p !== undefined);
         const retreatOwner = defenderMajor === undefined ? undefined : ownerOf(G, defenderMajor);
         if (defendersLeft > 0 && defenderMajor !== undefined && retreatOwner !== undefined) {
             const defendersControlSpace = defenderOwners.some((c) => !isPower(c) || friendlyControlled(G, c, space));

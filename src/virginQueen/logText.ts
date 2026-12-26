@@ -605,6 +605,7 @@ const RULES: Rule[] = [
     [/^(.+) naval force is eliminated \(no retreat\)\.$/, (_m, p) => `${p} 海军部队被消灭（无路可退）。`],
     [/^(.+) naval force retreats to (.+)\.$/, (_m, p, place) => `${p} 海军部队撤退到 ${place}。`],
     [/^Both naval forces are eliminated; (.+) retains 1 (.+)\.$/, (_m, p, kind) => `双方海军部队均被消灭；${p} 保留 1 ${unitKind(kind)}。`],
+    [/^(.+) loses 1 (galley|galleon|race-built galleon|corsair)\.$/, (_m, p, kind) => `${p} 损失 1 艘${unitKind(kind)}。`],
     [/^(.+) retains 1 unit after both sides are eliminated\.$/, (_m, p) => `双方均被消灭后，${p} 保留 1 个单位。`],
     [/^(.+) loses the battle at the end of a naval transport; (.+) transported unit\(s\) are eliminated\.$/, (_m, p, n) => `${p} 在海运结束时战败；${n} 个运输单位被消灭。`],
     [/^(.+) has no retreat; its force is destroyed\.$/, (_m, p) => `${p} 无路可退，其部队被消灭。`],

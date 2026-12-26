@@ -3,7 +3,7 @@ import {INVALID_MOVE} from "boardgame.io/core";
 import {involve, recordBattle, traceOf} from "./settlementSteps";
 import {eventsOf} from "../pluginApi";
 import i18n from "../constant/i18n";
-import {Controller, Power, VQGame, isPower, landCount, navalCount} from "./constant/general";
+import {Controller, NavalKind, NavalStack, Power, VQGame, isPower, landCount, navalCount} from "./constant/general";
 import {addNavalUnitsWithSource, eliminateArmada, navalSourcesOfStack, recordNavalLoss, restoreRetainedNavalUnit, takeNavalUnitsFromStack} from "./util";
 import {LEADER_BY_ID, isNavalKind, leaderIsNaval, leaderName} from "./constant/leaders";
 import {cardById} from "./constant/cards";
@@ -74,6 +74,63 @@ export const navalCombatDice = (G: VQGame, location: string, owners: Controller[
  * odd hits eliminate one extra only for the losing side.  England's race-built
  * galleons in an Atlantic sea zone ignore one rolled "5" each for casualties.
  */
+const hitsAfterRacebuilt = (
+    G: VQGame,
+    location: string,
+    owners: Controller[],
+    hitCount: number,
+    opposingRolls: number[],
+): number => {
+    if (!(isSeaZone(location) && !MEDITERRANEAN.has(location))) return hitCount;
+    const racebuilt = owners.reduce((total, owner) => total + (stackAt(G, location, owner)?.racebuilt ?? 0), 0);
+    const fives = opposingRolls.filter((value) => value === 5).length;
+    return Math.max(0, hitCount - Math.min(racebuilt, fives));
+};
+
+/**
+ * Rule 23.2: "the Armada can be downgraded to satisfy those hits.  Every 2
+ * hits applied to the Armada drops it one upgrade level".  Returns the hits
+ * actually consumed.
+ */
+const absorbArmadaHits = (G: VQGame, hits: number, captor?: Power): number => {
+    if (G.armada === undefined || hits <= 0) return 0;
+    const absorbed = Math.min(hits, G.armada.strength);
+    const levels = Math.ceil(absorbed / 2);
+    const remainingStrength = G.armada.strength - levels * 2;
+    if (remainingStrength <= 0) {
+        eliminateArmada(G, captor);
+        G.armadaReturn = G.year + 1;
+        pushLog(G, "The Spanish Armada is eliminated.");
+    } else {
+        G.armada.strength = remainingStrength as 2 | 4 | 6 | 8;
+        if (G.armada.land !== undefined) {
+            let excess = landCount(G.armada.land) - G.armada.strength;
+            for (const kind of ["regular", "merc", "cav"] as const) {
+                const remove = Math.min(excess, G.armada.land[kind]);
+                G.armada.land[kind] -= remove;
+                excess -= remove;
+            }
+            if (landCount(G.armada.land) === 0) delete G.armada.land;
+        }
+    }
+    return absorbed;
+};
+
+/** Remove one naval unit from a stack and record the lost counter's provenance. */
+const removeNavalShip = (G: VQGame, location: string, owner: Controller, kind: NavalKind): boolean => {
+    const stack = stackAt(G, location, owner);
+    if (stack === undefined || stack[kind] <= 0) return false;
+    const chunks = takeNavalUnitsFromStack(G, location, owner, kind, 1);
+    if (chunks.length === 0) {
+        stack[kind] -= 1;
+        recordNavalLoss(G, owner, kind, 1);
+    } else {
+        for (const chunk of chunks) recordNavalLoss(G, chunk.owner, kind, chunk[kind], chunk.origin);
+    }
+    if (stack.galley + stack.galleon + stack.racebuilt + stack.corsair === 0) delete navalAt(G, location)[owner];
+    return true;
+};
+
 export const applyNavalCombatLosses = (
     G: VQGame,
     location: string,
@@ -82,46 +139,27 @@ export const applyNavalCombatLosses = (
     losing: boolean,
     opposingRolls: number[],
     captor?: Power,
+    /** Spain's chosen Armada absorption (undefined keeps the automatic maximum). */
+    armadaAbsorbHits?: number,
+    /** True when the caller already applied the race-built "5" reduction. */
+    adjusted = false,
 ): number => {
-    let hitsCount = hitCount;
-    if (isSeaZone(location) && !MEDITERRANEAN.has(location)) {
-        const racebuilt = owners.reduce((total, owner) => total + (stackAt(G, location, owner)?.racebuilt ?? 0), 0);
-        const fives = opposingRolls.filter((value) => value === 5).length;
-        hitsCount = Math.max(0, hitsCount - Math.min(racebuilt, fives));
-    }
+    let hitsCount = adjusted ? hitCount : hitsAfterRacebuilt(G, location, owners, hitCount, opposingRolls);
     if (owners.includes("spain") && G.armada?.location === location && hitsCount > 0) {
-        const absorbed = Math.min(hitsCount, G.armada.strength);
-        const levels = Math.ceil(absorbed / 2);
-        const remainingStrength = G.armada.strength - levels * 2;
-        hitsCount -= absorbed;
-        if (remainingStrength <= 0) {
-            eliminateArmada(G, captor);
-            G.armadaReturn = G.year + 1;
-            pushLog(G, "The Spanish Armada is eliminated.");
-        } else {
-            G.armada.strength = remainingStrength as 2 | 4 | 6 | 8;
-            if (G.armada.land !== undefined) {
-                let excess = landCount(G.armada.land) - G.armada.strength;
-                for (const kind of ["regular", "merc", "cav"] as const) {
-                    const remove = Math.min(excess, G.armada.land[kind]);
-                    G.armada.land[kind] -= remove;
-                    excess -= remove;
-                }
-                if (landCount(G.armada.land) === 0) delete G.armada.land;
-            }
-        }
+        // Rule 23.2 lets Spain absorb hits in whole levels; an odd hit is
+        // rounded up only when the Armada "must" take it because no ship is
+        // left.  With ships present the default automatic path therefore
+        // spends only the even part, leaving the odd hit to a ship.
+        const shipsPresent = owners.some((owner) => navalCount(stackAt(G, location, owner)) > 0);
+        const automatic = shipsPresent ? hitsCount - (hitsCount % 2) : hitsCount;
+        const absorb = armadaAbsorbHits === undefined
+            ? Math.min(automatic, G.armada.strength)
+            : Math.min(Math.max(0, armadaAbsorbHits), hitsCount, G.armada.strength);
+        hitsCount -= absorbArmadaHits(G, absorb, captor);
     }
     let removed = 0;
-    const record = (owner: Controller, kind: "galley" | "galleon" | "racebuilt" | "corsair"): void => {
-        const chunks = takeNavalUnitsFromStack(G, location, owner, kind, 1);
-        if (chunks.length === 0) {
-            stackAt(G, location, owner)![kind] -= 1;
-            recordNavalLoss(G, owner, kind, 1);
-            return;
-        }
-        for (const chunk of chunks) {
-            recordNavalLoss(G, chunk.owner, kind, chunk[kind], chunk.origin);
-        }
+    const record = (owner: Controller, kind: NavalKind): void => {
+        if (removeNavalShip(G, location, owner, kind)) removed += 1;
     };
     if (owners.includes("ottoman")) {
         // Rule 16.2 step 8: non-corsair ships take 2 hits each. Any hits left
@@ -135,7 +173,6 @@ export const applyNavalCombatLosses = (
                 while (remaining >= 2 && stack[kind] > 0) {
                     record(owner, kind);
                     remaining -= 2;
-                    removed += 1;
                 }
             }
         }
@@ -146,7 +183,6 @@ export const applyNavalCombatLosses = (
             while (remaining > 0 && stack.corsair > 0) {
                 record(owner, "corsair");
                 remaining -= 1;
-                removed += 1;
             }
         }
         if (losing && remaining > 0) {
@@ -155,7 +191,6 @@ export const applyNavalCombatLosses = (
                     const stack = stackAt(G, location, owner);
                     if (stack === undefined || stack[kind] <= 0) continue;
                     record(owner, kind);
-                    removed += 1;
                     remaining = 0;
                     break;
                 }
@@ -171,7 +206,6 @@ export const applyNavalCombatLosses = (
                 while (losses > 0 && stack[kind] > 0) {
                     record(owner, kind);
                     losses -= 1;
-                    removed += 1;
                 }
             }
         }
@@ -603,6 +637,269 @@ const retreatNavalOrChoose = (
     retreatNaval(G, location, owners, portAttacker);
 };
 
+type NavalCasualties = NonNullable<VQGame["pendingNavalCasualties"]>;
+
+const casualtySidePower = (pending: NavalCasualties, side: NavalCasualties["side"]): Controller =>
+    side === "attacker" ? pending.attacker : pending.enemy;
+
+const casualtySideLosing = (pending: NavalCasualties, side: NavalCasualties["side"]): boolean =>
+    pending.winner !== (side === "attacker" ? "attacker" : "defender");
+
+const casualtySideStack = (G: VQGame, pending: NavalCasualties, side: NavalCasualties["side"]) =>
+    stackAt(G, pending.location, casualtySidePower(pending, side));
+
+const casualtySideHasShips = (G: VQGame, pending: NavalCasualties, side: NavalCasualties["side"]): boolean =>
+    navalCount(casualtySideStack(G, pending, side)) > 0;
+
+/** The opposing major that captures the Armada when Spain loses it (rule 24.3). */
+const casualtySideCaptor = (G: VQGame, pending: NavalCasualties, side: NavalCasualties["side"]): Power | undefined =>
+    side === "attacker" ? seatedMajor(G, pending.enemy) : pending.attacker;
+
+const armadaStepFor = (G: VQGame, pending: NavalCasualties, side: NavalCasualties["side"]): "armada" | "ships" =>
+    casualtySidePower(pending, side) === "spain" && G.armada?.location === pending.location &&
+    pending.hits[side] > 0 && casualtySideHasShips(G, pending, side) ? "armada" : "ships";
+
+/**
+ * Rule 23.2: Spain may spend an even number of hits to downgrade the Armada
+ * one level per two hits.  Zero always stays available so Spain can take the
+ * casualties on its ships instead.
+ */
+const armadaAbsorbChoicesFor = (G: VQGame, pending: NavalCasualties, side: NavalCasualties["side"]): number[] => {
+    if (G.armada === undefined || G.armada.location !== pending.location ||
+        casualtySidePower(pending, side) !== "spain") return [];
+    const hits = pending.hits[side];
+    const maxEven = Math.floor(Math.min(hits, G.armada.strength) / 2) * 2;
+    const values = [0];
+    for (let value = 2; value <= maxEven; value += 2) values.push(value);
+    return values;
+};
+
+/**
+ * Rule 16.2 step 8: legal one-ship removals for the side that is taking
+ * casualties.  Non-corsair ships cost two hits (one on the losing side's odd
+ * extra hit); Ottoman corsairs absorb single hits left after its ships.
+ */
+const navalLossChoicesFor = (
+    G: VQGame,
+    pending: NavalCasualties,
+    side: NavalCasualties["side"],
+): {kind: NavalKind; cost: number}[] => {
+    const stack = casualtySideStack(G, pending, side);
+    if (stack === undefined || pending.hits[side] <= 0) return [];
+    const hits = pending.hits[side];
+    const kinds = (["galley", "galleon", "racebuilt", "corsair"] as const)
+        .filter((kind) => (stack[kind] ?? 0) > 0);
+    const nonCorsair = kinds.filter((kind) => kind !== "corsair");
+    const losing = casualtySideLosing(pending, side);
+    if (casualtySidePower(pending, side) === "ottoman") {
+        if (hits >= 2) {
+            if (nonCorsair.length > 0) return nonCorsair.map((kind) => ({kind, cost: 2}));
+            return stack.corsair > 0 ? [{kind: "corsair", cost: 1}] : [];
+        }
+        if (stack.corsair > 0) return [{kind: "corsair", cost: 1}];
+        return losing ? nonCorsair.map((kind) => ({kind, cost: 1})) : [];
+    }
+    if (hits >= 2) return kinds.map((kind) => ({kind, cost: 2}));
+    if (hits === 1 && losing) return nonCorsair.map((kind) => ({kind, cost: 1}));
+    return [];
+};
+
+export const armadaAbsorbChoices = (G: VQGame): number[] => {
+    const pending = G.pendingNavalCasualties;
+    if (pending === undefined || pending.step !== "armada") return [];
+    return armadaAbsorbChoicesFor(G, pending, pending.side);
+};
+
+export const navalLossChoices = (G: VQGame): {kind: NavalKind; cost: number}[] => {
+    const pending = G.pendingNavalCasualties;
+    if (pending === undefined || pending.step !== "ships") return [];
+    return navalLossChoicesFor(G, pending, pending.side);
+};
+
+const applyNavalLossChoice = (
+    G: VQGame,
+    choice: {kind: NavalKind; cost: number},
+): void => {
+    const pending = G.pendingNavalCasualties!;
+    const side = pending.side;
+    const power = casualtySidePower(pending, side);
+    if (!removeNavalShip(G, pending.location, power, choice.kind)) {
+        pending.hits[side] = 0;
+        return;
+    }
+    pending.hits[side] -= choice.cost;
+    pushLog(G, `${controllerLabel(power)} loses 1 ${choice.kind === "racebuilt" ? "race-built galleon" : choice.kind}.`);
+};
+
+/**
+ * Move the casualty window to the next side, or finish the battle once both
+ * sides have chosen the units they lose.
+ */
+const nextNavalCasualtySide = (G: VQGame, ctx: Ctx): void => {
+    const pending = G.pendingNavalCasualties;
+    if (pending === undefined) return;
+    if (pending.side === "attacker") {
+        pending.side = "defender";
+        pending.step = armadaStepFor(G, pending, "defender");
+        advanceNavalCasualties(G, ctx);
+        return;
+    }
+    finishNavalCombat(G, ctx);
+};
+
+/**
+ * Drive the casualty windows for the current side.  It pauses for a seat that
+ * has a real choice; with one legal option, no Armada or a seatless side it
+ * applies the printed fallback and continues.
+ */
+export const advanceNavalCasualties = (G: VQGame, ctx: Ctx): void => {
+    const pending = G.pendingNavalCasualties;
+    if (pending === undefined) return;
+    for (;;) {
+        const side = pending.side;
+        const power = casualtySidePower(pending, side);
+        if (pending.hits[side] <= 0) {
+            nextNavalCasualtySide(G, ctx);
+            return;
+        }
+        if (!casualtySideHasShips(G, pending, side)) {
+            // Nothing else can satisfy the hits: Spain's Armada must absorb
+            // what it can (round the last odd hit up); other sides ignore it.
+            if (power === "spain" && G.armada?.location === pending.location) {
+                pending.hits[side] -= absorbArmadaHits(G, Math.min(pending.hits[side], G.armada.strength),
+                    casualtySideCaptor(G, pending, side));
+            }
+            pending.hits[side] = 0;
+            continue;
+        }
+        if (pending.step === "armada") {
+            const choices = armadaAbsorbChoicesFor(G, pending, side);
+            const seat = seatOwnerOf(G, "spain");
+            if (choices.length > 1 && seat !== undefined) {
+                pending.decider = "spain";
+                eventsOf(ctx).setActivePlayers({value: {[seat]: "armadaAbsorbChoice"}});
+                return;
+            }
+            const absorb = choices[choices.length - 1] ?? 0;
+            if (absorb > 0) {
+                pending.hits[side] -= absorbArmadaHits(G, absorb, casualtySideCaptor(G, pending, side));
+            }
+            pending.step = "ships";
+            continue;
+        }
+        const choices = navalLossChoicesFor(G, pending, side);
+        if (choices.length === 0) {
+            pending.hits[side] = 0;
+            continue;
+        }
+        if (choices.length === 1) {
+            applyNavalLossChoice(G, choices[0]);
+            continue;
+        }
+        const seat = seatOwnerOf(G, power);
+        if (seat !== undefined) {
+            pending.decider = power;
+            eventsOf(ctx).setActivePlayers({value: {[seat]: "navalLossChoice"}});
+            return;
+        }
+        applyNavalLossChoice(G, choices[0]);
+    }
+};
+
+export const chooseArmadaAbsorb = (
+    G: VQGame, ctx: Ctx, args: {absorb: number},
+): void | typeof INVALID_MOVE => {
+    const pending = G.pendingNavalCasualties;
+    if (pending === undefined || pending.step !== "armada" ||
+        casualtySidePower(pending, pending.side) !== "spain") return INVALID_MOVE;
+    const seat = seatOwnerOf(G, "spain");
+    if (seat === undefined || seat !== ctx.playerID) return INVALID_MOVE;
+    if (!armadaAbsorbChoicesFor(G, pending, pending.side).includes(args.absorb)) return INVALID_MOVE;
+    if (args.absorb > 0) {
+        pending.hits[pending.side] -= absorbArmadaHits(G, args.absorb, casualtySideCaptor(G, pending, pending.side));
+    }
+    pending.step = "ships";
+    advanceNavalCasualties(G, ctx);
+};
+
+/** Rule 16.2 step 8: the side losing the ship picks which unit is removed. */
+export const chooseNavalLoss = (
+    G: VQGame, ctx: Ctx, args: {kind: NavalKind},
+): void | typeof INVALID_MOVE => {
+    const pending = G.pendingNavalCasualties;
+    if (pending === undefined || pending.step !== "ships") return INVALID_MOVE;
+    const power = casualtySidePower(pending, pending.side);
+    const seat = seatOwnerOf(G, power);
+    if (seat === undefined || seat !== ctx.playerID) return INVALID_MOVE;
+    const choice = navalLossChoicesFor(G, pending, pending.side).find((entry) => entry.kind === args.kind);
+    if (choice === undefined) return INVALID_MOVE;
+    applyNavalLossChoice(G, choice);
+    advanceNavalCasualties(G, ctx);
+};
+
+/** Rule 16.2 steps 8-10: post-casualty bookkeeping, leaders and retreat. */
+function finishNavalCombat(G: VQGame, ctx: Ctx): void {
+    const pending = G.pendingNavalCasualties;
+    if (pending === undefined) return;
+    delete G.pendingNavalCasualties;
+    const {location, attacker, enemy, continuation, aDice, dDice, winner, before} = pending;
+    // Rule 16.1: "No naval unit may participate in a Naval Move if it was part
+    // of a stack of naval units that lost a naval combat earlier in the
+    // impulse."  Kept separate from `lostBattleImpulse` (rule 13.1), which
+    // only bars land movement.
+    const navalLosers = winner === "attacker" ? [enemy] : [attacker];
+    if (G.lostNavalCombatImpulse?.impulse !== G.impulse) G.lostNavalCombatImpulse = {impulse: G.impulse, owners: []};
+    for (const owner of navalLosers) {
+        if (!G.lostNavalCombatImpulse.owners.includes(owner)) G.lostNavalCombatImpulse.owners.push(owner);
+    }
+    let attackerLeft = presentAt(G, location, [attacker]);
+    let defenderLeft = presentAt(G, location, [enemy]);
+    if (attackerLeft === 0 && defenderLeft === 0) {
+        const keeper = aDice > dDice ? attacker : enemy;
+        // Keep the strongest type that side actually fielded, in the printed
+        // casualty order (corsairs are the weakest Ottoman ship).
+        const had = keeper === attacker ? before.attacker : before.enemy;
+        const kind: keyof typeof had = had.galleon > 0 ? "galleon" :
+            had.racebuilt > 0 ? "racebuilt" : had.galley > 0 ? "galley" : "corsair";
+        const target = navalAt(G, location)[keeper] ?? {galley: 0, galleon: 0, racebuilt: 0, corsair: 0};
+        target[kind] += 1;
+        navalAt(G, location)[keeper] = target;
+        // The survivor is not a rebuild, so it must not also block construction.
+        restoreRetainedNavalUnit(G, keeper, kind);
+        if (keeper === attacker) attackerLeft = 1; else defenderLeft = 1;
+        pushLog(G, `Both naval forces are eliminated; ${controllerLabel(keeper)} retains 1 ${kind === "racebuilt" ? "race-built galleon" : kind}.`);
+    }
+    // Rule 16.2 step 10: naval leaders on a side that was completely
+    // eliminated are placed on the next turn of the Turn Track.
+    const strandedLeaders = (owner: Controller, left: number): void => {
+        if (left > 0) return;
+        if (owner === "spain" && G.armada?.location === location) return;
+        const list: string[] = isSeaZone(location)
+            ? G.seaZones[location as keyof VQGame["seaZones"]].leaders
+            : G.spaces[location].leaders;
+        for (const id of [...list]) {
+            const def = LEADER_BY_ID[id];
+            if (def === undefined || def.power !== owner || !isNavalKind(def)) continue;
+            list.splice(list.indexOf(id), 1);
+            G.leaders[id] = {id, location: "pool", returnTurn: G.year + 1};
+            pushLog(G, `${leaderName(id)} is placed on the Turn Track after his fleet is destroyed.`);
+        }
+    };
+    strandedLeaders(attacker, attackerLeft);
+    strandedLeaders(enemy, defenderLeft);
+    if (!isSeaZone(location)) {
+        if (attackerLeft > 0) retreatNavalOrChoose(G, ctx, location, [attacker], true, continuation);
+        return;
+    }
+    if (winner === "defender") {
+        if (attackerLeft > 0) retreatNavalOrChoose(G, ctx, location, [attacker], false, continuation);
+        return;
+    }
+    if (defenderLeft > 0) retreatNavalOrChoose(G, ctx, location, [enemy], false, continuation);
+    if (G.navalDiceBonus !== undefined &&
+        (G.navalDiceBonus.power === attacker || G.navalDiceBonus.power === enemy)) delete G.navalDiceBonus;
+}
+
 /** Resolve one naval battle against a chosen enemy. */
 export const resolveNavalCombatEnemy = (
     G: VQGame, ctx: Ctx, location: string, attacker: Power, enemy: Controller,
@@ -721,63 +1018,37 @@ export const resolveNavalCombatEnemy = (
         return {...{galley: 0, galleon: 0, racebuilt: 0, corsair: 0}, ...(stack ?? {})};
     };
     const before = {attacker: snapshot(attacker), enemy: snapshot(enemy)};
+    // Rule 16.2 step 8 applies the race-built "5" discount before the side
+    // chooses which ships go; keep that adjusted count for the choices while
+    // retaining the raw hits for "declare winner".
+    const adjusted = {
+        attacker: hitsAfterRacebuilt(G, location, [attacker], dHits, dRolls),
+        defender: hitsAfterRacebuilt(G, location, [enemy], aHits, aRolls),
+    };
+    const pending: NavalCasualties = {
+        location, attacker, enemy, continuation, aHits, dHits, aRolls, dRolls, aDice, dDice, winner, before,
+        hits: adjusted, side: "attacker", step: "ships",
+    };
+    pending.step = armadaStepFor(G, pending, "attacker");
+    const hasChoice = (side: NavalCasualties["side"]): boolean => {
+        if (pending.hits[side] <= 0) return false;
+        if (seatOwnerOf(G, casualtySidePower(pending, side)) === undefined) return false;
+        if (!casualtySideHasShips(G, pending, side)) return false;
+        const step = armadaStepFor(G, pending, side);
+        if (step === "armada" && armadaAbsorbChoicesFor(G, pending, side).length > 1) return true;
+        return navalLossChoicesFor(G, pending, side).length > 1;
+    };
+    G.pendingNavalCasualties = pending;
+    if (traceOf(ctx) !== undefined && ctx.events?.setActivePlayers !== undefined &&
+        (hasChoice("attacker") || hasChoice("defender"))) {
+        advanceNavalCasualties(G, ctx);
+        return;
+    }
     applyNavalCombatLosses(G, location, [enemy], aHits, winner === "attacker", aRolls, attacker);
     // A minor has no prison of its own, so any captured Spanish leader goes to
     // the seat that fought for it (rule 24.3).
     applyNavalCombatLosses(G, location, [attacker], dHits, winner === "defender", dRolls, seatedMajor(G, enemy));
-    // Rule 16.1: "No naval unit may participate in a Naval Move if it was part
-    // of a stack of naval units that lost a naval combat earlier in the
-    // impulse."  Kept separate from `lostBattleImpulse` (rule 13.1), which
-    // only bars land movement.
-    const navalLosers = winner === "attacker" ? [enemy] : [attacker];
-    if (G.lostNavalCombatImpulse?.impulse !== G.impulse) G.lostNavalCombatImpulse = {impulse: G.impulse, owners: []};
-    for (const owner of navalLosers) {
-        if (!G.lostNavalCombatImpulse.owners.includes(owner)) G.lostNavalCombatImpulse.owners.push(owner);
-    }
-    let attackerLeft = presentAt(G, location, [attacker]);
-    let defenderLeft = presentAt(G, location, [enemy]);
-    if (attackerLeft === 0 && defenderLeft === 0) {
-        const keeper = aDice > dDice ? attacker : enemy;
-        // Keep the strongest type that side actually fielded, in the printed
-        // casualty order (corsairs are the weakest Ottoman ship).
-        const had = keeper === attacker ? before.attacker : before.enemy;
-        const kind: keyof typeof had = had.galleon > 0 ? "galleon" :
-            had.racebuilt > 0 ? "racebuilt" : had.galley > 0 ? "galley" : "corsair";
-        const target = navalAt(G, location)[keeper] ?? {galley: 0, galleon: 0, racebuilt: 0, corsair: 0};
-        target[kind] += 1;
-        navalAt(G, location)[keeper] = target;
-        // The survivor is not a rebuild, so it must not also block construction.
-        restoreRetainedNavalUnit(G, keeper, kind);
-        if (keeper === attacker) attackerLeft = 1; else defenderLeft = 1;
-        pushLog(G, `Both naval forces are eliminated; ${controllerLabel(keeper)} retains 1 ${kind === "racebuilt" ? "race-built galleon" : kind}.`);
-    }
-    // Rule 16.2 step 10: naval leaders on a side that was completely
-    // eliminated are placed on the next turn of the Turn Track.
-    const strandedLeaders = (owner: Controller, left: number): void => {
-        if (left > 0) return;
-        if (owner === "spain" && G.armada?.location === location) return;
-        const list: string[] = isSeaZone(location)
-            ? G.seaZones[location as keyof VQGame["seaZones"]].leaders
-            : G.spaces[location].leaders;
-        for (const id of [...list]) {
-            const def = LEADER_BY_ID[id];
-            if (def === undefined || def.power !== owner || !isNavalKind(def)) continue;
-            list.splice(list.indexOf(id), 1);
-            G.leaders[id] = {id, location: "pool", returnTurn: G.year + 1};
-            pushLog(G, `${leaderName(id)} is placed on the Turn Track after his fleet is destroyed.`);
-        }
-    };
-    strandedLeaders(attacker, attackerLeft);
-    strandedLeaders(enemy, defenderLeft);
-    if (port) {
-        if (attackerLeft > 0) retreatNavalOrChoose(G, ctx, location, [attacker], true, continuation);
-        return;
-    }
-    if (winner === "defender") {
-        if (attackerLeft > 0) retreatNavalOrChoose(G, ctx, location, [attacker], false, continuation);
-        return;
-    }
-    if (defenderLeft > 0) retreatNavalOrChoose(G, ctx, location, [enemy], false, continuation);
+    finishNavalCombat(G, ctx);
 };
 
 /**

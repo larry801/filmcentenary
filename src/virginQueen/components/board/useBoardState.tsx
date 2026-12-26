@@ -121,6 +121,7 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
     // seat, so resolve the Controller to the major that can answer it.
     const navalAvoidResponder = seatedMajor(G, G.pendingNavalAvoid?.defender);
     const navalRetreatResponder = G.pendingNavalRetreat?.decider;
+    const navalLossResponder = seatedMajor(G, G.pendingNavalCasualties?.decider);
     const navalInterceptionResponder = seatedMajor(G, G.pendingInterceptionOrder?.defender);
     const landAvoidResponder = G.pendingLandAvoid?.major;
     const landInterceptResponder = G.pendingLandIntercept?.current?.power;
@@ -144,6 +145,7 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
         navalInterceptionResponder && ownerOf(G, navalInterceptionResponder) === playerID ? navalInterceptionResponder :
         navalAvoidResponder && ownerOf(G, navalAvoidResponder) === playerID ? navalAvoidResponder :
         navalRetreatResponder && ownerOf(G, navalRetreatResponder) === playerID ? navalRetreatResponder :
+        navalLossResponder && ownerOf(G, navalLossResponder) === playerID ? navalLossResponder :
         landAvoidResponder && ownerOf(G, landAvoidResponder) === playerID ? landAvoidResponder :
         landInterceptResponder && ownerOf(G, landInterceptResponder) === playerID ? landInterceptResponder :
         fieldCardsResponder && ownerOf(G, fieldCardsResponder) === playerID ? fieldCardsResponder :
@@ -249,7 +251,7 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
         const tab = switchToTab(G.activePower);
         return tab === undefined ? base : `${base} ${tab}`;
     };
-    const canAct = myTurn && phase === "action" && !G.pendingNavalMoves && !G.pendingNavalOrder && !G.pendingPolishElection && !G.pendingEspionage && !G.pendingBattle && !G.pendingWithdraw && !G.pendingFieldRetreat && !G.pendingContinue && !G.pendingActivation && !G.pendingMinorWarDeclarations && !G.pendingMinorIntervention && !G.pendingCardEvent && !G.pendingTutorialEvent && !G.pendingPiracy && !G.pendingWorldPiracy && !G.pendingAction && !G.pendingIntercept && !G.pendingNavalAvoid && !G.pendingNavalRetreat && !G.pendingLandAvoid && !G.pendingLandIntercept && !G.pendingFieldCards && !G.pendingAssaultCards && !G.pendingNavalCards && !G.pendingNavalAfterRoll && !G.pendingAbjuration && !G.gregorianResponse && !G.pendingBeacon && !G.pendingInterceptionOrder && !G.pendingCityRebels && !G.pendingTribute && !G.pendingIntercession && !G.pendingPuritans && !G.pendingMutiny && !G.pendingReliefSplit && !G.pendingReliefWithhold && !G.pendingRebelMove && !G.pendingIrishLoss && !G.pendingForeignWar &&
+    const canAct = myTurn && phase === "action" && !G.pendingNavalMoves && !G.pendingNavalOrder && !G.pendingPolishElection && !G.pendingEspionage && !G.pendingBattle && !G.pendingWithdraw && !G.pendingFieldRetreat && !G.pendingContinue && !G.pendingActivation && !G.pendingMinorWarDeclarations && !G.pendingMinorIntervention && !G.pendingCardEvent && !G.pendingTutorialEvent && !G.pendingPiracy && !G.pendingWorldPiracy && !G.pendingAction && !G.pendingIntercept && !G.pendingNavalAvoid && !G.pendingNavalRetreat && !G.pendingNavalCasualties && !G.pendingLandAvoid && !G.pendingLandIntercept && !G.pendingFieldCards && !G.pendingAssaultCards && !G.pendingNavalCards && !G.pendingNavalAfterRoll && !G.pendingAbjuration && !G.gregorianResponse && !G.pendingBeacon && !G.pendingInterceptionOrder && !G.pendingCityRebels && !G.pendingTribute && !G.pendingIntercession && !G.pendingPuritans && !G.pendingMutiny && !G.pendingReliefSplit && !G.pendingReliefWithhold && !G.pendingRebelMove && !G.pendingIrishLoss && !G.pendingForeignWar &&
             !G.pendingNavigation && !G.pendingGouvernante && !G.pendingNostradamus && !G.pendingBlackQueen && !G.pendingTreasureFleet && !G.pendingConversion && !G.pendingScienceTreasure;
     const vqCombatRetrieve = virginQueenCombatRetrieveOptions(G, playerID);
 
@@ -602,7 +604,7 @@ export const useBoardState = ({G, log, ctx, moves, playerID, isActive, matchID, 
         return list;
     };
 
-    const pendingPower = G.pendingPolishElection?.remaining[0] ?? G.gregorianResponse?.responder ?? G.pendingBeacon?.defender ?? navalInterceptionResponder ?? G.pendingIntercept?.defender ?? navalAvoidResponder ?? navalRetreatResponder ?? landAvoidResponder ?? landInterceptResponder ?? fieldCardsResponder ?? assaultCardsResponder ?? navalCombatCardsResponder ?? actionResponder ?? piracyResponder ?? worldPiracyResponder ?? fieldRetreatResponder ??
+    const pendingPower = G.pendingPolishElection?.remaining[0] ?? G.gregorianResponse?.responder ?? G.pendingBeacon?.defender ?? navalInterceptionResponder ?? G.pendingIntercept?.defender ?? navalAvoidResponder ?? navalRetreatResponder ?? navalLossResponder ?? landAvoidResponder ?? landInterceptResponder ?? fieldCardsResponder ?? assaultCardsResponder ?? navalCombatCardsResponder ?? actionResponder ?? piracyResponder ?? worldPiracyResponder ?? fieldRetreatResponder ??
         G.pendingNavigation?.holder ?? G.pendingGouvernante?.chooser ?? G.pendingNostradamus?.power ?? G.pendingBlackQueen?.power ?? G.pendingTreasureFleet?.power ??
         G.pendingEspionage?.responding ?? G.pendingTribute?.responding ?? G.pendingPuritans?.responding ?? G.pendingIntercession?.responding ?? G.pendingCardEvent?.responding ?? G.pendingTutorialEvent?.responding ?? G.pendingBattle?.responding ?? G.pendingWithdraw?.defender ?? G.pendingContinue?.power ?? G.pendingActivation?.ally ?? G.pendingBetrothal?.target ?? G.pendingIrishLoss?.power ?? G.pendingRebelMove?.power ??
         G.pendingReliefSplit?.power ?? G.pendingReliefWithhold?.power ?? G.pendingForeignWar?.power ?? G.pendingMinorWarDeclarations?.remaining[0] ?? G.pendingMinorIntervention?.remaining[0] ??

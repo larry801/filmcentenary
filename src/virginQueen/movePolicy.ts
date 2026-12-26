@@ -4,7 +4,7 @@ import {tutorialActionError} from "./tutorial";
 import {LEADER_BY_ID} from "./constant/leaders";
 
 export const pendingActionBlock = (G: VQGame, move = ""): string | undefined => {
-    if ((G.pendingNavalMoves || G.pendingNavalOrder) && !["chooseBattle", "playVirginQueenCombat", "playCard", "chooseInterception", "respondBeaconFires", "chooseInterceptionOrder", "autoInterceptionOrder", "chooseNavalOrder", "chooseNavalAvoid", "chooseNavalRetreat", "chooseNavalCombatCard", "chooseNavalAfterRollCard"].includes(move)) {
+    if ((G.pendingNavalMoves || G.pendingNavalOrder) && !["chooseBattle", "playVirginQueenCombat", "playCard", "chooseInterception", "respondBeaconFires", "chooseInterceptionOrder", "autoInterceptionOrder", "chooseNavalOrder", "chooseNavalAvoid", "chooseNavalRetreat", "chooseNavalCombatCard", "chooseNavalAfterRollCard", "chooseNavalLoss", "chooseArmadaAbsorb"].includes(move)) {
         return "请先完成当前海军行动的拦截与战斗。";
     }
     if (G.pendingWithdraw && move !== "chooseWithdraw") return "请先决定是否退入要塞。";
@@ -25,6 +25,11 @@ export const pendingActionBlock = (G: VQGame, move = ""): string | undefined => 
     }
     if (G.pendingNavalAfterRoll !== undefined && move !== "chooseNavalAfterRollCard") {
         return "请先完成海战掷骰后的战斗牌响应。";
+    }
+    // Rule 16.2 step 8: the side taking the losses selects its own ships, and
+    // Spain may first spend hits on the Armada (23.2).
+    if (G.pendingNavalCasualties !== undefined && move !== "chooseNavalLoss" && move !== "chooseArmadaAbsorb") {
+        return "请先完成海战伤亡选择。";
     }
     if (G.pendingContinue && !["continueMove", "stopContinue"].includes(move)) return "请先完成撤退后的移动选择。";
     // Rule 15.2: after a lost relief battle the relief power must choose how
@@ -105,7 +110,7 @@ export const pendingActionBlock = (G: VQGame, move = ""): string | undefined => 
     // boardgame.io turn/stage guard still keeps ordinary clients from playing
     // cards mid-battle (only the responding player is active, in
     // `battleChoice`).
-    const battleMoves = ["chooseBattle", "chooseTutorialEvent", "chooseMajorActivation", "choosePiracy", "chooseWorldPiracy", "respondAction", "chooseInterception", "chooseNavalAvoid", "chooseNavalRetreat", "chooseLandAvoid", "chooseLandIntercept", "chooseFieldBattleCard", "chooseAssaultCard", "chooseNavalCombatCard", "chooseNavalAfterRollCard"];
+    const battleMoves = ["chooseBattle", "chooseTutorialEvent", "chooseMajorActivation", "choosePiracy", "chooseWorldPiracy", "respondAction", "chooseInterception", "chooseNavalAvoid", "chooseNavalRetreat", "chooseLandAvoid", "chooseLandIntercept", "chooseFieldBattleCard", "chooseAssaultCard", "chooseNavalCombatCard", "chooseNavalAfterRollCard", "chooseFieldRetreat", "chooseNavalLoss", "chooseArmadaAbsorb"];
     if ((G.pendingBattle !== undefined && move !== "playCard" && !battleMoves.includes(move)) ||
         ((G.pendingTutorialEvent || G.pendingActivation || G.pendingPiracy || G.pendingWorldPiracy || G.pendingAction || G.pendingIntercept || G.pendingNavalAvoid || G.pendingNavalRetreat || G.pendingLandAvoid || G.pendingLandIntercept || G.pendingFieldCards || G.pendingAssaultCards || G.pendingNavalCards || G.pendingNavalAfterRoll) && !battleMoves.includes(move))) return "请先完成当前响应。";
     return undefined;

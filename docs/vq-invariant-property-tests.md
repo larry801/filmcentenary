@@ -17,7 +17,7 @@
 | 级 | 不变量 id 与规则 | 检查内容 |
 | --- | --- | --- |
 | A | `cards.single-copy`/`known`/`hand-unique`/`home-aside`（6.2/10.5）、`treasures.mix`/`values`（6.3）、`counters.cp`/`vp`/`ruler`/`markers.scm`（5/11/25.2/2.4）、`zones.space`/`sea`/`control.valid`/`religion.valid`（2.1–2.5）、`leaders.location`/`single-place`/`known`/`captured`/`kind`（5.1/14） | 牌/宝藏/计数/地区/将领的归属与取值合法 |
-| A | `influence.cap`/`units.land`/`naval`/`naval-lost`（24.5/5.3/17.3）、`naval.port`/`inland-port`（16.1/16.7）、`siege.besieger`/`clock`（15/15.1）、`diplomacy.wars`/`allies`/`symmetry`/`war-and-ally`/`minors`/`activated`（9.2/9.4/23/24.2）、`piracy.actions`/`zone`/`zone-cap`（16.4）、`espionage.informant`/`assassination`/`patronage.once`（19/22）、`turn.year`/`impulse`/`passes`/`counters`/`vp.history`/`derivation`（7/11/25）、`pending.owner`/`battle-seat`（7/15.1）、`victory.*`（25，`gameover` 原因/势力/席位） | 影响力/兵力/港口/围城/外交/海盗/谍报/回合/待决/胜负合法 |
+| A | `influence.cap`/`units.land`/`naval`/`naval-lost`（24.5/5.3/17.3）、`naval.port`/`inland-port`（16.1/16.7）、`siege.besieger`/`clock`（15/15.1）、`diplomacy.wars`/`allies`/`symmetry`/`war-and-ally`/`minors`/`activated`（9.2/9.4/23/24.2）、`piracy.actions`/`zone`/`zone-cap`（16.4）、`espionage.informant`/`assassination`/`patronage.once`（19/22）、`turn.year`/`impulse`/`passes`/`counters`/`vp.history`/`derivation`（7/11/25）、`pending.owner`/`battle-seat`（7/15.1；攻方须有席位，守方无席位时必须是控区势力且其步骤自动结算）、`victory.*`（25，`gameover` 原因/势力/席位） | 影响力/兵力/港口/围城/外交/海盗/谍报/回合/待决/胜负合法 |
 | B | `siege.fortified`/`garrison`（15）、`force.land`/`naval`/`walloons`/`minor`（17/24.3）、`religion.core-presence`/`virgin-queen.cap`（18.1/21.2） | 仅审计：围城/兵力池上限（教学豁免）/宗教核心存在 |
 
 ## 属性模拟与收缩

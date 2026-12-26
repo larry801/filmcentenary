@@ -1219,6 +1219,29 @@ export interface VQGame {
         responder?: Controller;
         cards: Partial<Record<Controller, string[]>>;
     };
+    /**
+     * Rule 16.2 step 8: the side taking the losses chooses which of its own
+     * ships are removed, and Spain may choose to satisfy hits by downgrading
+     * the Armada (23.2) before any ship is lost.
+     */
+    pendingNavalCasualties?: {
+        location: string;
+        attacker: Power;
+        enemy: Controller;
+        continuation?: {kind: "combat"; attacker: Power; intercepted: boolean} | {kind: "navalOrder"} | {kind: "warNaval"};
+        aHits: number;
+        dHits: number;
+        aRolls: number[];
+        dRolls: number[];
+        aDice: number;
+        dDice: number;
+        winner: "attacker" | "defender";
+        before: {attacker: NavalStack; enemy: NavalStack};
+        hits: {attacker: number; defender: number};
+        side: "attacker" | "defender";
+        step: "armada" | "ships";
+        decider?: Controller;
+    };
     /** Rule 14 step 1: each side declares Combat cards before the field battle. */
     pendingFieldCards?: {
         space: string;
@@ -1299,6 +1322,8 @@ export interface VQGame {
         attackerLeaders: string[];
         canWithdraw: boolean;
         destinations: string[];
+        /** Opened by the interactive battle engine: its completion also ends the battle. */
+        battle?: true;
     };
     /** `unitPower` owns the moving stack; it may be an ally of `power` (rule 13.4 + 9.1). */
     pendingContinue?: {power: Power; unitPower?: Controller; origin: string; space: string; units: LandStack; leaders: string[]};
@@ -1330,6 +1355,8 @@ export interface VQGame {
         treachery?: boolean;
         intercepted?: boolean;
         transported?: boolean;
+        /** Rule 14 step 5: the defender-side majors still to declare Combat cards. */
+        defenderCardQueue?: Power[];
         cards: Partial<Record<Power, string[]>>;
         rolls?: {attacker: number[]; defender: number[]};
         hitCounts?: {attacker: number; defender: number};

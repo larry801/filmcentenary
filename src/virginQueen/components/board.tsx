@@ -24,6 +24,7 @@ import {PendingReliefWithholdPanel} from "./board/PendingPanels/ReliefWithholdPa
 import {PendingReliefSplitPanel} from "./board/PendingPanels/ReliefSplitPanel";
 import {PendingNavalAvoidPanel} from "./board/PendingPanels/NavalAvoidPanel";
 import {PendingNavalRetreatPanel} from "./board/PendingPanels/NavalRetreatPanel";
+import {PendingNavalCasualtiesPanel} from "./board/PendingPanels/NavalCasualtiesPanel";
 import {PendingLandAvoidPanel} from "./board/PendingPanels/LandAvoidPanel";
 import {PendingLandInterceptPanel} from "./board/PendingPanels/LandInterceptPanel";
 import {PendingFieldCardsPanel} from "./board/PendingPanels/FieldCardsPanel";
@@ -197,6 +198,7 @@ export const VirginQueenBoard = (props: VirginQueenBoardProps) => {
         if (G.pendingReliefSplit) return <PendingReliefSplitPanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingNavalAvoid) return <PendingNavalAvoidPanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingNavalRetreat) return <PendingNavalRetreatPanel G={G} moves={moves} playerID={playerID}/>;
+        if (G.pendingNavalCasualties) return <PendingNavalCasualtiesPanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingLandAvoid) return <PendingLandAvoidPanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingLandIntercept) return <PendingLandInterceptPanel G={G} moves={moves} playerID={playerID}/>;
         if (G.pendingFieldCards) return <PendingFieldCardsPanel G={G} moves={moves} playerID={playerID}/>;

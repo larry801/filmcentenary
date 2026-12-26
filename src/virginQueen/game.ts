@@ -7,7 +7,7 @@ import {ownerOf, participatingPowers} from "./ownership";
 import {validateSetupData} from "./configuration";
 import {chooseEspionage} from "./espionage";
 import {chooseBattle} from "./combat";
-import {chooseNavalAfterRollCard, chooseNavalCombatCard} from "./navalCombat";
+import {chooseArmadaAbsorb, chooseNavalAfterRollCard, chooseNavalCombatCard, chooseNavalLoss} from "./navalCombat";
 import {chooseTutorialEvent} from "./tutorialEvents";
 import {choosePiracy} from "./piracy";
 import {chooseInterception} from "./interception";
@@ -321,6 +321,8 @@ const choiceStages = reviewedStages({
     navalRetreatChoice: {moves: {...conversionChoiceMoves, chooseNavalRetreat}},
     navalCardsChoice: {moves: {...conversionChoiceMoves, chooseNavalCombatCard}},
     navalAfterRollChoice: {moves: {...conversionChoiceMoves, chooseNavalAfterRollCard}},
+    navalLossChoice: {moves: {...conversionChoiceMoves, chooseNavalLoss}},
+    armadaAbsorbChoice: {moves: {...conversionChoiceMoves, chooseArmadaAbsorb}},
     gregorianResponse: {moves: {...conversionChoiceMoves, playCard, declineGregorianCalendar}},
     interceptChoice: {moves: {...conversionChoiceMoves, chooseInterception}},
     withdrawChoice: {moves: {...conversionChoiceMoves, chooseWithdraw}},
@@ -653,6 +655,8 @@ export const VirginQueenGameDef: Game<VQGame> = {
         chooseNavalRetreat,
         chooseNavalCombatCard,
         chooseNavalAfterRollCard,
+        chooseNavalLoss,
+        chooseArmadaAbsorb,
         chooseInterceptionOrder,
         autoInterceptionOrder,
         chooseWithdraw,
