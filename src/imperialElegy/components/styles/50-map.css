@@ -666,7 +666,7 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
 .ie-tracks-chit.ie-power-pip-au { background: var(--ie-power-au); color: var(--ie-power-au-on-fill); }
 .ie-tracks-chit.ie-power-pip-ru { background: var(--ie-power-ru); color: var(--ie-power-ru-on-fill); border-color: var(--ie-power-ru-edge); }
 .ie-tracks-chit.ie-power-pip-ot { background: var(--ie-power-ot); color: var(--ie-power-ot-on-fill); }
-.ie-tracks-chit.ie-power-pip-it { background: var(--ie-power-it); color: var(--ie-power-it-on-fill); }
+.ie-tracks-chit.ie-power-pip-it { background: var(--ie-power-it); color: var(--ie-panel); }
 
 .ie-tracks-rosters { display: flex; flex-direction: column; gap: 4px; font-size: var(--ie-font-sm); }
 
