@@ -182,10 +182,18 @@ export const navalRetreatCandidates = (
             // Rule 16.2 step 9: only *enemy* naval units block a retreat or
             // avoid-battle destination; a neutral, non-belligerent fleet does
             // not.
-            const hasEnemy = ownersWithNaval(G, id).some((target) =>
+            const hasEnemyStack = ownersWithNaval(G, id).some((target) =>
                 owners.some((owner) => controllersEnemy(G, owner, target)));
-            if (hasEnemy) return false;
+            // Rule 23.2: the Armada fights as a naval unit of its stack, so a
+            // zone that holds only a hostile Armada is not free of enemy naval
+            // units either.
+            const hostileArmada = G.armada?.location === id &&
+                owners.some((owner) => owner !== "spain" && controllersEnemy(G, owner, "spain"));
+            if (hasEnemyStack || hostileArmada) return false;
             if (!isSeaZone(id)) {
+                // Rule 12.4: units may not retreat or avoid battle into a space
+                // in unrest.
+                if (G.spaces[id].unrest) return false;
                 // Rule 23.2: "A stack of naval units that includes the Armada
                 // may not retreat into a port under siege."
                 if (G.armada?.location === location && owners.includes("spain") &&
@@ -623,6 +631,15 @@ export const resolveNavalCombatEnemy = (
         if (consume(enemy, "vq-040")) dDice += enemy === "england" ? 4 : 2;
         aRolls = roll(ctx, aDice);
         dRolls = roll(ctx, dDice);
+        // #14 Beacon Fires grants its extra dice "in this naval battle" only, so
+        // they are spent once both sides have rolled, whatever the outcome;
+        // keeping them after a lost battle handed that power two bonus dice in
+        // its next fight.  (They stay in place until the roll so a resumed
+        // card-declaration window recomputes the same dice.)
+        if (G.navalDiceBonus !== undefined &&
+            (G.navalDiceBonus.power === attacker || G.navalDiceBonus.power === enemy)) {
+            delete G.navalDiceBonus;
+        }
         // Rule 16.2 step 6: a participating power may declare #12 Venetian
         // Galleasses after both sides have rolled.
         if (isSeaZone(location) && MEDITERRANEAN.has(location) &&
@@ -727,8 +744,6 @@ export const resolveNavalCombatEnemy = (
         return;
     }
     if (defenderLeft > 0) retreatNavalOrChoose(G, ctx, location, [enemy], false, continuation);
-    if (G.navalDiceBonus !== undefined &&
-        (G.navalDiceBonus.power === attacker || G.navalDiceBonus.power === enemy)) delete G.navalDiceBonus;
 };
 
 /** Combat cards declared before naval dice. */

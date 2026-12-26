@@ -4164,6 +4164,33 @@ export const moveLeaders = (G: VQGame, from: string, to: string, ids: string[]):
 };
 
 /**
+ * Rule 12.5: displaced land units and army leaders are placed in the nearest
+ * fortified space controlled by their power (or their capital).  A leader that
+ * has no such destination is eliminated and returns to the pool.  Rule 15.1
+ * step 10 uses this when an assaulting force loses every one of its land
+ * units: the surviving army leaders are displaced, not captured.
+ */
+export const displaceArmyLeaders = (G: VQGame, space: string, owners: Controller[]): void => {
+    const leaders = (G.spaces[space]?.leaders ?? []).filter((id) => {
+        const def = LEADER_BY_ID[id];
+        return def !== undefined && owners.includes(def.power) && leaderIsArmy(id);
+    });
+    if (leaders.length === 0) return;
+    const owner = owners.find((controller): controller is Power => isPower(controller));
+    const destination = owner === undefined ? undefined : nearestFriendlyFortifiedFrom(G, owner, space);
+    if (destination === undefined) {
+        for (const id of leaders) {
+            G.spaces[space].leaders = G.spaces[space].leaders.filter((leader) => leader !== id);
+            G.leaders[id] = {id, location: "pool", returnTurn: G.year + 1};
+        }
+        pushLog(G, `Displaced army leader(s) return to the pool (no friendly fortified space).`);
+        return;
+    }
+    moveLeaders(G, space, destination, leaders);
+    pushLog(G, `Displaced army leader(s) retire to ${SPACE_BY_ID[destination].name}.`);
+};
+
+/**
  * The Armada has been eliminated (combat, piracy or winter).  Land units on
  * the Armada are lost with it.  Army leaders aboard are captured when an
  * enemy caused the loss, otherwise they return to a Spanish capital (or the
@@ -6705,16 +6732,18 @@ export const assaultSpace = (
         pushLog(G, `${powerLabel(p)} captures ${SPACE_BY_ID[space].name}!`);
         return true;
     }
-    // Rule 15.1 step 10: the siege only breaks when the number of *besieging*
-    // land units no longer exceeds the defenders.  Allied co-besiegers count,
-    // so a single assaulting power taking heavy losses does not lift the siege
-    // while its allies still outnumber the garrison.
+    // Rule 15.1 step 10: an assaulting force that lost every land unit leaves
+    // its surviving army leaders displaced (12.5) rather than standing alone in
+    // the contested space.
+    if (attackerLeft === 0) displaceArmyLeaders(G, space, [p]);
+    // Rule 15.1 step 10 / 15.3: the siege breaks only when the *besieging*
+    // land units no longer exceed the garrison.  Allied co-besiegers count, so
+    // a single assaulting power that took heavy losses does not lift the siege
+    // while its allies still outnumber the garrison; and when the siege does
+    // break, the whole besieging stack retreats (15.3), not just the assailant.
     const besiegingLeft = totalLand(G, space, besiegerOwners(G, space));
     if (besiegingLeft <= defendersListLeft) {
-        delete s.siege;
-        const leaders = leadersAt(G, space).filter((id) => LEADER_BY_ID[id].power === p);
-        retreatLand(G, p, space, [p], leaders, isPower(s.control) ? s.control : p);
-        pushLog(G, "The siege is broken.");
+        reconcileSiege(G, space);
     } else {
         // Rule 15.1: an unsuccessful assault leaves the siege in place.  Keep
         // the original `sinceImpulse` — re-dating it to this impulse would let

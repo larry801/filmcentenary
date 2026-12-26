@@ -2178,9 +2178,18 @@ const resolveTreachery = (G: VQGame, ctx: Ctx, target?: string): void => {
     if (state === undefined || state.siege === undefined) return;
     const attacker = state.siege.by;
     if (!isPower(attacker)) return;
+    // Defence in depth for the playCard guard: a Treachery that opened a battle
+    // here would overwrite the battle already in progress, and a besieger with
+    // no seat cannot be given the battle stage at all (that deadlocked the
+    // whole match when the siege was left behind by a deactivated major).
+    if (G.pendingBattle !== undefined || ownerOf(G, attacker) === undefined) {
+        pushLog(G, "Treachery! cannot open another battle now.");
+        return;
+    }
     const defenders = defenderOwners(G, target).filter((owner) => owner !== attacker);
     startBattle(G, ctx, "assault", target, attacker, defenders, target);
-    if (G.pendingBattle !== undefined) G.pendingBattle.treachery = true;
+    const started = G.pendingBattle as VQGame["pendingBattle"];
+    if (started !== undefined) started.treachery = true;
     pushLog(G, `Treachery! forces an assault on ${SPACE_BY_ID[target].name}.`);
 };
 
@@ -5671,6 +5680,12 @@ export const playCard = (G: VQGame, ctx: Ctx, args: { cardId: string; asEvent?: 
         if (args.target === undefined || G.spaces[args.target]?.siege === undefined || !isFortifiedSpace(G, args.target)) {
             return INVALID_MOVE;
         }
+        // A Treachery play opens a brand-new assault battle.  It cannot replace
+        // the battle already in progress (the #36 retrieve-and-play path would
+        // otherwise discard that battle's dice, cards and casualties), and the
+        // besieging power must own a seat to answer the battle stage.
+        const siege = G.spaces[args.target].siege!;
+        if (G.pendingBattle !== undefined || ownerOf(G, siege.by) === undefined) return INVALID_MOVE;
     }
     if (args.asEvent === true && cardHandler === "germanRecruitmentCurtailed") {
         if (args.target === undefined) return INVALID_MOVE;
@@ -8556,12 +8571,18 @@ export const resumeLandArrival = (G: VQGame, ctx: Ctx, arrival: Extract<Settleme
  * kept in G.pendingBeacon / G.pendingInterceptionOrder and this helper is
  * re-entered afterwards.
  */
-export const resolveNavalArrival = (G: VQGame, ctx: Ctx, p: Power, to: string, hit: boolean, avoidDone = false): void => {
+export const resolveNavalArrival = (
+    G: VQGame, ctx: Ctx, p: Power, to: string, hit: boolean, avoidDone = false, destinationHadFriendly = false,
+): void => {
     if (!avoidDone && traceOf(ctx)?.dice.length && deferStep(ctx, {kind: "navalArrival", power: p, to, intercepted: hit})) return;
     if (!countAtLocation(G, to, p)) return;
     if (!hit && !avoidDone) {
-        // Avoid battle is resolved before choosing the order of multiple enemies.
-        attemptNavalAvoidBattle(G, ctx, p, to);
+        // Rule 16.1 step 5: enemy fleets may avoid battle only when the arriving
+        // stack is oriented vertically.  A fleet that joins friendly ships in
+        // the destination is placed normally (step 2), so no avoid-battle
+        // attempt is possible ("avoid battle is resolved before choosing the
+        // order of multiple enemies").
+        if (!destinationHadFriendly) attemptNavalAvoidBattle(G, ctx, p, to);
         if (G.pendingNavalAvoid !== undefined) return;
         if (traceOf(ctx)?.dice.length && deferStep(ctx, {kind: "navalBattle", power: p, to, intercepted: hit})) return;
     }
@@ -8646,7 +8667,7 @@ const finishNavalMove = (
         if (result === "paused" || result === "choice") return;
         hit = result;
     }
-    resolveNavalArrival(G, ctx, p, to, hit);
+    resolveNavalArrival(G, ctx, p, to, hit, false, destinationHadFriendly);
 };
 
 /** Continue a paid naval action after an interception or battle choice. */
