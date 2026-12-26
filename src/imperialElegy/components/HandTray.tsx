@@ -276,25 +276,22 @@ export const HandTray = (props: HandTrayProps) => {
     // disabled event button always has a title.
     const eventDisabledTitle = a.eventBlockReason ?? a.reasons[0];
     // A mandatory event is never "an event" on the table: the button says its
-    // printed type, or the player reads 打出事件 for a 强制事件. A mandatory
-    // *response* keeps its own printed type.
-    const mandatoryResponse = cardById(id).type === "mandatoryResponse";
+    // printed type, or the player reads 打出事件 for a 强制事件. 9.1.5: A105 is a
+    // mandatory *response*, whose event has no impulse mode (`eventAllowed` is
+    // false), so it never reaches this button; its play lives on the CP control
+    // and the response window.
     // One accent per surface (UI.md §5): a card's play is filled only when
     // the rules leave no choice — a mandatory card's event, or the CP play of a
-    // card an event forces (`forcedCardIds`, A047 / GW-10). Two predicates, not
-    // one: A105 is a mandatory *response* with a real CP mode.
+    // card an event forces (`forcedCardIds`, A047 / GW-10). A105 is the one
+    // mandatory card with a real CP mode, so it is never forced.
     const mandatoryEvent = a.isMandatory;
     const forcedCp = forcedCardIds.includes(id);
-    const eventLabel = !a.isMandatory
-      ? t.eventMode
-      : bi(locale,
-        mandatoryResponse ? "Play mandatory response" : "Play mandatory event",
-        mandatoryResponse ? "打出强制响应" : "打出强制事件");
+    const eventLabel = a.isMandatory
+      ? bi(locale, "Play mandatory event", "打出强制事件")
+      : t.eventMode;
     const eventConfirmLabel = !a.isMandatory
       ? bi(locale, "Confirm: play the event", "确认：打出事件")
-      : bi(locale,
-        mandatoryResponse ? "Confirm: play the mandatory response" : "Confirm: play the mandatory event",
-        mandatoryResponse ? "确认：打出强制响应" : "确认：打出强制事件");
+      : bi(locale, "Confirm: play the mandatory event", "确认：打出强制事件");
     return (
       <>
         {a.showCp && (all || a.cpAllowed) && (
@@ -343,7 +340,12 @@ export const HandTray = (props: HandTrayProps) => {
             {bi(locale, "Use CP chain", "使用 CP 链")}
           </ConfirmButton>
         )}
-        {(all || a.eventAllowed) && (
+        {/* A card with no event mode at all has no operation to show here, not
+            even a disabled one: 9.1.5's A105 is a mandatory *response*, so its
+            only plays are the CP control and the response window. Blocked
+            events (`eventAllowed` true, `eventModeOk` false) keep their
+            disabled button and reason, as 12.0's lesson requires. */}
+        {(all || a.eventAllowed) && cardById(id).type !== "mandatoryResponse" && (
           <ConfirmButton
             key="event"
             className={mandatoryEvent ? "ie-card-primary" : undefined}

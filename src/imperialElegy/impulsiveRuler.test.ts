@@ -15,7 +15,7 @@ import type {ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {cpPlayability} from "./engine/playability";
-import {canPassNow, pass, playCard, playResponseCard, resolvePending} from "./moves";
+import {canPassNow, cpChain, industrialize, pass, playCard, playResponseCard, resolvePending} from "./moves";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "5"): Ctx => {
   let index = 0;
@@ -106,6 +106,41 @@ test("a CP play of the mandatory response does not resolve its event", () => {
   expect(G.wtt).toBe(wtt);
   expect(G.cpRemaining).toBe(2);
   expect(G.log.some((entry) => entry.key === "impulsiveRuler")).toBe(false);
+});
+
+test("while the WTT trigger stands, the industrialization slot resolves no A105 event either", () => {
+  const G = fresh();
+  G.powers.OT.hand = ["IE-A105", OTHER];
+  const wtt = G.wtt;
+  // The slot would resolve the event (12.13) and raise the WTT again, which the
+  // card's "MUST be played as a response card" forbids — same as the CP mode.
+  G.flags.wttIncreasedTurn = G.turn;
+  expect(industrialize(G, makeCtx([], seat("OT")), "IE-A105")).toBe(INVALID_MOVE);
+  expect(G.powers.OT.industryCard).toBeNull();
+  expect(G.powers.OT.hand).toContain("IE-A105");
+  expect(G.wtt).toBe(wtt);
+});
+
+test("A105 may industrialize when no WTT rise is live (the slot is not a CP play)", () => {
+  const G = fresh();
+  G.powers.OT.hand = ["IE-A105", OTHER];
+  // Europeanization forbids an OT card in the slot, so use Germany's own impulse.
+  G.activePower = "GE";
+  G.powers.GE.hand = ["IE-A105", OTHER];
+  expect(industrialize(G, makeCtx([], seat("GE")), "IE-A105")).toBeUndefined();
+  expect(G.powers.GE.industryCard).toBe("IE-A105");
+});
+
+test("A105 joins the CP chain only when its printed CP clause permits the event", () => {
+  const G = fresh();
+  G.activePower = "GE";
+  G.powers.GE.hand = ["IE-A105", OTHER, OTHER, OTHER];
+  // Four cards in hand: the printed "3 or fewer" clause refuses the event the
+  // chain would resolve, so the chain refuses the card.
+  const wtt = G.wtt;
+  expect(cpChain(G, makeCtx([], seat("GE")), "IE-A105")).toBe(INVALID_MOVE);
+  expect(G.powers.GE.hand).toContain("IE-A105");
+  expect(G.wtt).toBe(wtt);
 });
 
 test("A105 reaching WTT 5 forces the GW even if an A067 +2 crisis DRM is still pending", () => {

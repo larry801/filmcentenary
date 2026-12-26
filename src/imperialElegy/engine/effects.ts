@@ -1423,8 +1423,11 @@ export const settleResponseCard = (G: ImperialElegyState, ctx: Ctx, power: Power
     G.discard = G.discard.filter((id) => !removed.has(id));
   }
   G.resolvingCard = null;
-  G.impulseCard = null;
-  G.impulseCardCp = null;
+  // `G.impulseCard` / `G.impulseCardCp` describe the *acting seat's* card for this
+  // impulse (errata 12.17: a declaration must commit that card whole). A response
+  // card is not that card, and the responder is often another seat, so settling
+  // one here must leave the record alone — clearing it would let the acting seat
+  // pay for a war declaration with a fraction of the card it played.
 };
 
 /**

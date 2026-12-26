@@ -108,8 +108,12 @@ export const cardAvailability = (input: CardAvailabilityInput): CardAvailability
   // Only the response/combat cards with a printed standard-event mode
   // (`RESPONSE_CARDS_WITH_NORMAL_EVENT`) offer an event; the rest are
   // window-only and have no event to play in an impulse.
-  const eventAllowed = (card.type !== "response" && card.type !== "combat")
-    || RESPONSE_CARDS_WITH_NORMAL_EVENT.has(card.id);
+  // 9.1.5: A105 is a mandatory *response*, so its event is never an impulse
+  // play (the only choices are its CP mode and the response window). Naming it
+  // here keeps the tray from drawing an event button that can never be pressed
+  // and from reporting it as an event refusal.
+  const eventAllowed = card.type !== "mandatoryResponse" && ((card.type !== "response" && card.type !== "combat")
+    || RESPONSE_CARDS_WITH_NORMAL_EVENT.has(card.id));
   const eventGate = eventAllowed ? eventPlayability(G, power, cardId) : null;
   const eventBlockKey = eventGate !== null && !eventGate.ok ? eventGate.reason : undefined;
   const eventBlockReason = eventBlockKey !== undefined ? playBlock[eventBlockKey] : undefined;
@@ -209,12 +213,14 @@ export const cardAvailability = (input: CardAvailabilityInput): CardAvailability
   const responseWindowReason = responseEligible?.window !== undefined
     ? responseBlock[responseEligible.window]
     : undefined;
-  const noWindowReason = card.type === "response" && !responseOk && responseReason === undefined
+  const noWindowReason = responseCapable && !responseOk && responseReason === undefined
     ? bi("No response window now", "当前没有响应窗口")
     : undefined;
   // The card's own gates come before the generic lines: "cannot be played for
-  // CP" describes the card, not why it is unusable at this moment.
-  const ownReasons: string[] = (card.type === "response"
+  // CP" describes the card, not why it is unusable at this moment. A105 is a
+  // mandatory *response*, so its own reasons are the response gate's (the WTT
+  // trigger, the three-card CP clause), never an event refusal.
+  const ownReasons: string[] = (responseCapable
     ? [responseReason, responseWindowReason ?? noWindowReason]
     : [cpBlockReason, eventBlockReason]).filter((reason): reason is string => reason !== undefined);
   const reasons: string[] = [];
@@ -228,7 +234,12 @@ export const cardAvailability = (input: CardAvailabilityInput): CardAvailability
     else if (impulseUsed) reasons.push(G.cpRemaining > 0 ? bi("Finish the current impulse first", "请先结束本次行动") : oneCardReason);
   }
   if (!eventModeOk) {
-    if (!eventAllowed) reasons.push(bi("This card has no printed event", "此牌没有可打出的事件"));
+    // A mandatory response has no impulse event at all; its plays are the CP
+    // control and its response window, so "no printed event" would misname why
+    // it cannot be played as one.
+    if (!eventAllowed) reasons.push(card.type === "mandatoryResponse"
+      ? bi("This card is a mandatory response, not an event", "此牌是强制响应，没有可打出的事件")
+      : bi("This card has no printed event", "此牌没有可打出的事件"));
     else if (eventBlockReason !== undefined) reasons.push(eventBlockReason);
     else if (!canActionCard) reasons.push(bi("Events are played at the start of an Action impulse", "事件需在行动轮开始时打出"));
     else if (impulseUsed) reasons.push(G.cpRemaining > 0 ? bi("Events are played before spending CP", "事件需在花费 CP 前打出") : oneCardReason);

@@ -237,20 +237,30 @@ describe("cardAvailability", () => {
     expect(a.reasons).toContain("Resolve the pending decision first.");
   });
 
-  test("Impulsive Ruler only shows its response control when the WTT trigger is live", () => {
+  test("Impulsive Ruler only shows its response control when the WTT trigger is live, and its reasons name that trigger", () => {
     const G = game(0);
+    // "3 or fewer cards in hand": with A105 alone the card's own trigger is what
+    // decides the reason, not the hand-size clause.
     G.powers.GE.hand = ["IE-A105"];
     G.flags.wttIncreasedTurn = G.turn;
 
-    const triggered = cardAvailability(input(G, "IE-A105"));
+    const responseBlock = {"wtt-trigger": "The WTT must have increased this turn."};
+    const triggered = cardAvailability(input(G, "IE-A105", {responseBlock}));
     expect(triggered.responseOk).toBe(true);
     expect(triggered.showResponse).toBe(true);
+    // 9.1.5: A105 has no impulse event, so the tray draws no event control
+    // (`eventAllowed` false) rather than a permanently disabled "forced response"
+    // button whose reason would be an event refusal.
+    expect(triggered.eventAllowed).toBe(false);
     expect(triggered.eventModeOk).toBe(false);
+    // The card's own reason never names a printed event it does not have.
+    expect(triggered.reasons).toContain("This card is a mandatory response, not an event");
 
     delete G.flags.wttIncreasedTurn;
-    const quiet = cardAvailability(input(G, "IE-A105"));
+    const quiet = cardAvailability(input(G, "IE-A105", {responseBlock}));
     expect(quiet.responseOk).toBe(false);
     expect(quiet.showResponse).toBe(false);
+    expect(quiet.reasons).toContain("The WTT must have increased this turn.");
   });
 
   test("Indian Ocean Arms Trade's normal event needs a reduced rebel", () => {
