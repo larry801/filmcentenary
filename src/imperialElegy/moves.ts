@@ -5502,6 +5502,13 @@ const settleWarImmediately = (
     return undefined;
   }
   if (preparePostWarDraws(G, ctx, {mode: "immediate", victory, choices})) return undefined;
+  // 16.1/33.3: the classified victor is known here but `applyVictoryOutcome` only
+  // runs inside `settleLimitedWar`, below. `applyWarEndCharacteristics` reads
+  // `war.victor` (A44's lost-war stamp, the Second Empire→Third Republic switch,
+  // Second Rome), so it must see that victor or a French loss settled here would
+  // silently skip its trigger. Stamping early is harmless: the classification is
+  // final and the interactive path has already written the same value.
+  war.victor = victory.victor;
   applyWarEndCharacteristics(G, ctx);
   drawPostWarCards(G, ctx, war);
   G.flags.postWarWinner = postWarWinnerFor(G, war, victory.victor);

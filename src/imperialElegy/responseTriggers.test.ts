@@ -12,7 +12,7 @@ import type {ImperialElegyState, Power, WarState} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {changeStability} from "./engine/rules";
-import {playResponseCard, responseCardEligibility, applyWarEndCharacteristics} from "./moves";
+import {declinePending, playResponseCard, resolveWar, responseCardEligibility, applyWarEndCharacteristics} from "./moves";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
   let index = 0;
@@ -135,6 +135,53 @@ describe("A44 — Paris Commune triggers", () => {
     applyWarEndCharacteristics(G, makeCtx());
     expect(G.flags.frLostWarTurn).toBe(G.turn);
 
+    atImpulseStart(G, "GE", "IE-A044");
+    expect(responseCardEligibility(G, "GE", "IE-A044")).toEqual({ok: true});
+  });
+
+  test("a war France lost through the classified settlement stamps the trigger (not only a pre-written victor)", () => {
+    // The settlement writes `war.victor` inside `settleLimitedWar`, after
+    // `applyWarEndCharacteristics` had already run — so a loss settled for real
+    // skipped the A44 stamp and the Second Empire switch entirely. This drives
+    // `resolveWar` (no surrender, victor classified from the board) rather than
+    // hand-writing `war.victor`.
+    const G = fresh();
+    G.phase = "wartime";
+    G.activePower = "GE";
+    G.pending = null;
+    G.powers.FR.government = "secondEmpire";
+    G.powers.FR.stability = 5;
+    // The attacker (FR) held this space at the start and GE took it: a defensive
+    // win for GE, i.e. France lost.
+    G.flags.limitedWarAttackerStart = "alsace-lorraine";
+    G.spaces["alsace-lorraine"].control = "GE";
+    G.war = {
+      attacker: "FR",
+      defender: "GE",
+      attackerAllies: [],
+      defenderAllies: [],
+      attackerMinors: [],
+      defenderMinors: [],
+      warAim: "conquest",
+      objectives: [],
+      status: "victory",
+      budgets: {},
+      initiative: [],
+      treaties: [],
+      victor: null,
+      truceTurns: 0,
+      passed: [],
+      startedTurn: G.turn,
+    } as WarState;
+    expect(resolveWar(G, makeCtx([], seat("GE")), [])).toBeUndefined();
+    // Answer the demobilization free-action prompts as each owning seat.
+    for (let guard = 0; guard < 8 && G.pending !== null; guard += 1) {
+      if (declinePending(G, makeCtx([], seat(G.pending.power))) === INVALID_MOVE) break;
+    }
+    expect(G.powers.FR.government).toBe("thirdRepublic");
+    expect(G.flags.frLostWarTurn).toBe(G.turn);
+
+    G.war = null;
     atImpulseStart(G, "GE", "IE-A044");
     expect(responseCardEligibility(G, "GE", "IE-A044")).toEqual({ok: true});
   });
