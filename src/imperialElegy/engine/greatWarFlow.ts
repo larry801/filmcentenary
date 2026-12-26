@@ -155,6 +155,7 @@ import {
   italyEntryAvailable,
 } from "./gwMajors";
 import {openDecision, option} from "./pending";
+import {minorLabel} from "./minorLabel";
 import {unitKindLabel} from "./unitKind";
 import {
   ALLIANCE_TRACK,
@@ -1893,7 +1894,7 @@ export const performGwManeuver = (
                 `${minor} army in ${spaceLabel(space, "en")}`,
                 {kind: "minorArmy", minor, space},
                 false,
-                `${minor} 军团：${spaceLabel(space, "zh_CN")}`,
+                `${minorLabel(minor, "zh_CN")} 军团：${spaceLabel(space, "zh_CN")}`,
               )),
               ...(zouave === null ? [] : [option(
                 `zouave:${zouave.space}`,

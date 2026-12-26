@@ -394,6 +394,13 @@ describe("25.3 with GW #2 Major Power Entry", () => {
     const r = playGwCardMove(G, onePlay, "event");
     expect(r).toBeUndefined();
     expect(G.pending?.options.map((o) => o.id)).toContain("IT");
+    const italyOption = G.pending!.options.find((o) => o.id === "IT")!;
+    expect(italyOption.label).toBe("Italy (in neutral box; joins on 4–6 by shifting into the chosen alliance)");
+    expect(italyOption.labelZh).toBe("意大利（中立框；掷出 4–6 并转入所选同盟即参战）");
+    const usOption = G.pending!.options.find((o) => o.id !== "IT")!;
+    expect(usOption).toBeTruthy();
+    expect(usOption.label).toBe("United States (now neutral box)");
+    expect(usOption.labelZh).toBe("美国（当前 中立框）");
     expect(resolvePending(G, makeCtx([3], seat(ta)), "IT")).toBeUndefined();
     expect(G.gw!.italyAlliance).toBe("neutral");
     expect(G.gw!.italyIn).toBe(false);

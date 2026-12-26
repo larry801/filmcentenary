@@ -655,7 +655,7 @@ export const italyTable = (
             `${candidate.minor} (${POWER_DEFS[candidate.player].name})`,
             {minor: candidate.minor, player: candidate.player},
             false,
-            `${candidate.minor}（${POWER_NAMES_ZH[candidate.player]}）`,
+            `${candidate.minor === "Sardinia-Piedmont" ? "撒丁-皮埃蒙特" : "两西西里王国"}（${POWER_NAMES_ZH[candidate.player]}）`,
           )),
           {minor: candidates[0]?.minor, player: candidates[0]?.player},
           undefined,

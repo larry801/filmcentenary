@@ -3671,7 +3671,8 @@ const FORMATTERS: Record<string, Formatter> = {
 
   industrializeRejected: (entry, locale) => {
     const card = cardLabel(entry.args?.card, locale);
-    const reasons = reasonList(entry.args?.reasons, locale);
+    const raw = str(entry.args?.reasons);
+    const reasons = ieStringsFor(locale).playBlock[raw as PlayBlockReason] ?? reasonList(raw, locale);
     return withActor(
       entry,
       locale,

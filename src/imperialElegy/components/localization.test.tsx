@@ -30,6 +30,7 @@ import {ieStringsFor} from "./i18n";
 import {ALLIANCE_BOX_LABEL, BATTLE_NOTE_LABEL, OPTION_ZH, PROMPT_ZH, allianceBoxLabel, battleNoteText, minorPowerName, spaceTypeLabel, unitLabel} from "./boardHelpers";
 import {ruleRefDisplayLabel} from "./RuleRef";
 import {setupImperialElegy} from "../engine/setup";
+import {italyEntryOdds} from "../engine/italyEntry";
 import {PENDING_KINDS, type ImperialElegyState, type PendingKind, type Unit} from "../types";
 
 const testCtx = {
@@ -167,6 +168,12 @@ describe("zh_CN localization of constructed engine text", () => {
     for (const box of Object.keys(ALLIANCE_BOX_LABEL) as Array<keyof typeof ALLIANCE_BOX_LABEL>) {
       expect(allianceBoxLabel("zh_CN", box)).not.toBe(allianceBoxLabel("en", box));
     }
+    expect(italyEntryOdds("neutral", "zh_CN")).toBe("掷出 4–6 并转入所选同盟即参战");
+    expect(italyEntryOdds("teAligned", "zh_CN")).toBe("处某同盟倾向框：掷出 4–6 即参战");
+    expect(italyEntryOdds("taCommitted", "zh_CN")).toBe("已处承诺框：掷出 4–6 参战");
+    expect(italyEntryOdds("neutral", "en")).toBe("joins on 4–6 by shifting into the chosen alliance");
+    expect(italyEntryOdds("taAligned", "en")).toBe("in the aligned box of one alliance: a 4–6 makes it join");
+    expect(italyEntryOdds("teCommitted", "en")).toBe("in a committed box: joins on 4–6");
     expect(minorPowerName("zh_CN", "Poland")).toBe("波兰");
     expect(minorPowerName("zh_CN", "Boxer")).toBe("义和团");
     expect(minorPowerName("zh_CN", "Italian Rebels")).toBe("意大利叛军");

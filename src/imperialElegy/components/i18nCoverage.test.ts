@@ -118,26 +118,88 @@ describe("engine-built English cannot reach the zh_CN board", () => {
       const source = parse(file);
       const where = path.basename(file);
       const lineOf = (node: ts.Node): number => source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+      // An array, a ternary or a template span is as reader-facing as a bare string.
+      const collect = (node: ts.Expression | undefined, at: ts.Node, why: string): void => {
+        if (node === undefined) return;
+        walk(node, (inner) => {
+          if (ts.isStringLiteral(inner) || ts.isNoSubstitutionTemplateLiteral(inner)) {
+            if (isSentence(inner.text)) sentences.push({where: `${where}:${lineOf(at)} ${why}`, text: inner.text});
+          }
+        });
+      };
       walk(source, (node) => {
-        // {reasons: "…"} / {reason: "…"}
+        // {reasons: "…" | [...]} / {reason: "…" | ...}
         if (ts.isPropertyAssignment(node) && ["reasons", "reason"].includes(node.name.getText())) {
-          if (ts.isStringLiteral(node.initializer) && isSentence(node.initializer.text)) {
-            sentences.push({where: `${where}:${lineOf(node)}`, text: node.initializer.text});
-          }
+          collect(node.initializer, node, "property");
         }
-        // reasons.push("…")
+        // reasons.push("…" | `…`)
         if (ts.isCallExpression(node) && /(^|\.)reasons\.push$/.test(node.expression.getText())) {
-          const arg = node.arguments[0];
-          if (arg !== undefined && ts.isStringLiteral(arg) && isSentence(arg.text)) {
-            sentences.push({where: `${where}:${lineOf(node)}`, text: arg.text});
-          }
+          collect(node.arguments[0], node, "push");
+        }
+        // reject(["…"]) as well as reject([`…`])
+        if (ts.isCallExpression(node) && /(^|\.)reject$/.test(node.expression.getText())) {
+          collect(node.arguments[0], node, "reject");
         }
       });
     }
-    expect(sentences.length).toBeGreaterThan(80);
+    expect(sentences.length).toBeGreaterThan(120);
+    // The positive descriptions below only ride along when recruitment is allowed;
+    // canRecruitIn never draws them on a refused action.
+    const allowedOnly = new Set([
+      "Professional Army: no reserves and only the 1st British Army before the GW",
+      "Professional Army: no reserve armies (British army limit is now manpower)",
+      "Reserve army available",
+      "Elite corps can attach to a friendly army with a LoC",
+      "Recruitment legal",
+    ]);
+    const untranslated = sentences
+      .filter(({text}) => !allowedOnly.has(text) && engineReasonText("zh_CN", text) === text)
+      .map(({where, text}) => `${where} ${text}`);
+    expect(untranslated).toEqual([]);
+  });
+
+  test("every message a board refusal toast reads has a Chinese rendering", () => {
+    const targets = new Set(["gwLandMoveProblem", "gwDraftProblem"]);
+    const sentences: Array<{where: string; text: string}> = [];
+    for (const file of engineSources()) {
+      const source = parse(file);
+      if (!source.getFullText().includes("gwLandMoveProblem") && !source.getFullText().includes("gwDraftProblem")) continue;
+      const where = path.basename(file);
+      const lineOf = (node: ts.Node): number => source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+      walk(source, (node) => {
+        if (!ts.isVariableDeclaration(node) || !ts.isIdentifier(node.name) || !targets.has(node.name.text)) return;
+        const init = node.initializer;
+        if (init === undefined) return;
+        walk(init, (inner) => {
+          if (ts.isCallExpression(inner) && /(^|\.)fail$/.test(inner.expression.getText())) {
+            const message = inner.arguments[1];
+            if (message !== undefined && ts.isStringLiteral(message) && isSentence(message.text)) {
+              sentences.push({where: `${where}:${lineOf(inner)}`, text: message.text});
+            }
+          }
+          if (ts.isPropertyAssignment(inner) && inner.name.getText() === "message" &&
+              ts.isStringLiteral(inner.initializer) && isSentence(inner.initializer.text)) {
+            sentences.push({where: `${where}:${lineOf(inner)}`, text: inner.initializer.text});
+          }
+        });
+      });
+    }
+    expect(sentences.length).toBeGreaterThan(10);
     const untranslated = sentences
       .filter(({text}) => engineReasonText("zh_CN", text) === text)
       .map(({where, text}) => `${where} ${text}`);
     expect(untranslated).toEqual([]);
+  });
+
+  test("parameterised refusals translate their numbers, powers and minors", () => {
+    const cases: Array<[string, string]> = [
+      ["The elite corps limit 2 is reached", "精英军上限 2 已达"],
+      ["GE standing armies must be built in a home territorial key", "德国常备军必须建在本土领土关键区"],
+      ["Bavaria can only have 1 EC (12.8)", "巴伐利亚只能拥有 1 个精英军（12.8）"],
+      ["Indian army cap 3 reached", "印度军团上限 3 已达"],
+      ["GE does not have enough army counters for a draft", "德国已无足够的军团棋子来征召（4.2）"],
+      ["That move is not legal for the selected stack", "选中的堆叠不能执行该移动"],
+    ];
+    for (const [en, zh] of cases) expect(engineReasonText("zh_CN", en)).toBe(zh);
   });
 });
