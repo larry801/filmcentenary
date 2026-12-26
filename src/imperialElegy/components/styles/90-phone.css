@@ -230,7 +230,7 @@
      A ladder title longer than the slot ("Demobilization") wraps inside the
      chip instead of ellipsizing — a single line broken mid-word does not read
      as the title. */
-  .ie-board .ie-track-strip { height: calc(44px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 4px 0; gap: 0; }
+  .ie-board .ie-track-strip { height: calc(44px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 2px 0; gap: 0; }
   .ie-track-step button:not([aria-current]), .ie-track-strip .ie-round-btn[aria-pressed], .ie-atlas-shortcuts { display: none; }
   .ie-board .ie-track-step { gap: 0; }
   .ie-track-strip .ie-track-round { gap: 0; }
@@ -247,15 +247,17 @@
   }
   .ie-track-step button::before { display: none; }
   .ie-track-strip .ie-round-btn { height: 44px; width: 44px; }
+  /* The strip's round buttons are already 44 × 44 boxes; the legacy -4 px
+     hit-extension on top of them reached 4 px past the strip's right edge. */
+  .ie-board .ie-track-strip .ie-round-btn::before { inset: 0; }
   .ie-track-decade b { font: 600 13px var(--ie-font-display); }
   .ie-track-decade-turn { display: none; }
   /* Keep the step chip's width: the desktop badge padding would eat 8 px from
      the only step on the 320 px strip. */
   .ie-board .ie-track-step-power {
-    padding: 2px 4px;
+    padding: 2px 3px;
     gap: 0;
     border: 0;
-    border-left: 3px solid var(--ie-actor-color, var(--ie-gilt));
     background: var(--ie-felt-2);
     color: var(--ie-paper);
   }
@@ -282,12 +284,12 @@
   @container (max-height: 140px) {
     .ie-map-stage .ie-map-controls { visibility: hidden; }
   }
-  .ie-board .ie-track-decade { padding: 1px 2px; gap: 3px; border-color: transparent; background: transparent; }
+  .ie-board .ie-track-decade { padding: 1px 2px; gap: 3px; border: 0; background: transparent; }
   .ie-track-decade-label { display: none; }
   /* World Tension 3+ forbids new wars, so a phone keeps the pip strip and the
      number even though the wider rail drops the surrounding status block. */
   .ie-board .ie-track-strip .ie-track-status { display: inline-flex; align-items: center; }
-  .ie-track-strip .ie-track-wtt { padding: 1px 5px; gap: 3px; }
+  .ie-board .ie-track-strip .ie-track-wtt { min-height: 0; padding: 1px 3px; gap: 2px; border-width: 0; }
   .ie-track-strip .ie-track-wtt-pips { display: inline-flex; gap: 1px; }
   .ie-track-strip .ie-track-wtt-pips i { width: 7px; height: 7px; }
   .ie-track-wtt-label, .ie-track-wtt-note { display: none; }
@@ -299,8 +301,8 @@
   .ie-board .ie-track-strip .ie-track-cp {
     display: inline-flex;
     align-items: baseline;
-    gap: 3px;
-    padding: 1px 4px;
+    gap: 2px;
+    padding: 1px 3px;
     border: 1px solid var(--ie-paper-rule);
     border-radius: var(--ie-radius-sm);
     background: var(--ie-paper);
