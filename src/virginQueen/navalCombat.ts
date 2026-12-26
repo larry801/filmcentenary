@@ -483,6 +483,26 @@ export const offerBeaconResponse = (
 export type InterceptionCandidate = {location: string; power: Controller};
 
 /**
+ * Rule 16.1 step 4: "Interception may not be attempted into a destination
+ * space that contains one or more enemy naval units hostile to the
+ * intercepting power that are still oriented normally."
+ *
+ * The judgement is per intercepting power, not per active power.  A fleet
+ * hostile to the interceptor bars its attempt; a fleet on the interceptor's own
+ * side is already there, so there is nothing left to intercept *into*; a
+ * third-party fleet unrelated to the interceptor bars neither.  The active
+ * power's arriving stack is the move being intercepted, so it is excluded.
+ */
+const destinationBlockedFor = (G: VQGame, active: Power, interceptor: Controller, to: string): boolean => {
+    // Rule 24.3: a minor fights with its allied major, so "its own side" is the
+    // major's side.
+    const side = alliedMajor(G, interceptor) ?? (isPower(interceptor) ? interceptor : undefined);
+    return ownersWithNaval(G, to).some((owner) => owner !== active &&
+        (controllersEnemy(G, interceptor, owner) ||
+            (side !== undefined && (owner === side || alliedMajor(G, owner) === side))));
+};
+
+/**
  * Eligible stacks for a naval interception in impulse order.  Within one
  * power's block the engine order is a stable fallback; a player may instead
  * choose the announcement order through `pendingInterceptionOrder`.
@@ -493,10 +513,17 @@ const interceptionCandidates = (G: VQGame, active: Power, from: string, to: stri
     const locations = [...Object.keys(SEA_ZONE_BY_ID), ...Object.keys(SPACE_BY_ID)];
     for (const id of locations) {
         if (id === from || id === to || used.includes(id) || !navalAdjacent(to, id)) continue;
-        if (ownersWithNaval(G, id).some((owner) => friendlyController(G, active, owner))) continue;
+        // Rule 16.1 step 4: "Interception may not be attempted by naval unit(s)
+        // in a location that now contains naval units from the active power."
+        // An ally's fleet in that location is not the active power's own fleet,
+        // so it must not suppress an enemy stack sharing the location.
+        if (ownersWithNaval(G, id).some((owner) => owner === active)) continue;
         const stacks = navalAt(G, id);
         for (const owner of Object.keys(stacks) as Controller[]) {
             if (!hostileNaval(G, active, owner) || navalCount(stacks[owner]) === 0) continue;
+            // Rule 16.1 step 4 bars the attempt only when the destination holds
+            // fleets hostile to *this* interceptor (see the helper).
+            if (destinationBlockedFor(G, active, owner, to)) continue;
             candidates.push({location: id, power: owner});
         }
         if (id === G.armada?.location && hostileNaval(G, active, "spain") &&
@@ -544,33 +571,40 @@ export const attemptNavalInterception = (
     autoOrder = false,
     destinationHadFriendly = false,
 ): boolean | "paused" | "choice" => {
-    if (destinationHadEnemy) return false;
     // Rule 16.1 step 2/4: a fleet entering a port, or joining friendly ships in
-    // a sea zone, is oriented with them and may not be intercepted.
+    // a sea zone, is oriented with them and may not be intercepted.  A
+    // destination holding fleets hostile to a particular interceptor bars only
+    // that interceptor, so the check lives in `interceptionCandidates`.
     if (!isSeaZone(to) || destinationHadFriendly) return false;
     if (G.interceptedThisImpulse?.impulse !== G.impulse) G.interceptedThisImpulse = {impulse: G.impulse, spaces: []};
     const used = G.interceptedThisImpulse.spaces;
     const candidates = interceptionCandidates(G, active, from, to);
+    // Rule 16.1 step 4: "Once one power succeeds, no other power may attempt an
+    // interception (even if that other power is an ally of the intercepting
+    // power)."  The successful power's own stacks keep attempting from any
+    // number of adjacent spaces and every success joins one combined stack.
+    const earlier = G.navalInterceptedThisMove;
+    let succeededPower: Controller | undefined = earlier !== undefined && earlier.from === from && earlier.to === to
+        ? earlier.power : undefined;
+    // The announced stack goes first; every other attempt keeps engine order.
+    const queue = announced === undefined
+        ? candidates
+        : [...candidates.filter((entry) => entry.location === announced.location && entry.power === announced.power), ...candidates];
+    let announcedPending = announced !== undefined;
     let index = 0;
-    let announcedPending = false;
-    if (announced !== undefined) {
-        const found = candidates.findIndex((candidate) =>
-            candidate.location === announced.location && candidate.power === announced.power);
-        if (found >= 0) {
-            index = found;
-            announcedPending = true;
-        }
-    }
-    while (index < candidates.length) {
-        const candidate = candidates[index];
+    while (index < queue.length) {
+        const candidate = queue[index];
+        index += 1;
+        if (used.includes(candidate.location)) continue;
+        if (succeededPower !== undefined && candidate.power !== succeededPower) continue;
         const source = navalAt(G, candidate.location)[candidate.power];
         const armadaOnly = source === undefined && candidate.power === "spain" && G.armada?.location === candidate.location;
-        if (!armadaOnly && (source === undefined || navalCount(source) === 0)) {index += 1; continue;}
+        if (!armadaOnly && (source === undefined || navalCount(source) === 0)) continue;
         // Rule 13.2: announce and resolve one stack before the next.  When the
         // power whose turn it is in impulse order has several eligible stacks,
         // let its owner announce which one goes now.
-        const own = candidates.slice(index).filter((entry) => entry.power === candidate.power);
-        if (!autoOrder && !announcedPending && own.length > 1) {
+        const own = queue.slice(index).filter((entry) => entry.power === candidate.power && !used.includes(entry.location));
+        if (!autoOrder && !announcedPending && own.length > 0) {
             const owner = seatOwnerOf(G, candidate.power);
             if (owner !== undefined) {
                 G.pendingInterceptionOrder = {power: active, defender: candidate.power, moveFrom: from, to, destinationHadEnemy};
@@ -582,7 +616,8 @@ export const attemptNavalInterception = (
             offerBeaconResponse(G, ctx, active, candidate.power, candidate.location, from, to, destinationHadEnemy)) {
             return "paused";
         }
-        if (!used.includes(candidate.location)) used.push(candidate.location);
+        announcedPending = false;
+        used.push(candidate.location);
         // Rule 16.1 step 4: "Subtract 1 from the sum if a galleon, race-built
         // galleon, or the Armada is present in the intercepting units and this
         // is a Mediterranean sea zone."  The Armada lives in `G.armada` at the
@@ -596,13 +631,17 @@ export const attemptNavalInterception = (
         const dice = roll(ctx, 2);
         const total = dice[0] + dice[1] + modifier;
         pushLog(G, `${controllerLabel(candidate.power)} naval interception from ${SPACE_BY_ID[candidate.location]?.name ?? candidate.location}: [${dice.join(",")}] + ${modifier} = ${total}.`);
-        announcedPending = false;
-        index += 1;
         if (total < 9) continue;
         completeNavalInterception(G, candidate.power, candidate.location, to);
-        return true;
+        // Rule 16.1 step 4: "All stacks that successfully intercept are
+        // combined into a single stack" and "Formations belonging to the
+        // successful intercepting power may however continue to attempt to
+        // intercept from any number of adjacent spaces."  Keep looping: the
+        // loop now skips every other power's stacks.
+        succeededPower = candidate.power;
+        G.navalInterceptedThisMove = {from, to, power: candidate.power};
     }
-    return false;
+    return succeededPower !== undefined;
 };
 
 /** Hostile naval powers in a location, in impulse order. */

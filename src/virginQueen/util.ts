@@ -5576,6 +5576,13 @@ export const fieldBattle = (
     attackerFormationCap?: number,
     /** Declared Combat cards for this battle; omitted in automatic (headless) callers. */
     declaredCards?: Partial<Record<Power, string[]>>,
+    /**
+     * Rule 13.4: a formation that continued into `space` after the defenders
+     * withdrew into their fortifications "is eliminated" if it is later forced
+     * to retreat back into that fortified space.  For a continuation the
+     * retreat space (`from`) *is* that fortress, so a loss eliminates it.
+     */
+    continued?: boolean,
 ): BattleResult => {
     const attackers = attackerOwners.length > 0 ? attackerOwners : [attacker];
     if (declaredCards === undefined && traceOf(ctx) !== undefined && ctx.events?.setActivePlayers !== undefined) {
@@ -5854,6 +5861,18 @@ export const fieldBattle = (
                 const count = landCount(st);
                 delete G.spaces[space].land[owner];
                 pushLog(G, `${powerLabel(attacker)} loses the battle at the end of a naval transport; ${count} transported unit(s) are eliminated.`);
+            }
+            captureLeaders(G, space, attackers, captor);
+        } else if (continued === true && attackerLeft > 0) {
+            // Rule 13.4: "[However, if they are later forced to retreat from
+            // this new space back into the fortified space, they are
+            // eliminated.]"  `from` is that fortified space for a continuation.
+            for (const owner of attackers) {
+                const st = G.spaces[space].land[owner];
+                if (st === undefined) continue;
+                const count = landCount(st);
+                delete G.spaces[space].land[owner];
+                pushLog(G, `${powerLabel(attacker)} is forced to retreat into the fortification it continued from; ${count} unit(s) are eliminated.`);
             }
             captureLeaders(G, space, attackers, captor);
         } else if (attackerLeft === 0) {
@@ -6591,19 +6610,35 @@ export const interceptLeaders = (G: VQGame, space: string, power: Power): string
             (LEADER_BY_ID[b].battle ?? 0) - (LEADER_BY_ID[a].battle ?? 0))
         .slice(0, 2);
 
+/**
+ * Rule 13.4 continuation entry test.  The continuation is itself a Move
+ * action, so it follows the rule 13.1 entry restrictions exactly: a space
+ * holding only enemies may be entered (that is what starts the field battle),
+ * while a neutral power's stack may not be walked into.
+ */
+export const canContinueLandTo = (
+    G: VQGame,
+    pending: NonNullable<VQGame["pendingContinue"]>,
+    to: string,
+): boolean => {
+    const destination = G.spaces[to];
+    if (destination === undefined || to === pending.origin || !landAdjacent(pending.space, to)) return false;
+    const canEnter = friendlyControlled(G, pending.power, to) || destination.control === "independent" ||
+        (isPower(destination.control) ? atWar(G, pending.power, destination.control)
+            : atWarWithMinor(G, pending.power, destination.control as MinorPower));
+    const blockers = ownersWithLand(G, to)
+        .filter((owner) => !friendlyController(G, pending.power, owner) && owner !== "independent");
+    const allEnemies = blockers.every((owner) =>
+        isPower(owner) ? atWar(G, pending.power, owner) : atWarWithMinor(G, pending.power, owner as MinorPower));
+    return canEnter && (blockers.length === 0 || allEnemies);
+};
+
 /** Rule 13.1/13.4: destinations a retreating formation may still march into. */
 export const continueTargets = (G: VQGame, pending: NonNullable<VQGame["pendingContinue"]>): string[] =>
     landNeighbors(pending.space)
         .filter((neighbor) => neighbor.id !== pending.origin)
         .map((neighbor) => neighbor.id)
-        .filter((to) => {
-            const destination = G.spaces[to];
-            if (destination === undefined) return false;
-            if (ownersWithLand(G, to).some((owner) => !friendlyController(G, pending.power, owner))) return false;
-            return friendlyControlled(G, pending.power, to) || destination.control === "independent" ||
-                (isPower(destination.control) ? atWar(G, pending.power, destination.control)
-                    : atWarWithMinor(G, pending.power, destination.control));
-        });
+        .filter((to) => canContinueLandTo(G, pending, to));
 
 
 /**

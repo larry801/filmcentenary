@@ -608,11 +608,25 @@ export const HandTray = (props: HandTrayProps) => {
             <div className="ie-hand-bare-strip">
               <div className="ie-hand-meta">
                 {!gwActive && <span className="ie-chip" data-testid="ie-hand-count">{hand.length} {t.cards}</span>}
-                {/* The CP chain's own bar sits right below the fan, so the bare
-                    row does not repeat its chip. */}
+                {/* The chain reads in this row rather than its own bar under the
+                    fan: the chain's operations sit on the cards, and a second
+                    paper strip over the map was one block too many. The chip
+                    keeps the bar's test ids so the suites still address it. */}
+                {!gwActive && (
+                  <span className="ie-chip ie-cp-chain" data-testid="ie-cp-chain"
+                    title={chainBarReason ?? undefined}>
+                    <span className="ie-tray-chain-title">{t.cpChain}</span>
+                    <span className="ie-cp-chain-total" data-testid="ie-cp-chain-total">{chainSpendable}/{chainCap}</span>
+                    {chainNonEmpty && me.cpChain.map((id) => (
+                      <span key={id} className="ie-tray-chain-card">{homeCardTitle(id)}</span>
+                    ))}
+                    {chainBarReason && (
+                      <span className="ie-tray-chain-reason" data-testid="ie-cp-chain-reason">{chainBarReason}</span>
+                    )}
+                  </span>
+                )}
                 {saveList.length > 0 && <IEChip>{t.savedCards}: {saveList.map(homeCardTitle).join(", ")}</IEChip>}
                 {reservedList.length > 0 && <IEChip>{t.reservedChip}: {reservedList.map(homeCardTitle).join(", ")}</IEChip>}
-                {responseInHand && <IEChip>{t.responseCard}: {hand.filter((id) => ["response", "mandatoryResponse"].includes(cardById(id).type)).length}</IEChip>}
                 {me.industryCard && <IEChip>{t.industryCard}: {homeCardTitle(me.industryCard)}</IEChip>}
               </div>
               {handChoicesHint !== null && (
@@ -655,16 +669,21 @@ export const HandTray = (props: HandTrayProps) => {
 
             {!gwActive && (
               <>
-                <div className="ie-cp-chain" data-testid="ie-cp-chain">
-                  <span className="ie-tray-chain-title">{t.cpChain}</span>
-                  <span className="ie-cp-chain-total" data-testid="ie-cp-chain-total">{chainSpendable}/{chainCap}</span>
-                  <span className="ie-tray-chain-cards">
-                    {chainNonEmpty
-                      ? me.cpChain.map((id) => <IEChip key={id}>{homeCardTitle(id)}</IEChip>)
-                      : <span className="ie-muted">{bi(locale, "No chained cards.", "CP 链中没有牌。")}</span>}
-                  </span>
-                  {chainBarReason && <span className="ie-muted ie-tray-chain-reason" data-testid="ie-cp-chain-reason">{chainBarReason}</span>}
-                </div>
+                {/* The floating strip reads the chain in its quiet row, so it
+                    draws no second bar over the map; every other host (the
+                    phone dock, the archive page) keeps the bar. */}
+                {!bare && (
+                  <div className="ie-cp-chain" data-testid="ie-cp-chain">
+                    <span className="ie-tray-chain-title">{t.cpChain}</span>
+                    <span className="ie-cp-chain-total" data-testid="ie-cp-chain-total">{chainSpendable}/{chainCap}</span>
+                    <span className="ie-tray-chain-cards">
+                      {chainNonEmpty
+                        ? me.cpChain.map((id) => <IEChip key={id}>{homeCardTitle(id)}</IEChip>)
+                        : <span className="ie-muted">{bi(locale, "No chained cards.", "CP 链中没有牌。")}</span>}
+                    </span>
+                    {chainBarReason && <span className="ie-muted ie-tray-chain-reason" data-testid="ie-cp-chain-reason">{chainBarReason}</span>}
+                  </div>
+                )}
                 {lastCardChainReminder && (
                   <div className="ie-hint ie-warn ie-cp-chain-last-card" data-testid="ie-cp-chain-last-card-hint">
                     {bi(locale,
