@@ -93,4 +93,22 @@ describe("interactive naval casualties (rule 16.2 step 8)", () => {
         expect(G.pendingNavalCasualties).toBeUndefined();
         expect(G.pendingNavalRetreat).toBeDefined();
     });
+
+    it("does not auto-absorb an odd hit with the Armada while Spanish ships remain", () => {
+        const G = game();
+        G.seaZones.englishChannel.naval.england = {galley: 0, galleon: 2, racebuilt: 0, corsair: 0};
+        G.seaZones.englishChannel.naval.spain = {galley: 1, galleon: 0, racebuilt: 0, corsair: 0};
+        G.powers.england.cards = [];
+        G.powers.spain.cards = [];
+        G.armada = {strength: 4, location: "englishChannel"};
+        // One attacking hit against five defending dice (galley + Armada).
+        resolveNavalCombatEnemy(G, context([6, 1, 1, 1, 1, 1, 1, 1, 1]),
+            "englishChannel", "england", "spain", continuation);
+
+        // There is no whole level to absorb and ships remain, so the odd hit
+        // must be taken on the Spanish galley; the Armada stays at strength 4.
+        expect(G.armada!.strength).toBe(4);
+        expect(G.seaZones.englishChannel.naval.spain).toBeUndefined();
+        expect(G.pendingNavalCasualties).toBeUndefined();
+    });
 });

@@ -126,8 +126,14 @@ export const applyNavalCombatLosses = (
 ): number => {
     let hitsCount = adjusted ? hitCount : hitsAfterRacebuilt(G, location, owners, hitCount, opposingRolls);
     if (owners.includes("spain") && G.armada?.location === location && hitsCount > 0) {
+        // Rule 23.2 lets Spain absorb hits in whole levels; an odd hit is
+        // rounded up only when the Armada "must" take it because no ship is
+        // left.  With ships present the default automatic path therefore
+        // spends only the even part, leaving the odd hit to a ship.
+        const shipsPresent = owners.some((owner) => navalCount(stackAt(G, location, owner)) > 0);
+        const automatic = shipsPresent ? hitsCount - (hitsCount % 2) : hitsCount;
         const absorb = armadaAbsorbHits === undefined
-            ? Math.min(hitsCount, G.armada.strength)
+            ? Math.min(automatic, G.armada.strength)
             : Math.min(Math.max(0, armadaAbsorbHits), hitsCount, G.armada.strength);
         hitsCount -= absorbArmadaHits(G, absorb, captor);
     }
