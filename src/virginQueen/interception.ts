@@ -56,8 +56,10 @@ const complete = (G: VQGame, ctx: Ctx): void => {
         ownersWithNaval(G, pending.to).filter((owner) => !friendlyController(G, pending.power, owner));
     if (defenders.length > 0) {
         startBattle(G, ctx, pending.phase, pending.to, pending.power, defenders, pending.from, pending.attackers);
-        G.pendingBattle!.intercepted = pending.succeeded;
-        G.pendingBattle!.transported = pending.transported;
+        if (G.pendingBattle !== undefined) {
+            G.pendingBattle.intercepted = pending.succeeded;
+            G.pendingBattle.transported = pending.transported;
+        }
     } else {
         if (pending.phase === "field" && isFortifiedSpace(G, pending.to) && !friendlyControlled(G, pending.power, pending.to)) addBesieger(G, pending.to, pending.power);
         eventsOf(ctx).endStage();

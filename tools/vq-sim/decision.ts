@@ -22,7 +22,7 @@ import {battleOptions} from "../../src/virginQueen/combat";
 import {espionageOptions} from "../../src/virginQueen/espionage";
 import {piracyOptions} from "../../src/virginQueen/piracy";
 import {interceptionOptions} from "../../src/virginQueen/interception";
-import {interceptionOrderOptions, navalCombatCardChoices, navalAfterRollCardChoices} from "../../src/virginQueen/navalCombat";
+import {armadaAbsorbChoices, interceptionOrderOptions, navalCombatCardChoices, navalAfterRollCardChoices, navalLossChoices} from "../../src/virginQueen/navalCombat";
 import {cardEventOptions} from "../../src/virginQueen/cardEvents";
 import {tutorialEventOptions} from "../../src/virginQueen/tutorialEvents";
 import {polishElectionBidOptions} from "../../src/virginQueen/polishElection";
@@ -332,6 +332,16 @@ const stageDecision = (
             if (pending === undefined || pending.responder === undefined) return undefined;
             const choices = navalAfterRollCardChoices(G, pending.responder, pending.location);
             return {move: "chooseNavalAfterRollCard", args: [{choice: choices[0] ?? "done"}]};
+        }
+        case "armadaAbsorbChoice": {
+            const choices = armadaAbsorbChoices(G);
+            const absorb = pick(choices, chaos, rng) ?? choices[0] ?? 0;
+            return {move: "chooseArmadaAbsorb", args: [{absorb}]};
+        }
+        case "navalLossChoice": {
+            const choices = navalLossChoices(G);
+            const kind = pick(choices.map((choice) => choice.kind), chaos, rng) ?? choices[0]?.kind;
+            return kind === undefined ? undefined : {move: "chooseNavalLoss", args: [{kind}]};
         }
         case "worldPiracyChoice": {
             const options = M.worldPiracyChoices(G);

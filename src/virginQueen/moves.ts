@@ -44,13 +44,14 @@ import {moveError} from "./movePolicy";
 import {canYieldSpace} from "./negotiation";
 import {formationIssue, landMoveIssue, transportMoveIssue} from "./movement";
 import {activateMajor, catholicLeagueDealsBlocked, checkCircumnavigation, die, randomSelection, discardTreasure, navigationCheck, treasureExtensionBlocks, recordImpulseAction, resumePendingNavigator, resolvePendingNavigation, resolveMajorDiplomacy, landForceCountController, protestantLandCountByOrigin, protestantNavalCountByOrigin, protestantOriginForSpace, springSeaCrossingBlocked, worldCaptainDamaged, worldCaptainCanReturnHome, retrievableFromDiscard} from "./util";
-import {canPlayBattleCard, playBattleCard, startBattle} from "./combat";
+import {canPlayBattleCard, completeBattleRetreat, playBattleCard, startBattle} from "./combat";
 import {beginTutorialEvent, canPlayTutorialEvent} from "./tutorialEvents";
 import {canPlayHolyLeague, holyLeagueTracks} from "./holyLeague";
 import type {HolyLeagueTrack} from "./holyLeague";
 import {beginGrandVizierEvent, cancelEventResponder, canPlayGrandVizier, canPlayUntimelyDeath, cardEventOptions, chooseGrandVizierEvent, isGrandVizier, resolveUntimelyDeath} from "./cardEvents";
 import {canConductPiracyInZone, recordPiracyAction, startPiracy} from "./piracy";
-import {advanceNavalAvoid, attemptNavalAvoidBattle, attemptNavalInterception, completeNavalInterception, interceptionOrderOptions, navalEnemies, playBeaconFires, resolveNavalAvoidChoice, resolveNavalCombat, resolveNavalCombatEnemy, retreatNaval} from "./navalCombat";
+import {advanceNavalAvoid, attemptNavalAvoidBattle, attemptNavalInterception, chooseArmadaAbsorb, chooseNavalLoss, completeNavalInterception, interceptionOrderOptions, navalEnemies, playBeaconFires, resolveNavalAvoidChoice, resolveNavalCombat, resolveNavalCombatEnemy, retreatNaval} from "./navalCombat";
+export {chooseArmadaAbsorb, chooseNavalLoss};
 import type {InterceptionCandidate} from "./navalCombat";
 import {offerInterception, resolveBeaconInterception} from "./interception";
 import {tutorialSpaceAllowed} from "./tutorial";
@@ -8491,7 +8492,7 @@ export const resumeLandArrival = (G: VQGame, ctx: Ctx, arrival: Extract<Settleme
         }
         if (G.scenario === "tutorial") {
             startBattle(G, ctx, "field", to, p, hostile, from, [unitPower]);
-            if (arrival.transported) G.pendingBattle!.transported = true;
+            if (arrival.transported && G.pendingBattle !== undefined) G.pendingBattle.transported = true;
             return;
         }
         const fortressDefender = hostile.find(isPower);
@@ -8973,7 +8974,11 @@ export const chooseFieldRetreat = (
     if (pending === undefined) return INVALID_MOVE;
     if (ownerOf(G, pending.defenderMajor) === undefined || ownerOf(G, pending.defenderMajor) !== ctx.playerID) return INVALID_MOVE;
     if (!applyFieldRetreat(G, args)) return INVALID_MOVE;
-    eventsOf(ctx).endStage();
+    // The interactive battle engine opens this window from inside a pending
+    // battle, so its completion must also clear the battle and continue the
+    // action; the formal field-battle path has no `pendingBattle` to finish.
+    if (pending.battle === true && G.pendingBattle !== undefined) completeBattleRetreat(G, ctx);
+    else eventsOf(ctx).endStage();
 };
 
 export const continueMove = (G: VQGame, ctx: Ctx, args: {to: string}): void | typeof INVALID_MOVE => {

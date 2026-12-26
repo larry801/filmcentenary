@@ -1,8 +1,9 @@
 import {Ctx} from "boardgame.io";
 import {VQGame} from "./constant/general";
-import {canPlayBattleCard, chooseBattle, playBattleCard, startBattle} from "./combat";
+import {battleOptions, canPlayBattleCard, chooseBattle, playBattleCard, startBattle} from "./combat";
 import {playCard} from "./moves";
-import {setupGame} from "./util";
+import {ownerOf} from "./ownership";
+import {bestBattle, setupGame, totalLand} from "./util";
 
 const context = (playerID = "2"): Ctx => ({
     currentPlayer: playerID,
@@ -181,21 +182,46 @@ describe("Virgin Queen (#36) defender-side immediate Combat play", () => {
         rejectedRetrieval(G, "vq-008");
     });
 
-    it("limits defender play to the controlling defender, not every allied defender", () => {
+    it("lets every defending major declare its Combat card and adds its dice", () => {
         const G = virginQueen(game());
-        G.discard = ["vq-040"];
         G.spaces.london.control = "england";
-        G.spaces.london.land.england = {regular: 1, merc: 0, cav: 0};
+        G.spaces.london.land = {
+            england: {regular: 1, merc: 0, cav: 0},
+            france: {regular: 1, merc: 0, cav: 0},
+        };
         G.spaces.calais.land.spain = {regular: 1, merc: 0, cav: 0};
+        G.powers.france.cards = ["vq-040"];
         startBattle(G, context("1"), "field", "london", "spain", ["france", "england"], "calais");
 
         expect(G.pendingBattle!.defenders).toEqual(["france", "england"]);
-        expect(G.pendingBattle!.defender).toBe("france");
-        // The dice routine reads battle.cards[battle.defender] only, so an
-        // allied defender's card cannot be registered (documented limitation).
-        expect(canPlayBattleCard(G, "england", "vq-040")).toBe(false);
+        // Rule 14.1: the power controlling the space decides the retreat.
+        expect(G.pendingBattle!.defender).toBe("england");
+        // Rule 14 step 5: France is also a defending major, so it may play.
+        expect(canPlayBattleCard(G, "france", "vq-040")).toBe(true);
 
-        rejectedRetrieval(G, "vq-040");
+        const seats = {
+            spain: ownerOf(G, "spain")!,
+            england: ownerOf(G, "england")!,
+            france: ownerOf(G, "france")!,
+        };
+        expect(chooseBattle(G, context(seats.england), {choice: "fight"})).toBeUndefined();
+        expect(chooseBattle(G, context(seats.spain), {choice: "done"})).toBeUndefined();
+        // The controlling defender always gets its window; it holds no further
+        // Combat card, so it can only continue.
+        expect(G.pendingBattle!.responding).toBe("england");
+        expect(chooseBattle(G, context(seats.england), {choice: "done"})).toBeUndefined();
+        // France is an allied defending major and holds #40, so it gets a window.
+        expect(G.pendingBattle!.responding).toBe("france");
+        expect(battleOptions(G).some((option) => option.id === "card:vq-040")).toBe(true);
+        expect(chooseBattle(G, context(seats.france), {choice: "card:vq-040"})).toBeUndefined();
+        expect(G.pendingBattle!.cards.france).toEqual(["vq-040"]);
+        expect(G.powers.france.cards).toEqual([]);
+        expect(chooseBattle(G, context(seats.france), {choice: "done"})).toBeUndefined();
+
+        const base = totalLand(G, "london", ["france", "england"]) +
+            bestBattle(G, "london", ["france", "england"], "army") + 1;
+        // Tilbury Speech is worth four dice to England and two to anyone else.
+        expect(G.pendingBattle!.rolls!.defender.length).toBe(base + 2);
     });
 
     it("keeps a defender's Combat card in the discard pile when no battle is pending", () => {

@@ -2,7 +2,7 @@ import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import {eventsOf} from "../pluginApi";
 import {deferStep} from "./settlementSteps";
-import {Controller, MinorPower, POWERS, Power, VQGame, isPower, landCount, navalCount, spaceHomes, controllerName} from "./constant/general";
+import {Controller, MinorPower, POWER_INDEX, Power, VQGame, isPower, landCount, navalCount, spaceHomes, controllerName} from "./constant/general";
 import {cardById, cardName} from "./constant/cards";
 import i18n from "../constant/i18n";
 import {LEADER_BY_ID, leaderIsArmy} from "./constant/leaders";
@@ -13,10 +13,10 @@ import {tutorialSpaceAllowed} from "./tutorial";
 import {navalRetreatCandidates} from "./navalCombat";
 import {
     addBesieger,
-    addLandFromPool, addLandStackCounts, addNavalUnitsWithSource, atWar, bestBattle, captureLeaders, checkCyprusVp, defenderOwners, discardCard, ensureLand, ensureNaval, formationCapacity, friendlyControlled, landDistance,
+    addLandFromPool, addLandStackCounts, addNavalUnitsWithSource, applyFieldRetreat, assaultSpace, atWar, bestBattle, captureLeaders, checkCyprusVp, defenderOwners, discardCard, ensureLand, ensureNaval, fieldBattle, formationCapacity, friendlyControlled, landDistance,
     friendlyController, hits, isFortifiedSpace, isSeaZone, minorAlly, moveLeaders, navalSourcesOfStack,
     ownersWithLand, ownersWithNaval, powerLabel, pushLog, recordNavalLoss, removeCardFromHand, retreatLand, roll, takeLandUnitsFromStack, takeNavalUnitsFromStack, totalLand, totalNaval, cleanupLand, cleanupNaval,
-    offerDragutFalls,
+    offerDragutFalls, retreatDestinationsFor,
 } from "./util";
 
 type Battle = NonNullable<VQGame["pendingBattle"]>;
@@ -42,11 +42,49 @@ const virginQueenBattleHolder = (G: VQGame): string | undefined => {
     return englandInBattle ? ownerOf(G, "england") : undefined;
 };
 
+const cardStep = (step: Battle["step"]): boolean =>
+    step === "attackerCards" || step === "defenderCards" || step === "attackerAfterRoll" || step === "defenderAfterRoll";
+
+/** First legal choice, used when a battle side has no seat to answer for it. */
+const defaultBattleChoice = (G: VQGame): string | undefined => {
+    const battle = G.pendingBattle!;
+    if (battle.step === "defend") return "fight";
+    if (cardStep(battle.step)) return "done";
+    return battleOptions(G)[0]?.id;
+};
+
+/**
+ * Rule 15.1 allows the space's controller to be a power without a seat (an
+ * independent garrison or a major eliminated from the game).  Such a side
+ * cannot receive a boardgame.io stage, so its choices fall back to the first
+ * legal option -- exactly the automatic path headless callers already use --
+ * instead of handing the battle to an uninvolved seated power.
+ */
+const autoResolveBattle = (G: VQGame, ctx: Ctx): void => {
+    const battle = G.pendingBattle;
+    if (battle === undefined) return;
+    const choice = defaultBattleChoice(G);
+    if (choice !== undefined) {
+        resolveBattleChoice(G, ctx, choice);
+        return;
+    }
+    // A loss prompt can be empty (an odd naval hit against the winner is
+    // ignored); clear it and let `casualties` tick the other side.
+    if (battle.step === "attackerLosses" || battle.step === "defenderLosses") {
+        battle.losses![battle.step === "attackerLosses" ? "attacker" : "defender"] = 0;
+        casualties(G, ctx);
+    }
+};
+
 const prompt = (G: VQGame, ctx: Ctx, step: Battle["step"], power: Power): void => {
     const battle = G.pendingBattle!;
     battle.step = step;
     battle.responding = power;
-    const responder = ownerOf(G, power)!;
+    const responder = ownerOf(G, power);
+    if (responder === undefined) {
+        autoResolveBattle(G, ctx);
+        return;
+    }
     const value: Record<string, string> = {[responder]: "battleChoice"};
     // England may be the attacker or the non-controlling defender; either way
     // #36 is playable only while it holds the card, so tell clients that the
@@ -67,6 +105,11 @@ const endBattle = (G: VQGame, ctx: Ctx): void => {
     // settled, continue the same paid action before giving the impulse back.
     resolveNavalMoves(G, ctx);
     if (G.pendingBattle === undefined) offerDragutFalls(G, ctx);
+};
+
+/** Finish a battle whose Rule 14.1 retreat was just resolved through `pendingFieldRetreat`. */
+export const completeBattleRetreat = (G: VQGame, ctx: Ctx): void => {
+    endBattle(G, ctx);
 };
 
 const retreatOptions = (G: VQGame, battle: Battle, power: Power): string[] => {
@@ -160,20 +203,79 @@ export const startBattle = (G: VQGame, ctx: Ctx, phase: Battle["phase"], locatio
     // empty fortress picked an uninvolved power -- and if that power happened
     // to have no seat (a deactivated major), the battle stage was addressed to
     // nobody and the game deadlocked (2-player Treachery! sweep).
-    const seatedDefender = defenders.map((owner) => seatedMajor(G, owner)).find((owner) => owner !== undefined);
-    const defaultDefender: Power = attacker === "ottoman" ? "spain" : "ottoman";
-    // Fall back to another seated power -- never the attacker, which would
-    // otherwise be asked to defend against itself.
-    const anySeated = (): Power | undefined => {
-        const candidates = [defaultDefender, ...POWERS];
-        return candidates.find((power) => power !== attacker && ownerOf(G, power) !== undefined);
+    // The space's controller is a *Power* even when that major is deactivated
+    // and therefore has no seat.  Its decisions are auto-resolved by `prompt`
+    // rather than handed to an uninvolved seated power: a substitute defender
+    // would roll dice and play Combat cards for a space it does not own.
+    const control = G.spaces[location]?.control;
+    const controllerPower = (): Power | undefined => {
+        if (control === undefined) return undefined;
+        if (isPower(control)) return control === attacker ? undefined : control;
+        if (control === "independent") return undefined;
+        const ally = minorAlly(G, control as MinorPower);
+        return ally !== undefined && ally !== attacker ? ally : undefined;
     };
-    const defender = seatedDefender ?? seatedMajor(G, G.spaces[location]?.control) ?? anySeated() ?? defaultDefender;
-    G.pendingBattle = {phase, location, attacker, attackers, defenders, defender, from, responding: defender, step: "defend", cards: {}};
+    const ownsSideUnits = (owner: Controller): boolean => {
+        if (phase === "naval") {
+            const stack = isSeaZone(location)
+                ? G.seaZones[location as keyof VQGame["seaZones"]].naval[owner]
+                : G.spaces[location].naval[owner];
+            return stack !== undefined && navalCount(stack) > 0;
+        }
+        return totalLand(G, location, [owner]) > 0;
+    };
+    const unitDefenders = defenders.filter((owner) => owner !== attacker && ownsSideUnits(owner));
+    const defenderFromStacks = unitDefenders.map((owner) => seatedMajor(G, owner)).find((owner) => owner !== undefined);
+    // A caller may name a defender that currently has no counters on the
+    // board (the tutorial and Dragut tests do); that explicit seat is not a
+    // substitute, so keep it as the last fallback.
+    const namedDefender = defenders
+        .filter((owner) => owner !== attacker)
+        .map((owner) => seatedMajor(G, owner))
+        .find((owner) => owner !== undefined);
+    const controllerDefends = controllerPower() !== undefined &&
+        (phase === "assault" || unitDefenders.some((owner) => seatedMajor(G, owner) === controllerPower()));
+    const defender = phase === "assault"
+        ? controllerPower() ?? defenderFromStacks
+        : controllerDefends
+            ? controllerPower()
+            : defenderFromStacks ?? controllerPower() ?? namedDefender;
+    // An independent garrison or an unaligned minor has no seat at all.  The
+    // automatic rules engine already knows how such a garrison fights, so
+    // resolve the battle there instead of inventing a defender.  Its caller
+    // sees no `pendingBattle` and simply continues.
+    if (defender === undefined) {
+        if (phase === "field") fieldBattle(G, ctx, location, attacker, defenders, from, false, attackers);
+        else if (phase === "assault") assaultSpace(G, ctx, attacker, location);
+        return;
+    }
+    G.pendingBattle = {phase, location, attacker, attackers, defenders: unitDefenders, defender, from, responding: defender, step: "defend", cards: {}};
     G.cardWindow = {kind: "combat", phase, location, attacker};
     const leaders = isSeaZone(location) ? G.seaZones[location as keyof VQGame["seaZones"]].leaders : G.spaces[location].leaders;
     if (leaders.includes("dragut")) G.dragutFought = true;
     prompt(G, ctx, phase === "assault" ? "attackerCards" : "defend", phase === "assault" ? attacker : defender);
+};
+
+/**
+ * Printed Combat cards `power` may still declare in the named battle step.
+ * Shared by the panel options and the defender-side declaration queue.
+ */
+const battleCardCandidates = (G: VQGame, power: Power, afterRoll: boolean): string[] => {
+    const battle = G.pendingBattle;
+    if (battle === undefined) return [];
+    return G.powers[power].cards.filter((id) => {
+        const number = cardById(id).officialNumber;
+        if (afterRoll) return battle.phase === "naval" && number === 12 && SEA_ZONE_BY_ID[battle.location]?.kind === "mediterranean";
+        if (number === 7 || number === 10) return battle.phase === "assault" && power === battle.attacker;
+        if (number === 8) return battle.phase === "field";
+        if (number === 9) return battle.phase === "naval";
+        if (number === 13) return battle.phase !== "naval";
+        if (number === 40) return true;
+        // #39 Flooding cannot prevent a #31 Treachery assault (printed card
+        // text), so it is never offered to the defender there.
+        if (number === 39) return battle.phase === "assault" && !battle.treachery && power !== battle.attacker && SPACE_BY_ID[battle.location]?.area === "netherlands";
+        return false;
+    });
 };
 
 export const battleOptions = (G: VQGame): BattleOption[] => {
@@ -191,19 +293,7 @@ export const battleOptions = (G: VQGame): BattleOption[] => {
     }
     if (battle.step === "attackerCards" || battle.step === "defenderCards" || battle.step === "attackerAfterRoll" || battle.step === "defenderAfterRoll") {
         const afterRoll = battle.step.endsWith("AfterRoll");
-        const candidates = G.powers[power].cards.filter((id) => {
-            const number = cardById(id).officialNumber;
-            if (afterRoll) return battle.phase === "naval" && number === 12 && SEA_ZONE_BY_ID[battle.location]?.kind === "mediterranean";
-            if (number === 7 || number === 10) return battle.phase === "assault" && power === battle.attacker;
-            if (number === 8) return battle.phase === "field";
-            if (number === 9) return battle.phase === "naval";
-            if (number === 13) return battle.phase !== "naval";
-            if (number === 40) return true;
-            // #39 Flooding cannot prevent a #31 Treachery assault (printed
-            // card text), so it is never offered to the defender there.
-            if (number === 39) return battle.phase === "assault" && !battle.treachery && power !== battle.attacker && SPACE_BY_ID[battle.location]?.area === "netherlands";
-            return false;
-        });
+        const candidates = battleCardCandidates(G, power, afterRoll);
         return [
             ...candidates.flatMap((id) => id === "vq-012" ? [
                 {id: "card:vq-012:attacker", label: i18n.chain.vq.engine.venetianGalleassesAttacker},
@@ -227,6 +317,63 @@ export const battleOptions = (G: VQGame): BattleOption[] => {
         return result;
     }
     return retreatOptions(G, battle, battle.loser!).map((id) => ({id: `retreat:${id}`, label: `${i18n.chain.vq.engine.retreatTo} ${mapName(id, locale)}`}));
+};
+
+/**
+ * Rule 14 step 5 / 15.1 step 6: "If more than one major power is controlling
+ * defending units in this space, each of these powers may play Combat cards."
+ * The defender side is therefore a list of seated majors, not just the one
+ * power that decides the retreat.
+ */
+const defenderCardPowers = (G: VQGame, battle: Battle): Power[] => {
+    const powers = new Set<Power>();
+    for (const owner of battle.defenders) {
+        const major = seatedMajor(G, owner);
+        if (major !== undefined && major !== battle.attacker) powers.add(major);
+    }
+    return [...powers].sort((a, b) => POWER_INDEX[a] - POWER_INDEX[b]);
+};
+
+/**
+ * Open the next defender-side Combat-card window, skipping powers that are
+ * seatless or hold no card playable in this battle.  Returns false when every
+ * defender has answered and resolution can continue.
+ */
+const promptNextDefenderCards = (G: VQGame, ctx: Ctx, afterRoll: boolean): boolean => {
+    const battle = G.pendingBattle!;
+    const queue = battle.defenderCardQueue ?? [];
+    while (queue.length > 0) {
+        const power = queue[0];
+        // The controlling defender always gets its window (even with no legal
+        // card, the only choice is "continue"); allied defenders are offered
+        // one only when they actually hold a card that can be declared.
+        if (ownerOf(G, power) !== undefined &&
+            (power === battle.defender || battleCardCandidates(G, power, afterRoll).length > 0)) {
+            prompt(G, ctx, afterRoll ? "defenderAfterRoll" : "defenderCards", power);
+            return true;
+        }
+        queue.shift();
+    }
+    battle.defenderCardQueue = queue;
+    return false;
+};
+
+/** Compute the 14/16.2 step 8 loss totals once both card windows are closed. */
+const beginCasualties = (G: VQGame, ctx: Ctx): void => {
+    const battle = G.pendingBattle!;
+    let attackerLosses = battle.phase === "naval"
+        ? battle.hitCounts!.defender
+        : Math.min(sideUnits(G, battle, true), battle.hitCounts!.defender);
+    let defenderLosses = battle.phase === "naval"
+        ? battle.hitCounts!.attacker
+        : Math.min(sideUnits(G, battle, false), battle.hitCounts!.attacker);
+    if (battle.phase === "field" && attackerLosses === sideUnits(G, battle, true) &&
+        defenderLosses === sideUnits(G, battle, false)) {
+        if (battle.rolls!.attacker.length > battle.rolls!.defender.length) attackerLosses = Math.max(0, attackerLosses - 1);
+        else defenderLosses = Math.max(0, defenderLosses - 1);
+    }
+    battle.losses = {attacker: attackerLosses, defender: defenderLosses};
+    casualties(G, ctx);
 };
 
 const finishCasualties = (G: VQGame, ctx: Ctx): void => {
@@ -273,6 +420,40 @@ const finishCasualties = (G: VQGame, ctx: Ctx): void => {
         battle.loser = battle.hitCounts!.attacker > battle.hitCounts!.defender ? battle.defender : battle.attacker;
     }
     if (battle.phase === "naval" && !isSeaZone(battle.location) && attackerUnits > 0) battle.loser = battle.attacker;
+    // Rule 14.1: after a lost field battle in a fortified space the defending
+    // side may withdraw any number of land units (up to four) behind the walls
+    // and must send the rest to a single adjacent space.  The interactive
+    // battle engine reuses the same pending window as the formal field battle
+    // so the defending seat makes that choice here too.
+    if (battle.phase === "field" && battle.loser === battle.defender && defenderUnits > 0 &&
+        isFortifiedSpace(G, battle.location) && friendlyControlled(G, battle.defender, battle.location)) {
+        battle.step = "retreat";
+        battle.responding = battle.defender;
+        const armyLeaders = (owners: Controller[]): string[] =>
+            G.spaces[battle.location].leaders.filter((id) => {
+                const owner = LEADER_BY_ID[id]?.power;
+                return owner !== undefined && owners.includes(owner) && leaderIsArmy(id);
+            });
+        G.pendingFieldRetreat = {
+            space: battle.location, from: battle.from, attacker: battle.attacker,
+            attackers: [...battle.attackers], defenders: [...battle.defenders],
+            defenderMajor: battle.defender,
+            defenderLeaders: armyLeaders(battle.defenders),
+            attackerLeaders: armyLeaders(battle.attackers),
+            canWithdraw: true,
+            destinations: retreatDestinationsFor(G, battle.defender, battle.location, [battle.from]),
+            battle: true,
+        };
+        pushLog(G, `${powerLabel(battle.defender)} must choose the withdrawal and retreat after the field battle.`);
+        const seat = ownerOf(G, battle.defender);
+        if (seat !== undefined && ctx.events?.setActivePlayers !== undefined) {
+            eventsOf(ctx).setActivePlayers({value: {[seat]: "fieldRetreatChoice"}});
+            return;
+        }
+        applyFieldRetreat(G, {});
+        endBattle(G, ctx);
+        return;
+    }
     if (battle.loser && sideUnits(G, battle, battle.loser === battle.attacker) > 0) {
         const options = retreatOptions(G, battle, battle.loser);
         if (options.length > 0) {
@@ -320,12 +501,17 @@ const rollBattle = (G: VQGame, ctx: Ctx): void => {
     const battle = G.pendingBattle!;
     // #8 Elite Troops' three dice hit on 4-6 for the Ottoman and Spain.  The
     // battle routine appends every declared card's dice to the same list, so
-    // remember where #8's three dice landed instead of assuming they are the
-    // last three (a later #40/#9/#14 declaration would otherwise inherit the
-    // 4-6 hits).
-    const eliteRanges: Partial<Record<"attacker" | "defender", [number, number]>> = {};
+    // remember where each #8's three dice landed instead of assuming they are
+    // the last three (a later #40/#9/#14 declaration would otherwise inherit
+    // the 4-6 hits).  Rule 14 step 5 lets every defending major declare its
+    // own cards, so the ranges are collected per side rather than per battle.
+    const eliteRanges: {side: "attacker" | "defender"; start: number; end: number; elite: boolean}[] = [];
+    const sideCardOwners = (attacker: boolean): Power[] =>
+        attacker ? [battle.attacker]
+            : [...new Set([battle.defender, ...battle.defenders.filter((owner): owner is Power => isPower(owner))])]
+                .filter((owner) => G.powers[owner] !== undefined);
     const dice = (attacker: boolean): number[] => {
-        const power = attacker ? battle.attacker : battle.defender;
+        const side = attacker ? "attacker" : "defender";
         let count = sideUnits(G, battle, attacker);
         if (battle.phase === "naval") {
             count = sideOwners(battle, attacker).reduce((total, owner) => {
@@ -358,34 +544,44 @@ const rollBattle = (G: VQGame, ctx: Ctx): void => {
             (attacker || (battle.phase === "naval" && isSeaZone(battle.location)) ? 0 : 1);
         if (!attacker && battle.cards[battle.attacker]?.includes("vq-007")) count *= 2;
         const values = roll(ctx, count);
-        if (battle.phase === "naval" && G.navalDiceBonus?.power === power) {
+        if (battle.phase === "naval" && G.navalDiceBonus !== undefined &&
+            sideOwners(battle, attacker).includes(G.navalDiceBonus.power)) {
             values.push(...roll(ctx, G.navalDiceBonus.amount));
             delete G.navalDiceBonus;
         }
-        for (const id of battle.cards[power] ?? []) {
-            if (id === "vq-008" || id === "vq-010") {
-                const start = values.length;
-                values.push(...roll(ctx, 3));
-                if (id === "vq-008") eliteRanges[attacker ? "attacker" : "defender"] = [start, values.length];
+        for (const power of sideCardOwners(attacker)) {
+            for (const id of battle.cards[power] ?? []) {
+                if (id === "vq-008" || id === "vq-010") {
+                    const start = values.length;
+                    values.push(...roll(ctx, 3));
+                    if (id === "vq-008") {
+                        eliteRanges.push({side, start, end: values.length, elite: power === "ottoman" || power === "spain"});
+                    }
+                }
+                if (id === "vq-009") values.push(...roll(ctx, isSeaZone(battle.location) && G.armada?.location !== battle.location ? 2 : 4));
+                if (id === "vq-014") values.push(...roll(ctx, 2));
+                if (id === "vq-040") values.push(...roll(ctx, power === "england" ? 4 : 2));
             }
-            if (id === "vq-009") values.push(...roll(ctx, isSeaZone(battle.location) && G.armada?.location !== battle.location ? 2 : 4));
-            if (id === "vq-014") values.push(...roll(ctx, 2));
-            if (id === "vq-040") values.push(...roll(ctx, power === "england" ? 4 : 2));
         }
         return values;
     };
     battle.rolls = {attacker: dice(true), defender: dice(false)};
     const countHits = (attacker: boolean): number => {
-        const power = attacker ? battle.attacker : battle.defender;
         const values = attacker ? battle.rolls!.attacker : battle.rolls!.defender;
-        if (battle.cards[power]?.includes("vq-007")) return values.filter((value) => value >= 4).length;
-        const elite = eliteRanges[attacker ? "attacker" : "defender"];
-        if (elite !== undefined && ["ottoman", "spain"].includes(power)) {
-            const [start, end] = elite;
-            const base = [...values.slice(0, start), ...values.slice(end)];
-            return hits(base) + values.slice(start, end).filter((value) => value >= 4).length;
+        if (attacker && battle.cards[battle.attacker]?.includes("vq-007")) {
+            return values.filter((value) => value >= 4).length;
         }
-        return hits(values);
+        const side = attacker ? "attacker" : "defender";
+        const ranges = eliteRanges.filter((range) => range.side === side);
+        if (ranges.length === 0) return hits(values);
+        const eliteIndex = new Set<number>();
+        for (const range of ranges) for (let i = range.start; i < range.end; i++) eliteIndex.add(i);
+        let total = hits(values.filter((_, index) => !eliteIndex.has(index)));
+        for (const range of ranges) {
+            const sub = values.slice(range.start, range.end);
+            total += range.elite ? sub.filter((value) => value >= 4).length : hits(sub);
+        }
+        return total;
     };
     battle.hitCounts = {attacker: countHits(true), defender: countHits(false)};
     G.lastRolls = `${battle.phase}: [${battle.rolls.attacker.join(",")}] ${battle.hitCounts.attacker} hits; [${battle.rolls.defender.join(",")}] ${battle.hitCounts.defender} hits`;
@@ -415,11 +611,10 @@ const RETRIEVABLE_COMBAT_CARDS: ReadonlySet<string> = new Set([
  * play back.
  *
  * Both battle sides are accepted: the attacker named by the open
- * `G.cardWindow`, and the battle's controlling defender for a defender-side
- * declaration.  The printed side restrictions still apply: Desperate Assault
- * (#7) and Siege Engineering (#10) may only be declared by the attacking side.
- * Allied defenders other than `battle.defender` are rejected because the dice
- * routine reads `battle.cards[battle.defender]` only.
+ * `G.cardWindow`, and every major power controlling defending units (rule 14
+ * step 5 / 15.1 step 6).  The printed side restrictions still apply:
+ * Desperate Assault (#7) and Siege Engineering (#10) may only be declared by
+ * the attacking side.
  */
 export const canPlayBattleCard = (G: VQGame, power: Power, cardId: string): boolean => {
     const battle = G.pendingBattle;
@@ -431,7 +626,8 @@ export const canPlayBattleCard = (G: VQGame, power: Power, cardId: string): bool
     const phase = def.officialEffect?.kind === "combat" ? def.officialEffect.phase : undefined;
     if (phase !== undefined && phase !== "any" && window.phase !== phase) return false;
     const attacker = power === battle.attacker;
-    const defender = power === battle.defender;
+    const defender = power === battle.defender ||
+        battle.defenders.some((owner) => owner !== "independent" && seatedMajor(G, owner) === power);
     if (!attacker && !defender) return false;
     if (window.attacker !== undefined && power !== window.attacker && !defender) return false;
     if ((cardId === "vq-007" || cardId === "vq-010") && !attacker) return false;
@@ -459,10 +655,10 @@ export const playBattleCard = (G: VQGame, power: Power, cardId: string): boolean
     return true;
 };
 
-export const chooseBattle = (G: VQGame, ctx: Ctx, args: {choice: string}): void | typeof INVALID_MOVE => {
+/** Apply one already-validated battle choice. */
+const resolveBattleChoice = (G: VQGame, ctx: Ctx, choice: string): void | typeof INVALID_MOVE => {
     const battle = G.pendingBattle;
-    if (!battle || ctx.playerID !== ownerOf(G, battle.responding) || !battleOptions(G).some((option) => option.id === args.choice)) return INVALID_MOVE;
-    const choice = args.choice;
+    if (!battle) return INVALID_MOVE;
     if (battle.step === "defend") {
         if (choice === "fortify") {
             if (sideUnits(G, battle, true) > sideUnits(G, battle, false)) addBesieger(G, battle.location, battle.attacker);
@@ -571,18 +767,32 @@ export const chooseBattle = (G: VQGame, ctx: Ctx, args: {choice: string}): void 
         return;
     }
     if (choice === "done") {
-        if (battle.step === "attackerCards") prompt(G, ctx, "defenderCards", battle.defender);
-        else if (battle.step === "defenderCards") rollBattle(G, ctx);
-        else if (battle.step === "attackerAfterRoll") prompt(G, ctx, "defenderAfterRoll", battle.defender);
-        else {
-            let attackerLosses = battle.phase === "naval" ? battle.hitCounts!.defender : Math.min(sideUnits(G, battle, true), battle.hitCounts!.defender);
-            let defenderLosses = battle.phase === "naval" ? battle.hitCounts!.attacker : Math.min(sideUnits(G, battle, false), battle.hitCounts!.attacker);
-            if (battle.phase === "field" && attackerLosses === sideUnits(G, battle, true) && defenderLosses === sideUnits(G, battle, false)) {
-                if (battle.rolls!.attacker.length > battle.rolls!.defender.length) attackerLosses = Math.max(0, attackerLosses - 1);
-                else defenderLosses = Math.max(0, defenderLosses - 1);
+        if (battle.step === "attackerCards") {
+            battle.defenderCardQueue = defenderCardPowers(G, battle);
+            if (!promptNextDefenderCards(G, ctx, false)) {
+                delete battle.defenderCardQueue;
+                rollBattle(G, ctx);
             }
-            battle.losses = {attacker: attackerLosses, defender: defenderLosses};
-            casualties(G, ctx);
+        } else if (battle.step === "defenderCards") {
+            battle.defenderCardQueue?.shift();
+            if (!promptNextDefenderCards(G, ctx, false)) {
+                delete battle.defenderCardQueue;
+                rollBattle(G, ctx);
+            }
+        } else if (battle.step === "attackerAfterRoll") {
+            battle.defenderCardQueue = defenderCardPowers(G, battle);
+            if (!promptNextDefenderCards(G, ctx, true)) {
+                delete battle.defenderCardQueue;
+                beginCasualties(G, ctx);
+            }
+        } else if (battle.step === "defenderAfterRoll") {
+            battle.defenderCardQueue?.shift();
+            if (!promptNextDefenderCards(G, ctx, true)) {
+                delete battle.defenderCardQueue;
+                beginCasualties(G, ctx);
+            }
+        } else {
+            beginCasualties(G, ctx);
         }
         return;
     }
@@ -605,4 +815,11 @@ export const chooseBattle = (G: VQGame, ctx: Ctx, args: {choice: string}): void 
     moveSide(G, battle, battle.loser === battle.attacker, choice.slice(8));
     if (battle.phase === "field" && battle.loser === battle.defender && isFortifiedSpace(G, battle.location)) addBesieger(G, battle.location, battle.attacker);
     endBattle(G, ctx);
+};
+
+export const chooseBattle = (G: VQGame, ctx: Ctx, args: {choice: string}): void | typeof INVALID_MOVE => {
+    const battle = G.pendingBattle;
+    if (!battle || ctx.playerID !== ownerOf(G, battle.responding) ||
+        !battleOptions(G).some((option) => option.id === args.choice)) return INVALID_MOVE;
+    return resolveBattleChoice(G, ctx, args.choice);
 };
