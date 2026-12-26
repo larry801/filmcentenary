@@ -97,6 +97,47 @@ describe("decisionFor", () => {
     expect(decision?.troops?.every((t) => t.country === Country.SONG)).toBe(true);
   });
 
+  it("maps a retreat stage to the legal retreat destinations", () => {
+    const G = newGame();
+    G.song.troops = [{p: RegionID.R19, c: null, u: [1, 0, 0, 0, 0, 0], g: Country.SONG}];
+    G.jinn.troops = [{p: RegionID.R19, c: null, u: [1, 0, 0, 0, 0, 0, 0], g: Country.JINN}];
+    G.combat = {
+      ...G.combat,
+      ongoing: true,
+      type: CombatType.FIELD,
+      atk: Country.JINN,
+      region: RegionID.R19,
+    };
+    G.pending.retreat = {pid: SJPlayer.P1, from: RegionID.R19, chasing: false};
+    const retreat = ctx({
+      activePlayers: {[SJPlayer.P1]: "retreat"},
+      currentPlayer: SJPlayer.P2,
+      phase: "action",
+    });
+
+    const decision = decisionFor(G, retreat, SJPlayer.P1 as PlayerID, moves);
+    expect(decision?.id).toBe("stage:retreat");
+    expect(decision?.kind).toBe("choice");
+    expect((decision?.choices ?? []).length).toBeGreaterThan(0);
+  });
+
+  it("asks the trim owner for exactly the overflowing units", () => {
+    const G = newGame();
+    G.song.troops = [{p: RegionID.R19, c: null, u: [8, 4, 0, 0, 0, 0], g: Country.SONG}];
+    G.pending.trim = {pid: SJPlayer.P1, place: RegionID.R19, units: 2};
+    const trim = ctx({
+      activePlayers: {[SJPlayer.P1]: "trim"},
+      currentPlayer: SJPlayer.P1,
+      phase: "action",
+    });
+
+    const decision = decisionFor(G, trim, SJPlayer.P1 as PlayerID, moves);
+    expect(decision?.id).toBe("stage:trim");
+    expect(decision?.kind).toBe("removeUnit");
+    expect(decision?.unitTotal).toBe(2);
+    expect(decision?.troops?.length).toBe(1);
+  });
+
   it("returns nothing to a spectator", () => {
     const G = newGame();
     expect(decisionFor(G, ctx({currentPlayer: SJPlayer.P1, phase: "action"}), null, moves)).toBeNull();

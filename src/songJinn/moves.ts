@@ -43,7 +43,7 @@ import {
     addTroop,
     baseUnitEndurance,
     canForceRoundTwo,
-    canRoundTwo, canStalemate,
+    canRoundTwo,
     cardToSearch,
     changeCivil,
     changeMilitary,
@@ -91,6 +91,7 @@ import {
     getDispatchableGenerals,
     getDeployedInCity,
     getReinforcementCities,
+    getRetreatDsts,
     getGeneralNameByCountry,
     getJinnTroopByCity,
     getJinnTroopByPlace,
@@ -344,7 +345,7 @@ export const march: LongFormMove = {
             doMoveTroopAll(G, ctx, src, newDst, ctr);
         } else {
             log.push(`|part`);
-            doMoveTroopPart(G, src, newDst, ctr, units, generals);
+            doMoveTroopPart(G, ctx, src, newDst, ctr, units, generals);
         }
 
         if (mid !== undefined) {
@@ -516,11 +517,25 @@ export const takeDamage: LongFormMove = {
             u: standby
         });
         const cci = ciCtrInfo(G, c);
-        if (readyEndurance + standbyEndurance !== cci.damageLeft) {
-            log.push(`|damage|does|not|match|invalid`);
+        // 规则 8.4.3 j：军团受到的伤害超出所有部队总耐久时「超出部分不计」，
+        // 因此受创只需要分配 min(待结算伤害, 军团总耐久) 点。
+        const absorbedDamage = Math.min(cci.damageLeft, troopEndurance(G, troop));
+        if (readyEndurance + standbyEndurance !== absorbedDamage) {
+            log.push(`|${readyEndurance + standbyEndurance}|damage|does|not|match${absorbedDamage}|invalid`);
             logger.debug(`${G.matchID}|${log.join('')}`);
             return INVALID_MOVE;
         }
+        // 规则 8.4.3 j：只有在保证被消灭的部队承受了至少一半伤害后，其余伤害
+        // 才可以由被击溃的部队承受。这里的「一半」按军团实际承受的伤害计算
+        // （超出总耐久的部分已在 absorbedDamage 里封顶）。
+        const needDestroy = Math.min(cci.damageLeft, readyEndurance + standbyEndurance);
+        if (standbyEndurance * 2 < needDestroy) {
+            log.push(`|destroy${standbyEndurance}<|half${needDestroy}|invalid`);
+            logger.debug(`${G.matchID}|${log.join('')}`);
+            return INVALID_MOVE;
+        }
+        // TODO 鹅车特例（规则 8.4.3 j 注意：金国城战进攻有鹅车时，至少 1 个受创
+        // 部队被击溃）暂不实现。
         for (let i = 0; i < arg.standby.length; i++) {
             troop.u[i] -= standby[i];
             troop.u[i] -= ready[i];
@@ -548,8 +563,11 @@ export const takeDamage: LongFormMove = {
         log.push(`|${cci.damageLeft}|cci.damageLeft`);
         cci.damageLeft -= readyEndurance;
         cci.damageLeft -= standbyEndurance;
+        if (cci.damageLeft < 0) {
+            // 超出总耐久的伤害不计，待结算伤害归零
+            cci.damageLeft = 0;
+        }
         log.push(`|${cci.damageLeft}|cci.damageLeft`);
-        // TODO check left damage < 0
         // retain empty troop for unitEndurance check in battle
         //
         if (actualStage(G, ctx) === 'takeDamage') {
@@ -1178,16 +1196,200 @@ export const moveGeneral: LongFormMove = {
     }
 }
 
+/**
+ * 规则 8.4.6：撤退会被追击，但「从野外区域撤入城市区域」和「解围失败后撤退」例外。
+ * 握手时按战场目标判定：只有野外战斗（战斗目标不是城市）才追击。
+ */
+const isRetreatChased = (G: SongJinnGame): boolean => {
+    const ci = G.combat;
+    return ci.type === CombatType.FIELD && ci.city === null;
+}
+
+/**
+ * 开始一次撤退（规则 8.4.6 b/c/g）：战斗保持 ongoing，撤退方切到 retreat stage。
+ * 撤退地与追击损失都要由撤退方自己选择（8.4.6「如果没有任何符合条件的区域可以
+ * 撤退，那么不能撤退」），因此没有合法撤退地时返回 false，由调用方拒绝这次选择。
+ */
+const beginRetreat = (G: SongJinnGame, ctx: Ctx, pid: PlayerID): boolean => {
+    const log = [`beginRetreat|p${pid}`];
+    const ci = G.combat;
+    const troop = pid2ctr(pid) === ci.atk ? ciAtkTroop(G) : ciDefTroop(G);
+    const from = troop.p;
+    const dsts = getRetreatDsts(G, pid, from);
+    log.push(`|${placeToStr(from)}from|${JSON.stringify(dsts)}dsts`);
+    if (dsts.length === 0) {
+        log.push(`|no|legal|retreat|dst`);
+        logger.debug(`${G.matchID}|${log.join('')}`);
+        return false;
+    }
+    G.pending.retreat = {pid: pid, from: from, chasing: isRetreatChased(G)};
+    log.push(`|chasing${G.pending.retreat.chasing}`);
+    // 战斗保持 ongoing：追击阶段仍要读取双方军团，撤退地（与损失）选完才 endCombat
+    changePlayerStage(G, ctx, 'retreat', pid);
+    logger.debug(`${G.matchID}|${log.join('')}`);
+    return true;
+}
+
+/**
+ * 结束一次撤退：战斗结算结束，并按原有语义把回合外行动交接给不是当前回合的一方
+ * （撤退方在对方回合里撤退时，由撤退方进入 react stage）。
+ */
+const finishRetreat = (G: SongJinnGame, ctx: Ctx, pid: PlayerID) => {
+    const log = [`finishRetreat|p${pid}`];
+    G.pending.retreat = null;
+    endCombat(G, ctx);
+    eventsOf(ctx).endStage();
+    if (pid !== ctx.currentPlayer) {
+        log.push(`|react|p${pid}`);
+        changePlayerStage(G, ctx, 'react', pid);
+    }
+    logger.debug(`${G.matchID}|${log.join('')}`);
+}
+
+/**
+ * 裁剪（编制上限 7.1.2 / 7.4.4 或撤退被追击 8.4.6）结算完毕：清空 pending.trim。
+ * 撤退后的追击损失发生在战斗内，裁完才结束战斗；单纯的编制上限裁剪只需要 endStage。
+ */
+const finishTrim = (G: SongJinnGame, ctx: Ctx, pid: PlayerID) => {
+    const log = [`finishTrim|p${pid}`];
+    const inCombat = G.combat.ongoing;
+    G.pending.trim = null;
+    log.push(`|${inCombat}inCombat`);
+    if (inCombat && G.pending.retreat !== null) {
+        finishRetreat(G, ctx, pid);
+        return;
+    }
+    eventsOf(ctx).endStage();
+    logger.debug(`${G.matchID}|${log.join('')}`);
+}
+
+export interface IRetreatArgs {
+    /** 撤退部队的出发地：可以传军团对象（取 src.p），也可以直接传地点 */
+    src: Troop | TroopPlace;
+    dst: TroopPlace;
+    country?: Country;
+}
+
 export const retreat: LongFormMove = {
-    move: (G, ctx, arg: IMoveTroopArgs) => {
+    move: (G, ctx, arg: IRetreatArgs) => {
         const pid = ctx.playerID;
         const log = [`retreat`];
-        if (pid === undefined) {
+        if (pid === undefined || arg === undefined) {
             return INVALID_MOVE;
         }
         logger.info(`${G.matchID}|p${pid}.moves.retreat(${JSON.stringify(arg)})`);
-        const {src, dst, country} = arg;
-        doMoveTroopAll(G, ctx, src.p, dst, country);
+        const stage = getStage(ctx);
+        if (stage !== 'retreat') {
+            log.push(`|${stage}|not|retreat|stage|invalid`);
+            logger.debug(`${G.matchID}|${log.join('')}`);
+            return INVALID_MOVE;
+        }
+        const pending = G.pending.retreat;
+        if (pending === null || pending.pid !== pid) {
+            log.push(`|no|pending|retreat|invalid`);
+            logger.debug(`${G.matchID}|${log.join('')}`);
+            return INVALID_MOVE;
+        }
+        const ctr = pid2ctr(pid);
+        const srcPlace = typeof arg.src === 'object' && arg.src !== null ? arg.src.p : arg.src;
+        const {dst} = arg;
+        if (srcPlace !== pending.from) {
+            log.push(`|${placeToStr(srcPlace)}not|${placeToStr(pending.from)}|invalid`);
+            logger.debug(`${G.matchID}|${log.join('')}`);
+            return INVALID_MOVE;
+        }
+        if (arg.country !== undefined && arg.country !== ctr) {
+            log.push(`|${arg.country}|not|${ctr}|invalid`);
+            logger.debug(`${G.matchID}|${log.join('')}`);
+            return INVALID_MOVE;
+        }
+        if (!getRetreatDsts(G, pid, pending.from).includes(dst)) {
+            log.push(`|${placeToStr(dst)}|not|legal|retreat|dst|invalid`);
+            logger.debug(`${G.matchID}|${log.join('')}`);
+            return INVALID_MOVE;
+        }
+        doMoveTroopAll(G, ctx, pending.from, dst, ctr);
+        log.push(`|${placeToStr(pending.from)}|to|${placeToStr(dst)}`);
+        if (pending.chasing) {
+            // 规则 8.4.6：被追击的撤退方立即被消灭 1 个部队（由撤退方选择要消灭哪个）
+            if (G.pending.trim === null) {
+                G.pending.trim = {pid: pid, place: dst, units: 1};
+            } else {
+                // 撤退落点同时超过编制上限时，与超出的部队一起裁剪
+                G.pending.trim.units += 1;
+            }
+            log.push(`|chasing|trim|${G.pending.trim.units}`);
+            changePlayerStage(G, ctx, 'trim', pid);
+            logger.debug(`${G.matchID}|${log.join('')}`);
+            return;
+        }
+        if (G.pending.trim !== null) {
+            // 落点合并后超过编制上限，先裁剪部队；trimUnits 会结束这场战斗
+            log.push(`|overflow|trim|${G.pending.trim.units}`);
+            logger.debug(`${G.matchID}|${log.join('')}`);
+            return;
+        }
+        finishRetreat(G, ctx, pid);
+    }
+}
+
+interface ITrimUnitsArgs {
+    place: TroopPlace,
+    units: number[],
+}
+
+/**
+ * 编制上限裁剪（规则 7.1.2 / 7.4.4）与撤退被追击的损失（规则 8.4.6）：
+ * 由 pending.trim 指定的那一方选择要立即消灭的部队，合计必须正好等于待消灭数。
+ */
+export const trimUnits: LongFormMove = {
+    move: (G, ctx, arg: ITrimUnitsArgs) => {
+        const pid = ctx.playerID;
+        const log = [`trimUnits`];
+        if (pid === undefined || arg === undefined) {
+            return INVALID_MOVE;
+        }
+        logger.info(`${G.matchID}|p${pid}.moves.trimUnits(${JSON.stringify(arg)})`);
+        if (getStage(ctx) !== 'trim') {
+            log.push(`|${getStage(ctx)}|not|trim|stage|invalid`);
+            logger.debug(`${G.matchID}|${log.join('')}`);
+            return INVALID_MOVE;
+        }
+        const trim = G.pending.trim;
+        if (trim === null || trim.pid !== pid) {
+            log.push(`|no|pending|trim|invalid`);
+            logger.debug(`${G.matchID}|${log.join('')}`);
+            return INVALID_MOVE;
+        }
+        const ctr = pid2ctr(pid);
+        const expectedLength = ctr === Country.SONG ? 6 : 7;
+        const {place, units} = arg;
+        if (place !== trim.place
+            || !Array.isArray(units) || units.length !== expectedLength
+            || units.some(u => !Number.isInteger(u) || u < 0)) {
+            log.push(`|bad|args|invalid`);
+            logger.debug(`${G.matchID}|${log.join('')}`);
+            return INVALID_MOVE;
+        }
+        if (units.reduce(accumulator) !== trim.units) {
+            log.push(`|${units.reduce(accumulator)}not|${trim.units}|invalid`);
+            logger.debug(`${G.matchID}|${log.join('')}`);
+            return INVALID_MOVE;
+        }
+        const troop = getTroopByCountryPlace(G, ctr, place);
+        if (troop === null) {
+            log.push(`|no|troop|invalid`);
+            logger.debug(`${G.matchID}|${log.join('')}`);
+            return INVALID_MOVE;
+        }
+        if (units.some((count, idx) => count > troop.u[idx])) {
+            log.push(`|not|enough|units|invalid`);
+            logger.debug(`${G.matchID}|${log.join('')}`);
+            return INVALID_MOVE;
+        }
+        log.push(`|${unitsToString(units)}|trim${trim.units}`);
+        removeUnitByCountryPlace(G, ctx, units, ctr, place);
+        finishTrim(G, ctx, pid);
         logger.debug(`${G.matchID}|${log.join('')}`);
     }
 }
@@ -1221,7 +1423,7 @@ export const moveTroop: LongFormMove = {
             doMoveTroopAll(G, ctx, srcPlace, dst, ctr);
         } else {
             log.push(`|part`);
-            doMoveTroopPart(G, srcPlace, dst, ctr, units, generals);
+            doMoveTroopPart(G, ctx, srcPlace, dst, ctr, units, generals);
         }
         checkMoveDst(G, ctx, srcPlace, dst, src);
         logger.debug(`${G.matchID}|${log.join('')}`);
@@ -1789,7 +1991,8 @@ export const choosePlan: LongFormMove = {
                 log.push(`|p${secondPid}|${secondPlayer.plans}`);
                 if (secondPlayer.plans.filter((p) => secondPub.military >= getPlanById(p).level).length === 0) {
                     // second player cannot choose plan
-                    G.secret.planDeck.concat(secondPlayer.plans);
+                    // concat 不会修改原数组，必须 push 回去，否则这些计划牌会被丢掉
+                    G.secret.planDeck.push(...secondPlayer.plans);
                     secondPlayer.plans = [];
                     log.push(`|cannot|chose|endPhase`);
                     eventsOf(ctx).endPhase();
@@ -2317,45 +2520,13 @@ export const confirmRespond: LongFormMove = {
                             if (choice === BeatGongChoice.RETREAT) {
                                 atkCCI.choice = BeatGongChoice.RETREAT;
                                 log.push(`|atkRetreat`);
-                                if (!canStalemate(G)) {
-                                    log.push(`|auto|retreat`);
-
-                                    const retreatPlace = G.pending.places.pop();
-                                    log.push(`|${retreatPlace}|retreatPlace`);
-                                    if (retreatPlace !== undefined) {
-                                        if (G.combat.pass !== null) {
-                                            log.push(`|move|from|pass`);
-                                            log.push(`|${G.combat.pass}|G.combat.pass`);
-                                            doMoveTroopAll(G, ctx, G.combat.pass, retreatPlace, G.combat.atk);
-                                            endCombat(G, ctx);
-                                            logger.debug(`${G.matchID}|${log.join('')}`);
-                                            return;
-                                        } else {
-                                            if (G.combat.region !== null) {
-                                                log.push(`|move|from|region`);
-                                                log.push(`|${placeToStr(G.combat.region)}|G.combat.region`);
-                                                doMoveTroopAll(G, ctx, G.combat.region, retreatPlace, G.combat.atk);
-                                                endCombat(G, ctx);
-                                                logger.debug(`${G.matchID}|${log.join('')}`);
-                                                return;
-                                            } else {
-                                                log.push(`|no region|manual|retreat`);
-                                                eventsOf(ctx).endStage();
-                                                endCombat(G, ctx);
-                                                // TODO changePlayerStage(G, ctx, 'retreat', ciAtkPid(G));
-                                                if (ciAtkPid(G) !== ctx.currentPlayer) {
-                                                    changePlayerStage(G, ctx, 'react', ciAtkPid(G));
-                                                }
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    eventsOf(ctx).endStage();
-                                    //  TODO changePlayerStage(G, ctx, 'retreat', ciAtkPid(G));
-                                    if (ciAtkPid(G) !== ctx.currentPlayer) {
-                                        changePlayerStage(G, ctx, 'react', ciAtkPid(G));
-                                    }
-                                    endCombat(G, ctx);
+                                // 规则 8.4.6 b：进攻方立即执行撤退。撤退地与被追击的损失
+                                // 都交给撤退方在 retreat / trim stage 里选择，战斗在选完
+                                // 撤退地之前保持 ongoing（追击阶段还要读取双方军团）。
+                                if (!beginRetreat(G, ctx, pid)) {
+                                    log.push(`|no|legal|retreat|dst|invalid`);
+                                    logger.debug(`${G.matchID}|${log.join('')}`);
+                                    return INVALID_MOVE;
                                 }
                                 logger.debug(`${G.matchID}|${log.join('')}`);
                                 return;
@@ -2397,10 +2568,11 @@ export const confirmRespond: LongFormMove = {
                         } else {
                             log.push(`|defRetreat`);
                             defCCI.choice = BeatGongChoice.RETREAT;
-                            endCombat(G, ctx);
-                            eventsOf(ctx).endStage();
-                            if (ciDefPid(G) !== ctx.currentPlayer) {
-                                changePlayerStage(G, ctx, 'react', ciDefPid(G));
+                            // 规则 8.4.6 g：防守方立即执行撤退，统一走 retreat / trim stage。
+                            if (!beginRetreat(G, ctx, pid)) {
+                                log.push(`|no|legal|retreat|dst|invalid`);
+                                logger.debug(`${G.matchID}|${log.join('')}`);
+                                return INVALID_MOVE;
                             }
                             logger.debug(`${G.matchID}|${log.join('')}`);
                             return;
@@ -2638,7 +2810,14 @@ export const recruitUnit: LongFormMove = {
             return INVALID_MOVE;
         }
         if (ctx.phase === 'action') {
-            if (checkRecruitCivil(G, units, pid)) {
+            // 规则 7.4：金国征募签军（5）/齐军（6）不受内政等级上限限制。
+            // 只有「全部投入的兵种都属于这两类」时才跳过内政上限检查。
+            const onlyQianOrQi = pid === SJPlayer.P2
+                && units.every((count, idx) => count === 0 || idx === 5 || idx === 6);
+            if (onlyQianOrQi) {
+                log.push(`|qianQi|no|civilLimit`);
+            }
+            if (onlyQianOrQi || checkRecruitCivil(G, units, pid)) {
                 if (pid === SJPlayer.P1) {
                     doRecruit(G, units.slice(0, 6), pid);
                 } else {
