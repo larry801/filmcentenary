@@ -17,12 +17,14 @@
 .ie-hand-tray[data-open="false"] { height: 44px; }
 
 /* The desktop floating strip draws the cards alone, so it takes the whole
-   surface its host gives it and pays no tray chrome. What the header used to
-   say lives in one quiet row over the fan. */
+   surface its host gives it and pays no tray chrome — no frame and no panel
+   fill behind the fan: the cards themselves are the only surface. What the
+   header used to say lives in one quiet row over the fan. */
 .ie-hand-tray-bare {
   height: 100%;
   border: 0;
   border-radius: 0;
+  background: transparent;
   box-shadow: none;
 }
 .ie-hand-bare-strip {

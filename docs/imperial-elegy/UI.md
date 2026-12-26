@@ -20,7 +20,7 @@
 ## 4. 版面
 - 样式分层：`70-archive.css` 定义共享棋盘与桌面档案栏，`90-phone.css` 在 768 px 以下接管手机布局；样式按有序层拆分，`imperial-elegy.css` 是唯一导入点。
 - 桌面：72 px 左侧导航（`DesktopNav.tsx`）打开右侧栏（`TurnPanel.tsx`，宽 `clamp(320px, 27vw, 420px)`，可折叠），地图占中间；顶部时间线 56 px，棋盘只有两行（状态行 + 牌桌）；右栏只有 Orders / War / Log 三页（Hand 不再是档案页）；1440×900、1280×720、1024×640 下无整页滚动条。
-- 手牌**浮在地图下缘**、不占行：`ie-hand-bar` 是 `.ie-map-stage` 内的浮层，只对私席渲染；**不画托盘头**，收起时只是地图右下角的一小叠卡背（`ie-tray-toggle` 开合 `ie-hand-stack`，张数徽标 `ie-hand-stack-count`，大战爆发后隐藏）。展开时升出 `clamp(220px, 34dvh, 360px)` 浮条（边框、圆角与阴影由 `.ie-hand-surface` 承担）、内部滚动、右上角关闭 chip（`ie-hand-close`），`Esc` 先收它；正文顶部一行 quiet meta（`ie-hand-count`、CP 链、已存/预约/响应/工业 chip）。全屏地图里卡堆也留着，HUD 的 Hand 按钮是第二个入口。开合都不改变地图尺寸；收起时保持挂载，折起不丢已展开的牌。
+- 手牌**浮在地图下缘**、不占行：`ie-hand-bar` 是 `.ie-map-stage` 内的浮层，只对私席渲染；**不画托盘头**，收起时只是地图右下角的一小叠卡背（`ie-tray-toggle` 开合 `ie-hand-stack`，张数徽标 `ie-hand-stack-count`，大战爆发后隐藏）。展开时升出 `clamp(220px, 34dvh, 360px)` 的**裸卡面**浮条——`.ie-hand-surface` 没有边框、底色与阴影，卡面本身就是唯一的纸面；右上角关闭 chip（`ie-hand-close`），内部滚动，`Esc` 先收它。浮层本体 `pointer-events: none`，只有卡面瓷砖、顶部 quiet meta（`ie-hand-count`、已存/预约/响应/工业 chip 组成的纸面 pill）、CP 链、大战卡与外挂块接收指针，其余空档的点击、拖拽与右键都落到地图上；浮条抬高到二维图例与缩放条之上（`bottom: 92px`，3D 牌桌按图例带 `calc(60px + 33px + 16px)`），免得裸卡面压住地图自己的底栏。全屏地图里卡堆也留着，HUD 的 Hand 按钮是第二个入口。开合都不改变地图尺寸；收起时保持挂载，折起不丢已展开的牌。
 - 展开的手牌是**横向扇形**（`HandTray` 的 `fan`，`40-cards.css`）：完整卡面瓷砖端点微倾、彼此重叠、横向滚动；悬停或键盘聚焦时摆正抬高并浮出「作为 CP 打出 / 打出事件」；点击钉住（`data-pinned`）后浮条临时增高到 `clamp(300px, 46dvh, 440px)` 并改为该牌整页——卡面、`ie-card-zoom` 检查器与全部操作，再点收起。卡面沿用显示菜单的 svg/print 偏好，`ie-card-cp`／`ie-card-name` 等 test id 不变。
 - 3D 牌桌视图（`.ie-map-stage[data-legend="true"]`）把卡堆抬到图例条上方：图例条高 33 px、距地图底边 60 px，卡堆底边再留 16 px（`calc(60px + 33px + 16px)`）；二维平面图不改，仍按 `bottom: 40px` 落地。
 - 状态行（`TrackStrip.tsx`）44 px 是唯一常驻框架：回合与年代、当前步骤与行动方（步骤标签的 `?` 打开对应规则）、本方 VP/稳定/人力/工业、世界紧张点与「3：禁战」、当前有限战争、手机 CP 徽标、`?` 与菜单；大战爆发后改为 `GW n` 并隐去紧张点。六国席位条 `ie-seat-strip` 在 ☰ 菜单的「席位」小节（两列网格，选中后菜单关闭），键盘 `1–6`、`[` `]` 照常切席。只有一条回合引导（桌面在国势摘要下，手机在地图上 `ie-next-bar`），无第二排阶段按钮。
@@ -60,7 +60,7 @@
 标注 **（待确认）** 的条目需手动核对。
 ### 7.1 开局与档案页
 - [ ] `/localIE` 标题为 `帝国挽歌 — 本地热座`、棋盘立即运行、只有一条顶栏；☰「席位」小节（`ie-menu-seats`、`ie-seat-status-*`）两列 ≥44 px，点席或按 `2`/`]` 切席且不重开对局；`ie-seat-alert` 具名他席待决；新游戏先弹 `ie-new-game-dialog`（`ie-back-to-match` 返回、只有 `ie-start-match` 开新局）；`/localIE/solo` 每列强一个 `ie-solo-power-*`（`ie-solo-start` 开局），在线 `ie-lobby-seats` 可选 2–6 人。
-- [ ] 桌面手牌浮在地图下缘（`ie-hand-bar` 在 `.ie-map-stage` 内）、无托盘头：`ie-tray-toggle` 展开 220–360 px 浮条并内部滚动，开合不改地图高度、整页无滚动条，右栏没有 Hand 页；钉住后显示卡面与 `ie-card-zoom`；玩家面板（`ie-nav-panel`）与档案栏互斥（`data-player-panel="true"`），`ie-mat-display` 唯一入口，页签 `ie-player-tab-mat`/`ie-player-tab-powers`，观战者只有公开总览与 `ie-player-spectator`。
+- [ ] 桌面手牌浮在地图下缘（`ie-hand-bar` 在 `.ie-map-stage` 内）、无托盘头：收起只有右下角一叠卡背（`ie-hand-stack`），`ie-tray-toggle` 展开 220–360 px **裸卡面**浮条（无边框、底色与阴影，`ie-hand-close` 关闭）并内部滚动；开合不改地图高度、整页无滚动条，浮条不压二维图例与缩放条；扇形两侧空档上的点击、拖拽与右键仍落到地图；右栏没有 Hand 页；钉住后显示卡面与 `ie-card-zoom`；玩家面板（`ie-nav-panel`）与档案栏互斥（`data-player-panel="true"`），`ie-mat-display` 唯一入口，页签 `ie-player-tab-mat`/`ie-player-tab-powers`，观战者只有公开总览与 `ie-player-spectator`。
 - [ ] 记录分回合（`ie-log-turn-t<N>`／`ie-log-turn-gw<N>`）：最新回合展开、旧回合收起，摘要行给回合与条数；「仍生效的永久事件」（`ie-inforce-events`、`ie-inforce-summary`）来源与效应正确、可收起且不卸载已打开的检查器；终局出现 `ie-export-log-json`／`ie-export-log-text`，未结束则截断并遮蔽。
 ### 7.2 地图与目标选择
 - [ ] `ie-space-berlin` 打开 `ie-space-card`；右键打开 `ie-space-actions-popover`，合法行就地执行扣 1 CP，`Esc` 关闭且不清除选择；选陆军后按钮 `aria-pressed="true"`、目的地加 `ie-target-ring`、`ie-command-cp` 减 1；`ie-unit-refill-<unitId>` 只翻这支军团；`ie-direct-move` 后可直接点计数片。
