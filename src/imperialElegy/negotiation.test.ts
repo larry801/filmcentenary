@@ -10,7 +10,7 @@ import {INVALID_MOVE} from "boardgame.io/core";
 import type {ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
-import {dealProblem, dealsOf, negotiationOf, shownCardsFor} from "./engine/negotiation";
+import {dealProblem, dealsOf, negotiationConcluded, negotiationOf, shownCardsFor} from "./engine/negotiation";
 import {ImperialElegyGameDef} from "./game";
 import {
   chooseHomeCard,
@@ -53,6 +53,9 @@ const diplomacy = (): ImperialElegyState => {
   G.activePower = "GE";
   G.powers.GE.hand = [...FIXED_HAND];
   G.powers.FR.hand = [...FIXED_HAND];
+  // 9.1 as `diplomacyBegin` writes it: the table is open until every seat finishes.
+  // A missing flag reads as finished, and a finished table refuses new offers.
+  for (const power of POWERS) G.powers[power].flags.negotiationDone = false;
   return G;
 };
 
@@ -357,6 +360,20 @@ describe("9.1 finishing negotiation before the home card", () => {
     }
     expect(chooseHomeCard(G, makeCtx(), G.powers.GE.homeCards[0])).toBeUndefined();
   });
+
+  test("a closed table takes no new offer and no counter", () => {
+    const G = negotiating();
+    // The table is open now, so the same calls succeed and leave a live offer.
+    expect(proposeDeal(G, makeCtx([], "GE"), "FR", 1, 0)).toBeUndefined();
+    const offerId = dealsOf(G).offers[0].id;
+    for (const power of POWERS) expect(finishNegotiation(G, makeCtx([], power))).toBeUndefined();
+    // 9.1: every seat is done, so the deals page is gone for all — the engine refuses
+    // what the interface can no longer show or answer.
+    expect(proposeDeal(G, makeCtx([], "GE"), "FR", 1, 0)).toBe(INVALID_MOVE);
+    expect(counterDeal(G, makeCtx([], "FR"), offerId, 0, 1)).toBe(INVALID_MOVE);
+    // The open offer is not changed by either refusal; 11.1 lapses it at phase end.
+    expect(dealsOf(G).offers[0]).toMatchObject({id: offerId, status: "proposed"});
+  });
 });
 
 describe("9.1 a solo table closes the lone human's segment", () => {
@@ -392,13 +409,21 @@ describe("9.1 a solo table closes the lone human's segment", () => {
     expect(entry?.args).toEqual({auto: true});
   });
 
-  test("the human may still show cards and offer deals after the automatic close", () => {
+  test("the human may still show cards after the automatic close, and deals stay open while the bots talk", () => {
     const G = soloState("GE");
     diplomacyBegin()(G, makeCtx([], "GE"));
     expect(G.powers.GE.flags.negotiationDone).toBe(true);
     G.powers.GE.hand = ["IE-A018", "IE-A019"];
+    // 11.0's show is a hand-row action, not a deals-page one, so it outlives the table.
     expect(showCard(G, makeCtx([], "GE"), "IE-A018", null)).toBeUndefined();
+    // The bots have not closed their segments yet in this fixture, so the table is still
+    // open and the human's offer is legal — it closes once the driver finishes them.
     expect(proposeDeal(G, makeCtx([], "GE"), "FR", 1, 0)).toBeUndefined();
+    for (const power of POWERS) {
+      if (power !== "GE") G.powers[power].flags.negotiationDone = true;
+    }
+    expect(negotiationConcluded(G)).toBe(true);
+    expect(proposeDeal(G, makeCtx([], "GE"), "FR", 1, 0)).toBe(INVALID_MOVE);
   });
 
   test("a human table is left to negotiate, and an all-bot table is untouched", () => {

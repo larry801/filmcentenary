@@ -37,12 +37,28 @@ const diplomacy = (): ImperialElegyState => {
   G.phase = "diplomacy";
   G.activePower = "GE";
   for (const power of POWERS) G.powers[power].hand = [...HAND];
+  // 9.1: the table is open while every seat still owes its finish step; a closed
+  // table refuses new offers, so this fixture keeps it open like `diplomacyBegin`.
+  for (const power of POWERS) G.powers[power].flags.negotiationDone = false;
   return G;
 };
 
 /** The view a seat (or spectator, `null`) receives. */
 const view = (G: ImperialElegyState, power: Power | null): ImperialElegyState =>
   ImperialElegyGameDef.playerView!(G, makeCtx(power), power === null ? null : seat(power)) as unknown as ImperialElegyState;
+
+/**
+ * Close the table the way the board does — every seat finishes negotiating, then
+ * picks a home card — so 11.1's draws settle where the printed rule puts them.
+ */
+const closeDiplomacy = (G: ImperialElegyState): void => {
+  for (const power of POWERS) G.powers[power].flags.negotiationDone = true;
+  for (const power of POWERS) {
+    G.activePower = power;
+    G.powers[power].flags.homeChosen = true;
+    expect(chooseHomeCard(G, makeCtx(power), G.powers[power].homeCards[0])).toBeUndefined();
+  }
+};
 
 describe("11.1 an open offer is private to the two powers", () => {
   test("a third power and a spectator do not see it", () => {
@@ -73,11 +89,7 @@ describe("11.1 a settled deal is public", () => {
     const G = diplomacy();
     expect(proposeDeal(G, makeCtx(), "FR", 1, 0)).toBeUndefined();
     expect(respondDeal(G, makeCtx("FR"), G.negotiation!.offers[0].id, true)).toBeUndefined();
-    for (const power of POWERS) {
-      G.activePower = power;
-      G.powers[power].flags.homeChosen = true;
-      expect(chooseHomeCard(G, makeCtx(power), G.powers[power].homeCards[0])).toBeUndefined();
-    }
+    closeDiplomacy(G);
     // 33.4 resolves at the end of diplomacy, so the action phase waits for AU's
     // two Metternich picks.
     while (G.pending?.kind === "metternich") {
@@ -101,11 +113,7 @@ describe("11.1 a settled deal is public", () => {
     const G = diplomacy();
     expect(proposeDeal(G, makeCtx(), "FR", 1, 0)).toBeUndefined();
     expect(respondDeal(G, makeCtx("FR"), G.negotiation!.offers[0].id, true)).toBeUndefined();
-    for (const power of POWERS) {
-      G.activePower = power;
-      G.powers[power].flags.homeChosen = true;
-      expect(chooseHomeCard(G, makeCtx(power), G.powers[power].homeCards[0])).toBeUndefined();
-    }
+    closeDiplomacy(G);
     // UK never saw the offer, but the announcement is for the whole table.
     expect(view(G, "UK").negotiation!.history).toHaveLength(1);
   });
@@ -155,11 +163,7 @@ describe("the table never leaks a hand", () => {
     expect(respondDeal(G, makeCtx("FR"), G.negotiation!.offers[0].id, true)).toBeUndefined();
     const open = JSON.stringify(view(G, "RU").negotiation);
     for (const card of HAND) expect(open).not.toContain(card);
-    for (const power of POWERS) {
-      G.activePower = power;
-      G.powers[power].flags.homeChosen = true;
-      expect(chooseHomeCard(G, makeCtx(power), G.powers[power].homeCards[0])).toBeUndefined();
-    }
+    closeDiplomacy(G);
     expect(JSON.stringify(view(G, "RU").negotiation!.history)).toContain("IE-A019");
   });
 
