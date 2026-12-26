@@ -528,6 +528,17 @@ describe("Imperial Elegy engine log localization", () => {
     expect(leaks).toEqual([]);
   });
 
+  it("renders an industrialization refusal code as the player-facing sentence", () => {
+    const entry: LogTextEntry = {
+      key: "industrializeRejected",
+      power: "OT",
+      args: {card: CARD_ID, reasons: "impulsive-ruler-response"},
+    };
+    expect(logText(entry, "en")).toContain(ieStringsFor("en").playBlock["impulsive-ruler-response"]);
+    expect(logText(entry, "zh_CN")).toContain("世界紧张已增加，“冲动统治者”必须作为响应牌打出。");
+    expect(logText(entry, "zh_CN")).not.toContain("impulsive-ruler-response");
+  });
+
   it("says where a spaceless reserve army went instead of an unknown space", () => {
     const entry: LogTextEntry = {key: "recruited", power: "FR", args: {kind: "reserveArmy", space: null}};
     expect(logText(entry, "en")).toContain("holding box");

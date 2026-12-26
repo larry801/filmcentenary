@@ -325,10 +325,32 @@ export const italyGwCardEntryPlan = (G: ImperialElegyState, side: ItalySide, rol
   return {outcome: "alignedJoined", box: italyAllianceBox(G), side, roll: rolled};
 };
 
+/** The printed Alliance Track boxes, in each language. */
+export const ALLIANCE_BOX_LABEL: Record<AllianceBox, {en: string; zh: string}> = {
+  neutral: {en: "neutral box", zh: "中立框"},
+  teAligned: {en: "TE aligned", zh: "协约国倾向框"},
+  teCommitted: {en: "TE committed", zh: "协约国承诺框"},
+  taAligned: {en: "TA aligned", zh: "同盟国倾向框"},
+  taCommitted: {en: "TA committed", zh: "同盟国承诺框"},
+};
+
+export const allianceBoxLabel = (locale: "en" | "zh_CN", box: AllianceBox): string => {
+  const label = ALLIANCE_BOX_LABEL[box];
+  return locale === "zh_CN" ? label.zh : label.en;
+};
+
 /** One-line odds for the GW #2 chooser, read from Italy's box before the shift. */
-export const italyEntryOdds = (box: AllianceBox): string =>
-  box === "neutral"
+export const italyEntryOdds = (box: AllianceBox, locale: "en" | "zh_CN" = "en"): string => {
+  if (locale === "zh_CN") {
+    return box === "neutral"
+      ? "掷出 4–6 并转入所选同盟即参战"
+      : isCommittedBox(box)
+        ? "已处承诺框：掷出 4–6 参战"
+        : "处某同盟倾向框：掷出 4–6 即参战";
+  }
+  return box === "neutral"
     ? "joins on 4–6 by shifting into the chosen alliance"
     : isCommittedBox(box)
       ? "in a committed box: joins on 4–6"
       : "in the aligned box of one alliance: a 4–6 makes it join";
+};

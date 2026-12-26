@@ -113,6 +113,7 @@ import {
   usAllianceBox,
 } from "./greatWarFlow";
 import {
+  allianceBoxLabel,
   applyItalyAllianceResolution,
   isCommittedBox,
   isItalyUnified,
@@ -2408,6 +2409,9 @@ const berlinConferenceOrder = (
   return order;
 };
 
+const berlinConferencePlayerZh = (entry: {seat: Power; label: string}): string =>
+  entry.label === "Italy" ? "意大利" : POWER_DEFS[entry.seat]?.nameZh ?? entry.label;
+
 const openBerlinConferenceStep = (
   G: ImperialElegyState,
   ctx: Ctx,
@@ -2457,7 +2461,7 @@ const openBerlinConferenceStep = (
       spaceOptions(G, spaces),
       {resume, special: "berlinConference", stage: "influence", queue: rest.slice(1), seat: entry.seat, label: entry.label, owner, belgiumDone, required: true},
       undefined,
-      `柏林会议：${entry.label} 在非洲放置 1 个影响标记`,
+      `柏林会议：${berlinConferencePlayerZh(entry)} 在非洲放置 1 个影响标记`,
     ));
     return true;
   }
@@ -5096,21 +5100,26 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
         "eventChoice",
         actor,
         "Major Power Entry: shift Italy or the US toward your alliance",
-        majors.map((major) => major === "IT"
-          ? option(
+        majors.map((major) => {
+          if (major === "IT") {
+            const box = italyAllianceBox(G);
+            return option(
               major,
-              `Italy (in ${italyAllianceBox(G)}; ${italyEntryOdds(italyAllianceBox(G))})`,
+              `Italy (in ${allianceBoxLabel("en", box)}; ${italyEntryOdds(box, "en")})`,
               undefined,
               false,
-              `意大利（${italyAllianceBox(G)}；${italyEntryOdds(italyAllianceBox(G))}）`,
-            )
-          : option(
-              major,
-              `United States (now ${usAllianceBox(G)})`,
-              undefined,
-              false,
-              `美国（当前 ${usAllianceBox(G)}）`,
-            )),
+              `意大利（${allianceBoxLabel("zh_CN", box)}；${italyEntryOdds(box, "zh_CN")}）`,
+            );
+          }
+          const box = usAllianceBox(G);
+          return option(
+            major,
+            `United States (now ${allianceBoxLabel("en", box)})`,
+            undefined,
+            false,
+            `美国（当前 ${allianceBoxLabel("zh_CN", box)}）`,
+          );
+        }),
         {resume, special: "gwMajorEntry"},
       ));
       return false;
