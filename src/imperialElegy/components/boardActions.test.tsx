@@ -245,6 +245,34 @@ describe("next step", () => {
     expect(stepFor(model)).toMatchObject({status: "finished", text: model.core.t.gameOver});
   });
 
+  test("the rail's powers entry pins the overview and folds it on a second press", () => {
+    const model = modelFor(fresh("GE"));
+    const {core} = model;
+    core.setPlayerPanelTab = jest.fn();
+    core.setPlayerPanelOpen = jest.fn();
+    // The suite starts with the archive in front and the panel closed, so the
+    // rail's Powers tab is not expanded.
+    expect(byTestId(<BoardLayout model={model}/>, "ie-turn-tab-powers")?.props["aria-expanded"]).toBe(false);
+    click(<BoardLayout model={model}/>, "ie-turn-tab-powers");
+    expect(core.setPlayerPanelTab).toHaveBeenCalledWith("powers");
+    expect(core.setPlayerPanelOpen).toHaveBeenCalledWith(true);
+    // With the overview in front, the same tab is the selected rail page and
+    // folding it closes the panel rather than the archive column.
+    core.playerPanelOpen = true;
+    core.playerPanelTab = "powers";
+    core.setPanelOpen = jest.fn();
+    const open = <BoardLayout model={model}/>;
+    expect(byTestId(open, "ie-turn-tab-powers")?.props["aria-expanded"]).toBe(true);
+    click(open, "ie-turn-tab-powers");
+    expect(core.setPlayerPanelOpen).toHaveBeenLastCalledWith(false);
+    expect(core.setPanelOpen).not.toHaveBeenCalled();
+    // The seat's own panel tool is its own toggle: it pins the mat body.
+    core.playerPanelOpen = false;
+    click(<BoardLayout model={model}/>, "ie-nav-panel");
+    expect(core.setPlayerPanelTab).toHaveBeenLastCalledWith("mat");
+    expect(core.setPlayerPanelOpen).toHaveBeenLastCalledWith(true);
+  });
+
   test("the desktop rail can reopen a folded decision without answering it", () => {
     const game = fresh("GE");
     game.pending = {id: "test", kind: "eventTargetSpace", power: "GE", prompt: "Choose a space", options: [], createdAt: 1};

@@ -794,16 +794,26 @@ describe("Imperial Elegy board controls", () => {
     expect(markup.indexOf('data-testid="ie-menu"')).toBeLessThan(markup.indexOf('data-testid="ie-seat-strip"'));
   });
 
-  test("the player panel has its own button, offered to a seat and to a spectator", () => {
+  test("the six powers are a rail page, and a seat keeps its own panel tool", () => {
     const seat = html(freshGame(), "0");
-    const panel = buttonTag(seat, "ie-nav-panel");
-    expect(panel).toContain('aria-expanded="true"');
-    expect(panel).toContain('aria-controls="ie-player-panel"');
+    // The rail's Powers entry controls the player panel's powers body directly.
+    const powers = buttonTag(seat, "ie-turn-tab-powers");
+    expect(powers).toContain("势力");
+    expect(powers).toContain('aria-controls="ie-player-panel"');
+    // The helper opens the panel on the mat body, so the tool is the one in front.
+    expect(powers).toContain('aria-expanded="false"');
     expect(seat).toContain('data-testid="ie-player-panel"');
     expect(seat).toContain('data-player-panel="true"');
-    // A spectator may open it: the panel falls back to the public overview.
+    // The bottom tool is now the seat's own display only.
+    const panel = buttonTag(seat, "ie-nav-panel");
+    expect(panel).toContain("我的面板");
+    expect(panel).toContain('aria-expanded="true"');
+    expect(panel).toContain('aria-controls="ie-player-panel"');
+    // A spectator has no display of their own: no tool, and the rail entry
+    // falls back to the public overview it already shows.
     const spectator = html(freshGame(), null);
-    expect(buttonTag(spectator, "ie-nav-panel")).toContain("玩家面板");
+    expect(buttonTag(spectator, "ie-turn-tab-powers")).toContain("势力");
+    expect(spectator).not.toContain('data-testid="ie-nav-panel"');
     expect(spectator).toContain('data-tab="powers"');
     expect(spectator).not.toContain('data-testid="ie-player-mat"');
     expect(spectator).toContain("观战：仅显示六国公开总览。");
@@ -816,6 +826,7 @@ describe("Imperial Elegy board controls", () => {
       moves: {},
       playerID: "0",
     }));
+    expect(buttonTag(markup, "ie-turn-tab-powers")).toContain('aria-expanded="false"');
     expect(buttonTag(markup, "ie-nav-panel")).toContain('aria-expanded="false"');
     // The panel stays mounted (hidden) so its bodies keep their scroll; the
     // table's grid only gives it a column while it is open.
