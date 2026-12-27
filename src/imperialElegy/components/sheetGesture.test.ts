@@ -1,4 +1,4 @@
-import {SHEET_DRAG_PX, SHEET_SWIPE_PX, sheetPosition, stepTab, swipeDirection} from "./sheetGesture";
+import {SHEET_DRAG_PX, SHEET_SWIPE_PX, sheetPosition, stepCyclic, stepTab, swipeDirection} from "./sheetGesture";
 
 describe("dragging the sheet's title bar", () => {
     test("a short drag leaves the position alone", () => {
@@ -57,5 +57,23 @@ describe("stepping the tab strip", () => {
     test("no direction and an unknown page are no-ops", () => {
         expect(stepTab(tabs, "hand", 0)).toBe("hand");
         expect(stepTab(tabs, "unknown", 1)).toBe("unknown");
+    });
+});
+
+describe("stepping the pinned hand", () => {
+    const cards = ["IE-A1", "IE-A2", "IE-A3"] as const;
+
+    test("a step moves one card either way and wraps at both ends", () => {
+        expect(stepCyclic(cards, "IE-A1", 1)).toBe("IE-A2");
+        expect(stepCyclic(cards, "IE-A2", -1)).toBe("IE-A1");
+        expect(stepCyclic(cards, "IE-A3", 1)).toBe("IE-A1");
+        expect(stepCyclic(cards, "IE-A1", -1)).toBe("IE-A3");
+    });
+
+    test("a single card holds, and no direction or an unknown card is a no-op", () => {
+        expect(stepCyclic(["IE-A1"], "IE-A1", 1)).toBe("IE-A1");
+        expect(stepCyclic(cards, "IE-A2", 0)).toBe("IE-A2");
+        expect(stepCyclic(cards, "unknown", 1)).toBe("unknown");
+        expect(stepCyclic([], "IE-A1", 1)).toBe("IE-A1");
     });
 });
