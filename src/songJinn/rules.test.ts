@@ -233,60 +233,84 @@ describe("编制上限裁剪（规则 7.1.2 / 7.4.4）", () => {
 });
 
 describe("撤退与追击（规则 8.4.6）", () => {
-    const retreatGame = (chasing: boolean): SongJinnGame => {
+    /**
+     * R19（卫州地区，无城市）的野战。宋国在 R20（开德府，无城市）有驻军，
+     * 控制 KaiFeng 所在区域 R43（有城市开封），因此合法撤退地同时包含
+     * 「没有城市的 R20」与「撤入城市的 R43」，可以分别验证追击判定。
+     */
+    const fieldRetreatGame = (rescue = false): SongJinnGame => {
+        const G = newGame();
+        G.song.troops = [
+            {p: RegionID.R19, c: null, u: [2, 1, 0, 0, 0, 0], g: Country.SONG},
+            {p: RegionID.R20, c: null, u: [1, 0, 0, 0, 0, 0], g: Country.SONG},
+        ];
+        G.jinn.troops = [{p: RegionID.R19, c: null, u: [2, 2, 0, 0, 0, 0, 0], g: Country.JINN}];
+        G.combat = {...emptyCombatInfo(), ongoing: true, atk: Country.JINN, region: RegionID.R19, type: CombatType.FIELD};
+        G.combat.song.troop = G.song.troops[0];
+        G.combat.jinn.troop = G.jinn.troops[0];
+        G.pending.retreat = {pid: SJPlayer.P1, from: RegionID.R19, rescue};
+        return G;
+    };
+
+    it("鸣金阶段的选择只把撤退方切到 retreat stage，战斗保持 ongoing", () => {
         const G = newGame();
         G.song.troops = [{p: RegionID.R19, c: null, u: [2, 1, 0, 0, 0, 0], g: Country.SONG}];
         G.jinn.troops = [{p: RegionID.R19, c: null, u: [2, 2, 0, 0, 0, 0, 0], g: Country.JINN}];
         G.combat = {...emptyCombatInfo(), ongoing: true, atk: Country.JINN, region: RegionID.R19, type: CombatType.FIELD};
         G.combat.song.troop = G.song.troops[0];
         G.combat.jinn.troop = G.jinn.troops[0];
-        G.pending.retreat = {pid: SJPlayer.P1, from: RegionID.R19, chasing};
-        return G;
-    };
-
-    it("鸣金阶段的选择只把撤退方切到 retreat stage，战斗保持 ongoing", () => {
-        const G = retreatGame(true);
         G.combat.phase = CombatPhase.MingJin;
         const events = fakeEvents();
         const ctx = fakeCtx(SJPlayer.P1, "confirmRespond", SJPlayer.P2, events);
         confirmRespond.move(G, ctx, {choice: "撤退", text: "撤退"});
-        expect(G.pending.retreat).toEqual({pid: SJPlayer.P1, from: RegionID.R19, chasing: true});
+        expect(G.pending.retreat?.pid).toBe(SJPlayer.P1);
+        expect(G.pending.retreat?.rescue).toBe(false);
         expect(G.combat.ongoing).toBe(true);
         expect(requestedStage(events, SJPlayer.P1)).toBe("retreat");
     });
 
-    it("撤退移动后若被追击，写入 pending.trim(1) 并在裁剪后结束战斗", () => {
-        const G = retreatGame(true);
+    it("撤入没有城市的区域会被追击，写入 pending.trim(1) 并在裁剪后结束战斗", () => {
+        const G = fieldRetreatGame();
         const events = fakeEvents();
         const ctx = fakeCtx(SJPlayer.P1, "retreat", SJPlayer.P2, events);
-        const dst = getRetreatDsts(G, SJPlayer.P1, RegionID.R19)[0];
-        expect(dst).toBeDefined();
         // 非法撤退地（不相邻）不移动
         expect(retreat.move(G, ctx, {src: RegionID.R19, dst: RegionID.R19, country: Country.SONG}))
             .toBe(INVALID_MOVE);
-        retreat.move(G, ctx, {src: RegionID.R19, dst, country: Country.SONG});
-        expect(G.song.troops.some(t => t.p === dst)).toBe(true);
-        expect(G.pending.trim).toEqual({pid: SJPlayer.P1, place: dst, units: 1});
+        retreat.move(G, ctx, {src: RegionID.R19, dst: RegionID.R20, country: Country.SONG});
+        expect(G.song.troops.some(t => t.p === RegionID.R20)).toBe(true);
+        expect(G.pending.trim).toEqual({pid: SJPlayer.P1, place: RegionID.R20, units: 1});
         expect(requestedStage(events, SJPlayer.P1)).toBe("trim");
 
         const trimCtx = fakeCtx(SJPlayer.P1, "trim", SJPlayer.P2, events);
-        trimUnits.move(G, trimCtx, {place: dst, units: [1, 0, 0, 0, 0, 0]});
+        trimUnits.move(G, trimCtx, {place: RegionID.R20, units: [1, 0, 0, 0, 0, 0]});
         expect(G.pending.trim).toBeNull();
         expect(G.pending.retreat).toBeNull();
         expect(G.combat.ongoing).toBe(false);
         expect(requestedStage(events, SJPlayer.P1)).toBe("react");
     });
 
-    it("不被追击时撤退完立即结束战斗", () => {
-        const G = retreatGame(false);
+    it("撤入城市区域（落点城市）不追击：战斗直接结束，不消灭部队", () => {
+        const G = fieldRetreatGame();
         const events = fakeEvents();
         const ctx = fakeCtx(SJPlayer.P1, "retreat", SJPlayer.P2, events);
-        const dst = getRetreatDsts(G, SJPlayer.P1, RegionID.R19)[0];
-        retreat.move(G, ctx, {src: RegionID.R19, dst, country: Country.SONG});
+        // R43 是开封所在区域，R20 不是撤退地时从 R43 撤退即撤入城市
+        retreat.move(G, ctx, {src: RegionID.R19, dst: RegionID.R43, country: Country.SONG});
+        const moved = G.song.troops.find(t => t.p === RegionID.R43);
+        expect(moved?.c).toBe(CityID.KaiFeng);
         expect(G.pending.trim).toBeNull();
         expect(G.pending.retreat).toBeNull();
         expect(G.combat.ongoing).toBe(false);
         expect(requestedStage(events, SJPlayer.P1)).toBe("react");
+    });
+
+    it("解围失败后撤退不追击，即使撤入没有城市的区域", () => {
+        const G = fieldRetreatGame(true);
+        const events = fakeEvents();
+        const ctx = fakeCtx(SJPlayer.P1, "retreat", SJPlayer.P2, events);
+        retreat.move(G, ctx, {src: RegionID.R19, dst: RegionID.R20, country: Country.SONG});
+        expect(G.pending.trim).toBeNull();
+        expect(G.pending.retreat).toBeNull();
+        expect(G.combat.ongoing).toBe(false);
     });
 
     it("守军在城市区域（攻城）时不能撤退：选项里没有撤退，move 也被拒绝", () => {

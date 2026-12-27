@@ -1198,14 +1198,10 @@ export const moveGeneral: LongFormMove = {
 
 /**
  * 规则 8.4.6：撤退会被追击，但「从野外区域撤入城市区域」和「解围失败后撤退」例外。
- * 握手时按战场目标判定：只有野外战斗（战斗目标不是城市）才追击。
- */
-const isRetreatChased = (G: SongJinnGame): boolean => {
-    const ci = G.combat;
-    return ci.type === CombatType.FIELD && ci.city === null;
-}
-
-/**
+ * 是否被追击取决于撤退方最终撤到哪里，因此不能在握手时判定，回到 retreat move
+ * 里按实际落点决定（撤入城市 = 军团 c 落到了城市区域；解围失败 = RESCUE 里的
+ * 解围军团撤退，10.3.4）。
+ *
  * 开始一次撤退（规则 8.4.6 b/c/g）：战斗保持 ongoing，撤退方切到 retreat stage。
  * 撤退地与追击损失都要由撤退方自己选择（8.4.6「如果没有任何符合条件的区域可以
  * 撤退，那么不能撤退」），因此没有合法撤退地时返回 false，由调用方拒绝这次选择。
@@ -1222,8 +1218,10 @@ const beginRetreat = (G: SongJinnGame, ctx: Ctx, pid: PlayerID): boolean => {
         logger.debug(`${G.matchID}|${log.join('')}`);
         return false;
     }
-    G.pending.retreat = {pid: pid, from: from, chasing: isRetreatChased(G)};
-    log.push(`|chasing${G.pending.retreat.chasing}`);
+    // 解围失败后撤退不追击（10.3.4）：解围方就是 RESCUE 战斗的进攻方。
+    const rescue = ci.type === CombatType.RESCUE && ctr2pid(ci.atk) === pid;
+    G.pending.retreat = {pid: pid, from: from, rescue: rescue};
+    log.push(`|rescue${rescue}`);
     // 战斗保持 ongoing：追击阶段仍要读取双方军团，撤退地（与损失）选完才 endCombat
     changePlayerStage(G, ctx, 'retreat', pid);
     logger.debug(`${G.matchID}|${log.join('')}`);
@@ -1310,7 +1308,15 @@ export const retreat: LongFormMove = {
         }
         doMoveTroopAll(G, ctx, pending.from, dst, ctr);
         log.push(`|${placeToStr(pending.from)}|to|${placeToStr(dst)}`);
-        if (pending.chasing) {
+        // 规则 8.4.6 的追击例外按实际落点判定：军团撤入城市区域（落点区域里有城市，
+        // 且军团按 doMoveTroopAll 的规则并入该城市，c 等于城市）不追击；解围失败后
+        // 撤退也不追击（pending.rescue，10.3.4）。
+        const movedTroop = getTroopByCountryPlace(G, ctr, dst);
+        const intoCity = movedTroop !== null && movedTroop.c !== null
+            && isRegionID(dst) && movedTroop.c === getRegionById(dst).city;
+        const chased = !pending.rescue && !intoCity;
+        log.push(`|chased${chased}|city${intoCity}`);
+        if (chased) {
             // 规则 8.4.6：被追击的撤退方立即被消灭 1 个部队（由撤退方选择要消灭哪个）
             if (G.pending.trim === null) {
                 G.pending.trim = {pid: pid, place: dst, units: 1};
