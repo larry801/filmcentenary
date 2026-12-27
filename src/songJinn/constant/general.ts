@@ -70,7 +70,9 @@ export enum ActiveEvents {
     QuDuanZhiSi = "曲端之死",
     XuZhouYeTie = "徐州冶铁",
     TianJuanZhengBian = "天眷政变",
-    JieChuBingQuan = "解除兵权"
+    JieChuBingQuan = "解除兵权",
+    /** 【废黜伪齐】结算后齐控制城市不多于 4 座：金国失去齐军征募许可（7.4 / 8.1.11）。 */
+    QiAbolished = "废黜伪齐"
 }
 
 export enum MountainPassID {
@@ -889,6 +891,11 @@ export interface CombatInfo {
     pass: MountainPassID | null,
     region: RegionID | null,
     city: CityID | null,
+    /**
+     * 进攻方这场战斗之前的上一个经过区域（10.3.4）：解围军撤退时必须退回到这里。
+     * 由 checkMoveDst 在开战时按 march 传入的 mid（没有 mid 时取出发地）记录。
+     */
+    approach: TroopPlace | null,
     song: CountryCombatInfo,
     jinn: CountryCombatInfo,
     roundTwo: boolean,
@@ -937,6 +944,7 @@ export function emptyCombatInfo(): CombatInfo {
         region: null,
         pass: null,
         city: null,
+        approach: null,
         ongoing: false,
         roundTwo: false,
         song: {
@@ -1166,6 +1174,11 @@ export interface SongJinnGame {
          * （撤入城市区域、或解围失败后撤退不追击），因此这里只记录解围例外（8.4.6 / 10.3.4）。
          */
         retreat: { pid: PlayerID, from: TroopPlace, rescue: boolean } | null,
+        /**
+         * 【废黜伪齐】：宋国选掉一路齐控制标志、结算该路控制权之后，还要消灭 2 个齐军。
+         * remaining 是还剩几个要消灭。消灭完才判「齐控制城市不多于 4 座」。
+         */
+        qiRemoval: { pid: PlayerID, remaining: number } | null,
     }
     op: number,
     qi: ProvinceID[],
@@ -1214,6 +1227,7 @@ export const setupSongJinn: (ctx: Ctx, setupData: any) => SongJinnGame = (ctx: C
             deployPlaced: {},
             trim: null,
             retreat: null,
+            qiRemoval: null,
         },
         qi: [],
         op: 0,

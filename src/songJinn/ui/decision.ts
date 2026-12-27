@@ -2,6 +2,7 @@ import {Ctx, PlayerID} from "boardgame.io";
 import {
   CityID,
   Country,
+  JinnUnit,
   NationID,
   PlanID,
   ProvinceID,
@@ -275,6 +276,46 @@ export const decisionFor = (
           troops,
           submit: ({units}: {units: number[]}) =>
             moves.trimUnits({place: pending.place, units}),
+        };
+      }
+      case "weiQi": {
+        const pending = G.pending.qiRemoval;
+        if (pending === null) break;
+        return {
+          ...base,
+          id: "stage:weiQi",
+          title: "废黜伪齐",
+          instruction: "选择一路齐控制标志移出游戏，随后结算该路的控制权。",
+          kind: "choice",
+          choices: G.qi.map((prov) => choice(prov, prov)),
+          primaryLabel: "移出",
+          submit: (value: string) => moves.weiQi(value),
+        };
+      }
+      case "removeQi": {
+        const pending = G.pending.qiRemoval;
+        if (pending === null) break;
+        const troops: DecisionTroop[] = G.jinn.troops
+          .filter((t) => t.u[JinnUnit.Qi] > 0)
+          .map((t, index) => ({
+            key: `${t.p}-${t.c ?? ""}-${index}`,
+            label: `${t.c ?? ""}${t.p}`,
+            max: [...t.u],
+            src: t.p,
+            city: t.c,
+            country: Country.JINN,
+          }));
+        return {
+          ...base,
+          id: "stage:removeQi",
+          title: "消灭齐军",
+          instruction: `还要消灭 ${pending.remaining} 个齐军（消灭 = 回到备用兵库），每次可选择 1 个或更多。`,
+          kind: "removeUnit",
+          primaryLabel: "消灭",
+          unitLabels: unitLabels(Country.JINN),
+          troops,
+          submit: ({troop, units}: {troop: DecisionTroop; units: number[]}) =>
+            moves.removeQiUnits({src: troop.src, units}),
         };
       }
       case "jianLiDaQi":

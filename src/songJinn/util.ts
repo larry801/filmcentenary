@@ -176,6 +176,8 @@ export const stageName = (c: string) => {
         'freeHeYi': "免费和议",
         'retreat': "撤退",
         'trim': "消灭部队",
+        'weiQi': "废黜伪齐：选择齐控制标志",
+        'removeQi': "废黜伪齐：消灭齐军",
     }
     // @ts-ignore
     const result = stageMap[c];
@@ -715,10 +717,22 @@ export const getPlaceControlByCtr = (G: SongJinnGame, ctr: Country, place: Troop
  * 合法撤退地（规则 8.4.6）：必须相邻、且没有对方军团驻扎；
  * 优先本方控制区域，只有完全没有本方控制区域时才允许撤入不受控制的区域。
  * 没有任何合法区域时该方不能撤退（confirmRespondChoices 不提供该选项）。
+ *
+ * 突围（10.3.3）与解围（10.3.4）从城市或城市相邻区域出发时另有特例：
+ * - 突围的军团（BREAKOUT 的进攻方）可以「撤回原先被围困的城市区域」，不遭受追击；
+ *   也可以撤退到相邻的、并非突围出发地的己方控制区域，此时遭受追击。
+ * - 解围失败的解围军团（RESCUE 的进攻方）不遭受追击，但必须撤退到上一个经过的区域。
  */
 export const getRetreatDsts = (G: SongJinnGame, pid: PlayerID, from: TroopPlace): TroopPlace[] => {
     const log = [`getRetreatDsts|p${pid}|${placeToStr(from)}`];
     const ctr = pid2ctr(pid);
+    const ci = G.combat;
+    const special = retreatSpecialDsts(G, pid, from);
+    if (special !== null) {
+        log.push(`|${JSON.stringify(special)}special`);
+        logger.debug(`${G.matchID}|${log.join('')}`);
+        return special;
+    }
     const adj = getAdj(G, from).filter(p => getOpponentPlaceTroopByCtr(G, ctr, p) === null);
     const ownControlled = adj.filter(p => getPlaceControlByCtr(G, ctr, p) === ctr);
     log.push(`|${JSON.stringify(adj)}adj|${JSON.stringify(ownControlled)}own`);
@@ -727,6 +741,37 @@ export const getRetreatDsts = (G: SongJinnGame, pid: PlayerID, from: TroopPlace)
         return ownControlled;
     }
     return adj.filter(p => getPlaceControlByCtr(G, ctr, p) === null);
+}
+
+/**
+ * 10.3.3 / 10.3.4 的撤退特例。返回 null 表示这场战斗不属于特例，按通用的
+ * 「优先本方控制、否则不受控制」规则计算。
+ */
+const retreatSpecialDsts = (
+    G: SongJinnGame, pid: PlayerID, from: TroopPlace
+): TroopPlace[] | null => {
+    const ci = G.combat;
+    if (!ci.ongoing || ctr2pid(ci.atk) !== pid) {
+        // 解围失败的撤退特例只针对解围方（RESCUE 的进攻方）
+        return null;
+    }
+    if (ci.type === CombatType.RESCUE) {
+        // 规则 10.3.4：解围军团撤退时不遭受追击，但必须撤退到上一个经过的区域。
+        return ci.approach === null ? null : [ci.approach];
+    }
+    if (ci.type === CombatType.BREAKOUT && isCityID(from)) {
+        // 规则 10.3.3：突围军团可以撤回原先被围困的城市区域（不追击），
+        // 或撤退到相邻的、并非突围出发地所在区域的己方控制区域（追击）。
+        const ctr = pid2ctr(pid);
+        const cityRegion = getCityById(from).region;
+        const ownAdjacent = getAdj(G, cityRegion).filter(p =>
+            p !== cityRegion
+            && !isCityID(p)
+            && getOpponentPlaceTroopByCtr(G, ctr, p) === null
+            && getPlaceControlByCtr(G, ctr, p) === ctr);
+        return [from, ...ownAdjacent];
+    }
+    return null;
 }
 
 export const getTroopByPlace = (G: SongJinnGame, p: TroopPlace) => {
@@ -3819,6 +3864,16 @@ export const removeZeroTroop = (G: SongJinnGame, ctx: Ctx, t: Troop) => {
         log.push(`|ongoing`);
         switch (ci.type) {
             case CombatType.RESCUE:
+                // 规则 10.3.4：解围战斗里进攻方是解围军，防守方是围城军。
+                if (ci.atk === t.g) {
+                    // 解围军被消灭：围城军还在区域里，城市继续被围困，守军留在城内
+                    log.push(`|rescuer|gone|siege|continues`);
+                } else {
+                    // 围城军被消灭：围困解除，守军恢复为「既在城内也在野外区域」，
+                    // 与解围军剩下的部队并队由 endCombat 统一结算。城市仍属被围方。
+                    log.push(`|sieger|gone|siege|lifted`);
+                }
+                break;
             case CombatType.SIEGE:
                 if (ci.atk === t.g) {
                     log.push(`|atk|gone`);
@@ -3851,15 +3906,19 @@ export const removeZeroTroop = (G: SongJinnGame, ctx: Ctx, t: Troop) => {
                 }
                 break;
             case CombatType.BREAKOUT:
+                // 规则 10.3.3：进攻方是从城里突围的守军，防守方是围城军。
                 if (ci.atk === t.g) {
+                    // 突围军全部被消灭：城内已无守军，城市落入围城军手中
                     log.push(`|atk|gone|autoLoseCity`);
-                    log.push(`|setTroopCityByCtr`);
-                    setTroopCityByCtr(G, ciAtkCtr(G), t.p, cid);
                     if (t.c !== null) {
                         autoLoseCity(G, ctx, t.c);
                     } else {
-                        autoLoseCity(G, ctx);
+                        autoLoseCity(G, ctx, cid === null ? undefined : cid);
                     }
+                } else {
+                    // 围城军被消灭：围困解除，守军恢复为「既在城内也在野外区域」，
+                    // 与突围军剩下的部队并队由 endCombat 统一结算
+                    log.push(`|sieger|gone|siege|lifted`);
                 }
                 break;
         }
@@ -4030,15 +4089,72 @@ export const doRecruit = (G: SongJinnGame, units: number[], pid: PlayerID) => {
  * 某个兵种现在是否有征募许可（规则 7.4 / 7.7 注意）。
  * 没有许可的兵种既不能征募也不能贴军：签军（5）走基础许可
  * INITIAL_RECRUIT_PERMISSION[1][5]，齐军（6）只有在【建立大齐】之后才能征募。
- * 注意：规则里【废黜伪齐】后若齐控制城市不多于 4 个则金国失去齐军许可，
- * 本轮暂不实现（需要统计齐控制城市数），只保留这条注释。
+ * 【废黜伪齐】结算后若齐控制的城市不多于 4 座，金国失去齐军许可（8.1.11），
+ * 这份撤销状态记在 ActiveEvents.QiAbolished 上。
  */
 export const canRecruitUnitType = (G: SongJinnGame, ctr: Country, idx: number): boolean => {
     if (ctr === Country.JINN && idx === 6) {
-        return G.events.includes(ActiveEvents.JianLiDaQi);
+        return G.events.includes(ActiveEvents.JianLiDaQi)
+            && !G.events.includes(ActiveEvents.QiAbolished);
     }
     const base = ctr === Country.SONG ? INITIAL_RECRUIT_PERMISSION[0] : INITIAL_RECRUIT_PERMISSION[1];
     return base[idx] === true;
+}
+
+/**
+ * 齐控制的城市（2.1 控制提供国力的路）：齐控制标志所在的路里，金国控制的城市。
+ * 该路处于战争状态（双方都没有拿下全部城市）时，标志物留在地图上但不再视为齐国
+ * 控制，因此这类城市不计入。
+ */
+export const getQiCities = (G: SongJinnGame): CityID[] => {
+    const cities: CityID[] = [];
+    G.qi.forEach(prov => {
+        if (currentProvStatus(G, prov) !== ProvinceState.JINN) {
+            return;
+        }
+        const province = getProvinceById(prov);
+        [...province.capital, ...province.other].forEach(cid => {
+            if (G.jinn.cities.includes(cid)) {
+                cities.push(cid);
+            }
+        });
+    });
+    return cities;
+}
+
+/** 【废黜伪齐】结算：齐控制城市不多于 4 座时，金国失去齐军征募许可。 */
+export const settleQiRecruitPermission = (G: SongJinnGame): void => {
+    const log = [`settleQiRecruitPermission`];
+    const qiCities = getQiCities(G);
+    log.push(`|${qiCities.length}qiCities`);
+    if (qiCities.length <= 4 && !G.events.includes(ActiveEvents.QiAbolished)) {
+        log.push(`|abolished`);
+        G.events.push(ActiveEvents.QiAbolished);
+    }
+    logger.debug(`${G.matchID}|${log.join('')}`);
+}
+
+/**
+ * 结算一个路的控制权（规则 2.1）：城市全归一方就由该方控制，否则进入战争状态、
+ * 双方都失去该路。checkProvince / 废黜伪齐 共用。
+ */
+export const settleProvinceControl = (G: SongJinnGame, ctx: Ctx, prov: ProvinceID): void => {
+    switch (currentProvStatus(G, prov)) {
+        case ProvinceState.JINN:
+            doControlProvince(G, ctx, SJPlayer.P2, prov);
+            break;
+        case ProvinceState.SONG:
+            doControlProvince(G, ctx, SJPlayer.P1, prov);
+            break;
+        case ProvinceState.NEUTRAL:
+            if (G.song.provinces.includes(prov)) {
+                doLoseProvince(G, ctx, SJPlayer.P1, prov, false);
+            }
+            if (G.jinn.provinces.includes(prov)) {
+                doLoseProvince(G, ctx, SJPlayer.P2, prov, false);
+            }
+            break;
+    }
 }
 
 export const getCtrRecruitCost = (G: SongJinnGame, ctr: Country) => {
@@ -5804,7 +5920,8 @@ export const confirmRespondChoices = (G: SongJinnGame, ctx: Ctx, pid: PlayerID) 
                 case PendingEvents.FuHaiTaoSheng:
                     break;
                 case PendingEvents.WeiQi:
-                    break;
+                    // 提示玩家确认后进入选路（真正的选择在 weiQi stage 里）
+                    return yesNoOption;
 
                 case PendingEvents.HanFang:
                     return [
@@ -5918,7 +6035,7 @@ export const confirmRespondText = (G: SongJinnGame, ctx: Ctx, pid: PlayerID) => 
                 case PendingEvents.ZhangZhaoZhiZheng:
                     return "请选择降低宋内政，或者移动一个宋将到预备区";
                 case PendingEvents.WeiQi:
-                    return "请选择要移除的齐控制物";
+                    return "确认后由宋国选择要移除的齐控制标志";
                 case PendingEvents.FuHaiTaoSheng:
                     return "请选择是否移除浮海逃生移动皇帝";
                 case PendingEvents.BingShi:
@@ -5935,9 +6052,67 @@ export const confirmRespondText = (G: SongJinnGame, ctx: Ctx, pid: PlayerID) => 
     return "是否确认";
 }
 
+/**
+ * 编制上限裁剪（7.1.2 / 7.4.4）在进军/移动里只写进 pending.trim，若当时还有战斗
+ * 或确认提示在跑，就要等流程恢复后再切 trim stage。这里负责补切：一旦还有战斗
+ * 或待结算事件就不动，返回 false 让调用方保留 endStage。
+ */
+export const flushPendingTrim = (G: SongJinnGame, ctx: Ctx): boolean => {
+    const trim = G.pending.trim;
+    if (trim === null) {
+        return false;
+    }
+    if (G.combat.ongoing || G.pending.events.length > 0) {
+        return false;
+    }
+    changePlayerStage(G, ctx, 'trim', trim.pid);
+    logger.debug(`${G.matchID}|flushPendingTrim|trim|p${trim.pid}`);
+    return true;
+}
+
+/**
+ * 规则 10.3.4：围困解除后，原先被围困的军团自动和解围军团的剩余部队组成一个
+ * 新的军团。实现上把城内守军转回城市所在的野外区域，再和该区域里的本方部队
+ * 合并成一个军团（同地只会留下一个军团）。
+ */
+const mergeBesiegedIntoField = (G: SongJinnGame, ctr: Country, region: RegionID) => {
+    const log = [`mergeBesiegedIntoField|${ctr}|${placeToStr(region)}`];
+    const pub = ctr2pub(G, ctr);
+    const city = getRegionById(region).city;
+    if (city === null) {
+        log.push(`|noCity`);
+        logger.debug(`${G.matchID}|${log.join('')}`);
+        return;
+    }
+    const inCity = pub.troops.filter(t => t.p === city);
+    const inField = pub.troops.filter(t => t.p === region);
+    log.push(`|${inCity.length}city|${inField.length}field`);
+    if (inCity.length === 0 || inField.length === 0) {
+        // 只有一方在场：守军转回野外区域即可，不需要合并
+        inCity.forEach(t => {
+            t.p = region;
+            t.c = city;
+        });
+        logger.debug(`${G.matchID}|${log.join('')}`);
+        return;
+    }
+    const field = inField[0];
+    inCity.forEach(t => {
+        for (let i = 0; i < field.u.length; i++) {
+            field.u[i] = (field.u[i] ?? 0) + (t.u[i] ?? 0);
+        }
+        pub.troops.splice(pub.troops.indexOf(t), 1);
+    });
+    field.c = city;
+    log.push(`|merged|${JSON.stringify(field)}`);
+    logger.debug(`${G.matchID}|${log.join('')}`);
+}
+
 export function endCombat(G: SongJinnGame, ctx: Ctx) {
     const log = [`endCombat`];
     const c = G.combat;
+    // 这场战斗到底有没有打起来（清空 combat 之前先记住，围困解除的结算要用）
+    const ongoing = c.ongoing;
     c.ongoing = false;
     log.push(`|${c.song.combatCard}c.song.combatCard`);
     log.push(`|${G.song.discard}G.song.discard`);
@@ -5960,11 +6135,29 @@ export function endCombat(G: SongJinnGame, ctx: Ctx) {
     })
     log.push(`|${c.jinn.combatCard}combatCard`);
     log.push(`|${G.jinn.discard}G.jinn.discard`);
+    // 规则 10.3.4 / 10.3.3：解围或突围把围城军消灭（或使它撤退）后，围困解除，
+    // 原先被围困的军团恢复为「既在城内也在野外区域」，与解围军剩余部队并队。
+    if (
+        ongoing
+        && (c.type === CombatType.RESCUE || c.type === CombatType.BREAKOUT)
+        && c.region !== null
+    ) {
+        // 围城军仍留在区域里（例如它撤退了）就意味着围困未解除。解围战斗里围城方
+        // 是防守方，突围战斗里围城方是防守方（突围军才是进攻方），两者都取 def。
+        if (!ctr2pub(G, ciDefCtr(G)).troops.some(t => t.p === c.region)) {
+            log.push(`|siege|lifted`);
+            mergeBesiegedIntoField(G, ciAtkCtr(G), c.region);
+        }
+    }
     G.combat = emptyCombatInfo();
     log.push(`|${JSON.stringify(c)}`);
     if (G.pending.events.length === 0) {
-        log.push(`|no|pneding|endStage`);
-        eventsOf(ctx).endStage();
+        if (flushPendingTrim(G, ctx)) {
+            log.push(`|pending|trim`);
+        } else {
+            log.push(`|no|pneding|endStage`);
+            eventsOf(ctx).endStage();
+        }
     } else {
         log.push(`|${JSON.stringify(G.pending.events)}|G.pending.events`);
     }
@@ -7953,104 +8146,6 @@ export const changeMilitary = (G: SongJinnGame, pid: PlayerID, a: number) => {
 }
 
 
-/**
- * 编制上限（规则 7.1.2 / 7.4.4）：合并后的军团最多 MAX_TROOP_UNITS 个部队，
- * 多出的部队由拥有方选择消灭。这里写入 pending.trim 并把该方切到 trim stage。
- * 目标地有对方军团时会立刻触发战斗，无法在战斗中插入裁剪，因此跳过（这类
- * 超过上限的部队留到战斗结束后不再裁剪；规则允许进军中的军团暂时超过上限）。
- */
-export const checkOverflow = (G: SongJinnGame, ctx: Ctx, place: TroopPlace, ctr: Country): number => {
-    const log = [`checkOverflow|${placeToStr(place)}|${ctr}`];
-    if (getOpponentPlaceTroopByCtr(G, ctr, place) !== null) {
-        log.push(`|opponentTroop|skip`);
-        logger.debug(`${G.matchID}|${log.join('')}`);
-        return 0;
-    }
-    const troop = getTroopByCountryPlace(G, ctr, place);
-    if (troop === null) {
-        log.push(`|noTroop`);
-        logger.debug(`${G.matchID}|${log.join('')}`);
-        return 0;
-    }
-    const count = troop.u.reduce(accumulator);
-    log.push(`|${count}count`);
-    if (count <= MAX_TROOP_UNITS) {
-        logger.debug(`${G.matchID}|${log.join('')}`);
-        return 0;
-    }
-    const overflow = count - MAX_TROOP_UNITS;
-    const pid = ctr2pid(ctr);
-    G.pending.trim = {pid: pid, place: place, units: overflow};
-    log.push(`|${overflow}overflow|trim|p${pid}`);
-    changePlayerStage(G, ctx, 'trim', pid);
-    logger.debug(`${G.matchID}|${log.join('')}`);
-    return overflow;
-}
-
-export const doMoveTroopPart = (
-    G: SongJinnGame, ctx: Ctx, src: TroopPlace, dst: TroopPlace, ctr: Country,
-    units: number[], generals: General[]
-) => {
-    const log = [`doMoveTroopPart`];
-    const pub = ctr2pub(G, ctr);
-    const t = getTroopByCountryPlace(G, ctr, src);
-    if (t === null) {
-        log.push(`|noTroop`);
-        logger.debug(`${G.matchID}|${log.join('')}`);
-        return;
-    }
-    for (let i = 0; i < units.length; i++) {
-        if (t.u[i] < units[i]) {
-            log.push(`|${i}|${t.u[i]} < ${units[i]}|error`);
-            logger.debug(`${G.matchID}|${log.join('')}`);
-            return;
-        }
-    }
-    for (let i = 0; i < units.length; i++) {
-        t.u[i] -= units[i];
-    }
-    generals.forEach(gen => moveGeneralByCountry(G, ctr, gen, dst));
-    if (troopEmpty(t)) {
-        pub.troops.splice(pub.troops.indexOf(t), 1);
-    }
-    log.push(`|after|src|${JSON.stringify(t)}|${unitsToString(t.u)}`);
-
-    const destTroops = pub.troops.filter((t2: Troop) => t2.p === dst);
-    log.push(`|destTroops${JSON.stringify(destTroops)}`);
-    if (destTroops.length > 0) {
-        const d = destTroops[0];
-        for (let i = 0; i < d.u.length; i++) {
-            d.u[i] += units[i];
-        }
-        log.push(`|result|${JSON.stringify(d)}|${unitsToString(t.u)}`);
-    } else {
-        let city = null;
-        if (isRegionID(dst)) {
-            const region = getRegionById(dst);
-            city = region.city;
-        }
-        log.push(`|city${city}`);
-        if (city !== null) {
-            const oct = getOpponentCityTroopByCtr(G, ctr, city);
-            if (oct !== null) {
-                log.push(`|${getSimpleTroopText(G, oct)}|oct`);
-                city = null;
-            }
-        }
-        const newTroop = {
-            p: dst,
-            c: city,
-            u: units,
-            g: ctr
-        };
-        log.push(`|new|${JSON.stringify(newTroop)}`);
-        pub.troops.push(newTroop);
-    }
-    checkOverflow(G, ctx, dst, ctr);
-    logger.debug(`${G.matchID}|${log.join('')}`);
-}
-
-
 export const checkMoveDst = (
     G: SongJinnGame, ctx: Ctx, src: TroopPlace, dst: TroopPlace, t: Troop, mid?: TroopPlace
 ) => {
@@ -8076,6 +8171,11 @@ export const checkMoveDst = (
                     log.push(`|${JSON.stringify(G.pending.places)}|G.pending.places`);
                     log.push(`|startCombat`);
                     startCombat(G, ctx, t.g, dst);
+                    // 规则 10.3.4：解围军撤退时必须回到上一个经过的区域，开战时记下来。
+                    if (G.combat.ongoing) {
+                        G.combat.approach = mid === undefined ? src : mid;
+                        log.push(`|${placeToStr(G.combat.approach)}|approach`);
+                    }
                     logger.debug(`${G.matchID}|${log.join('')}`);
                     return;
                 } else {
@@ -8116,94 +8216,6 @@ export const checkMoveDst = (
             }
         }
     }
-    logger.debug(`${G.matchID}|${log.join('')}`);
-}
-
-export const doMoveTroopAll = (
-    G: SongJinnGame, ctx: Ctx, src: TroopPlace, dst: TroopPlace, ctr: Country,
-) => {
-    const log = [`doMoveTroopAll`];
-    log.push(`|${placeToStr(src)}|to|${placeToStr(dst)}`);
-    log.push(`${ctr}`);
-    const pub = ctr2pub(G, ctr);
-    const generals = getPlaceCountryGeneral(G, ctr, src);
-    generals.forEach(gen => moveGeneralByCountry(G, ctr, gen, dst));
-    const t = getTroopByCountryPlace(G, ctr, src);
-    if (t === null) {
-        log.push(`|noTroop`);
-        logger.debug(`${G.matchID}|${log.join('')}`);
-        return;
-    }
-    log.push(`|${getSimpleTroopText(G, t)}|t`);
-    const srcIdx = pub.troops.indexOf(t);
-    log.push(`|${srcIdx}|srcIdx`);
-    const destTroops = pub.troops.filter((t2: Troop) => t2.p === dst);
-    log.push(`|destTroops${JSON.stringify(destTroops)}`);
-    if (destTroops.length > 0) {
-        const d = destTroops[0];
-        const dstIdx = pub.troops.indexOf(d);
-        log.push(`|before|dst${JSON.stringify(d)}|src${JSON.stringify(t)}`);
-        mergeTroopTo(G, srcIdx, dstIdx, ctr2pid(t.g));
-        log.push(`|after|dst${JSON.stringify(d)}|src${JSON.stringify(t)}`);
-    } else {
-        log.push(`|move`);
-        pub.troops.forEach(pt => {
-            if (pt.p === t.p) {
-                pt.p = dst;
-                if (isRegionID(dst)) {
-                    log.push(`|dst|isRegionID`);
-                    const region = getRegionById(dst);
-                    const cid = region.city;
-                    if (cid !== null) {
-                        log.push(`|hasCity`);
-                        const ot = getOpponentCityTroopByCtr(G, t.g, cid);
-                        if (ot !== null) {
-                            log.push(`|${getSimpleTroopText(G, ot)}|ot`);
-                            log.push(`|hasOt|pt.c=null`);
-                            pt.c = null;
-                        } else {
-                            log.push(`|noOt|pt.c=${cid}`);
-                            pt.c = cid;
-                        }
-                    } else {
-                        log.push(`|noCity|pt.c=null`);
-                        pt.c = null;
-                    }
-                }
-                log.push(`${JSON.stringify(pt)}`);
-            }
-        });
-    }
-    if (isRegionID(src)) {
-        const cid = getRegionById(src).city;
-        log.push(`|${cid}|cid`);
-        if (cid !== null) {
-            const city = getCityById(cid);
-            if (t.g === Country.JINN) {
-                log.push(`|jinn`);
-                if (city.colonizeLevel > G.colony) {
-                    log.push(`|not|colonized`);
-                    doLoseCity(G, ctx, SJPlayer.P2, cid, G.song.provinces.includes(city.province));
-                } else {
-                    log.push(`|colonized`);
-                }
-            }
-            const oppoCityTroop = getOpponentCityTroopByCtr(G, t.g, cid);
-            if (oppoCityTroop !== null) {
-                log.push(`|${getSimpleTroopText(G, oppoCityTroop)}|oppoCityTroop`);
-                log.push(`|weiKunGone`);
-                setTroopPlaceByCtr(G, oppoCtr(t.g), cid, src);
-            }
-            const oppoFieldTroop = getOpponentPlaceTroopByCtr(G, t.g, city.region);
-            if (oppoFieldTroop !== null) {
-                log.push(`|${getSimpleTroopText(G, oppoFieldTroop)}|oppoFieldTroop`);
-                log.push(`|cityToOpponent`);
-                setTroopCityByCtr(G, oppoFieldTroop.g, city.region, cid);
-                doControlCity(G, ctx, ctr2pid(oppoFieldTroop.g), cid);
-            }
-        }
-    }
-    checkOverflow(G, ctx, dst, ctr);
     logger.debug(`${G.matchID}|${log.join('')}`);
 }
 
