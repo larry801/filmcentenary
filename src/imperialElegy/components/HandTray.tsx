@@ -631,9 +631,6 @@ export const HandTray = (props: HandTrayProps) => {
   // While a decision is owed the sheet starts folded so it cannot cover the map
   // target; the toggle stays live, so a reader can still open the hand.
   const shownOpen = open && !decisionPeek;
-  // The floating strip's quiet row keeps only the seat's own saved, reserved
-  // and industry cards.
-  const bareMeta = saveList.length > 0 || reservedList.length > 0 || Boolean(me.industryCard);
 
   return (
     <section
@@ -698,25 +695,6 @@ export const HandTray = (props: HandTrayProps) => {
 
       {shownOpen && (
         <div className="ie-tray-body" id="ie-tray-body">
-          {bare && (bareMeta || handChoicesHint !== null) && (
-            // No head on the floating strip, so the seat's private meta that
-            // still has something to say — saved and reserved cards, the
-            // industry card — and the guidance line read in one quiet row
-            // above the fan instead of a title bar. The hand count and the CP
-            // chain stay off this row: the fan shows the cards themselves.
-            <div className="ie-hand-bare-strip">
-              {bareMeta && (
-                <div className="ie-hand-meta">
-                  {saveList.length > 0 && <IEChip>{t.savedCards}: {saveList.map(homeCardTitle).join(", ")}</IEChip>}
-                  {reservedList.length > 0 && <IEChip>{t.reservedChip}: {reservedList.map(homeCardTitle).join(", ")}</IEChip>}
-                  {me.industryCard && <IEChip>{t.industryCard}: {homeCardTitle(me.industryCard)}</IEChip>}
-                </div>
-              )}
-              {handChoicesHint !== null && (
-                <div className="ie-hand-hint" data-testid="ie-hand-choices-hint" title={handChoicesHint}>{handChoicesHint}</div>
-              )}
-            </div>
-          )}
           <div className="ie-tray-scroll" data-fan={fan && !expandAll ? "true" : "false"}>
             {/* 27.1/27.2: the Great War card is the one card not in the hand,
                 drawn as a ledger row (CP, title, printed line) with its two
@@ -752,9 +730,9 @@ export const HandTray = (props: HandTrayProps) => {
 
             {!gwActive && (
               <>
-                {/* The floating strip reads the chain in its quiet row, so it
-                    draws no second bar over the map; every other host (the
-                    phone dock, the archive page) keeps the bar. */}
+                {/* The floating strip draws no CP chain bar over the map;
+                    every other host (the phone dock, the archive page) keeps
+                    the bar. */}
                 {!bare && (
                   <div className="ie-cp-chain" data-testid="ie-cp-chain">
                     <span className="ie-tray-chain-title">{t.cpChain}</span>
