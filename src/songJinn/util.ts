@@ -5386,11 +5386,15 @@ export const countDice = (G: SongJinnGame, ctr: Country): number => {
     } else {
 
     }
-    // 规则 8.4.4 a/d 与 8.4.3 i：军事等级 7 对伤害修正 1 点。吴璘阶段的掷骰
-    // 不根据战斗力得出，因此不受军事等级影响（CombatPhase.WuLin 不在列表内）。
+    // 规则 8.4.4 a/d 与 8.4.3 i / 8.4.5 i：军事等级 7 对伤害修正 1 点，
+    // 远程与交锋两个阶段都适用，包括【驻队矢】把宋军拆成两段结算时的
+    // 「驻队矢远程」「驻队矢交锋」两个子阶段。吴璘阶段的掷骰不根据战斗力
+    // 得出，因此不受军事等级影响（CombatPhase.WuLin 不在列表内）。
     if (oppo.military >= 7 && dmg > 0 && (
         ci.phase === CombatPhase.YuanCheng
+        || ci.phase === CombatPhase.ZhuDuiShiY
         || ci.phase === CombatPhase.JiaoFeng
+        || ci.phase === CombatPhase.ZhuDuiShiJFSong
         || ci.phase === CombatPhase.ZhuDuiShiJ2
     )) {
         dmg--;

@@ -97,7 +97,7 @@ describe("远程战斗力（规则 8.4.3 c/d）", () => {
 describe("军事等级 7 的伤害修正（规则 8.4.3 i / 8.4.4 a,d）", () => {
     const hits = (G: SongJinnGame) => countDice(G, Country.JINN);
 
-    it("远程与交锋阶段减 1，吴璘阶段不受影响", () => {
+    it("远程与交锋阶段（含驻队矢两个子阶段）减 1，吴璘阶段不受影响", () => {
         const G = combatGame(Country.JINN);
         G.jinn.dices = [[6, 6, 1, 1, 1]];
         G.song.dices = [[1, 1, 1, 1, 1]];
@@ -105,7 +105,11 @@ describe("军事等级 7 的伤害修正（规则 8.4.3 i / 8.4.4 a,d）", () =>
 
         G.combat.phase = CombatPhase.YuanCheng;
         expect(hits(G)).toBe(1);
+        G.combat.phase = CombatPhase.ZhuDuiShiY;
+        expect(hits(G)).toBe(1);
         G.combat.phase = CombatPhase.JiaoFeng;
+        expect(hits(G)).toBe(1);
+        G.combat.phase = CombatPhase.ZhuDuiShiJFSong;
         expect(hits(G)).toBe(1);
         G.combat.phase = CombatPhase.ZhuDuiShiJ2;
         expect(hits(G)).toBe(1);
