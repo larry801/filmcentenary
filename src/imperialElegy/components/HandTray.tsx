@@ -548,6 +548,9 @@ export const HandTray = (props: HandTrayProps) => {
   // While a decision is owed the sheet starts folded so it cannot cover the map
   // target; the toggle stays live, so a reader can still open the hand.
   const shownOpen = open && !decisionPeek;
+  // The floating strip's quiet row keeps only the seat's own saved, reserved
+  // and industry cards.
+  const bareMeta = saveList.length > 0 || reservedList.length > 0 || Boolean(me.industryCard);
 
   return (
     <section
@@ -611,34 +614,20 @@ export const HandTray = (props: HandTrayProps) => {
 
       {shownOpen && (
         <div className="ie-tray-body" id="ie-tray-body">
-          {bare && (
-            // No head on the floating strip, so what the head used to say — the
-            // seat's private meta and the guidance line — reads in one quiet row
-            // above the fan instead of a title bar.
+          {bare && (bareMeta || handChoicesHint !== null) && (
+            // No head on the floating strip, so the seat's private meta that
+            // still has something to say — saved and reserved cards, the
+            // industry card — and the guidance line read in one quiet row
+            // above the fan instead of a title bar. The hand count and the CP
+            // chain stay off this row: the fan shows the cards themselves.
             <div className="ie-hand-bare-strip">
-              <div className="ie-hand-meta">
-                {!gwActive && <span className="ie-chip" data-testid="ie-hand-count">{hand.length} {t.cards}</span>}
-                {/* The chain reads in this row rather than its own bar under the
-                    fan: the chain's operations sit on the cards, and a second
-                    paper strip over the map was one block too many. The chip
-                    keeps the bar's test ids so the suites still address it. */}
-                {!gwActive && (
-                  <span className="ie-chip ie-cp-chain" data-testid="ie-cp-chain"
-                    title={chainBarReason ?? undefined}>
-                    <span className="ie-tray-chain-title">{t.cpChain}</span>
-                    <span className="ie-cp-chain-total" data-testid="ie-cp-chain-total">{chainSpendable}/{chainCap}</span>
-                    {chainNonEmpty && me.cpChain.map((id) => (
-                      <span key={id} className="ie-tray-chain-card">{homeCardTitle(id)}</span>
-                    ))}
-                    {chainBarReason && (
-                      <span className="ie-tray-chain-reason" data-testid="ie-cp-chain-reason">{chainBarReason}</span>
-                    )}
-                  </span>
-                )}
-                {saveList.length > 0 && <IEChip>{t.savedCards}: {saveList.map(homeCardTitle).join(", ")}</IEChip>}
-                {reservedList.length > 0 && <IEChip>{t.reservedChip}: {reservedList.map(homeCardTitle).join(", ")}</IEChip>}
-                {me.industryCard && <IEChip>{t.industryCard}: {homeCardTitle(me.industryCard)}</IEChip>}
-              </div>
+              {bareMeta && (
+                <div className="ie-hand-meta">
+                  {saveList.length > 0 && <IEChip>{t.savedCards}: {saveList.map(homeCardTitle).join(", ")}</IEChip>}
+                  {reservedList.length > 0 && <IEChip>{t.reservedChip}: {reservedList.map(homeCardTitle).join(", ")}</IEChip>}
+                  {me.industryCard && <IEChip>{t.industryCard}: {homeCardTitle(me.industryCard)}</IEChip>}
+                </div>
+              )}
               {handChoicesHint !== null && (
                 <div className="ie-hand-hint" data-testid="ie-hand-choices-hint" title={handChoicesHint}>{handChoicesHint}</div>
               )}

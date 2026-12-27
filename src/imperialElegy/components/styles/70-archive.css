@@ -559,8 +559,8 @@ body.ie-chrome-merged .ie-board {
     right: 8px;
     bottom: auto;
   }
-  /* Pinned, every pixel of the strip is the card: the quiet meta row (card count,
-     CP chain, saved/reserved chips) keeps its place while the fan is closed but
+  /* Pinned, every pixel of the strip is the card: the quiet meta row (saved,
+     reserved and industry chips) keeps its place while the fan is closed but
      would otherwise take ~26 px off the face's height. The chip row above the
      card head carries the same counts, so nothing is lost; it returns with the
      fan. */
@@ -619,8 +619,8 @@ body.ie-chrome-merged .ie-board {
     white-space: nowrap;
   }
   /* The side blocks — the Great War row, the extras pile — keep their own
-     paper for the same reason. (The CP chain reads in the quiet row instead,
-     so it draws no block of its own.) */
+     paper for the same reason. (The desktop strip draws no CP chain block;
+     the chain's operations live on each card.) */
   .ie-map-stage .ie-hand-overlay[data-open="true"] :is(.ie-tray-gw, .ie-tray-extras) {
     padding: 4px;
     border-radius: var(--ie-radius-sm);
