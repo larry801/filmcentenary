@@ -941,10 +941,14 @@
 
 /* The landscape table is only the space below its 44 px status and next-step
    rows. Cap the working sheet against the viewport so it can still expose its
-   controls while leaving a visible slice of map at 844 x 390. */
+   controls while leaving a visible slice of map at 844 x 390.  36 dvh is the
+   floor, not 35: the body is what is left after the 46 px bar and the 2 px
+   borders, so 35 dvh left it 88.5 px at 390 px tall — under the 90 px the
+   browser spec asserts.  36 dvh gives it 92.4 px and still leaves the map
+   ~203 px, above its 150 px floor. */
 @media (pointer: coarse) and (max-height: 500px) {
   .ie-mobile-dock[data-open="true"] {
-    height: clamp(var(--ie-mobile-peek-height), 35dvh, calc(100dvh - 240px));
+    height: clamp(var(--ie-mobile-peek-height), 36dvh, calc(100dvh - 240px));
     max-height: none;
   }
 }
