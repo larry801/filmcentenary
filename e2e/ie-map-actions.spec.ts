@@ -689,6 +689,49 @@ test.describe("the map's framing menu", () => {
         await expect(page.locator(".ie-hand-overlay")).toHaveAttribute("data-open", "true");
     });
 
+    test("left/right keys and a horizontal swipe step the pinned card around the hand", async ({page}) => {
+        await page.goto("/localIE");
+        await page.getByTestId("ie-tray-toggle").click();
+        // The fan's DOM order is the order the keys and swipe walk: home cards first.
+        const ids = await page.locator(".ie-hand .ie-card").evaluateAll(
+            (cards) => cards.map((card) => card.getAttribute("data-testid") ?? ""),
+        );
+        expect(ids.length).toBeGreaterThan(1);
+        const expanded = page.locator(".ie-card.expanded");
+
+        await page.locator(".ie-hand .ie-card-open").first().click();
+        await expect(expanded).toHaveAttribute("data-testid", ids[0]);
+        await page.keyboard.press("ArrowRight");
+        await expect(expanded).toHaveAttribute("data-testid", ids[1]);
+        // The new card's head takes focus, so the next arrow lands in the strip too.
+        await expect(page.locator(".ie-card.expanded .ie-card-open")).toBeFocused();
+        await page.keyboard.press("ArrowLeft");
+        await expect(expanded).toHaveAttribute("data-testid", ids[0]);
+        // The ends wrap: first -> last on ArrowLeft, last -> first on ArrowRight.
+        await page.keyboard.press("ArrowLeft");
+        await expect(expanded).toHaveAttribute("data-testid", ids[ids.length - 1]);
+        await page.keyboard.press("ArrowRight");
+        await expect(expanded).toHaveAttribute("data-testid", ids[0]);
+
+        // A pointer drag across the face steps it the same way, both directions
+        // and across the wrap; the threshold lives in `sheetGesture.test.ts`.
+        const dragOnFace = async (dx: number) => {
+            const box = (await page.locator(".ie-card.expanded .ie-card-face-holder").boundingBox())!;
+            const y = box.y + box.height / 2;
+            const startX = dx < 0 ? box.x + box.width * 0.75 : box.x + box.width * 0.25;
+            await page.mouse.move(startX, y);
+            await page.mouse.down();
+            await page.mouse.move(startX + dx, y, {steps: 6});
+            await page.mouse.up();
+        };
+        await dragOnFace(-100);
+        await expect(expanded).toHaveAttribute("data-testid", ids[1]);
+        await dragOnFace(100);
+        await expect(expanded).toHaveAttribute("data-testid", ids[0]);
+        await dragOnFace(100);
+        await expect(expanded).toHaveAttribute("data-testid", ids[ids.length - 1]);
+    });
+
     test("the inspector still opens from a hand row on a phone", async ({page}) => {
         // The desktop strip's second level is gone; the phone dock's ledger rows
         // still keep the inspector, because their body is a row, not the card.

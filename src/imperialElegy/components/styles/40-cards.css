@@ -440,6 +440,9 @@
   background: var(--ie-panel-2);
   box-shadow: inset 2px 0 0 var(--ie-brass-soft), var(--ie-shadow-1);
   overflow: auto;
+  /* A horizontal swipe steps to the next card (`HandTray`); vertical drags
+     still scroll the body when the card is taller than the strip. */
+  touch-action: pan-y;
 }
 
 /* The pinned card is not a ledger row: its face takes the strip's height and

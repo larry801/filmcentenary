@@ -23,6 +23,7 @@ import {ConfirmButton} from "./ConfirmButton";
 import {cardAvailability, cardTypeIcon, type CardAvailability} from "./cardAvailability";
 import {cardDisplayName, pinHomeCards} from "./cardDisplay";
 import {goalProgressDetail} from "./goalProgress";
+import {stepCyclic, swipeDirection} from "./sheetGesture";
 
 export interface HandTrayProps {
   connected?: boolean;
@@ -179,6 +180,88 @@ export const HandTray = (props: HandTrayProps) => {
       setShowPickerFor(null);
     }
   }, [hand, phase, showPickerFor]);
+
+  // The hand as the fan draws it (home cards first): arrow keys and the
+  // horizontal swipe walk this same order, so the next card is the one the fan
+  // would show next. The displayed order is a ring: the ends wrap around.
+  const orderedHand = React.useMemo(() => pinHomeCards(hand), [hand]);
+  const trayRef = React.useRef<HTMLElement | null>(null);
+  const refocusPinned = React.useRef(false);
+  const stepCard = React.useCallback((direction: -1 | 1) => {
+    if (openedCard === null) return;
+    const next = stepCyclic(orderedHand, openedCard, direction);
+    if (next === openedCard) return;
+    refocusPinned.current = true;
+    setOpenedCard(next);
+  }, [openedCard, orderedHand]);
+  React.useEffect(() => {
+    if (!refocusPinned.current) return;
+    refocusPinned.current = false;
+    const head = trayRef.current?.querySelector<HTMLElement>(".ie-card.expanded .ie-card-open");
+    head?.focus({preventScroll: true});
+  }, [openedCard]);
+
+  // Only the desktop fan's pinned card is a browsable view: a folded strip, an
+  // `expandAll` embed or another host's ledger body keeps its own controls.
+  const pinnedCard = fan && !expandAll && open && !decisionPeek && openedCard !== null;
+  const stepBlocked = Boolean(pending) || Boolean(G.result) || Boolean(G.battle) ||
+    showPickerFor !== null || inspector !== null;
+
+  // Left/right arrows step the pinned card. The map's own arrow roving and the
+  // tablists `preventDefault` first, so `defaultPrevented` leaves those alone;
+  // a dialog behind which a card may be pinned also owns the keys.
+  React.useEffect(() => {
+    if (!pinnedCard || stepBlocked) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      const target = event.target as HTMLElement | null;
+      if (target !== null && typeof target.closest === "function" && target.closest(
+        "input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='combobox'], [role='listbox']",
+      ) !== null) return;
+      if (document.querySelector('[aria-modal="true"]') !== null) return;
+      event.preventDefault();
+      stepCard(event.key === "ArrowRight" ? 1 : -1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pinnedCard, stepBlocked, stepCard]);
+
+  // A horizontal pointer drag across the pinned card steps it too: the same
+  // arithmetic as the phone dock's swipe (`swipeDirection`), in either direction.
+  const swipeStart = React.useRef<{pointerId: number; x: number; y: number} | null>(null);
+  const onCardPointerDown = (event: React.PointerEvent<HTMLElement>) => {
+    if (!pinnedCard || stepBlocked || event.button !== 0) return;
+    const target = event.target as Element | null;
+    if (target !== null && typeof target.closest === "function" && target.closest(
+      "button, input, select, textarea, a, label, summary, .ie-card-actions, [contenteditable]:not([contenteditable='false'])",
+    ) !== null) return;
+    swipeStart.current = {pointerId: event.pointerId, x: event.clientX, y: event.clientY};
+  };
+  React.useEffect(() => {
+    if (!pinnedCard || stepBlocked) {
+      swipeStart.current = null;
+      return;
+    }
+    const onUp = (event: PointerEvent) => {
+      const start = swipeStart.current;
+      if (start === null || start.pointerId !== event.pointerId) return;
+      swipeStart.current = null;
+      const direction = swipeDirection(event.clientX - start.x, event.clientY - start.y);
+      if (direction !== 0) stepCard(direction);
+    };
+    const onCancel = (event: PointerEvent) => {
+      if (swipeStart.current?.pointerId === event.pointerId) swipeStart.current = null;
+    };
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+    return () => {
+      swipeStart.current = null;
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+    };
+  }, [pinnedCard, stepBlocked, stepCard]);
 
   if (!viewer || !me) return null;
 
@@ -552,6 +635,7 @@ export const HandTray = (props: HandTrayProps) => {
   return (
     <section
       id="ie-hand-tray"
+      ref={trayRef}
       tabIndex={-1}
       className={`ie-hand-tray${decisionPeek ? " ie-hand-tray-decision" : ""}${bare ? " ie-hand-tray-bare" : ""}`}
       data-testid="ie-hand-tray"
@@ -673,7 +757,7 @@ export const HandTray = (props: HandTrayProps) => {
 
             <div className="ie-hand" data-fan={fan && !expandAll ? "true" : "false"}
               data-pinned={fan && openedCard !== null ? "true" : "false"}>
-              {pinHomeCards(hand).map((id, index, all) => {
+              {orderedHand.map((id, index, all) => {
                 const card = cardById(id);
                 const a = availability(id);
                 const playable = a.cpModeOk || a.eventModeOk || a.responseOk;
@@ -694,6 +778,7 @@ export const HandTray = (props: HandTrayProps) => {
                     data-playable={playable ? "true" : "false"}
                     data-card-type={cardTypeIcon(card.kind, card.type)}
                     data-row-actions={showRowActions && !rowOpen ? "true" : "false"}
+                    onPointerDown={fan && !expandAll && rowOpen ? onCardPointerDown : undefined}
                     style={fan && !expandAll && !rowOpen
                       ? {"--fan-tilt": `${tilt}deg`, "--fan-z": index} as React.CSSProperties
                       : undefined}
