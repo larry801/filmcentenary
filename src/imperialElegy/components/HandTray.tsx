@@ -381,8 +381,29 @@ export const HandTray = (props: HandTrayProps) => {
             so the move refuses every OT card and this control is not drawn for
             them (`showIndustry`); the inspector lists the Europeanization reason.
             The other refusals (a spent impulse, a taken slot) keep the disabled
-            button and its title. */}
-        {all && a.showIndustry && <button key="industry" data-testid={`ie-industrialize-${id}`} disabled={!a.industOk} title={!a.industOk ? a.firstReason : undefined} onClick={() => doAction(() => moves.industrialize(id), {label: t.industrialize, reason: a.firstReason})}>{t.industrialize}</button>}
+            button and its title. 12.13: the end-phase die is fixed once this card
+            is committed, so the face it needs is printed on the control itself —
+            the commitment and its odds are one target — even while the slot is
+            shut, so the player can read the price before clearing the refusal. */}
+        {all && a.showIndustry && (() => {
+          const card = cardById(id);
+          const roll = industryRoll(G, viewer, card.cp, {cardOwner: viewer, cardId: id});
+          const odds = roll.autoSuccess
+            ? bi(locale, "Automatic success", "自动成功")
+            : needText(roll.rollNeeded, d6AtLeast(roll.rollNeeded), locale);
+          return (
+            <button
+              key="industry"
+              data-testid={`ie-industrialize-${id}`}
+              disabled={!a.industOk}
+              title={!a.industOk ? a.firstReason : undefined}
+              onClick={() => doAction(() => moves.industrialize(id), {label: t.industrialize, reason: a.firstReason})}
+            >
+              {t.industrialize}
+              <span className="ie-card-odds" data-testid={`ie-industry-odds-${id}`}>{odds}</span>
+            </button>
+          );
+        })()}
         {/* 9.1.3: reserve the card for its printed window, so the holder does
             not race the acting seat's first click; the reservation is private. */}
         {all && a.showReserve && !a.reserved && (
@@ -409,17 +430,6 @@ export const HandTray = (props: HandTrayProps) => {
             {t.cancelReserve}
           </button>
         )}
-        {/* 12.13: the end-phase die is fixed once this card is committed, so name
-            the face it needs before the player spends the impulse's card play. */}
-        {all && a.industOk && (() => {
-          const card = cardById(id);
-          const roll = industryRoll(G, viewer, card.cp, {cardOwner: viewer, cardId: id});
-          if (roll.autoSuccess) {
-            return <span key="industry-odds" className="ie-card-odds" data-testid={`ie-industry-odds-${id}`}>{bi(locale, "Automatic success", "自动成功")}</span>;
-          }
-          const probability = d6AtLeast(roll.rollNeeded);
-          return <span key="industry-odds" className="ie-card-odds" data-testid={`ie-industry-odds-${id}`}>{needText(roll.rollNeeded, probability, locale)}</span>;
-        })()}
         {/* 11.0: "Players are allowed to show other players their action cards."
             The button asks whom: the whole table or one power. */}
         {all && phase === "diplomacy" && !shownPublicly(id) && (

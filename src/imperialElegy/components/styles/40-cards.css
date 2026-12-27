@@ -879,15 +879,29 @@ img.ie-card-face { background: var(--ie-paper-2); }
 
 .ie-card[data-playable="true"] { border-color: var(--ie-ok); }
 
-/* 12.13: the end-phase die the committed card will need, beside its buttons. */
-.ie-card-odds {
-  align-self: center;
-  padding: 0 2px;
+/* 12.13: the end-phase die the committed card will need, printed on the
+   industrialization control itself: committing the card and the odds of the
+   roll are one target, so the face travels with its button rather than sitting
+   beside it.  The odds stay legible while the slot is shut, so the price is read
+   before the refusal is cleared. */
+.ie-card-actions button .ie-card-odds,
+.ie-card-inspector-actions button .ie-card-odds {
+  display: block;
+  margin-top: 1px;
   font-size: var(--ie-font-xs);
   line-height: 1.25;
+  font-weight: 400;
   color: var(--ie-brass-soft);
-  white-space: nowrap;
+  white-space: normal;
   font-variant-numeric: tabular-nums;
+}
+
+/* The desktop row keeps its one-line density: the odds ride the button's own
+   line, widening it, instead of stacking a second line and raising every row. */
+.ie-hand .ie-card-row-actions button .ie-card-odds {
+  display: inline;
+  margin: 0 0 0 4px;
+  white-space: nowrap;
 }
 
 .ie-card.saved { outline: 1px dashed var(--ie-brass); outline-offset: 1px; }
