@@ -373,13 +373,13 @@ body.ie-chrome-merged .ie-board {
   border: 0;
 }
 @media (min-width: 768px) {
-  /* The floating hand's two heights: the fan strip, and the taller strip one
-     pinned card needs. Declared on the table itself (every layout mode inherits
-     them) so the strip's own `height`, its `:has()` pin rule and the guide's
-     offsets read the same numbers instead of repeating a `clamp()` three times. */
+  /* The floating hand's fan height. Declared on the table itself (every layout
+     mode inherits it) so the strip's own `height`, the guide's offset and the
+     full-screen rules read the same number instead of repeating a `clamp()`.
+     A pinned card needs no second height: it takes the map instead (see the pin
+     rule below). */
   .ie-table {
     --ie-hand-strip-h: clamp(220px, 34dvh, 360px);
-    --ie-hand-pinned-h: clamp(320px, 52dvh, 520px);
   }
   .ie-board .ie-table[data-orders-open] {
     --ie-nav-width: 72px;
@@ -493,11 +493,15 @@ body.ie-chrome-merged .ie-board {
   .ie-table:has(.ie-map-stage[data-legend="true"]):has(.ie-hand-overlay[data-open="true"]) > .ie-next-bar {
     bottom: calc(148px + var(--ie-hand-strip-h));
   }
+  /* A pinned card takes the map instead of sharing it: the strip now reaches
+     the framing bar, so the guide cannot sit above it and would be covered by
+     the card's own operations. It steps aside while the card is open and is back
+     on the same frame the moment the card closes (the `:has()` stops matching).
+     This is also why the pin rule below moves by edges rather than by a height:
+     the strip's height is whatever the map leaves it, and the guide never reads
+     a number it has to keep in step with. */
   .ie-table:has(.ie-hand-overlay[data-open="true"] .ie-hand[data-pinned="true"]) > .ie-next-bar {
-    bottom: calc(128px + var(--ie-hand-pinned-h));
-  }
-  .ie-table:has(.ie-map-stage[data-legend="true"]):has(.ie-hand-overlay[data-open="true"] .ie-hand[data-pinned="true"]) > .ie-next-bar {
-    bottom: calc(148px + var(--ie-hand-pinned-h));
+    display: none;
   }
   body.ie-map-fullscreen .ie-table[data-orders-open="false"] { --ie-nav-width: 0px; }
   body.ie-map-fullscreen .ie-table[data-orders-open="false"] .ie-desktop-nav { display: none; }
@@ -535,11 +539,33 @@ body.ie-chrome-merged .ie-board {
   .ie-map-stage[data-legend="true"] .ie-hand-overlay[data-open="true"] {
     bottom: calc(60px + 33px + 16px);
   }
-  /* A pinned fan card needs the height for its face and operations; the strip
-     grows while one card is open, then returns. Both heights are variables so
-     the guide's own offsets (above) cannot drift from what the strip draws. */
+  /* A pinned card is the readable card, so it takes the map: the strip reaches
+     the framing bar (whose chip row is ~52 px tall) and keeps the map's own
+     bottom furniture below it. Height is `auto` by edges, not a `clamp()`, so
+     the face is as tall as the stage allows and the printed rule text reads at
+     the size the inspector panel used to give it. Before this, the strip topped
+     out at `clamp(320px, 52dvh, 520px)` and the card either printed small or
+     needed a second tap into the inspector. */
   .ie-map-stage .ie-hand-overlay[data-open="true"]:has(.ie-hand[data-pinned="true"]) {
-    height: var(--ie-hand-pinned-h);
+    height: auto;
+    top: 56px;
+  }
+  /* The close chip floats just above the strip's top edge normally; with the
+     strip at the stage's top that edge is outside the stage's clip, so the chip
+     moves inside the strip's corner instead of disappearing. The card's own head
+     then keeps clear of it (`40-cards.css`, the pinned head's `padding-right`). */
+  .ie-map-stage .ie-hand-overlay[data-open="true"]:has(.ie-hand[data-pinned="true"]) .ie-hand-toggle {
+    top: 6px;
+    right: 8px;
+    bottom: auto;
+  }
+  /* Pinned, every pixel of the strip is the card: the quiet meta row (card count,
+     CP chain, saved/reserved chips) keeps its place while the fan is closed but
+     would otherwise take ~26 px off the face's height. The chip row above the
+     card head carries the same counts, so nothing is lost; it returns with the
+     fan. */
+  .ie-map-stage .ie-hand-overlay[data-open="true"]:has(.ie-hand[data-pinned="true"]) .ie-hand-bare-strip {
+    display: none;
   }
   /* The card inspector is `position: fixed; z-index: 1500` but opens inside
      this overlay, and `.ie-map-region` is a `container-type` containment box:

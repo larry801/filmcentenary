@@ -585,7 +585,7 @@ test.describe("the map's framing menu", () => {
         const toggle = page.getByTestId("ie-tray-toggle");
         await toggle.click();
         await page.locator(".ie-hand .ie-card-open").first().click();
-        const card = page.locator(".ie-hand .ie-card-zoom").first();
+        const card = page.locator(".ie-card.expanded .ie-card-face-holder .ie-card-face").first();
         await expect(card).toBeVisible();
         // The bar is not an archive page: switching Orders never closes it.
         await page.getByTestId("ie-orders-tab-space").click();
@@ -596,49 +596,113 @@ test.describe("the map's framing menu", () => {
         await expect(card).toBeVisible();
     });
 
-    test("the pinned card gives its face the strip's height, in the card's own proportions", async ({page}) => {
+    test("the pinned card takes the map and prints its face at the inspector's size", async ({page}) => {
         await page.goto("/localIE");
         await page.getByTestId("ie-tray-toggle").click();
-        const fanStrip = await page.evaluate(() =>
-            document.querySelector(".ie-hand-overlay")!.getBoundingClientRect().height);
+        const fanStrip = await page.evaluate(() => ({
+            strip: document.querySelector(".ie-hand-overlay")!.getBoundingClientRect().height,
+            stage: document.querySelector(".ie-map-stage")!.getBoundingClientRect().height,
+        }));
         await page.locator(".ie-hand .ie-card-open").first().click();
+        // Nothing else opens on the second tap: the pinned card is the card.
+        await expect(page.locator(".ie-hand .ie-card-zoom")).toHaveCount(0);
         const pin = await page.evaluate(() => {
             const strip = document.querySelector(".ie-hand-overlay")!.getBoundingClientRect();
-            const face = document.querySelector(".ie-card.expanded .ie-card-zoom .ie-card-face")!;
-            const r = face.getBoundingClientRect();
-            return {strip: strip.height, aspect: r.width / r.height};
+            const stage = document.querySelector(".ie-map-stage")!.getBoundingClientRect();
+            // The *drawn* card, not the element box: the vector face's element is
+            // letterboxed inside its holder, so only the paper's own rect says how
+            // large the printed text actually is. Its proportions must be the
+            // card's own `viewBox` (each card is 300 px wide and as tall as its
+            // printed text needs), not the holder's.
+            const svg = document.querySelector(".ie-card.expanded .ie-card-face-holder svg.ie-card-face")!;
+            const [, , vbW, vbH] = (svg.getAttribute("viewBox") ?? "0 0 1 1").split(/\s+/).map(Number);
+            const r = svg.querySelector("rect")!.getBoundingClientRect();
+            return {
+                strip: strip.height,
+                height: r.height,
+                width: r.width,
+                aspect: r.width / r.height,
+                printedAspect: vbW / vbH,
+                // The strip starts under the framing bar, not at the stage's top.
+                topGap: strip.top - stage.top,
+            };
         });
-        // Pinning one card is the strip's tall state, and the face is drawn by
-        // that height: it keeps the printed card's 3:4 proportions. The old
-        // 28 %-of-width holder drew it at 0.61 of that aspect with the rest of
-        // the strip empty (measured at 1440×900 and 1024×640 pre-fix).
-        expect(pin.strip).toBeGreaterThan(fanStrip * 1.4);
-        expect(pin.aspect).toBeGreaterThan(0.75);
-        expect(pin.aspect).toBeLessThan(0.85);
+        // The old pin topped out at `clamp(320px, 52dvh, 520px)` and sized the
+        // face by a slice of the width (~290×366 at 1440×900), so the printed
+        // rule text stayed small and the reader had to tap into the inspector.
+        // The strip now owns the map between the framing bar and its own bottom
+        // furniture: a ~470 px wide, ~600 px tall drawn card at 1440 × 900.
+        expect(pin.strip).toBeGreaterThan(fanStrip.strip * 1.6);
+        expect(pin.strip).toBeGreaterThan(fanStrip.stage * 0.55);
+        expect(pin.topGap).toBeGreaterThanOrEqual(52);
+        expect(pin.width).toBeGreaterThanOrEqual(400);
+        expect(pin.height).toBeGreaterThanOrEqual(520);
+        // Distorted? The drawn card keeps its printed proportions exactly.
+        expect(Math.abs(pin.aspect - pin.printedAspect)).toBeLessThan(0.01);
+
+        // The guide would sit on top of the card's operations, so it steps aside
+        // while the card is open and returns the moment it closes. Only the guide
+        // that floats over the map (a child of `.ie-table`) is in the way; the
+        // archive column's own copy is a grid column away and stays. So this half
+        // runs with the archive folded, where the floating guide is drawn — and
+        // the card is closed first, because the strip keeps its pin under a fold.
+        await page.locator(".ie-card.expanded .ie-card-open").first().click();
+        await page.getByTestId("ie-panel-close").click();
+        await expect(page.locator(".ie-table > .ie-next-bar")).toBeVisible();
+        await page.locator(".ie-hand .ie-card-open").first().click();
+        await expect(page.locator(".ie-table > .ie-next-bar")).toBeHidden();
+        await page.locator(".ie-card.expanded .ie-card-open").first().click();
+        await expect(page.locator(".ie-table > .ie-next-bar")).toBeVisible();
+
+        // The close chip moved inside the strip's corner, and it answers.
+        const chip = page.getByTestId("ie-tray-toggle");
+        await expect(chip).toBeInViewport({ratio: 1});
+        await chip.click();
+        await expect(page.getByTestId("ie-hand-bar")).toHaveAttribute("data-open", "false");
     });
 
-    test("the strip's card inspector is reachable over the archive and answers its own controls", async ({page}) => {
+    test("a pinned card's operations are reachable and stay on screen", async ({page}) => {
         await page.goto("/localIE");
         await page.getByTestId("ie-tray-toggle").click();
         await page.locator(".ie-hand .ie-card-open").first().click();
-        await page.locator(".ie-hand .ie-card-zoom").first().click();
+        // The card's own head is the way out of the pin (the face no longer is).
+        const head = page.locator(".ie-card.expanded .ie-card-open").first();
+        await expect(head).toBeVisible();
+        await expect(head).toHaveAttribute("aria-expanded", "true");
+        const actions = page.locator(".ie-card.expanded .ie-card-body-actions");
+        await expect(actions).toBeVisible();
+        // The operation column sits beside the face, wholly inside the stage,
+        // and no taller than the card body (so nothing scrolls out of reach).
+        const boxes = await page.evaluate(() => {
+            const face = document.querySelector(".ie-card.expanded .ie-card-face-holder")!.getBoundingClientRect();
+            const side = document.querySelector(".ie-card.expanded .ie-card-body-actions")!.getBoundingClientRect();
+            const stage = document.querySelector(".ie-map-stage")!.getBoundingClientRect();
+            return {faceRight: face.right, sideLeft: side.left, sideTop: side.top, stage: {top: stage.top, bottom: stage.bottom}};
+        });
+        expect(boxes.sideLeft).toBeGreaterThanOrEqual(boxes.faceRight);
+        expect(boxes.sideTop).toBeGreaterThanOrEqual(boxes.stage.top);
+        expect(boxes.sideTop).toBeLessThanOrEqual(boxes.stage.bottom);
+        const disabled = actions.locator("button:disabled").first();
+        await expect(disabled).toBeVisible();
+        await head.click();
+        await expect(page.locator(".ie-card.expanded")).toHaveCount(0);
+        await expect(page.locator(".ie-hand-overlay")).toHaveAttribute("data-open", "true");
+    });
+
+    test("the inspector still opens from a hand row on a phone", async ({page}) => {
+        // The desktop strip's second level is gone; the phone dock's ledger rows
+        // still keep the inspector, because their body is a row, not the card.
+        await page.setViewportSize({width: 390, height: 844});
+        await page.goto("/localIE");
+        await page.getByTestId("ie-mobile-tab-hand").click();
+        const card = page.locator(".ie-hand .ie-card").first();
+        await card.locator(".ie-card-open").click();
+        await card.locator(".ie-card-zoom").click();
         const inspector = page.getByTestId("ie-card-inspector");
         await expect(inspector).toBeVisible();
-        // The dialog opened inside the strip, whose box passes pointers to the
-        // map and whose region is a containment stacking context: without the
-        // fix a click here landed on the archive column behind it. Playwright's
-        // actionability check is the assertion — it refuses to click a covered
-        // target.
         await expect(page.getByTestId("ie-card-inspector-close")).toBeVisible();
-        await page.getByTestId("ie-card-inspector-original").click();
-        await expect(page.getByTestId("ie-card-inspector-image")).toBeVisible();
-        await page.getByTestId("ie-card-inspector-close").click();
-        await expect(inspector).toHaveCount(0);
-        // Esc closes it too, and the strip stays open behind it.
-        await page.locator(".ie-hand .ie-card-zoom").first().click();
         await page.keyboard.press("Escape");
         await expect(inspector).toHaveCount(0);
-        await expect(page.getByTestId("ie-hand-bar")).toHaveAttribute("data-open", "true");
     });
 });
 

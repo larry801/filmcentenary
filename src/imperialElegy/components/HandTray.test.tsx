@@ -1,5 +1,7 @@
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
+import {readFileSync} from "node:fs";
+import {join} from "node:path";
 import {Ctx} from "boardgame.io";
 
 jest.mock("./theme", () => {
@@ -237,19 +239,29 @@ test("the desktop fan draws card faces, overlapped, with plays floating over eac
   expect(html).toMatch(/--fan-tilt:[^;"]*-?[1-9][\d.]*deg/);
 });
 
-test("a fan tile pinned by a tap still opens the inspector's enlarge control", () => {
-  // The e2e suites click .ie-card-open then .ie-card-zoom; the fan keeps both.
+test("a fan tile pinned by a tap is the card: no second tap into the inspector", () => {
+  // The desktop fan's pinned card fills the strip and is scaled by its height,
+  // so it *is* the readable card; a second tap into the inspector dialog only
+  // repeated what was already on screen ("点开直接足够大，不需要再加一级界面").
+  // A static render cannot pin (the pin is the tray's own `openedCard` state),
+  // so the branch is read from the source the way `CardInspector.test.tsx` pins
+  // its own ordering; the strip's size is the cascade's (handOverlay.test.ts)
+  // and e2e/ie-map-actions.spec.ts clicks it for real.
+  const source = readFileSync(join(__dirname, "HandTray.tsx"), "utf8");
+  expect(source).toContain("{fan && !expandAll ? cardFace(card) : (");
+  expect(source).toContain('className="ie-card-zoom"');
+
   const G = game();
   const id = G.powers.GE.hand[0];
   const html = renderToStaticMarkup(<HandTray {...props(G, true)} fan/>);
   expect(html).toContain(`data-testid="ie-card-fan-actions-${id}"`);
 
-  // Pinned via expandAll, the body (face holder and zoom) is drawn.
-  const pinned = renderToStaticMarkup(<HandTray {...props(G, true)} fan expandAll/>);
-  expect(pinned).toContain(`data-testid="ie-card-face-${id}"`);
-  expect(pinned).toContain("ie-card-zoom");
-  // expandAll is the pre-fan body: `data-fan` is off so the CSS row layout does not fight it.
-  expect(pinned).toMatch(/class="ie-hand"[^>]*data-fan="false"/);
+  // `expandAll` is another host, not a pin: the ledger body keeps its enlarge
+  // control (the archive page and the rules-level suites read cards this way).
+  const expanded = renderToStaticMarkup(<HandTray {...props(G, true)} fan expandAll/>);
+  expect(expanded).toContain(`data-testid="ie-card-face-${id}"`);
+  expect(expanded).toContain("ie-card-zoom");
+  expect(expanded).toMatch(/class="ie-hand"[^>]*data-fan="false"/);
 });
 
 test("the floating strip draws bare cards: no header, its meta rides in the body", () => {

@@ -61,7 +61,7 @@ test("hotseat changes clear the private card and fold the hand bar", async ({pag
     await page.goto("/localIE");
     await page.getByTestId("ie-tray-toggle").click();
     await page.locator(".ie-hand .ie-card-open").first().click();
-    await expect(page.locator(".ie-hand .ie-card-zoom")).toBeVisible();
+    await expect(page.locator(".ie-card.expanded .ie-card-face-holder .ie-card-face")).toBeVisible();
     for (const power of ["UK", "GE"]) {
         // The seats live in the ☰ menu; a choice closes the menu and hands over.
         await page.getByTestId("ie-menu-toggle").click();
@@ -72,7 +72,7 @@ test("hotseat changes clear the private card and fold the hand bar", async ({pag
         await expect(page.getByTestId("ie-turn-panel-action")).toBeVisible();
         // The next seat's hand starts folded, so the last reader's cards are gone.
         await expect(page.getByTestId("ie-hand-bar")).toHaveAttribute("data-open", "false");
-        await expect(page.locator(".ie-hand .ie-card-zoom")).toHaveCount(0);
+        await expect(page.locator(".ie-card.expanded")).toHaveCount(0);
     }
 });
 
@@ -99,6 +99,14 @@ for (const width of [390, 1440]) {
         if (width < 768) await board.getByTestId("ie-mobile-tab-hand").click();
         else await board.getByTestId("ie-tray-toggle").click();
         await board.locator(".ie-hand .ie-card-open").first().press("Enter");
+        // The desktop strip's pinned card is the readable card: its operations
+        // are checked in place, since the second tap into the inspector is gone.
+        // The phone's dock row keeps the inspector.
+        if (width >= 768) {
+            await expectReadable(board.locator(".ie-card.expanded .ie-card-body-actions button").first());
+            await expectReadable(board.locator(".ie-card.expanded .ie-card-name").first());
+            return;
+        }
         await board.locator(".ie-hand .ie-card-zoom").first().press("Enter");
         await expectReadable(board.getByTestId("ie-card-inspector-close"));
         await expectReadable(board.locator(".ie-card-inspector-actions button:disabled").first());
