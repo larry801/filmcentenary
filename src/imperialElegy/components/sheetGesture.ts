@@ -59,3 +59,14 @@ export const stepTab = <T extends string>(tabs: readonly T[], current: T, direct
   if (next < 0 || next >= tabs.length) return current;
   return tabs[next];
 };
+
+/**
+ * The item `direction` steps from `current` around a ring: unlike `stepTab`,
+ * the ends wrap, because the pinned hand is browsed as a loop over its own
+ * cards. An unknown current or no direction is a no-op.
+ */
+export const stepCyclic = <T>(items: readonly T[], current: T, direction: -1 | 0 | 1): T => {
+  const index = items.indexOf(current);
+  if (index < 0 || direction === 0) return current;
+  return items[(index + direction + items.length) % items.length];
+};

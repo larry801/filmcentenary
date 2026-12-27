@@ -524,9 +524,9 @@ body.ie-chrome-merged .ie-board {
     min-height: 0;
     display: flex;
     /* The open strip is bare cards, so its box must not eat the map: only the
-       cards, the quiet meta row, the side panels and the toggles take the
-       pointer; every gap between and around them passes clicks, drags and
-       right-clicks through to the map underneath. */
+       cards, the side panels and the toggles take the pointer; every gap
+       between and around them passes clicks, drags and right-clicks through to
+       the map underneath. */
     pointer-events: none;
   }
   .ie-map-stage .ie-hand-overlay[data-open="true"] {
@@ -559,14 +559,6 @@ body.ie-chrome-merged .ie-board {
     right: 8px;
     bottom: auto;
   }
-  /* Pinned, every pixel of the strip is the card: the quiet meta row (saved,
-     reserved and industry chips) keeps its place while the fan is closed but
-     would otherwise take ~26 px off the face's height. The chip row above the
-     card head carries the same counts, so nothing is lost; it returns with the
-     fan. */
-  .ie-map-stage .ie-hand-overlay[data-open="true"]:has(.ie-hand[data-pinned="true"]) .ie-hand-bare-strip {
-    display: none;
-  }
   /* The card inspector is `position: fixed; z-index: 1500` but opens inside
      this overlay, and `.ie-map-region` is a `container-type` containment box:
      a containment box is a stacking context, so no child's z-index can paint
@@ -595,29 +587,6 @@ body.ie-chrome-merged .ie-board {
     height: 100%;
     min-height: 0;
   }
-  /* The quiet meta row and the guidance line are text over the map, so they
-     carry their own paper pill instead of reading on the scan. */
-  .ie-map-stage .ie-hand-overlay[data-open="true"] .ie-hand-bare-strip {
-    width: max-content;
-    max-width: 100%;
-    margin: 0 8px;
-    padding: 3px 8px;
-    border: 1px solid var(--ie-rule-strong);
-    border-radius: var(--ie-radius-sm);
-    background: var(--ie-panel);
-    box-shadow: var(--ie-shadow-1);
-    pointer-events: auto;
-  }
-  /* A long guidance sentence ("finish negotiating first", "the home card
-     opens next") is a real state hint, so it clips to its pill with an
-     ellipsis instead of being dropped; its title keeps the whole sentence. */
-  .ie-map-stage .ie-hand-overlay[data-open="true"] .ie-hand-bare-strip .ie-hand-hint {
-    flex: 0 1 auto;
-    max-width: 28ch;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
   /* The side blocks — the Great War row, the extras pile — keep their own
      paper for the same reason. (The desktop strip draws no CP chain block;
      the chain's operations live on each card.) */
@@ -628,7 +597,7 @@ body.ie-chrome-merged .ie-board {
     box-shadow: var(--ie-shadow-1);
   }
   .ie-map-stage .ie-hand-overlay[data-open="true"] :is(.ie-card-fan, .ie-tray-gw,
-    .ie-tray-extras, .ie-hand-bare-strip, .ie-hand > .ie-card, .ie-hand-toggle) {
+    .ie-tray-extras, .ie-hand > .ie-card, .ie-hand-toggle) {
     pointer-events: auto;
   }
   .ie-map-stage .ie-hand-overlay[data-open="true"] .ie-hand-toggle {

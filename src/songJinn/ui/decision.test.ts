@@ -3,6 +3,7 @@ import {
   CombatPhase,
   CombatType,
   Country,
+  ProvinceID,
   RegionID,
   SJPlayer,
   SongGeneral,
@@ -119,6 +120,31 @@ describe("decisionFor", () => {
     expect(decision?.id).toBe("stage:retreat");
     expect(decision?.kind).toBe("choice");
     expect((decision?.choices ?? []).length).toBeGreaterThan(0);
+  });
+
+  it("maps the qi stages to a flag choice and a qi-unit removal", () => {
+    const G = newGame();
+    G.qi = [ProvinceID.JINGJILU, ProvinceID.HEBEILIANGLU];
+    G.pending.qiRemoval = {pid: SJPlayer.P1, remaining: 2};
+    G.jinn.troops = [{p: RegionID.R19, c: null, u: [0, 0, 0, 0, 0, 0, 2], g: Country.JINN}];
+
+    const pick = decisionFor(G, ctx({
+      activePlayers: {[SJPlayer.P1]: "weiQi"},
+      currentPlayer: SJPlayer.P1,
+      phase: "action",
+    }), SJPlayer.P1 as PlayerID, moves);
+    expect(pick?.id).toBe("stage:weiQi");
+    expect(pick?.choices?.map((c) => c.value)).toEqual(G.qi);
+
+    const remove = decisionFor(G, ctx({
+      activePlayers: {[SJPlayer.P1]: "removeQi"},
+      currentPlayer: SJPlayer.P1,
+      phase: "action",
+    }), SJPlayer.P1 as PlayerID, moves);
+    expect(remove?.id).toBe("stage:removeQi");
+    expect(remove?.kind).toBe("removeUnit");
+    expect(remove?.unitTotal).toBeUndefined();
+    expect(remove?.troops?.length).toBe(1);
   });
 
   it("asks the trim owner for exactly the overflowing units", () => {
