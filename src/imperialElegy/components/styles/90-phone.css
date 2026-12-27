@@ -981,8 +981,9 @@
   .ie-map-menu-row > .ie-view-board { min-height: 40px; }
   .ie-map-menu .ie-view-chip { position: relative; }
   .ie-map-menu .ie-view-chip::before { content: ""; position: absolute; inset: -2px; }
-  /* The tracks overlay is a sheet too, with a 44 px close row and ≥44 px targets
-     everywhere; the matrix's small track buttons are widened for a fingertip. */
+  /* The tracks sheet (a phone's only tracks entry: the dock has no tab for it) is
+     a sheet too, with a 44 px close row and ≥44 px targets everywhere; the
+     matrix's small track buttons are widened for a fingertip. */
   .ie-tracks-panel {
     top: 56px;
     left: 6px;

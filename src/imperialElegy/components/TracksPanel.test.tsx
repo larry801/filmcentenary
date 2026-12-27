@@ -1,7 +1,8 @@
 /**
- * The map's tracks overlay: the printed Alliance Track's five boxes beside the
- * MPIT matrix. Static markup only — the overlay's open/close chrome belongs to
- * `MapPanel`, and the rules that decide the boxes belong to `allianceTrack.test`.
+ * The Alliance Track and the MPIT matrix, in the two places it is read: the
+ * archive's Tracks page on a desktop and the sheet over the map on a phone. Static
+ * markup only — the sheet's open/close chrome belongs to `MapPanel`, the rail's to
+ * `TurnPanel`, and the rules that decide the boxes belong to `allianceTrack.test`.
  */
 import React from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -67,7 +68,15 @@ test("the five printed boxes are printed, west to east, with the chits on them",
   // The placement matrix shares the one body: 18 buttons, no second copy of the
   // gate or the confirmation preference.
   expect(html.match(/data-testid="ie-mpit-place-/g) ?? []).toHaveLength(18);
+  // A sheet prints its own close chip; the rail page is a body under the archive's
+  // tab strip and draws no header of its own.
   expect(html).toContain('data-testid="ie-tracks-close"');
+  const rail = render({onClose: undefined});
+  expect(rail).not.toContain('data-testid="ie-tracks-close"');
+  expect(rail).not.toContain("ie-tracks-head");
+  // The body is otherwise the same: the rail loses chrome, never content.
+  expect(rail.match(/data-testid="ie-mpit-place-/g) ?? []).toHaveLength(18);
+  expect(rail).toContain('data-testid="ie-tracks-box-neutral"');
 });
 
 test("the printed track leads: it comes before the matrix and names each box", () => {

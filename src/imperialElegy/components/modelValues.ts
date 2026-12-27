@@ -19,11 +19,13 @@ export type Decision = {allowed: boolean; reasons: string[]} | null;
 export type CostedDecision = {allowed: boolean; cost: number; reasons: string[]} | null;
 export type SetState<T> = (value: T | ((previous: T) => T)) => void;
 /**
- * The phone dock's bodies. `panel` is the player panel, whose two views (my mat and
- * the six-power overview) switch inside it; it replaced the old `mat` tab when the
- * mat moved out of the reference drawer.
+ * The archive's bodies. The phone dock draws six of them (`tracks` has no tab
+ * there: a seventh 44 px tab does not fit at 320 px, so the phone opens the
+ * tracks from the map's View menu instead). `panel` is the player panel, whose two
+ * views (my mat and the six-power overview) switch inside it; it replaced the old
+ * `mat` tab when the mat moved out of the reference drawer.
  */
-export type MobileTab = "orders" | "hand" | "panel" | "log" | "war";
+export type MobileTab = "orders" | "hand" | "panel" | "log" | "war" | "tracks";
 
 export type TargetIntentLike =
   | "redeploy" | "landBattle" | "navalBattle" | "amphibious" | "navalTransport"

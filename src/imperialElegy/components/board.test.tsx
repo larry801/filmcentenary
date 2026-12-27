@@ -404,12 +404,17 @@ describe("Imperial Elegy board controls", () => {
     expect(peace).not.toContain('ie-track-box-');
     expect(peace).not.toContain('data-testid="ie-status-wtt"');
     expect(peace).toMatch(/data-testid="ie-track-turn">T\d+</);
-    // The matrix and the five boxes live on the map's tracks overlay, not the rail.
+    // The matrix and the five boxes are a page of the archive beside Orders and
+    // War; the map's own tracks sheet is a phone's entry, so a desktop prints one
+    // body and one copy of the 18 placement buttons.
     expect(peace).not.toContain('data-testid="ie-orders-tab-influence"');
-    expect(peace).toContain('data-testid="ie-tracks-panel-wrap"');
+    expect(peace).toContain('data-testid="ie-turn-tab-tracks"');
+    expect(peace).toContain('data-testid="ie-turn-panel-tracks"');
     expect(peace).toContain('data-testid="ie-mpit"');
     expect(peace).toContain('data-testid="ie-tracks-box-neutral"');
     expect(peace).toContain('data-testid="ie-dash-mpit-GE"');
+    expect(peace).not.toContain('data-testid="ie-tracks-panel-wrap"');
+    expect(peace.match(/data-testid="ie-tracks"/g) ?? []).toHaveLength(1);
 
     // The outbreak pins WTT at 5, resolves the Alliance Track into `G.gw` and stops
     // the clock, so the MPIT has nothing left to place (27.5).
@@ -424,8 +429,8 @@ describe("Imperial Elegy board controls", () => {
     expect(gw).not.toContain('data-testid="ie-track-box-');
     expect(gw).not.toContain('data-testid="ie-orders-tab-influence"');
     expect(gw).not.toContain('data-testid="ie-orders-panel-influence"');
-    // The overlay stays mounted (hidden) and switches to the rosters; the matrix
-    // is read-only, so no placement button is printed.
+    // The page stays mounted (hidden) and switches to the rosters; the matrix is
+    // read-only, so no placement button is printed.
     expect(gw).toContain('data-testid="ie-tracks-rosters"');
     expect(gw).not.toContain('data-testid="ie-tracks-box-neutral"');
     expect(gw).not.toContain('data-testid="ie-mpit-place-');

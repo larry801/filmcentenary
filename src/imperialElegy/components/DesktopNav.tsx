@@ -27,7 +27,7 @@ interface DesktopNavProps {
 }
 
 interface Entry {
-  key: OrdersTab | "action" | "war" | "log" | "powers";
+  key: OrdersTab | "action" | "war" | "tracks" | "log" | "powers";
   section: "orders" | "turn";
   label: string;
   icon: IconName;
@@ -76,6 +76,12 @@ export const DesktopNav = ({
     key: "war", section: "turn", label: bi(locale, "War", "战局"), icon: "crossed-sabres",
     urgent: declarationWaiting ? bi(locale, "Declaration pending", "等待宣战") : undefined,
     open: () => onOpen("war"),
+  }, {
+    // The Alliance Track and the MPIT matrix are a page of the archive, not an
+    // overlay over the map: a reader checks "which box is everyone in" and places
+    // 8.0's marker beside Orders and War. The map's own chip focuses this page.
+    key: "tracks", section: "turn", label: bi(locale, "Tracks", "轨道"), icon: "chart",
+    open: () => onOpen("tracks"),
   }, {
     // The six-power overview split out of the player panel into its own rail
     // page: 9.1's seats, their public counters and the revealed Goals are read

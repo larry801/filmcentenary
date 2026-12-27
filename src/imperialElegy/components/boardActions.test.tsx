@@ -273,6 +273,32 @@ describe("next step", () => {
     expect(core.setPlayerPanelOpen).toHaveBeenLastCalledWith(true);
   });
 
+  test("the rail's tracks entry opens the archive's tracks page beside Orders and War", () => {
+    const model = modelFor(fresh("GE"));
+    const {core} = model;
+    core.setMobileTab = jest.fn();
+    core.setPanelOpen = jest.fn();
+    core.setPlayerPanelOpen = jest.fn();
+    // The page opens like any other archive page: the player panel folds when
+    // the archive column comes to the front, and a second press folds the column.
+    core.mobileTab = "orders";
+    core.panelOpen = false;
+    click(<BoardLayout model={model}/>, "ie-turn-tab-tracks");
+    expect(core.setMobileTab).toHaveBeenCalledWith("tracks");
+    expect(core.setPanelOpen).toHaveBeenLastCalledWith(true);
+    expect(core.setPlayerPanelOpen).toHaveBeenLastCalledWith(false);
+    core.mobileTab = "tracks";
+    core.panelOpen = true;
+    const open = <BoardLayout model={model}/>;
+    expect(byTestId(open, "ie-turn-tab-tracks")?.props["aria-expanded"]).toBe(true);
+    click(open, "ie-turn-tab-tracks");
+    expect(core.setPanelOpen).toHaveBeenLastCalledWith(false);
+    // The map's own chip focuses the same page rather than opening a sheet over
+    // it, so there is exactly one body and one copy of the 18 buttons.
+    expect(byTestId(open, "ie-map-tracks")?.props["aria-controls"]).toBe("ie-turn-panel-tracks");
+    expect(byTestId(open, "ie-tracks-panel-wrap")).toBeUndefined();
+  });
+
   test("the desktop rail can reopen a folded decision without answering it", () => {
     const game = fresh("GE");
     game.pending = {id: "test", kind: "eventTargetSpace", power: "GE", prompt: "Choose a space", options: [], createdAt: 1};

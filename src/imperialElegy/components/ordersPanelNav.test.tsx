@@ -48,7 +48,7 @@ describe("which pages exist", () => {
     expect(resolveOrdersTab("deals", false, true)).toBe("deals");
   });
 
-  test("the influence matrix is not a page at all (it lives on the map's tracks overlay)", () => {
+  test("the influence matrix is not an Orders page (it is the archive's own 轨道 page)", () => {
     expect(ordersTabKeys(false, false)).toEqual(["actions", "space"]);
     expect(ordersTabKeys(true, true)).toEqual(["actions", "space", "deals", "naval"]);
     expect(resolveOrdersTab("actions", false)).toBe("actions");

@@ -378,33 +378,48 @@ test.describe("the map's framing menu", () => {
         await expect(panel).toBeHidden();
     });
 
-    test("the tracks chip opens the alliance track and the MPIT matrix in place", async ({page}) => {
+    test("the tracks chip brings the archive's tracks page to the front, not a second panel", async ({page}) => {
         await page.goto("/localIE");
-        const overlay = page.getByTestId("ie-tracks-panel-wrap");
-        await expect(overlay).toBeHidden();
-        await page.getByTestId("ie-map-tracks").click();
-        await expect(overlay).toBeVisible();
+        const chip = page.getByTestId("ie-map-tracks");
+        const page_ = page.getByTestId("ie-turn-panel-tracks");
+        const rail = page.getByTestId("ie-turn-tab-tracks");
+        await expect(page_).toBeHidden();
+        // A desktop has no sheet over the map: the Alliance Track and the matrix
+        // are a page of the archive, beside Orders, War and the Log.
+        await expect(page.getByTestId("ie-tracks-panel-wrap")).toHaveCount(0);
+        await expect(chip).toHaveAttribute("aria-expanded", "false");
+        await chip.click();
+        await expect(page_).toBeVisible();
+        await expect(rail).toHaveAttribute("aria-selected", "true");
+        await expect(chip).toHaveAttribute("aria-expanded", "true");
         for (const box of ["taCommitted", "taAligned", "neutral", "teAligned", "teCommitted"]) {
             await expect(page.getByTestId(`ie-tracks-box-${box}`)).toBeVisible();
         }
         await expect(page.getByTestId("ie-tracks-chit-GE")).toBeVisible();
-        // One matrix body: the same buttons the archive page used to print, or the
+        // One matrix body, inside the archive column: the placement buttons, or the
         // reason it is read-only right now (a fresh match may be outside the action
         // phase).
+        await expect(page.getByTestId("ie-mpit")).toHaveCount(1);
         const place = page.getByTestId("ie-mpit-place-GE-te");
         if (await place.count() > 0 && await place.isVisible()) {
             await expect(place).toBeEnabled();
         } else {
             await expect(page.getByTestId("ie-mpit-locked")).toBeVisible();
         }
-        // The row must not run past the map.
-        const stage = (await page.locator(".ie-map-stage").boundingBox())!;
-        const panel = (await overlay.boundingBox())!;
-        expect(panel.x + panel.width).toBeLessThanOrEqual(stage.x + stage.width + 1);
-        // `Esc` closes it and hands focus back to the chip.
-        await page.keyboard.press("Escape");
-        await expect(overlay).toBeHidden();
-        await expect(page.getByTestId("ie-map-tracks")).toBeFocused();
+        // The page sits in the archive column, which ends where the map begins.
+        const stage = (await page.locator(".ie-map-region").boundingBox())!;
+        const archive = (await page.locator(".ie-turn-slot").boundingBox())!;
+        expect(stage.x + stage.width).toBeCloseTo(archive.x, 0);
+        expect((await page_.boundingBox())!.x).toBeGreaterThanOrEqual(archive.x);
+        // The same chip folds the page back, and neither button loses focus.
+        await chip.click();
+        await expect(page_).toBeHidden();
+        await expect(chip).toHaveAttribute("aria-expanded", "false");
+        await expect(chip).toBeFocused();
+        // The rail's own entry is the other way in.
+        await rail.click();
+        await expect(page_).toBeVisible();
+        await expect(rail).toBeFocused();
     });
 
     test("Escape and an outside press close the menu", async ({page}) => {
@@ -554,8 +569,8 @@ test.describe("the map's framing menu", () => {
         expect((await map.boundingBox())!.width).toBeCloseTo((await page.locator(".ie-table").boundingBox())!.width - 72, 0);
         await space.press("Enter");
         await expect(page.getByTestId("ie-orders-panel-space")).toBeVisible();
-        // The rail's roving tabs now stop at space → deals; the MPIT matrix moved
-        // to the map's tracks overlay, so it is not a rail page any more.
+        // The rail's roving tabs stop at space → deals inside the Orders group; the
+        // MPIT matrix is its own page (轨道), further down the rail, not here.
         await space.press("ArrowDown");
         await expect(page.getByTestId("ie-orders-panel-space")).toBeHidden();
         await page.getByTestId("ie-panel-close").click();
@@ -693,6 +708,43 @@ test.describe("the framing menu and full screen on a phone", () => {
         await expect(panel).toBeHidden();
         await page.getByTestId("ie-map-fullscreen-exit").click();
         await expect(page.locator("body")).not.toHaveClass(/ie-map-fullscreen/);
+    });
+
+    test("the phone reads the tracks as a sheet from the View menu, never as a dock tab", async ({page}) => {
+        await page.goto("/localIE");
+        // The dock's tab bar holds six pages already; Tracks is a sheet instead,
+        // anchored to the map's View menu.
+        await expect(page.getByTestId("ie-mobile-tab-tracks")).toHaveCount(0);
+        await expect(page.getByTestId("ie-turn-tab-tracks")).toHaveCount(0);
+        await expect(page.getByTestId("ie-map-tracks")).toHaveCount(0);
+        const sheet = page.getByTestId("ie-tracks-panel-wrap");
+        await expect(sheet).toBeHidden();
+        await page.getByTestId("ie-map-menu").tap();
+        const row = page.getByTestId("ie-map-tracks-menu");
+        await expect(row).toBeVisible();
+        expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        await row.tap();
+        await expect(page.getByTestId("ie-map-menu-panel")).toBeHidden();
+        await expect(sheet).toBeVisible();
+        for (const box of ["taCommitted", "taAligned", "neutral", "teAligned", "teCommitted"]) {
+            await expect(page.getByTestId(`ie-tracks-box-${box}`)).toBeVisible();
+        }
+        // The sheet is one column of three boxes per row, and never runs past the
+        // map's width at 390 px.
+        const boxes = page.locator(".ie-tracks-boxes");
+        expect(await boxes.evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length)).toBe(3);
+        const stage = (await page.locator(".ie-map-stage").boundingBox())!;
+        const box = (await sheet.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(stage.x);
+        expect(box.x + box.width).toBeLessThanOrEqual(stage.x + stage.width + 1);
+        // Its close chip shuts the sheet (the row it was opened from lives in the
+        // View menu, which folded away with it) and the row reopens it.
+        await page.getByTestId("ie-tracks-close").tap();
+        await expect(sheet).toBeHidden();
+        await page.getByTestId("ie-map-menu").tap();
+        await expect(page.getByTestId("ie-map-menu-panel")).toBeVisible();
+        await page.getByTestId("ie-map-tracks-menu").tap();
+        await expect(sheet).toBeVisible();
     });
 
     test("full screen keeps the dock and the HUD above it", async ({page}) => {
