@@ -987,11 +987,12 @@ describe("Imperial Elegy board controls", () => {
     expect(markup).not.toContain("data-testid=\"ie-open-home-card\"");
     expect(markup).not.toContain("data-testid=\"ie-deals-home-step\"");
     // The seat's own next step is to end its negotiation; the dock says the
-    // step is running and the tray points at it.
+    // step is running, while the desktop hand strip no longer carries the
+    // guidance sentence.
     expect(markup).toContain("data-testid=\"ie-finish-negotiation\"");
     expect(markup).toContain("6 个国家正在谈判");
-    expect(markup).toContain("data-testid=\"ie-hand-choices-hint\"");
-    expect(markup).toContain("先结束谈判");
+    expect(markup).not.toContain("data-testid=\"ie-hand-choices-hint\"");
+    expect(markup).not.toContain("先结束谈判");
     expect(markup).toContain("data-testid=\"ie-deals-negotiation-step\"");
     expect(markup.match(/data-testid="ie-home-card-choice"/g)).toBeNull();
   });

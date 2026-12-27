@@ -168,7 +168,7 @@ describe("the open hand is bare cards over the map, not a drawer", () => {
     expect(face).toContainEqual({property: "max-height", value: "none"});
   });
 
-  test("a narrow map stacks the operations under the face, and the meta row yields", () => {
+  test("a narrow map stacks the operations under the face", () => {
     // Below 660 px of map the face cannot sit beside a 200 px operation column:
     // side by side the 768 px shell drew a 64 px face next to a 200 px column.
     // The rule is a `@container` query, not a media query, because the strip's
@@ -179,26 +179,11 @@ describe("the open hand is bare cards over the map, not a drawer", () => {
     expect(body!.declarations).toContainEqual({property: "flex-direction", value: "column"});
     const side = narrow.find((rule) => rule.selector === '.ie-hand[data-fan="true"] .ie-card.expanded .ie-card-body-actions');
     expect(side!.declarations).toContainEqual({property: "flex", value: "0 0 auto"});
-    // Every pixel of a pinned strip is the card: the quiet meta row would take
-    // ~26 px off the face, and the strip's own chip row already carries the same
-    // counts. It comes back with the fan.
-    expect(value(archive, `${OPEN}:has(.ie-hand[data-pinned="true"]) .ie-hand-bare-strip`, "display")).toBe("none");
-    expect(value(archive, `${OPEN} .ie-hand-bare-strip`, "background")).toBe("var(--ie-panel)");
   });
 
-  test("the quiet meta row and the side blocks keep their own paper", () => {
-    const strip = ruleFor(archive, `${OPEN} .ie-hand-bare-strip`);
-    expect(strip).toContainEqual({property: "background", value: "var(--ie-panel)"});
-    expect(strip).toContainEqual({property: "pointer-events", value: "auto"});
+  test("the side blocks keep their own paper", () => {
     const blocks = rules(archive).find((rule) => rule.selector === `${OPEN} :is(.ie-tray-gw, .ie-tray-extras)`);
     expect(blocks!.declarations).toContainEqual({property: "background", value: "var(--ie-panel)"});
-  });
-
-  test("the guidance sentence ellipsizes in its pill instead of being dropped", () => {
-    const hint = ruleFor(archive, `${OPEN} .ie-hand-bare-strip .ie-hand-hint`);
-    expect(hint).toContainEqual({property: "max-width", value: "28ch"});
-    expect(hint).toContainEqual({property: "text-overflow", value: "ellipsis"});
-    expect(hint).toContainEqual({property: "white-space", value: "nowrap"});
   });
 
   test("the strip passes map clicks through everywhere but its own surfaces", () => {
@@ -206,7 +191,7 @@ describe("the open hand is bare cards over the map, not a drawer", () => {
     // Folded, the overlay is exactly the stack chip, so it takes the pointer.
     expect(value(archive, '.ie-map-stage .ie-hand-overlay[data-open="false"]', "pointer-events")).toBe("auto");
     const targets = rules(archive).find((rule) => rule.selector ===
-      `${OPEN} :is(.ie-card-fan, .ie-tray-gw, .ie-tray-extras, .ie-hand-bare-strip, .ie-hand > .ie-card, .ie-hand-toggle)`);
+      `${OPEN} :is(.ie-card-fan, .ie-tray-gw, .ie-tray-extras, .ie-hand > .ie-card, .ie-hand-toggle)`);
     expect(targets).toBeDefined();
     expect(targets!.declarations).toContainEqual({property: "pointer-events", value: "auto"});
     // The close chip floats above the strip, outside the overlay's own box, so
