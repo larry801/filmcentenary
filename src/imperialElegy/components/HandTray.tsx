@@ -773,10 +773,19 @@ export const HandTray = (props: HandTrayProps) => {
                     {rowOpen && (
                       <div className="ie-card-body" id={`ie-card-body-${id}`}>
                         <div className="ie-card-face-holder" data-testid={`ie-card-face-${id}`}>
-                          <button type="button" className="ie-card-zoom" aria-haspopup="dialog"
-                            aria-label={bi(locale, "Enlarge card", "放大卡牌")} onClick={() => openInspector({card}, id)}>
-                            {cardFace(card)}
-                          </button>
+                          {/* The desktop fan's pinned card *is* the readable card: the
+                              strip grows to the whole map and scales the face by that
+                              height, so a second tap into the inspector would only
+                              repeat what is already on screen. Every other host — the
+                              phone dock, the archive/embeds (`expandAll`), a fan whose
+                              body came from `expandAll` rather than a pin — keeps the
+                              enlarge control, because its body is a ledger row. */}
+                          {fan && !expandAll ? cardFace(card) : (
+                            <button type="button" className="ie-card-zoom" aria-haspopup="dialog"
+                              aria-label={bi(locale, "Enlarge card", "放大卡牌")} onClick={() => openInspector({card}, id)}>
+                              {cardFace(card)}
+                            </button>
+                          )}
                         </div>
                         <div className="ie-card-body-actions">
                           {hasOperation(id) || (!isBotViewer && (phase === "diplomacy" || a.saveOk || a.industOk || a.chainOk)) ? (
