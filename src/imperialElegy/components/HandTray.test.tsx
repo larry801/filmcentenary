@@ -264,7 +264,7 @@ test("a fan tile pinned by a tap is the card: no second tap into the inspector",
   expect(expanded).toMatch(/class="ie-hand"[^>]*data-fan="false"/);
 });
 
-test("the floating strip draws bare cards: no header, no hand count or CP chain chip", () => {
+test("the floating strip draws bare cards only: no header, quiet row or guidance line", () => {
   const G = game();
   G.powers.GE.hand = ["IE-A029", "IE-A104"];
   const html = renderToStaticMarkup(<HandTray {...props(G, true)} fan bare/>);
@@ -273,23 +273,28 @@ test("the floating strip draws bare cards: no header, no hand count or CP chain 
   expect(html).not.toContain('data-testid="ie-tray-toggle"');
   expect(html).not.toContain('data-testid="ie-tray-expand"');
   expect(html).toMatch(/data-bare="true"/);
-  // The expanded fan stands on its own: the quiet row draws neither the hand
-  // count nor the CP chain chip, nor a second CP chain bar under the fan.
+  // The expanded fan stands on its own: no hand count, CP chain chip or bar,
+  // quiet meta row or guidance line.
   expect(html).not.toContain('data-testid="ie-hand-count"');
   expect(html).not.toContain('data-testid="ie-cp-chain"');
   expect(html).not.toContain('data-testid="ie-cp-chain-total"');
-  // With no other meta and no hint the quiet row itself is not drawn.
   expect(html).not.toContain("ie-hand-bare-strip");
+  expect(html).not.toContain("ie-hand-choices-hint");
   const withResponse = renderToStaticMarkup(<HandTray {...props(G, true)} fan bare responseInHand/>);
   expect(withResponse).not.toContain("响应牌");
   expect(withResponse).not.toContain("Response card");
   expect(html).toMatch(/class="ie-hand"[^>]*data-fan="true"/);
-  // Saved, reserved and industry cards still read in the quiet row.
+  // Saved, reserved and industry chips and the guidance sentence stay off the
+  // bare strip too, even when present.
+  G.powers.GE.industryCard = "IE-A020";
   const withMeta = renderToStaticMarkup(<HandTray {...props(G, true)} fan bare
-    saveList={["IE-A020"]} reservedList={["IE-A013"]}/>);
-  expect(withMeta).toContain("ie-hand-bare-strip");
-  expect(withMeta).not.toContain('data-testid="ie-hand-count"');
-  expect(withMeta).not.toContain('data-testid="ie-cp-chain"');
+    saveList={["IE-A020"]} reservedList={["IE-A013"]} handChoicesHint="先结束谈判"/>);
+  expect(withMeta).not.toContain("ie-hand-bare-strip");
+  expect(withMeta).not.toContain("ie-hand-choices-hint");
+  expect(withMeta).not.toContain("已保留的牌");
+  expect(withMeta).not.toContain("已预约响应");
+  expect(withMeta).not.toContain("工业牌");
+  expect(withMeta).not.toContain("先结束谈判");
 
   // Folded, the section stays mounted (so a pinned card survives) but draws no body.
   const folded = renderToStaticMarkup(<HandTray {...props(G, false)} bare/>);
@@ -298,12 +303,18 @@ test("the floating strip draws bare cards: no header, no hand count or CP chain 
   expect(folded).not.toContain('class="ie-hand"');
   expect(folded).not.toContain('data-testid="ie-hand-count"');
   // The header stays for every other host (the phone dock above), with its
-  // hand count and its CP chain bar.
-  const dock = renderToStaticMarkup(<HandTray {...props(G, true)} isPhone/>);
+  // hand count, CP chain bar, meta chips and guidance line.
+  const dock = renderToStaticMarkup(<HandTray {...props(G, true)} isPhone
+    saveList={["IE-A020"]} reservedList={["IE-A013"]} handChoicesHint="先结束谈判"/>);
   expect(dock).toContain("ie-tray-head");
   expect(dock).not.toContain('data-bare="true"');
   expect(dock).toContain('data-testid="ie-hand-count"');
   expect(dock).toContain('data-testid="ie-cp-chain"');
+  expect(dock).toContain('data-testid="ie-hand-choices-hint"');
+  expect(dock).toContain("已保留的牌");
+  expect(dock).toContain("已预约响应");
+  expect(dock).toContain("工业牌");
+  expect(dock).toContain("先结束谈判");
 });
 
 test("the phone dock keeps its ledger rows: no fan without the prop", () => {
