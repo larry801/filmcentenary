@@ -5,9 +5,10 @@
  * preselected state and so no stale target. Buttons arm before firing unless
  * the `confirmActions` preference is off; spectators see plain text.
  *
- * It is a body without a host: the map's tracks overlay (`TracksPanel`) and the 3D
- * influence chart print the same 18 buttons, and neither owns a second copy of the
- * 1 CP gate or the confirmation preference.
+ * It is a body without a host: the tracks page (`TracksPanel`, a rail page on a
+ * desktop and a sheet on a phone) and the 3D influence chart print the same 18
+ * buttons, and neither owns a second copy of the 1 CP gate or the confirmation
+ * preference.
  */
 import React from "react";
 import {ImperialElegyState, Power} from "../types";

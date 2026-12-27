@@ -567,11 +567,13 @@ button.ie-key-flashpoint:focus-visible { outline: 2px solid var(--ie-focus-dark)
 .ie-map-legend-info[aria-expanded="true"] { background: var(--ie-panel-3); border-color: var(--ie-brass-deep); }
 
 /* ---------------------------------------------------------- tracks overlay
-   The Alliance Track leads, the MPIT matrix beside it: a popover beside the map
-   like the View menu, so it is not clipped by the stage and never covers the
-   space card. Only one of menu / find / tracks is open at a time. The track is
-   the wider column and comes first in the DOM, because "which box is everyone
-   in?" is the question the printed board answers before influence. */
+   The Alliance Track leads, the MPIT matrix beside it. A desktop reads them as a
+   page of the archive (`70-archive.css` restacks them for that narrow column);
+   a phone opens this sheet from the View menu, beside the map like the menu
+   itself, so it is not clipped by the stage and never covers the space card.
+   Only one of menu / find / tracks is open at a time. The track is the wider
+   column and comes first in the DOM, because "which box is everyone in?" is the
+   question the printed board answers before influence. */
 .ie-tracks-panel[hidden] { display: none; }
 
 .ie-tracks-panel {

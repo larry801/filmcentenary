@@ -7,9 +7,9 @@
  *   deals      the 11.0/11.1 negotiation table (only during the diplomacy phase)
  *   naval      amphibious / transport / interception (only while offered)
  *
- * 8.0's MPIT matrix is not a page: it lives on the map's tracks overlay
- * (`TracksPanel.tsx`) beside the printed Alliance Track, so a reader places a
- * marker without leaving the map.
+ * 8.0's MPIT matrix is not an Orders page: it is the archive's own "轨道" page
+ * (`TracksPanel.tsx`), beside the printed Alliance Track and beside Orders, War
+ * and the Log. On a phone the same body opens as a sheet over the map.
  *
  * Every page stays mounted and inactive pages are `hidden`, so an armed
  * `ConfirmButton`, a half-filled naval form and the bots' effects survive a switch.

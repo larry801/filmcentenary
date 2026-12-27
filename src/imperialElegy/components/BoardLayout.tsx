@@ -924,8 +924,11 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   // A hotseat switch can turn the seat into a spectator and the hand is private;
   // the dock falls back to Orders. A desktop has no Hand page at all (the hand is
   // the bottom bar), so its remembered page falls back to Orders too: the rail's
-  // tablist would otherwise have no entry to mark active.
-  const activeMobileTab: MobileTab = mobileTab === "hand" && (!privateSeat || !isPhone) ? "orders" : mobileTab;
+  // tablist would otherwise have no entry to mark active. Tracks is a desktop page
+  // only (the phone opens the same panel as a sheet over the map), so a page left
+  // there when the viewport shrinks falls back the same way.
+  const activeMobileTab: MobileTab = mobileTab === "hand" && (!privateSeat || !isPhone) ? "orders"
+    : mobileTab === "tracks" && isPhone ? "orders" : mobileTab;
 
   /**
    * The player panel in both shells: the desktop right column and the phone
@@ -1340,6 +1343,28 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   const mpitLockedReason = bi(locale,
     "Influence markers are placed in the action phase only (8.0); wartime and Great War impulses use their own action lists.",
     "影响力标记只能在行动阶段放置（8.0）；战时与大战行动轮使用各自的行动列表。");
+  /**
+   * 8.0's matrix beside the printed Alliance Track, built once and handed to
+   * whichever host is showing: the archive's Tracks page on a desktop, the map's
+   * sheet on a phone. One body, one 1 CP gate and one confirmation preference, so
+   * the two never drift apart. The rail page takes no `onClose` — the archive
+   * column closes itself.
+   */
+  const tracksPanel = (onClose?: () => void) => (
+    <TracksPanel
+      G={G}
+      locale={locale}
+      t={t}
+      viewer={viewer}
+      auFormed={auFormedForState(G)}
+      onClose={onClose}
+      mpit={{
+        G, canAct: canAct && phase === "action", viewer, me, cpBudget, canSpend,
+        locale, t, doAction, moves, confirmActions,
+        lockedReason: canAct && phase !== "action" ? mpitLockedReason : undefined,
+      }}
+    />
+  );
   const warOwnsSeat = op !== undefined && op.kind !== "none" && op.responsible !== null;
   const seatActive = warOwnsSeat ? op.responsible as Power : active;
   // The concrete todo the responsible seat owes at this stage, printed on its tab
@@ -1530,7 +1555,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             onOpenReference={(anchor) => setRefAnchor(anchor)}
             onOpenOrders={openOrders}
             // The 3D influence chart is a second face of the same 8.0 control as
-            // the tracks overlay's matrix: same phase gate, 1 CP, confirm
+            // the tracks page's matrix: same phase gate, 1 CP, confirm
             // preference and refusal toast.
             mpit={{
               canPlace: canAct && phase === "action",
@@ -1540,24 +1565,14 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                 : undefined,
               place: (power, track) => doAction(() => moves.placeMpit(power, track), {label: t.placeMpit}),
             }}
-            // 8.0 and the printed Alliance Track, on the map itself: the matrix's
-            // phase gate is the engine's (12.1 peacetime action only), and the
-            // overlay stays mounted so an armed confirmation survives a close.
-            renderTracks={(close) => (
-              <TracksPanel
-                G={G}
-                locale={locale}
-                t={t}
-                viewer={viewer}
-                auFormed={auFormedForState(G)}
-                onClose={close}
-                mpit={{
-                  G, canAct: canAct && phase === "action", viewer, me, cpBudget, canSpend,
-                  locale, t, doAction, moves, confirmActions,
-                  lockedReason: canAct && phase !== "action" ? mpitLockedReason : undefined,
-                }}
-              />
-            )}
+            // 8.0 and the printed Alliance Track: a phone opens them as a sheet
+            // over the map (the dock has no seventh tab), a desktop as a page of
+            // the archive. The sheet's phase gate is the engine's (12.1 peacetime
+            // action only) and it stays mounted so an armed confirmation survives
+            // a close.
+            renderTracks={isPhone ? (close) => tracksPanel(close) : undefined}
+            onOpenTracks={() => (activeMobileTab === "tracks" && panelOpen ? setPanelOpen(false) : openPage("tracks"))}
+            tracksSelected={activeMobileTab === "tracks" && panelOpen}
             // Map-first actions: right-click (desktop), long-press (touch) or the space
             // card's button opens this space's rows in place. Spectators and bot seats
             // get no entry, and a blocker owns the board (its modal must not be worked
@@ -1797,6 +1812,11 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                   }
                 />
               ),
+              // The Alliance Track and the MPIT matrix as a page of the archive,
+              // beside Orders, War and the Log. A phone has no tab for it (six
+              // 44 px tabs are already the bar), so the page exists on a desktop
+              // only and the phone keeps the map's sheet.
+              tracks: isPhone ? undefined : tracksPanel(),
               log: (
                 <LogRegion key={`log-${locale}`} G={G} locale={locale} t={t} mode={cardFaceMode}
                   matchID={matchID} credentials={credentials} playerID={playerID} online={isMultiplayer}

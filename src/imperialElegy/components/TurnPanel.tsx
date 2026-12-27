@@ -1,6 +1,10 @@
 /**
- * The turn panel holds the Orders/War/Log tabs. A decision or battle replaces
+ * The turn panel holds the Orders/War/Tracks/Log tabs. A decision or battle replaces
  * the Orders body. Historic `ie-dock*` ids stay as test anchors.
+ *
+ * Tracks (8.0's MPIT matrix beside the printed Alliance Track) is a desktop page, so
+ * its body is optional: a phone opens the same panel as a sheet from the map's View
+ * menu instead, and the dock's tab bar is one 44 px tab short of holding it.
  */
 import React from "react";
 import {bi} from "./boardHelpers";
@@ -20,6 +24,8 @@ export interface TurnPanelProps {
     panel?: React.ReactNode;
     action: React.ReactNode;
     war: React.ReactNode;
+    /** The Alliance Track and the MPIT matrix. Desktop only: a phone gets the sheet. */
+    tracks?: React.ReactNode;
     log: React.ReactNode;
   };
   /** Tab driven from the board (the track strip's references, testing). */
@@ -38,7 +44,8 @@ export const TurnPanel = ({
     if (onTabChange) onTabChange(key);
     else setInternal(key);
   };
-  const keys = ["action", ...(tabs.hand ? ["hand"] : []), ...(tabs.panel ? ["panel"] : []), "war", "log"];
+  const keys = ["action", ...(tabs.hand ? ["hand"] : []), ...(tabs.panel ? ["panel"] : []), "war",
+    ...(tabs.tracks ? ["tracks"] : []), "log"];
   const selected = keys.includes(active) ? active : "action";
   const roving = useRovingTabs(keys, selected, choose);
 
@@ -47,6 +54,7 @@ export const TurnPanel = ({
     hand: bi(locale, "Hand", "手牌"),
     panel: bi(locale, "Panel", "面板"),
     war: bi(locale, "War", "战局"),
+    tracks: bi(locale, "Tracks", "轨道"),
     log: bi(locale, "Log", "记录"),
   };
 

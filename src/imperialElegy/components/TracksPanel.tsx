@@ -1,13 +1,14 @@
 /**
- * The map's tracks overlay: the printed Alliance Track leading, the MPIT matrix
- * beside it, so a reader checks "who stands where" and places 8.0's marker
- * without leaving the map or switching an archive page.
+ * The Alliance Track and the MPIT matrix: a rail page on a desktop (the archive's
+ * "轨道" tab, beside Orders, War and the Log) and a sheet over the map on a phone,
+ * whose dock cannot hold a seventh tab. One body, one host each, so the 1 CP gate,
+ * the confirmation preference and the refusal toast have one owner either way.
  *
  * Presentation only: the track layout is `allianceTrackModel` (a pure read), and
- * the matrix is `MpitMatrix` — the same 18 buttons, 1 CP gate and confirmation
- * preference the archive page used to print. Before the Great War the five printed
- * boxes hold the powers' chits; the outbreak resolves the track into `G.gw`'s
- * rosters (25.1), so the block switches to those and the matrix turns read-only.
+ * the matrix is `MpitMatrix` — the 18 buttons 8.0 places a marker with. Before the
+ * Great War the five printed boxes hold the powers' chits; the outbreak resolves the
+ * track into `G.gw`'s rosters (25.1), so the block switches to those and the matrix
+ * turns read-only.
  *
  * The Alliance Track leads both ways: it is the first column of the panel (top
  * left, and first in the DOM for a screen reader) and the larger block, because
@@ -31,8 +32,12 @@ export interface TracksPanelProps {
   auFormed: boolean;
   /** The MPIT matrix's own props (phase gate, CP, moves, confirmation). */
   mpit: MpitMatrixProps;
-  /** Closes the overlay: a phone's sheet has no outside press to spare. */
-  onClose: () => void;
+  /**
+   * Closes the overlay: a phone's sheet has no outside press to spare. Omitted on
+   * the rail, whose archive column draws its own close and whose body has no
+   * header to print.
+   */
+  onClose?: () => void;
 }
 
 const TRACKS = ["te", "ta", "neutral"] as const;
@@ -72,13 +77,17 @@ export const TracksPanel = ({G, locale, t, viewer, auFormed, mpit, onClose}: Tra
 
   return (
     <div className="ie-tracks" data-testid="ie-tracks">
-      <div className="ie-tracks-head">
-        <span className="ie-map-menu-title">{bi(locale, "Tracks", "轨道")}</span>
-        <button type="button" className="ie-view-chip" data-testid="ie-tracks-close"
-          aria-label={bi(locale, "Close the tracks", "关闭轨道")} onClick={onClose}>
-          {bi(locale, "Close", "关闭")}
-        </button>
-      </div>
+      {/* A sheet prints its own title and close chip; the rail page is a body under
+          the archive's tab strip, so it draws neither. */}
+      {onClose !== undefined && (
+        <div className="ie-tracks-head">
+          <span className="ie-map-menu-title">{bi(locale, "Tracks", "轨道")}</span>
+          <button type="button" className="ie-view-chip" data-testid="ie-tracks-close"
+            aria-label={bi(locale, "Close the tracks", "关闭轨道")} onClick={onClose}>
+            {bi(locale, "Close", "关闭")}
+          </button>
+        </div>
+      )}
 
       <div className="ie-tracks-grid">
         {/* The printed track leads: first in the DOM and the wider column. */}

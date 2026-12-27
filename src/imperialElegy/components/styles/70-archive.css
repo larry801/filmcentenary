@@ -232,6 +232,13 @@ body.ie-chrome-merged .ie-board {
 .ie-turn-tabs .ie-turn-tab[aria-selected="true"] { background: var(--ie-felt); color: var(--ie-paper); font-weight: 700; border-color: transparent; }
 .ie-turn-body { scrollbar-gutter: stable; overscroll-behavior: contain; overflow-wrap: anywhere; }
 .ie-turn-body > * { flex: none; min-width: 0; }
+/* The tracks page is the archive's own column, 320–420 px wide, so the map
+   overlay's two-column split (which keys off the *viewport*, not this panel)
+   would squeeze five chit boxes and the matrix into one narrow row. Stack them
+   and put three boxes per row, as the overlay's own narrow rule does. */
+.ie-turn-body-tracks .ie-tracks { min-width: 0; }
+.ie-turn-body-tracks .ie-tracks-grid { grid-template-columns: minmax(0, 1fr); }
+.ie-turn-body-tracks .ie-tracks-boxes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ie-turn-body .ie-hand-tray, .ie-turn-body .ie-tray-scroll, .ie-turn-body .ie-tray-body { height: auto; overflow: visible; border: 0; }
 .ie-turn-body .ie-tray-head { flex: none; height: auto; flex-wrap: wrap; }
 .ie-turn-body :is(.ie-tray-toggle, .ie-tray-expand) { display: none; }
