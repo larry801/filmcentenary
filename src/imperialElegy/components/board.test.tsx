@@ -446,8 +446,10 @@ describe("Imperial Elegy board controls", () => {
     G.powers.GE.cpChain = [second.id];
 
     const peace = html(G, "0");
-    expect(peace).toContain('data-testid="ie-hand-count"');
-    expect(peace).toContain('data-testid="ie-cp-chain"');
+    // The desktop hand strip prints neither the hand count nor a CP chain chip;
+    // the dashboard's hand metric and the player mat still report both in peace.
+    expect(peace).not.toContain('data-testid="ie-hand-count"');
+    expect(peace).not.toContain('data-testid="ie-cp-chain"');
     expect(peace).toContain('data-testid="ie-dash-hand-');
     expect(peace).toContain('data-testid="ie-mat-cp-chain"');
     expect(peace).toContain('class="ie-mat-chain-card"');
@@ -455,8 +457,6 @@ describe("Imperial Elegy board controls", () => {
     G.phase = "gwManeuver";
     G.gw = greatWarState();
     const gw = html(G, "0");
-    expect(gw).not.toContain('data-testid="ie-hand-count"');
-    expect(gw).not.toContain('data-testid="ie-cp-chain"');
     expect(gw).not.toContain('data-testid="ie-dash-hand-');
     expect(gw).not.toContain('data-testid="ie-mat-cp-chain"');
     expect(gw).not.toContain('class="ie-mat-chain-card"');
@@ -579,26 +579,23 @@ describe("Imperial Elegy board controls", () => {
     const readyButton = buttonTag(ready, `ie-use-cp-chain-${funder}`);
     expect(readyButton).toContain("使用 CP 链");
     expect(readyButton).not.toContain("disabled");
-    expect(ready).toContain("data-testid=\"ie-cp-chain\"");
-    expect(ready).toContain(`data-testid="ie-cp-chain-total">${Math.min(first.cp + second.cp, 4)}/4`);
+    // The desktop hand strip no longer prints the CP chain summary chip or a
+    // second chain bar; the fan shows the cards and their controls alone.
+    expect(ready).not.toContain('data-testid="ie-cp-chain"');
+    expect(ready).not.toContain('data-testid="ie-cp-chain-total"');
     expect(ready).toContain(first.titleZh);
-    expect(ready).not.toContain("data-testid=\"ie-cp-chain-card\"");
-    expect(ready).not.toContain("data-testid=\"ie-cp-chain-reason\"");
 
     // A half-spent impulse cannot start a chain-funded action, so the funding
-    // control is not drawn at all (a greyed twin is a button nobody can press);
-    // the chain bar carries the reason.
+    // control is not drawn at all (a greyed twin is a button nobody can press).
     G.cpRemaining = 2;
     const halfSpent = html(G, "0");
     expect(buttonTag(halfSpent, `ie-use-cp-chain-${funder}`)).toBe("");
-    expect(halfSpent).toContain("请先结束本次行动");
 
     // Once used, the chain stays shut for the phase; faceup cards stay visible.
     G.cpRemaining = 0;
     G.powers.GE.flags.cpChainSpent = true;
     const used = html(G, "0");
     expect(buttonTag(used, `ie-use-cp-chain-${funder}`)).toBe("");
-    expect(used).toContain("本行动阶段已使用");
     expect(used).toContain(first.titleZh);
 
     // A full chain takes no third card, so no add control is drawn.
@@ -609,7 +606,7 @@ describe("Imperial Elegy board controls", () => {
     // there, and no chain-fund control appears on the UK rows either — outside
     // the active seat's impulse the operation is hidden, not greyed out.
     const inactive = html(G, "1");
-    expect(inactive).toContain("data-testid=\"ie-cp-chain\"");
+    expect(inactive).not.toContain('data-testid="ie-cp-chain"');
     expect(buttonTag(inactive, `ie-use-cp-chain-${funder}`)).toBe("");
     expect(inactive).not.toMatch(/data-testid="ie-use-cp-chain-[^"]*"/);
   });
