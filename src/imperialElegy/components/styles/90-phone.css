@@ -1,6 +1,6 @@
-/* Every max-width: 767px rule and the mobile dock. Loaded last. */
+/* Phone and short landscape touch layouts, plus the mobile dock. Loaded last. */
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   .ie-surface { padding: 6px; }
   .ie-board {
     height: calc(100dvh - 48px - env(safe-area-inset-top, 0px));
@@ -165,7 +165,7 @@
   .ie-seat-code { font-size: 12px; }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   .ie-tray-expand { display: inline-grid; place-items: center; }
 }
 
@@ -173,7 +173,7 @@
   .ie-map-controls button { width: 44px; height: 44px; }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   .ie-mat-track-boxes { display: flex; }
   .ie-mat-track-box > small { display: block; }
   /* Each box already prints its own value there, so the band summary the
@@ -182,7 +182,7 @@
 }
 
 /* ---------------------------------------------------------------- phones (<=767) */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   .ie-board .ie-next-bar {
     grid-template-columns: minmax(0, 1fr) auto;
     padding: 2px 6px;
@@ -395,7 +395,7 @@
   .ie-ref-drawer { width: 100vw; }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   /* Phones: clear of the bottom sheet's peek bar and the turn panel above it. */
   .ie-toast { bottom: 104px; font-size: var(--ie-font-xs); }
   /* The jump to the record is a primary answer here, not a footnote: a full
@@ -408,7 +408,7 @@
    18 px box, the solo power and difficulty lists wrapped wherever they fit,
    and the start button sat at its desktop size.  Everything below is a
    fingertip target and a single column; the markup and test ids are unchanged. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   .ie-local-setup-body {
     padding: 10px;
     padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
@@ -465,14 +465,14 @@
 }
 
 /* ---- desktop: not a surface, only a wrapper ---- */
-@media (min-width: 768px) {
+@media (min-width: 768px) and (pointer: fine), (min-width: 768px) and (min-height: 501px) {
   .ie-mobile-dock { display: contents; }
   .ie-mobile-bar { display: none; }
   .ie-mobile-body { display: contents; }
 }
 
 /* ---- phone: the dock is the only sheet ---- */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   .ie-mobile-dock {
     --ie-mobile-peek-height: calc(48px + env(safe-area-inset-bottom, 0px));
     order: 2;
@@ -934,8 +934,19 @@
    44 dvh with a `100% - 216px` cap: at 320×568 that is a 204 px body and a
    212 px map, both above their floors (the map's is the 150 px the browser
    specs assert), and the first action row is fully on screen. */
-@media (max-height: 699px) and (max-width: 767px) {
+@media (max-height: 699px) and (max-width: 767px),
+       (pointer: coarse) and (max-height: 500px) {
   .ie-mobile-dock[data-open="true"] { height: clamp(var(--ie-mobile-peek-height), 44dvh, 100% - 216px); }
+}
+
+/* The landscape table is only the space below its 44 px status and next-step
+   rows. Cap the working sheet against the viewport so it can still expose its
+   controls while leaving a visible slice of map at 844 x 390. */
+@media (pointer: coarse) and (max-height: 500px) {
+  .ie-mobile-dock[data-open="true"] {
+    height: clamp(var(--ie-mobile-peek-height), 35dvh, calc(100dvh - 240px));
+    max-height: none;
+  }
 }
 
 /* The sheet animates its height; reduced motion turns that off with the rest. */
@@ -946,7 +957,7 @@
   .ie-mobile-body * { transition: none !important; animation: none !important; }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (pointer: coarse) and (max-height: 500px) {
   .ie-printed-page {
     padding: calc(14px + env(safe-area-inset-top, 0px))
       calc(10px + env(safe-area-inset-right, 0px))
@@ -959,7 +970,7 @@
   .ie-printed-stage { padding: 6px; }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   /* One row, three controls: 视图 / 查找 / 全屏.  The full-screen chip drops its
      label the way the find chip does; the row still fits at 390 px because the
      theatre list and the chips that used to live here are inside the menu. */
@@ -1010,7 +1021,8 @@
   .ie-map-hud .ie-btn { min-width: 44px; min-height: 44px; padding: 0 10px; }
 }
 
-@media (max-height: 699px) and (min-width: 768px) {
+@media (max-height: 699px) and (min-width: 768px) and (pointer: fine),
+       (max-height: 699px) and (min-width: 768px) and (min-height: 501px) {
   body.ie-map-fullscreen .ie-board {
     height: 100dvh;
     min-height: 0;
@@ -1023,7 +1035,7 @@
    the Orders entry, so the card stays one compact line and drops the drawer
    button (which `MapPanel` never renders at this width) and the texture of the
    paper slip that would eat map height. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   .ie-space-card {
     flex-wrap: nowrap;
     overflow: hidden;
@@ -1056,13 +1068,13 @@
    and gets a hit area 6 px larger on each side (44 px), which is the phone
    contract in UI.md §4 (phone).  The rows inside the sheet are 8 px apart,
    so the 4 px horizontal overlap always resolves to the nearer control. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   .ie-mobile-dock .ie-btn { position: relative; }
   .ie-mobile-dock .ie-btn::before { content: ""; position: absolute; inset: -6px -4px; }
 }
 
 /* ---- phone dialogs: a full-width bottom sheet with one scroller ---- */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   .ie-choice-backdrop {
     place-items: end stretch;
     padding: calc(12px + env(safe-area-inset-top, 0px)) 0 0;
@@ -1121,7 +1133,7 @@
 }
 
 /* ---- phone reference drawer + chart lightbox ---- */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   .ie-ref-head { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
   .ie-ref-head .ie-btn { min-width: 44px; min-height: 44px; padding: 0; justify-content: center; }
   .ie-ref-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }

@@ -372,7 +372,7 @@ body.ie-chrome-merged .ie-board {
   white-space: normal;
   border: 0;
 }
-@media (min-width: 768px) {
+@media (min-width: 768px) and (pointer: fine), (min-width: 768px) and (min-height: 501px) {
   /* The floating hand's two heights: the fan strip, and the taller strip one
      pinned card needs. Declared on the table itself (every layout mode inherits
      them) so the strip's own `height`, its `:has()` pin rule and the guide's
@@ -702,6 +702,6 @@ body.ie-chrome-merged .ie-board {
 @media (max-width: 1020px) {
   .ie-track-strip .ie-track-wtt-pips, .ie-track-strip .ie-track-war, .ie-masthead { display: none; }
 }
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   .ie-track-strip .ie-track-status { display: none; }
 }

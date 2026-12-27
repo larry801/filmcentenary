@@ -209,7 +209,7 @@ export interface BoardModelProps {
 }
 
 /** The phone breakpoint, shared by the dock and the stylesheet. */
-const PHONE_QUERY = "(max-width: 767px)";
+const PHONE_QUERY = "(max-width: 767px), (pointer: coarse) and (max-height: 500px)";
 
 /**
  * Whether the layout is the phone one.  SSR and the node test environment have no
@@ -323,10 +323,12 @@ export const useBoardModel = ({
   // Phone layout: the rail folds to its tab strip so the map owns the screen (SSR stays desktop).
   const [railOpen, setRailOpen] = React.useState(false);
   const [narrow, setNarrow] = React.useState(() =>
-    typeof window !== "undefined" && window.innerWidth < 768);
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia(PHONE_QUERY).matches
+      : false);
   React.useEffect(() => {
     if (typeof window === "undefined") return;
-    const query = window.matchMedia("(max-width: 767px)");
+    const query = window.matchMedia(PHONE_QUERY);
     const sync = () => setNarrow(query.matches);
     sync();
     query.addEventListener("change", sync);

@@ -509,6 +509,48 @@ for (const fullscreen of [false, true]) {
     });
 }
 
+test("a landscape phone keeps the dock, hand and map controls in reach", async ({page}) => {
+    await page.setViewportSize({width: 844, height: 390});
+    await page.goto("/localIE");
+
+    const dock = page.getByTestId("ie-mobile-dock");
+    const bar = dock.locator(".ie-mobile-bar");
+    const map = page.locator(".ie-map-region");
+    const body = page.getByTestId("ie-mobile-body");
+    await expect(dock).toHaveAttribute("data-open", "false");
+    await expect(dock).toHaveAttribute("data-tab", "orders");
+    await expect(page.getByTestId("ie-desktop-nav")).toHaveCount(0);
+    await expect(map).toBeVisible();
+    await expect(bar).toBeInViewport({ratio: 1});
+
+    const closedDock = (await dock.boundingBox())!;
+    expect(closedDock.y + closedDock.height).toBeLessThanOrEqual(390);
+    expect((await map.boundingBox())!.height).toBeGreaterThan(0);
+
+    await dock.getByTestId("ie-mobile-tab-hand").tap();
+    await expect(dock).toHaveAttribute("data-open", "true");
+    await expect(dock).toHaveAttribute("data-tab", "hand");
+    expect((await body.boundingBox())!.height).toBeGreaterThanOrEqual(90);
+    await expect(bar).toBeInViewport({ratio: 1});
+
+    await dock.getByTestId("ie-mobile-expand").tap();
+    await expect(dock).toHaveAttribute("data-expanded", "true");
+    expect((await body.boundingBox())!.height).toBeGreaterThanOrEqual(390 / 2);
+    await expect(bar).toBeInViewport({ratio: 1});
+    const expandedDock = (await dock.boundingBox())!;
+    expect(expandedDock.y + expandedDock.height).toBeLessThanOrEqual(390);
+
+    const firstHandRow = dock.locator(".ie-hand .ie-card-open").first();
+    await expect(firstHandRow).toBeAttached();
+    await firstHandRow.evaluate((row) => row.scrollIntoView({block: "nearest", inline: "nearest"}));
+    expect(await firstHandRow.evaluate((row) => {
+        const rowBox = row.getBoundingClientRect();
+        const bodyBox = row.closest(".ie-mobile-body")!.getBoundingClientRect();
+        return rowBox.height > 0 && rowBox.top >= Math.max(bodyBox.top, 0) - 1 &&
+            rowBox.bottom <= Math.min(bodyBox.bottom, window.innerHeight) + 1;
+    })).toBe(true);
+});
+
 test("the setup pages are fingertip targets at 320 px", async ({page}) => {
     // `?solo=1` is the seat-setup entrance: the screen is the page, no menu.
     await page.goto("/localIE?solo=1");
