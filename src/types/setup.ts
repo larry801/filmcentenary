@@ -225,7 +225,6 @@ function pubPlayer(): IPubInfo {
         activeCardInTurn: [],
         finalScoring: {
             card: 0,
-            building: 0,
             industryAward: 0,
             aestheticsAward: 0,
             archive: 0,

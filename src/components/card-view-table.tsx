@@ -109,6 +109,21 @@ const FilmQuotes = [
     "宇宙最远的地方，仍旧是人类记忆的回声。",
 ];
 
+/**
+ * One quote per calendar day, computed once at module load: re-renders (and
+ * tests) now read the same line instead of drawing a new random one each time.
+ */
+const dailyFilmQuote = (): string => {
+    const now = new Date();
+    const seed = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+    let hash = seed;
+    hash = (hash ^ (hash >>> 16)) * 0x45d9f3b;
+    hash = (hash ^ (hash >>> 16)) * 0x45d9f3b;
+    hash = hash ^ (hash >>> 16);
+    return FilmQuotes[Math.abs(hash) % FilmQuotes.length];
+};
+const DailyFilmQuote = dailyFilmQuote();
+
 const toNum = (cardId: CardID): number => parseInt(cardId.slice(1), 10);
 
 const regionOrder = [Region.NA, Region.WE, Region.EE, Region.ASIA, Region.EXTENSION, Region.EXTENSION1, Region.EXTENSION2, Region.NONE];
@@ -287,7 +302,7 @@ const CardViewTable = () => {
             <div className="card-album-cover">
                 <Typography variant="h4" gutterBottom>{i18n.chain.drawer.cards}</Typography>
                 <Typography color="textSecondary">
-                    <i>{FilmQuotes[Math.floor(Math.random() * FilmQuotes.length)]}</i>
+                    <i>{DailyFilmQuote}</i>
                 </Typography>
             </div>
             <div className="card-album-toc card-album-toc--right">

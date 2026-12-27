@@ -16,13 +16,14 @@ import {
     ScoringEffectNames,
     SimpleEffectNames
 } from "../types/core";
-import { getAllExtensionEffects } from "../extensions/registry";
+import { getAllExtensionEffects, getRegisteredExtensionEffects, getRegisteredExtensionEventEffects } from "../extensions/registry";
 
 const noEff = {e: "none", a: 1};
 const noResponse = {pre: noEff, effect: noEff};
 
 export function getEvent(id: EventCardID) {
-    return eventEffects[id];
+    // DIY 扩展的事件效果不属于核心事件表。
+    return eventEffects[id] ?? getRegisteredExtensionEventEffects()[id];
 }
 
 export function getCardEffect(id: CardID, G?: IG): any {
@@ -62,13 +63,13 @@ export function getCardEffect(id: CardID, G?: IG): any {
                 // @ts-ignore
                 return effects[id.slice(1)]
             } else {
-                // ★ 扩展效果查找（新增）：去掉 F/S/P 前缀后用数字部分查找
-                if (G) {
-                    const extEffs = getAllExtensionEffects(G);
-                    const key = id.slice(1); // "F7001" -> "7001"
-                    if (key in extEffs) {
-                        return extEffs[key];
-                    }
+                // ★ 扩展效果查找：去掉 F/S/P 前缀后用数字部分查找。
+                // 没有 `G` 时回退到注册表——全仓库的调用点都不传 `G`，
+                // 否则 DIY 扩展的效果永远解析不出来。
+                const extEffs = G ? getAllExtensionEffects(G) : getRegisteredExtensionEffects();
+                const key = id.slice(1); // "F7001" -> "7001"
+                if (key in extEffs) {
+                    return extEffs[key];
                 }
                 throw Error(`Unknown id ${JSON.stringify(id)}`);
             }

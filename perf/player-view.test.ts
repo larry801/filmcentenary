@@ -12,7 +12,7 @@ import {makeLateGame} from './late-state';
 const numPlayers = 4;
 const gameWithSeed = (seed: string) => ({...FilmCentenaryGame, seed});
 
-/** The previous playerView implementation, kept here as the reference. */
+/** Plain re-implementation of `playerView`, kept here as the reference. */
 // Order-insensitive stringify for content comparison; `reuseStable` separately
 // preserves exact `JSON.stringify` key order/output.
 const sortedStringify = (value: unknown): string => {
@@ -39,28 +39,20 @@ const referencePlayerView = (G: IG, ctx: Ctx, playerID: PlayerID | null): IG => 
         // @ts-ignore - same helper the game uses
         require('../src/game/util').getExtraScoreForFinal(r, ctx, p.toString());
         r.pub[p].handSize = oldPlayerPrivateInfo.hand.length;
-        if (p.toString() !== playerID) {
-            newPlayerObj.push({
-                hand: oldPlayerPrivateInfo.hand,
-                handSize: oldPlayerPrivateInfo.hand.length,
-                cardsToPeek: oldPlayerPrivateInfo.cardsToPeek,
-                competitionCards: oldPlayerPrivateInfo.competitionCards,
-                deckEmpty: isEmpty,
-                classicFilmAutoMove: oldPlayerPrivateInfo.classicFilmAutoMove,
-            });
-        } else {
-            newPlayerObj.push({
-                hand: oldPlayerPrivateInfo.hand,
-                cardsToPeek: oldPlayerPrivateInfo.cardsToPeek,
-                competitionCards: oldPlayerPrivateInfo.cardsToPeek,
-                handSize: oldPlayerPrivateInfo.hand.length,
-                deckEmpty: isEmpty,
-                classicFilmAutoMove: oldPlayerPrivateInfo.classicFilmAutoMove,
-            });
+        const projected: any = {
+            handSize: oldPlayerPrivateInfo.hand.length,
+            competitionCards: oldPlayerPrivateInfo.competitionCards,
+            deckEmpty: isEmpty,
+            classicFilmAutoMove: oldPlayerPrivateInfo.classicFilmAutoMove,
+        };
+        if (p.toString() === playerID) {
+            projected.hand = oldPlayerPrivateInfo.hand;
+            projected.cardsToPeek = oldPlayerPrivateInfo.cardsToPeek;
         }
+        newPlayerObj.push(projected);
     }
     r.player = newPlayerObj;
-    // Current master `playerView` does NOT strip `secretInfo`; keep it.
+    delete r.secretInfo;
     return r;
 };
 

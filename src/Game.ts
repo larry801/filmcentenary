@@ -101,39 +101,32 @@ export const FilmCentenaryGame: Game<IG> = {
             r.regions[region].legendDeckLength = G.secretInfo.regions[region].legendDeck.length;
             r.regions[region].normalDeckLength = G.secretInfo.regions[region].normalDeck.length;
         })
-        let newPlayerObj = [];
+        // `getExtraScoreForFinal` needs the real private state (hands plus the
+        // shuffled player decks) and writes only into the copied `pub` entries,
+        // so the scoring pass has to run before private fields are projected.
+        const newPlayerObj: any[] = [];
         for (let p = 0; p < r.player.length; p++) {
-            let oldPlayerPrivateInfo = G.player[p];
-            let isEmpty = G.secretInfo.playerDecks[p].length === 0 && G.pub[p].discard.length === 0;
+            const oldPlayerPrivateInfo = G.player[p];
+            const isEmpty = G.secretInfo.playerDecks[p].length === 0 && G.pub[p].discard.length === 0;
             getExtraScoreForFinal(r, ctx, p.toString());
             r.pub[p].handSize = oldPlayerPrivateInfo.hand.length;
-            if (p.toString() !== playerID) {
-                newPlayerObj.push({
-                    hand: oldPlayerPrivateInfo.hand,
-                    handSize: oldPlayerPrivateInfo.hand.length,
-                    cardsToPeek: oldPlayerPrivateInfo.cardsToPeek,
-                    competitionCards: oldPlayerPrivateInfo.competitionCards,
-                    deckEmpty: isEmpty,
-                    classicFilmAutoMove:oldPlayerPrivateInfo.classicFilmAutoMove,
-                });
-            } else {
-                newPlayerObj.push({
-                    hand: oldPlayerPrivateInfo.hand,
-                    cardsToPeek: oldPlayerPrivateInfo.cardsToPeek,
-                    competitionCards: oldPlayerPrivateInfo.cardsToPeek,
-                    handSize: oldPlayerPrivateInfo.hand.length,
-                    deckEmpty: isEmpty,
-                    classicFilmAutoMove:oldPlayerPrivateInfo.classicFilmAutoMove,
-                });
+            const projected: any = {
+                handSize: oldPlayerPrivateInfo.hand.length,
+                competitionCards: oldPlayerPrivateInfo.competitionCards,
+                deckEmpty: isEmpty,
+                classicFilmAutoMove: oldPlayerPrivateInfo.classicFilmAutoMove,
+            };
+            // Hands and the cards being peeked are private to their owner.
+            if (p.toString() === playerID) {
+                projected.hand = oldPlayerPrivateInfo.hand;
+                projected.cardsToPeek = oldPlayerPrivateInfo.cardsToPeek;
             }
+            newPlayerObj.push(projected);
         }
         r.player = newPlayerObj;
-        /*
-        if (r.secretInfo !== undefined) {
-            delete r.secretInfo;
-        }
-        //疑似引发突抽bug，君子游戏吧
-        */
+        // The shuffled decks, the event deck and the regional draw piles must
+        // never reach a client; the *Length counters above are the public view.
+        delete r.secretInfo;
         // Reuse references from the previous projection for this seat when
         // nothing changed; JSON output is unchanged. Never mutates `G`.
         return filmViewCache.stabilize(playerID === null ? "__spectator__" : `seat:${playerID}`, r);

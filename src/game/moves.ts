@@ -46,6 +46,7 @@ import {
     buildBuildingFor,
     buildingInRegion,
     buyCardEffectPrepare,
+    canHelp,
     canBuyCard,
     cardInDeck,
     cardInDiscard,
@@ -58,7 +59,6 @@ import {
     cinemaSlotsAvailable,
     competitionCleanUp,
     competitionResultSettle,
-    curPub,
     deductDeposit,
     die,
     doAestheticsBreakthrough,
@@ -217,6 +217,21 @@ const undoCheck = (G: IG, log: string[]) => {
         }
     }
 }
+
+/** A card id that can be resolved by the card table (core or DIY extension). */
+const isKnownCard = (id: unknown): id is CardID => {
+    if (typeof id !== "string" || id.length === 0) return false;
+    try {
+        getCardById(id);
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+/** The caller may only act on cards that are really in its own hand slot. */
+const isCardAtIndex = (cards: readonly CardID[], idx: number, card: unknown): boolean =>
+    Number.isInteger(idx) && idx >= 0 && idx < cards.length && cards[idx] === card;
 
 export const changePlayerSetting: LongFormMove = {
     move: (G: IG, ctx: Ctx, args: IChangePlayerSettingArgs) => {
@@ -627,6 +642,21 @@ export const payAdditionalCost: LongFormMove = {
 
         undoCheck(G, log);
         let pub = G.pub[parseInt(ctx.playerID)]
+        // The server must verify the money really pays the announced extra
+        // cost: `chooseRegion`/升级效果 store the amount in `extraCostToPay`,
+        // and negative or short payments used to add resources out of nothing.
+        const due = G.e.extraCostToPay;
+        if (
+            due <= 0
+            || !Number.isInteger(arg.res) || !Number.isInteger(arg.deposit)
+            || arg.res < 0 || arg.deposit < 0
+            || arg.res + arg.deposit !== due
+            || pub.resource < arg.res || pub.deposit < arg.deposit
+        ) {
+            log.push(`|invalidPayment|${JSON.stringify(arg)}|due|${due}|res|${pub.resource}|deposit|${pub.deposit}`);
+            logger.debug(`${G.matchID}|${log.join('')}`);
+            return INVALID_MOVE;
+        }
         let eff = G.e.stack.pop();
         const r = G.e.regions[Region.NA];
         if (eff === undefined) {
@@ -698,6 +728,16 @@ export interface IShowCompetitionResultArgs {
 export const showCompetitionResult: LongFormMove = {
     undoable: false,
     move: (G: IG, ctx: Ctx, args: IShowCompetitionResultArgs) => {
+        const i = G.competitionInfo;
+        // Only the two companies actually fighting may settle the contest;
+        // otherwise any onlooker could resolve (and reset) the whole thing.
+        if (
+            !i.pending
+            || ctx.playerID === undefined
+            || (ctx.playerID !== i.atk && ctx.playerID !== i.def)
+        ) {
+            return INVALID_MOVE;
+        }
         logger.info(`${G.matchID}|p${ctx.playerID}.moves.showCompetitionResult(${JSON.stringify(args)})`)
         competitionResultSettle(G, ctx);
     }
@@ -707,17 +747,20 @@ export const drawCard: LongFormMove = {
     client: false,
     undoable: false,
     move: (G: IG, ctx: Ctx, p: PlayerID) => {
-        if (activePlayer(ctx) !== p) return INVALID_MOVE;
-        logger.info(`${G.matchID}|p${p}.moves.drawCard(${p})`);
-        const pub = curPub(G, ctx);
+        if (activePlayer(ctx) !== ctx.playerID || p !== ctx.playerID) return INVALID_MOVE;
+        const pub = G.pub[parseInt(ctx.playerID)];
+        // An action is required; the UI greys the button out, but a direct move
+        // call used to draw unlimited cards and drive `action` negative.
+        if (pub.action <= 0) return INVALID_MOVE;
+        logger.info(`${G.matchID}|p${ctx.playerID}.moves.drawCard(${p})`);
         G.e.vpContext = null;
         pub.action--;
         pub.actionused = true;
-        drawCardForPlayer(G, ctx, ctx.currentPlayer);
+        drawCardForPlayer(G, ctx, ctx.playerID);
         // 2026-9 技术：定格电影 - 使用行动力抽牌后，+1牌，+3声望（2026-10 由 +2 调整为 +3）
         if (pub.archive.includes("S52691" as any)) {
-            drawCardForPlayer(G, ctx, ctx.currentPlayer);
-            addVp(G, ctx, ctx.currentPlayer, 3, "卡牌效果", "S52691");
+            drawCardForPlayer(G, ctx, ctx.playerID);
+            addVp(G, ctx, ctx.playerID, 3, "卡牌效果", "S52691");
         }
         // 2026-9 技术：特技电影 - 行动结算完毕，对比手牌变化（2026-10：不再由行动力抽牌触发）
         techStuntActionSettle(G, ctx);
@@ -731,28 +774,52 @@ export const drawCard: LongFormMove = {
 export const buyCard: LongFormMove = {
     move(G: IG, ctx: Ctx, arg: IBuyInfo): any {
         if (activePlayer(ctx) !== ctx.playerID) return INVALID_MOVE;
-        logger.info(`${G.matchID}|p${arg.buyer}.moves.buyCard(${JSON.stringify(arg)})`);
-        const log = [`p${arg.buyer}|buy|${arg.target}|res:${arg.resource}|deposit:${arg.deposit}|${arg.helper}`];
+        // The buyer has to be the seat that is actually acting: the move used
+        // to check one wallet and charge another, and helpers were removed
+        // from the buyer's hand while being recorded under the caller.
+        if (arg.buyer !== ctx.playerID) return INVALID_MOVE;
+        if (!isKnownCard(arg.target)) return INVALID_MOVE;
+        if (
+            !Number.isInteger(arg.resource) || !Number.isInteger(arg.deposit)
+            || arg.resource < 0 || arg.deposit < 0
+            || !Array.isArray(arg.helper)
+        ) {
+            return INVALID_MOVE;
+        }
+        const buyer = ctx.playerID;
+        const pub = G.pub[parseInt(buyer)];
+        // Buying costs an action; the UI greys the button out, the server did not.
+        if (pub.action <= 0) return INVALID_MOVE;
+        // Helpers must really be in the buyer's hand and be legal helpers.
+        const remainingHelpers = [...G.player[parseInt(buyer)].hand];
+        for (const helper of arg.helper) {
+            if (!isKnownCard(helper)) return INVALID_MOVE;
+            if (!canHelp(G, ctx, buyer, arg.target as any, helper)) return INVALID_MOVE;
+            const at = remainingHelpers.indexOf(helper);
+            if (at === -1) return INVALID_MOVE;
+            remainingHelpers.splice(at, 1);
+        }
+        logger.info(`${G.matchID}|p${buyer}.moves.buyCard(${JSON.stringify(arg)})`);
+        const log = [`p${buyer}|buy|${arg.target}|res:${arg.resource}|deposit:${arg.deposit}|${arg.helper}`];
         undoCheck(G, log);
         logger.debug(`${G.matchID}|${log.join('')}`);
         if (canBuyCard(G, ctx, arg)) {
-            let targetCard = getCardById(arg.target)
-            let pub = curPub(G, ctx);
+            const targetCard = getCardById(arg.target)
             G.e.vpContext = {source: "卡牌效果", card: arg.target};
             pub.action--;
             pub.actionused = true;
             pub.resource -= arg.resource;
-            deductDeposit(G, ctx, arg.buyer, arg.deposit);
+            deductDeposit(G, ctx, buyer, arg.deposit);
             arg.helper.forEach(c => {
-                let pHand = G.player[parseInt(arg.buyer)].hand;
+                let pHand = G.player[parseInt(buyer)].hand;
                 let idx = pHand.indexOf(c)
-                let helper = G.player[parseInt(arg.buyer)].hand.splice(idx, 1)[0];
+                let helper = pHand.splice(idx, 1)[0];
                 pub.playedCardInTurn.push(helper);
             })
             G.e.card = arg.target;
             const buyTarget: INormalOrLegendCard | IBasicCard = targetCard;
-            doBuy(G, ctx, buyTarget, ctx.currentPlayer);
-            const hasEffect = buyCardEffectPrepare(G, ctx, arg.target, ctx.currentPlayer);
+            doBuy(G, ctx, buyTarget, buyer);
+            const hasEffect = buyCardEffectPrepare(G, ctx, arg.target, buyer);
             if (hasEffect) {
                 log.push(`|hasEffect`);
                 logger.debug(`${G.matchID}|${log.join('')}`);
@@ -788,6 +855,11 @@ export const chooseTarget: LongFormMove = {
     undoable: (G) => G.previousMoveUndoable,
     move: (G: IG, ctx: Ctx, arg: ITargetChooseArgs) => {
         if (activePlayer(ctx) !== ctx.playerID) return INVALID_MOVE;
+        if (arg.p !== ctx.playerID) return INVALID_MOVE;
+        if (G.e.stack.length === 0 || !G.order.includes(arg.target)) return INVALID_MOVE;
+        // The effect only offers `G.c.players`; anything else is a forged target.
+        const candidates = Array.isArray(G.c.players) ? G.c.players : [];
+        if (candidates.length === 0 || !candidates.includes(arg.target)) return INVALID_MOVE;
         logger.info(`${G.matchID}|p${arg.p}.moves.chooseTarget(${JSON.stringify(arg)})`);
         let choosePlayerID = arg.p;
         let targetPlayerId = arg.target;
@@ -795,6 +867,10 @@ export const chooseTarget: LongFormMove = {
         const log = [`${G.matchID}|p${arg.p}.moves.chooseTarget(${JSON.stringify(arg)})|players|${JSON.stringify(G.c.players)}|eff:${JSON.stringify(eff)}`];
         undoCheck(G, log);
         log.push(`|eff|${JSON.stringify(eff)}`);
+        if (eff === undefined) {
+            logger.debug(`${G.matchID}|${log.join('')}`);
+            return INVALID_MOVE;
+        }
         switch (eff.e) {
             case SimpleEffectNames.loseVpForEachHand:
                 G.c.players = [];
@@ -877,26 +953,45 @@ export const chooseHand: LongFormMove = {
     client: false,
     move: (G: IG, ctx: Ctx, arg: IChooseHandArg) => {
         if (activePlayer(ctx) !== ctx.playerID) return INVALID_MOVE;
+        if (arg.p !== ctx.playerID) return INVALID_MOVE;
+        if (G.e.stack.length === 0) return INVALID_MOVE;
         logger.info(`${G.matchID}|p${arg.p}.moves.chooseHand(${JSON.stringify(arg)})`);
         const log = [`chooseHand|p${arg.p}|${arg.hand}|${arg.idx}`];
         undoCheck(G, log);
         let eff = G.e.stack.pop();
         if (eff === undefined) {
             logger.debug(`${G.matchID}|${log.join('')}`);
-            throw Error("No effect cannot choose hand!")
+            return INVALID_MOVE;
         }
         log.push(`|${JSON.stringify(eff)}`);
         let p = arg.p;
         let target: CardID;
         const pub = G.pub[parseInt(p)];
         if (eff.e === "playedCardInTurnEffect") {
+            if (!Number.isInteger(arg.idx) || arg.idx < 0 || arg.idx >= pub.playedCardInTurn.length) {
+                return INVALID_MOVE;
+            }
             target = pub.playedCardInTurn[arg.idx];
         } else if (eff.e === "personCardOnBoardEffect") {
-            target = getPersonCardsOnBoard(G)[arg.idx];
+            const personCards = getPersonCardsOnBoard(G);
+            if (!Number.isInteger(arg.idx) || arg.idx < 0 || arg.idx >= personCards.length) {
+                return INVALID_MOVE;
+            }
+            target = personCards[arg.idx];
         } else {
             target = arg.hand
         }
         const hand = G.player[parseInt(p)].hand;
+        // Cards taken out of the hand (discard/archive/breakthrough/refactor…)
+        // must really be at the advertised index; table cards are looked up by
+        // the server-owned index above.
+        const usesTableCard = eff.e === "playedCardInTurnEffect" || eff.e === "personCardOnBoardEffect";
+        if (!usesTableCard && !isCardAtIndex(hand, arg.idx, arg.hand)) return INVALID_MOVE;
+        if (!isKnownCard(target)) return INVALID_MOVE;
+        if (eff.e === "handToAnyPlayer") {
+            const receiver = G.c.players?.[0];
+            if (receiver === undefined || !G.order.includes(receiver)) return INVALID_MOVE;
+        }
         const card: IBasicCard | INormalOrLegendCard = getCardById(target);
 
         log.push(`|prev|hand|${JSON.stringify(hand)}|discard|${JSON.stringify(pub.discard)}`);
@@ -1172,19 +1267,28 @@ export const chooseDiscard: LongFormMove = {
     client: false,
     move: (G: IG, ctx: Ctx, arg: IChooseDiscardArg) => {
         if (activePlayer(ctx) !== ctx.playerID) return INVALID_MOVE;
+        if (arg.p !== ctx.playerID) return INVALID_MOVE;
+        if (G.e.stack.length === 0) return INVALID_MOVE;
         logger.info(`${G.matchID}|p${arg.p}.moves.chooseDiscard(${JSON.stringify(arg)})`);
         const log = [`chooseDiscard|p${arg.p}|${arg.discard}|${arg.idx}`];
         undoCheck(G, log);
         let eff = G.e.stack.pop();
         if (eff === undefined) {
             logger.debug(`${G.matchID}|${log.join('')}`);
-            throw Error("No effect cannot choose discard!")
+            return INVALID_MOVE;
         }
         log.push(`|${JSON.stringify(eff)}`);
         let p = arg.p;
         let pub = G.pub[parseInt(p)];
         let target: CardID = arg.discard;
         const discard = G.pub[parseInt(p)].discard;
+        // The discarded card must really be at the advertised pile index.
+        if (!isCardAtIndex(discard, arg.idx, arg.discard)) return INVALID_MOVE;
+        if (!isKnownCard(target)) return INVALID_MOVE;
+        if (eff.e === "discardToAnyPlayer") {
+            const receiver = G.c.players?.[0];
+            if (receiver === undefined || !G.order.includes(receiver)) return INVALID_MOVE;
+        }
         const card: IBasicCard | INormalOrLegendCard = getCardById(target);
         log.push(`|prev|discard|${JSON.stringify(discard)}`);
 
@@ -1234,6 +1338,10 @@ export const chooseEffect: LongFormMove = {
     client: false,
     move: (G: IG, ctx: Ctx, arg: IEffectChooseArg) => {
         if (activePlayer(ctx) !== ctx.playerID) return INVALID_MOVE;
+        if (arg.p !== ctx.playerID) return INVALID_MOVE;
+        if (!Number.isInteger(arg.idx) || arg.idx < 0 || arg.idx >= G.e.choices.length) {
+            return INVALID_MOVE;
+        }
         logger.info(`${G.matchID}|p${arg.p}.moves.chooseEffect(${JSON.stringify(arg)})`);
         const log = [("chooseEffect")];
         undoCheck(G, log);
@@ -1271,10 +1379,14 @@ export const chooseEffect: LongFormMove = {
                 return;
             case "buildStudio":
                 G.e.choices = [];
-                regions = studioSlotsAvailable(G, ctx, p);
+                // A building costs 3 (resources/deposits); offering it while the
+                // company cannot cover the cost would leave chooseRegion/pay
+                // AdditionalCost with no legal payment.
+                regions = studioSlotsAvailable(G, ctx, p)
+                    .filter(() => G.pub[parseInt(p)].resource + G.pub[parseInt(p)].deposit >= 3);
                 if (regions.length === 0) {
                     // 无法执行：空置执行
-                    log.push(`|noStudioSlot|skip`);
+                    log.push(`|noAffordableStudioSlot|skip`);
                     logger.debug(`${G.matchID}|${log.join('')}`);
                     checkNextEffect(G, ctx);
                     return;
@@ -1285,10 +1397,11 @@ export const chooseEffect: LongFormMove = {
                 return;
             case "buildCinema":
                 G.e.choices = [];
-                regions = cinemaSlotsAvailable(G, ctx, p);
+                regions = cinemaSlotsAvailable(G, ctx, p)
+                    .filter(() => G.pub[parseInt(p)].resource + G.pub[parseInt(p)].deposit >= 3);
                 if (regions.length === 0) {
                     // 无法执行：空置执行
-                    log.push(`|noCinemaSlot|skip`);
+                    log.push(`|noAffordableCinemaSlot|skip`);
                     logger.debug(`${G.matchID}|${log.join('')}`);
                     checkNextEffect(G, ctx);
                     return;
@@ -1320,6 +1433,7 @@ export const updateSlot: LongFormMove = {
         if (activePlayer(ctx) !== ctx.playerID) return INVALID_MOVE;
         logger.info(`${G.matchID}|p${ctx.playerID}.moves.updateSlot(${JSON.stringify(arg)})`);
         const cardId = arg.cardId;
+        if (!isKnownCard(cardId)) return INVALID_MOVE;
         const slot = ctx.numPlayers > SimpleRuleNumPlayers ? cardSlotOnBoard(G, ctx, getCardById(cardId)) : cardSlotOnBoard2p(G, ctx, getCardById(cardId));
         if (slot === null) {
             // 2026-10 修复：目标卡位已失效（如所有地区为空）时不再卡住，直接继续结算
@@ -1359,15 +1473,17 @@ export const chooseRegion: LongFormMove = {
     undoable: (G) => G.previousMoveUndoable,
     move: (G: IG, ctx: Ctx, arg: IRegionChooseArg) => {
         if (activePlayer(ctx) !== ctx.playerID) return INVALID_MOVE;
+        if (arg.p !== ctx.playerID) return INVALID_MOVE;
         logger.info(`${G.matchID}|p${arg.p}.moves.chooseRegion(${JSON.stringify(arg)})`);
         const log = ["chooseRegion"];
         undoCheck(G, log);
         const r = arg.r;
         const pub = G.pub[parseInt(arg.p)]
+        if (pub === undefined) return INVALID_MOVE;
         log.push(JSON.stringify(arg));
         if (!([Region.NA, Region.WE, Region.EE, Region.ASIA].includes(r))) {
             logger.debug(`${G.matchID}|${log.join('')}|NONE|return`);
-            return;
+            return INVALID_MOVE;
         }
         // 2026-10：必须从 G.e.regions 提供的候选里选。
         // chooseRegion 是盲 pop 栈顶，若不校验，传入候选外的地区会导致份额被扣成负数
@@ -1376,9 +1492,11 @@ export const chooseRegion: LongFormMove = {
         if (candidateRegions.length > 0 && !candidateRegions.includes(r)) {
             log.push(`|regionNotInCandidates|${r}|${JSON.stringify(candidateRegions)}`);
             logger.debug(`${G.matchID}|${log.join('')}|invalidRegion|return`);
-            return;
+            return INVALID_MOVE;
         }
+        if (G.e.stack.length === 0) return INVALID_MOVE;
         const eff = G.e.stack.pop();
+        if (eff === undefined) return INVALID_MOVE;
         log.push(JSON.stringify(eff));
         logger.debug(`${G.matchID}|${log.join('')}`);
         let p = arg.p;
@@ -1409,7 +1527,11 @@ export const chooseRegion: LongFormMove = {
         } else {
             switch (eff.e) {
                 case ItrEffects.loseAnyRegionShare:
-                    p = G.c.players[0];
+                    p = G.c.players?.[0];
+                    if (p === undefined || !G.order.includes(p)) {
+                        logger.error(`${G.matchID}|chooseRegion|loseAnyRegionShare|noTarget`);
+                        return INVALID_MOVE;
+                    }
                     log.push(`|targetPlayer|p${p}`);
                     G.c.players = [];
                     // @ts-ignore
@@ -1453,7 +1575,8 @@ export const chooseRegion: LongFormMove = {
                     break;
                 }
                 default:
-                    throw new Error("Unknown effect cannot execute chooseRegion");
+                    logger.error(`${G.matchID}|chooseRegion|unknownEffect|${JSON.stringify(eff)}`);
+                    return INVALID_MOVE;
             }
         }
         G.e.regions = [];
@@ -1475,9 +1598,12 @@ export const peek: LongFormMove = {
     undoable: (G) => G.previousMoveUndoable,
     move: (G: IG, ctx: Ctx, arg: IPeekArgs) => {
         if (activePlayer(ctx) !== ctx.playerID) return INVALID_MOVE;
+        if (arg.p !== ctx.playerID) return INVALID_MOVE;
+        if (G.e.stack.length === 0) return INVALID_MOVE;
         logger.info(`${G.matchID}|p${arg.p}.moves.peek(${JSON.stringify(arg)})`);
         let eff = G.e.stack.pop();
-        let p = arg.p;
+        if (eff === undefined || eff.a?.filter === undefined) return INVALID_MOVE;
+        let p = ctx.playerID;
         let playerObj = G.player[parseInt(p)];
         let pub = G.pub[parseInt(p)];
         let deck = G.secretInfo.playerDecks[parseInt(p)];
@@ -1597,6 +1723,17 @@ export const peek: LongFormMove = {
                 break;
             case "choice":
                 if (arg.card !== null) {
+                    // The chosen card must be one of the cards actually being
+                    // peeked at the index the client claims.
+                    if (
+                        !isKnownCard(arg.card)
+                        || !Number.isInteger(arg.idx)
+                        || arg.idx < 0
+                        || arg.idx >= playerObj.cardsToPeek.length
+                        || playerObj.cardsToPeek[arg.idx] !== arg.card
+                    ) {
+                        return INVALID_MOVE;
+                    }
                     log.push(`|add|${arg.card}to|hand|`);
                     log.push(`|${JSON.stringify(playerObj.hand)}`);
                     playerObj.hand.push(arg.card);
@@ -1681,6 +1818,13 @@ export const chooseEvent: LongFormMove = {
     undoable: (G) => G.previousMoveUndoable,
     move: (G: IG, ctx: Ctx, arg: IChooseEventArg) => {
         if (activePlayer(ctx) !== ctx.playerID) return INVALID_MOVE;
+        if (arg.p !== ctx.playerID) return INVALID_MOVE;
+        if (
+            !Number.isInteger(arg.idx) || arg.idx < 0 || arg.idx >= G.events.length
+            || G.events[arg.idx] !== arg.event
+        ) {
+            return INVALID_MOVE;
+        }
         logger.info(`$:{G.matchID}|p${arg.p}.moves.chooseEvent(${JSON.stringify(arg)})`);
         let eid: EventCardID = arg.event;
         const log = ["chooseEvent"];
@@ -1827,6 +1971,8 @@ export const requestEndTurn: LongFormMove = {
     undoable: (G) => G.previousMoveUndoable,
     move: (G: IG, ctx: Ctx, arg: string) => {
         if (activePlayer(ctx) !== ctx.playerID) return INVALID_MOVE;
+        // You may only end your own turn.
+        if (arg !== ctx.playerID) return INVALID_MOVE;
         logger.info(`${G.matchID}|p${arg}.moves.requestEndTurn("${arg}")`);
         const log = [`requestEndTurn|${arg}`];
         undoCheck(G, log);
@@ -1863,6 +2009,9 @@ export const concedeMove: LongFormMove = {
     undoable: (G) => G.previousMoveUndoable,
     move: (G: IG, ctx: Ctx, p: PlayerID) => {
         if (activePlayer(ctx) !== ctx.playerID) return INVALID_MOVE;
+        // A company may only concede its own seat. Passing another seat used to
+        // remove that player from `order` and could hand the game to anyone.
+        if (p !== ctx.playerID) return INVALID_MOVE;
         logger.info(`${G.matchID}|p${p}.moves.concede("${p}")`);
         const log = [`p${p}conceded`];
         undoCheck(G, log);
@@ -1903,6 +2052,8 @@ export const confirmRespond: LongFormMove = {
     undoable: (G) => G.previousMoveUndoable,
     move: (G: IG, ctx: Ctx, arg: string) => {
         if (activePlayer(ctx) !== ctx.playerID) return INVALID_MOVE;
+        if (arg !== "yes" && arg !== "no") return INVALID_MOVE;
+        if (G.e.stack.length === 0) return INVALID_MOVE;
         let p = ctx.playerID === undefined ? ctx.currentPlayer : ctx.playerID
         logger.info(`${G.matchID}|p${p}.moves.confirmRespond(${JSON.stringify(arg)})`);
         let pub = G.pub[parseInt(p)];
@@ -1911,6 +2062,7 @@ export const confirmRespond: LongFormMove = {
         const log = [`confirmRespond|p${p}|${JSON.stringify(arg)}|${JSON.stringify(G.e.stack)}|${JSON.stringify(eff)}`];
         undoCheck(G, log);
         logger.debug(`${G.matchID}|${log.join('')}`);
+        if (eff === undefined) return INVALID_MOVE;
         if (arg === "yes") {
             log.push("|yes");
             switch (eff.e) {
@@ -2009,6 +2161,14 @@ export const playCard: LongFormMove = {
     undoable: (G) => G.previousMoveUndoable,
     move: (G: IG, ctx: Ctx, arg: IPlayCardInfo) => {
         if (activePlayer(ctx) !== ctx.playerID) return INVALID_MOVE;
+        // The acting company is the caller: a seat could otherwise play
+        // another company's hand card by passing its playerID.
+        if (arg.playerID !== ctx.playerID) return INVALID_MOVE;
+        const pub = G.pub[parseInt(ctx.playerID)];
+        const hand = G.player[parseInt(ctx.playerID)].hand;
+        if (!isKnownCard(arg.card) || !isCardAtIndex(hand, arg.idx, arg.card)) {
+            return INVALID_MOVE;
+        }
         //流派扩：法国印象派
         let has_4001 = false;
         let id_4001 = 0;
@@ -2025,8 +2185,6 @@ export const playCard: LongFormMove = {
         const log = ["playCard"];
         undoCheck(G, log);
         const playCard = getCardById(arg.card);
-        const pub = G.pub[parseInt(arg.playerID)];
-        const hand = G.player[parseInt(arg.playerID)].hand;
         const handCountBeforePlay = hand.length;
         // 2026-9 技术：特技电影 - 记录行动前手牌数 Hand_0
         techStuntActionStart(G, ctx, arg.playerID);
@@ -2168,15 +2326,6 @@ export const playCard: LongFormMove = {
                 }
             }
         }
-        // // 明星制
-        // if(pub.school === SchoolCardID.S5206){
-        //     if(playCard.category === CardCategory.BASIC){
-        //         if(pub.vp > 0){
-        //             loseVp(G, ctx, arg.playerID, 1);
-        //             addRes(G, ctx, arg.playerID, 1);
-        //         }
-        //     }
-        // }
     },
 
 }
@@ -2194,11 +2343,22 @@ export const competitionCard: LongFormMove = {
     redact: true,
     move: (G: IG, ctx: Ctx, arg: ICompetitionCardArg) => {
         if (activePlayer(ctx) !== ctx.playerID) return INVALID_MOVE;
-        logger.info(`${G.matchID}|p${arg.p}.moves.competitionCard(${JSON.stringify(arg)})`);
+        const i = G.competitionInfo;
         const p = arg.p;
+        if (
+            p !== ctx.playerID
+            || !i.pending
+            || (p !== i.atk && p !== i.def)
+        ) {
+            return INVALID_MOVE;
+        }
+        const hand = G.player[parseInt(p)].hand;
+        if (!isKnownCard(arg.card) || !isCardAtIndex(hand, arg.idx, arg.card)) {
+            return INVALID_MOVE;
+        }
+        logger.info(`${G.matchID}|p${arg.p}.moves.competitionCard(${JSON.stringify(arg)})`);
         G.player[parseInt(p)].competitionCards.push(arg.card);
         G.player[parseInt(p)].hand.splice(arg.idx, 1);
-        let i = G.competitionInfo;
         if (p === i.atk) {
             i.atkPlayedCard = true;
             checkCompetitionDefender(G, ctx);
@@ -2219,10 +2379,24 @@ export const breakthrough: LongFormMove = {
     undoable: (G) => G.previousMoveUndoable,
     move: (G: IG, ctx: Ctx, arg: IPlayCardInfo) => {
         if (activePlayer(ctx) !== ctx.playerID) return INVALID_MOVE;
+        // Same rule as playing/buying: the caller acts for itself, needs an
+        // action, the card must be in its hand and it must pay a real 2-cost.
+        if (arg.playerID !== ctx.playerID) return INVALID_MOVE;
+        const pub = G.pub[parseInt(ctx.playerID)];
+        if (pub.action <= 0) return INVALID_MOVE;
+        const hand = G.player[parseInt(ctx.playerID)].hand;
+        if (!isKnownCard(arg.card) || !isCardAtIndex(hand, arg.idx, arg.card)) {
+            return INVALID_MOVE;
+        }
+        if (
+            !Number.isInteger(arg.res) || arg.res < 0 || arg.res > 2
+            || pub.resource < arg.res || pub.deposit < 2 - arg.res
+        ) {
+            return INVALID_MOVE;
+        }
         logger.info(`${G.matchID}|p${arg.playerID}.moves.breakthrough(${JSON.stringify(arg)})`);
         const log = [`breakthrough`];
         undoCheck(G, log);
-        const pub = G.pub[parseInt(arg.playerID)];
         G.e.vpContext = {source: "卡牌效果", card: arg.card};
         pub.action -= 1;
         pub.actionused = true;
@@ -2230,7 +2404,7 @@ export const breakthrough: LongFormMove = {
         deductDeposit(G, ctx, arg.playerID, 2 - arg.res);
         const c = getCardById(arg.card);
         G.e.card = c.cardId;
-        G.player[parseInt(arg.playerID)].hand.splice(arg.idx, 1);
+        hand.splice(arg.idx, 1);
         pub.archive.push(arg.card);
         // 流派扩：波兰学派
         if (pub.school === SchoolCardID.S4004) {
@@ -2267,6 +2441,8 @@ export const comment: LongFormMove = {
     undoable: (G) => G.previousMoveUndoable,
     move: (G: IG, ctx: Ctx, arg: ICommentArg) => {
         if (activePlayer(ctx) !== ctx.playerID) return INVALID_MOVE;
+        if (arg.p !== ctx.playerID) return INVALID_MOVE;
+        if (!isKnownCard(arg.target)) return INVALID_MOVE;
         logger.info(`${G.matchID}|p${arg.p}.moves.comment(${JSON.stringify(arg)})`);
         const log = ["comment"];
         undoCheck(G, log);
@@ -2276,7 +2452,11 @@ export const comment: LongFormMove = {
         if (slot === null) {
             return INVALID_MOVE
         }
+        // An empty slot has no comment to take back; `G.basicCards[null]++`
+        // wrote a `null: NaN` entry into the basic-card counts.
+        if (slot.card === null) return INVALID_MOVE;
         if (arg.comment === null) {
+            if (slot.comment === null) return INVALID_MOVE;
             G.basicCards[slot.comment as BasicCardID]++;
             slot.comment = null;
         } else {

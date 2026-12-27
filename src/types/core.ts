@@ -1,6 +1,6 @@
 import {PlayerID} from "boardgame.io";
 import { IG } from "./setup";
-import { getAllExtensionCards, getEnabledExtensions } from "../extensions/registry";
+import { getAllExtensionCards, getEnabledExtensions, getRegisteredExtensionCards } from "../extensions/registry";
 
 
 export enum Region {
@@ -398,7 +398,8 @@ export interface IPubInfo {
     vpStatsFinal: IVpStats,
     finalScoring: {
         card: number,
-        building: number,
+        // Cinemas/studios are not a final bucket: building one grants its
+        // prestige immediately in `buildBuildingFor` (+3, 电影院/制片厂).
         industryAward: number,
         aestheticsAward: number,
         archive: number,
@@ -3618,12 +3619,11 @@ export function getCardById(id: string, G?: IG): INormalOrLegendCard {
                 if (id in ScoreCardID) {
                     return getScoreCardByID(id);
                 } else {
-                    // ★ 扩展卡牌查找（新增）
-                    if (G) {
-                        const extCards = getAllExtensionCards(G);
-                        if (id in extCards) {
-                            return extCards[id] as INormalOrLegendCard;
-                        }
+                    // ★ 扩展卡牌查找：没有 `G` 时（绝大多数调用点都不传）
+                    // 回退到注册表，否则 DIY 扩展的卡牌永远解析不出来。
+                    const extCards = G ? getAllExtensionCards(G) : getRegisteredExtensionCards();
+                    if (id in extCards) {
+                        return extCards[id] as INormalOrLegendCard;
                     }
                     throw new Error("No such card id " + id)
                 }
