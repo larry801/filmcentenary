@@ -578,7 +578,7 @@ export const FilmCentenaryBoard = ({
                 <div style={{padding: 8}}>
                     <Grid container sx={{justifyContent: 'space-between', alignItems: 'center'}}>
                         <Grid>
-                            <Typography variant="h6" component="h2">对局趋势（观战）</Typography>
+                            <Typography variant="h6" component="h2">{i18n.chain.gameOver.trend.title}</Typography>
                         </Grid>
                         <Grid>
                             <Button
@@ -586,7 +586,7 @@ export const FilmCentenaryBoard = ({
                                 variant="outlined"
                                 onClick={() => setShowSpectatorTrend(v => !v)}
                             >
-                                {showSpectatorTrend ? "隐藏" : "显示"}
+                                {showSpectatorTrend ? i18n.chain.gameOver.trend.hide : i18n.chain.gameOver.trend.show}
                             </Button>
                         </Grid>
                     </Grid>

@@ -89,12 +89,18 @@ export function activePlayer(ctx: Ctx) {
     if (ctx.activePlayers === null) {
         return ctx.currentPlayer
     } else {
-        let players = Object.keys(ctx.activePlayers);
+        const players = Object.keys(ctx.activePlayers);
         if (players.length === 1) {
             return players[0];
         }
-        players.splice(players.indexOf(ctx.currentPlayer), 1);
-        return players[0];
+        // The other player in a two-active stage is the one acting; when
+        // `currentPlayer` is not among the active seats, `indexOf` used to
+        // return -1 and `splice(-1, 1)` deleted the last player instead.
+        const others = players.filter(p => p !== ctx.currentPlayer);
+        if (others.length === 1) {
+            return others[0];
+        }
+        return players[0] ?? ctx.currentPlayer;
     }
 }
 
@@ -4859,7 +4865,6 @@ const cleanUpScore = (G: IG, _ctx: Ctx, pid: PlayerID) => {
     let p = G.pub[i];
     let f = p.finalScoring;
     f.card = 0
-    f.building = 0
     f.industryAward = 0
     f.aestheticsAward = 0
     f.archive = 0
@@ -4940,69 +4945,6 @@ export const getExtraScoreForFinal = (G: IG, ctx: Ctx, pid: PlayerID, showLog: b
         f.archive += p.archive.filter(card => getCardById(card).region === r).length * championModifier;
         logPush(`|after|${f.archive}`);
     });
-    {
-        // if (validID.includes(PersonCardID.P3102)) {
-        //     logPush(`|before|${f.events}`);
-        //     f.events += validCards.filter(c => c.industry > 0)
-        //         .filter(c => c.category === CardCategory.LEGEND || c.category === CardCategory.NORMAL)
-        //         .length * 2;
-        //     logPush(`|after|${f.events}`);
-        // }
-        // if (validID.includes(PersonCardID.P3106)) {
-        //     logPush(`|before|${f.events}`);
-        //     f.events += validCards.filter(c => c.region === Region.NA)
-        //         .length * 2
-        //     logPush(`|after|${f.events}`);
-        // }
-        // if (validID.includes(PersonCardID.P3107)) {
-        //     logPush(`|before|${f.events}`);
-        //     f.events += validCards
-        //         .filter(c => c.category === CardCategory.BASIC)
-        //         .length;
-        //     logPush(`|after|${f.events}`);
-        // }
-        // if (validID.includes(PersonCardID.P3202)) {
-        //     logPush(`|before|${f.events}`);
-        //     f.events += validCards.filter(c => c.region === Region.WE)
-        //         .length * 2;
-        //     logPush(`|after|${f.events}`);
-        // }
-        // if (validID.includes(PersonCardID.P3302)) {
-        //     logPush(`|${p.industry * 2}|before|${f.events}`);
-        //     f.events += p.industry * 2;
-        //     logPush(`|after|${f.events}`);
-        // }
-        // if (validID.includes(PersonCardID.P3403)) {
-        //     logPush(`|3403|before|${f.events}`);
-        //     f.events += p.aesthetics;
-        //     logPush(`|after|${f.events}`);
-        // }
-        // if (validID.includes(PersonCardID.P3301)) {
-        //     logPush(`|before|${f.events}`);
-        //     f.events += validCards.filter(c => c.region === Region.EE)
-        //         .length * 2
-        //     logPush(`|after|${f.events}`);
-        // }
-        // if (validID.includes(PersonCardID.P3203)) {
-        //     logPush(`|3203|before|${f.events}`);
-        //     f.events += validCards.filter(c => c.aesthetics > 0)
-        //         .filter(c => c.category === CardCategory.LEGEND || c.category === CardCategory.NORMAL)
-        //         .length * 2
-        //     logPush(`|after|${f.events}`);
-        // }
-        // if (validID.includes(PersonCardID.P3401)) {
-        //     logPush(`|3401||before|${f.events}`);
-        //     // f.events += validCards.filter(c => c.type === CardType.P).length * 4;
-        //     f.events += p.industry;
-        //     logPush(`|after|${f.events}`);
-        // }
-        // if (validID.includes(PersonCardID.P3402)) {
-        //     logPush(`|before|${f.events}`);
-        //     f.events += validCards.filter(c => c.region === Region.ASIA)
-        //         .length * 2;
-        //     logPush(`|after|${f.events}`);
-        // }
-    }
     const industryEffIDS: PersonCardID[] = [
         PersonCardID.P3102,
         PersonCardID.P3107,
@@ -5049,7 +4991,7 @@ export const getExtraScoreForFinal = (G: IG, ctx: Ctx, pid: PlayerID, showLog: b
         log.push(`|after|${f.events}`);
     }
 
-    f.total = p.vp + f.card + f.building + f.industryAward + f.aestheticsAward + f.archive + f.events;
+    f.total = p.vp + f.card + f.industryAward + f.aestheticsAward + f.archive + f.events;
     logPush(`|total:${f.total}`);
 
     // 2026-10 分数来源统计：终局计分归属
@@ -5075,7 +5017,6 @@ export const getExtraScoreForFinal = (G: IG, ctx: Ctx, pid: PlayerID, showLog: b
     addFinal("美学大奖", f.aestheticsAward);
     addFinal("第一名标志物", f.archive);
     addFinal("卡牌效果", f.events);
-    addFinal("其他效果", f.building);
     // 按牌归属：牌分
     validCards.forEach(c => addFinalCard("牌分", c.vp, c.cardId));
     // 按牌归属：第一名标志物（档案卡 × 对应地区第一名标志物修正）
@@ -5175,17 +5116,24 @@ export const rank = (G: IG, ctx: Ctx, p1: number, p2: number, showLog: boolean =
 }
 
 export const finalScoring = (G: IG, ctx: Ctx) => {
-    let pid: number[] = [];
-    for (let i = 0; i < G.order.length; i++) {
-        getExtraScoreForFinal(G, ctx, i.toString(), true);
-        pid.push(i);
-    }
+    // Score exactly the seats still in the game. `G.order` no longer contains
+    // the seats that conceded, so enumerating `0..order.length-1` both scored
+    // already-eliminated high seats and skipped seats past the shortened order.
+    const pid: number[] = [];
+    G.order
+        .map(p => parseInt(p))
+        .filter(i => Number.isInteger(i) && i >= 0 && i < G.pub.length)
+        .forEach(i => {
+            getExtraScoreForFinal(G, ctx, i.toString(), true);
+            pid.push(i);
+        });
     const rankFunc = (a: number, b: number) => rank(G, ctx, a, b, true);
-    let finalRank = pid.sort(rankFunc);
-    appendServerMatchStats(G, ctx, VictoryType.finalScoring, finalRank[0].toString());
+    const finalRank = pid.sort(rankFunc);
+    const winner = finalRank.length > 0 ? finalRank[0].toString() : (G.order[0] ?? "0");
+    appendServerMatchStats(G, ctx, VictoryType.finalScoring, winner);
     stopTimingForGameEnd(G, ctx);
     eventsOf(ctx).endGame({
-        winner: finalRank[0].toString(),
+        winner: winner,
         reason: VictoryType.finalScoring,
     })
 }

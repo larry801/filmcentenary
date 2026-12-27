@@ -762,7 +762,6 @@ const zh_CN: Locale = {
         table: {
             board: "面板",
             card: "牌库分数",
-            building: "建筑",
             industryAward: "工业大奖",
             aesAward: "美学大奖",
             archive: "档案馆",
@@ -781,9 +780,20 @@ const zh_CN: Locale = {
             2: "第三",
             3: "第四",
         },
+        trend: {
+            title: "对局趋势（观战）",
+            show: "显示",
+            hide: "隐藏",
+        },
     },
     classicFilmAutoMove: classicFilmAutoMoveMode,
     moves: movesI18n,
+    cardAdjust: {
+        title: "近期调整",
+        item: "项目",
+        before: "调整前",
+        after: "调整后",
+    },
     effect: {
         industryOrAestheticsBreakthrough:"只执行工业突破 / 美学突破",
         CompetitionPowerToVp:["按照竞争力获得声望",argValue],

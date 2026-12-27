@@ -57,10 +57,13 @@ const playGame = (numPlayers: number, seed: number) => {
     let stuck = 0;
     let updatedTurn = -1;
     while (steps < MAX_STEPS) {
-        const {G, ctx} = client.getState();
+        let {G, ctx} = client.getState();
         if (ctx.gameover !== undefined) break;
         const p: string = ctx.activePlayers ? pick(Object.keys(ctx.activePlayers)) : ctx.currentPlayer;
+        // `playerView` only projects the acting seat's own hand, so the state
+        // has to be re-read after switching the client to that seat.
         client.updatePlayerID(p);
+        ({G, ctx} = client.getState());
 
         const base: Move[] = enumerateMoves(G, ctx, p);
         let preferred: Move[] = [];
@@ -72,7 +75,11 @@ const playGame = (numPlayers: number, seed: number) => {
         }
         if (ctx.phase === "NormalPhase" && actualStage(G, ctx) === Stage.NULL) {
             const cards = boardCards(G, numPlayers);
-            preferred = cards.flatMap(c => buyCardArgEnumerate(G, ctx, p, getCardById(c)));
+            // 购买消耗行动力：没有行动力时服务端会拒绝，不要生成这些走法。
+            const pub = G.pub[parseInt(p)];
+            preferred = pub.action > 0
+                ? cards.flatMap(c => buyCardArgEnumerate(G, ctx, p, getCardById(c)))
+                : [];
             // 每回合最多更新一次
             if (updatedTurn !== ctx.turn && cards.length > 0 && rand() < 0.3) {
                 preferred.unshift({move: "updateSlot", args: [{p, cardId: pick(cards), slot: null, updateHistoryIndex: 0}]});

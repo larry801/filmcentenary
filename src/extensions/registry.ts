@@ -114,6 +114,48 @@ export function getAllExtensionEffects(G: IG): Record<string, ICardEffectDef> {
 }
 
 /**
+ * 聚合所有已注册扩展的卡牌数据（不看当前对局是否启用）。
+ *
+ * 卡牌/效果的 ID 解析发生在 `getCardById` / `getCardEffect` 这类不持有 `G`
+ * 的调用点；扩展卡只有在该扩展启用时才会进入牌池，因此按注册表解析是安全的。
+ */
+export function getRegisteredExtensionCards(): Record<string, INormalOrLegendCard> {
+    const all: Record<string, INormalOrLegendCard> = {};
+    for (const ext of getAllExtensions()) {
+        if (ext.cards) {
+            Object.assign(all, ext.cards);
+        }
+    }
+    return all;
+}
+
+/**
+ * 聚合所有已注册扩展的卡牌效果（key 规则同 getAllExtensionEffects）。
+ */
+export function getRegisteredExtensionEffects(): Record<string, ICardEffectDef> {
+    const all: Record<string, ICardEffectDef> = {};
+    for (const ext of getAllExtensions()) {
+        if (ext.effects) {
+            Object.assign(all, ext.effects);
+        }
+    }
+    return all;
+}
+
+/**
+ * 聚合所有已注册扩展的事件效果。
+ */
+export function getRegisteredExtensionEventEffects(): Record<string, any> {
+    const all: Record<string, any> = {};
+    for (const ext of getAllExtensions()) {
+        if (ext.eventEffects) {
+            Object.assign(all, ext.eventEffects);
+        }
+    }
+    return all;
+}
+
+/**
  * 聚合所有启用扩展的事件效果
  */
 export function getAllExtensionEventEffects(G: IG): Record<string, any> {

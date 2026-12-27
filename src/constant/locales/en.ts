@@ -712,7 +712,6 @@ const en = {
         table: {
             board: "Board",
             card: "Cards",
-            building: "Building",
             industryAward: "Industry Award",
             aesAward: "Aesthetics Award",
             archive: "Archive",
@@ -725,9 +724,20 @@ const en = {
             2: "Third place",
             3: "Fourth place",
         },
+        trend: {
+            title: "Match trend (spectator)",
+            show: "Show",
+            hide: "Hide",
+        },
     },
     classicFilmAutoMove: classicFilmAutoMoveMode,
     moves: movesI18n,
+    cardAdjust: {
+        title: "Recent adjustment",
+        item: "Item",
+        before: "Before",
+        after: "After",
+    },
     eventName: eventName,
     confirm: "OK",
     cancel: "Cancel",

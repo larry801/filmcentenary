@@ -105,6 +105,7 @@ export const CardAdjustBadge = ({cardId, size = 20, style}: {
     size?: number,
     style?: React.CSSProperties,
 }) => {
+    i18n.use();
     const adjustment = RecentCardAdjustments[cardId];
     if (!adjustment) return null;
     const region = getCardById(cardId).region;
@@ -112,16 +113,16 @@ export const CardAdjustBadge = ({cardId, size = 20, style}: {
         {...CardHoverTooltipProps}
         placement="top"
         title={<div className="card-adjust-content">
-            <Typography variant="subtitle2" className="card-adjust-title">{adjustment.title ?? "近期调整"}</Typography>
+            <Typography variant="subtitle2" className="card-adjust-title">{adjustment.title ?? i18n.chain.cardAdjust.title}</Typography>
             <Typography component="div" className="card-adjust-summary">
                 {adjustment.date}　{adjustment.summary}
             </Typography>
             <table className="card-adjust-table">
                 <thead>
                 <tr>
-                    <th>项目</th>
-                    <th>调整前</th>
-                    <th>调整后</th>
+                    <th>{i18n.chain.cardAdjust.item}</th>
+                    <th>{i18n.chain.cardAdjust.before}</th>
+                    <th>{i18n.chain.cardAdjust.after}</th>
                 </tr>
                 </thead>
                 <tbody>
