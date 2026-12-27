@@ -634,20 +634,40 @@ test("12.14 the tray warns when the last hand card should fund a usable CP chain
   expect(spent).not.toContain('data-testid="ie-cp-chain-last-card-hint"');
 });
 
-test("12.13 the industrialization control names the end-phase die it needs", () => {
+test("12.13 the industrialization control prints the end-phase die it needs on its own face", () => {
   const G = game();
+  // The odds sit inside the button they price, not beside it: the face is one
+  // target, so the printed die cannot drift from the commitment it describes.
+  const industryButton = (html: string, id: string): string => {
+    const at = html.indexOf(`data-testid="ie-industrialize-${id}"`);
+    const start = html.lastIndexOf("<button", at);
+    return html.slice(start, html.indexOf("</button>", at));
+  };
+
   // GE's industry target is 5; a 4 CP card needs a 1, which always succeeds.
   G.powers.GE.hand = ["IE-A067"];
   const id = "IE-A067";
   const html = renderToStaticMarkup(<HandTray {...props(G, true)} expandAll/>);
-  expect(html).toContain(`data-testid="ie-industry-odds-${id}"`);
-  expect(html).toContain("必定成功");
+  const button = industryButton(html, id);
+  expect(button).toContain("<button");
+  expect(button).toContain(`data-testid="ie-industry-odds-${id}"`);
+  expect(button).toContain("必定成功");
 
-  // A 1 CP card needs an 4+ on the same track — GE's target is 5, so 5 − 1.
+  // A 1 CP card needs a 4+ on the same track — GE's target is 5, so 5 − 1.
   G.powers.GE.hand = ["IE-A018"];
   const low = renderToStaticMarkup(<HandTray {...props(G, true)} expandAll/>);
-  expect(low).toContain('data-testid="ie-industry-odds-IE-A018"');
-  expect(low).toContain("需 4+（约 50%）");
+  expect(industryButton(low, "IE-A018")).toContain("需 4+（约 50%）");
+
+  // A shut slot still prints the price: the refusal explains why not, and the
+  // face says what the card would roll once the refusal is cleared.
+  const spent = {...props(G, true), canActionCard: false};
+  const closed = renderToStaticMarkup(<HandTray {...spent} expandAll/>);
+  expect(industryButton(closed, "IE-A018")).toContain("需 4+（约 50%）");
+
+  // The desktop ledger row carries it too, in the inline operations before the
+  // card is unfolded — the price is on the control the player clicks.
+  const row = renderToStaticMarkup(<HandTray {...props(G, true)}/>);
+  expect(industryButton(row, "IE-A018")).toContain("需 4+（约 50%）");
 });
 
 test("9.1.3 a reservable response card offers reserve/unreserve and a chip, not on another seat's impulse", () => {
