@@ -951,6 +951,15 @@
     height: clamp(var(--ie-mobile-peek-height), 36dvh, calc(100dvh - 240px));
     max-height: none;
   }
+  /* Expanded, the sheet used to take the whole table (`height: 100%`), and on
+     a landscape table that row reaches past the viewport's bottom edge: at
+     844 x 390 the bar lost its last 3 px.  Cap it against the viewport instead
+     — the status and next-step rows take at most 66 px, so 96 px keeps the
+     whole bar on screen and still leaves the body more than half the
+     viewport, which is what the spec's expanded floor asks for. */
+  .ie-mobile-dock[data-open="true"][data-expanded="true"] {
+    height: min(100%, calc(100dvh - 96px));
+  }
 }
 
 /* The sheet animates its height; reduced motion turns that off with the rest. */
