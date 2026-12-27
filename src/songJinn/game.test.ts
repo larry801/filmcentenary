@@ -410,7 +410,7 @@ describe('diplomacy', () => {
         const retreat = p0.getState().G.pending.retreat;
         expect(retreat).not.toBeNull();
         expect(retreat.pid).toBe('0');
-        expect(retreat.chasing).toBe(false);
+        expect(retreat.rescue).toBe(false);
         const dsts = getRetreatDsts(p0.getState().G, '0', retreat.from);
         expect(dsts.length).toBeGreaterThan(0);
         p0.moves.retreat({src: retreat.from, dst: dsts[0], country: Country.SONG});

@@ -1162,9 +1162,10 @@ export interface SongJinnGame {
         trim: { pid: PlayerID, place: TroopPlace, units: number } | null,
         /**
          * 撤退握手（规则 8.4.6）：鸣金阶段选择撤退后战斗保持 ongoing，直到撤退方
-         * 选完撤退地（以及被追击的损失）才结束战斗。chasing 表示这次撤退会被追击。
+         * 选完撤退地（以及被追击的损失）才结束战斗。是否被追击按撤退方最终落点判定
+         * （撤入城市区域、或解围失败后撤退不追击），因此这里只记录解围例外（8.4.6 / 10.3.4）。
          */
-        retreat: { pid: PlayerID, from: TroopPlace, chasing: boolean } | null,
+        retreat: { pid: PlayerID, from: TroopPlace, rescue: boolean } | null,
     }
     op: number,
     qi: ProvinceID[],

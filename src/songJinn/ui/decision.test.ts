@@ -108,7 +108,7 @@ describe("decisionFor", () => {
       atk: Country.JINN,
       region: RegionID.R19,
     };
-    G.pending.retreat = {pid: SJPlayer.P1, from: RegionID.R19, chasing: false};
+    G.pending.retreat = {pid: SJPlayer.P1, from: RegionID.R19, rescue: false};
     const retreat = ctx({
       activePlayers: {[SJPlayer.P1]: "retreat"},
       currentPlayer: SJPlayer.P2,
