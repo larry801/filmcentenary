@@ -951,14 +951,17 @@
     height: clamp(var(--ie-mobile-peek-height), 36dvh, calc(100dvh - 240px));
     max-height: none;
   }
-  /* Expanded, the sheet used to take the whole table (`height: 100%`), and on
-     a landscape table that row reaches past the viewport's bottom edge: at
-     844 x 390 the bar lost its last 3 px.  Cap it against the viewport instead
-     — the status and next-step rows take at most 66 px, so 96 px keeps the
-     whole bar on screen and still leaves the body more than half the
-     viewport, which is what the spec's expanded floor asks for. */
+  /* Expanded, the sheet takes the whole table (`height: 100%`), but on a
+     landscape table that row reaches past the viewport's bottom edge: at
+     844 x 390 the sheet rose to 97 px and ran to 391, so its last pixel — and
+     with it the bottom border of the bar — fell off screen.  Measure against
+     the viewport instead.  The table starts at 97 px there (6 px surface
+     padding + 44 px status + two 4 px gaps + a 39 px next-step row), so
+     `100dvh - 104px` caps the sheet 7 px above the edge and still leaves the
+     body 238 px, past the half-viewport floor the spec asks of the expanded
+     state. */
   .ie-mobile-dock[data-open="true"][data-expanded="true"] {
-    height: min(100%, calc(100dvh - 96px));
+    height: calc(100dvh - 104px);
   }
 }
 
