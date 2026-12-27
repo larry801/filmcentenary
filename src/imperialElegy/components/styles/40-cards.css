@@ -18,8 +18,9 @@
 
 /* The desktop floating strip draws the cards alone, so it takes the whole
    surface its host gives it and pays no tray chrome — no frame and no panel
-   fill behind the fan: the cards themselves are the only surface. What the
-   header used to say lives in one quiet row over the fan. */
+   fill behind the fan: the cards themselves are the only surface. The seat's
+   saved, reserved and industry meta and the guidance line live in one quiet
+   row over the fan. */
 .ie-hand-tray-bare {
   height: 100%;
   border: 0;
@@ -38,38 +39,6 @@
 }
 .ie-hand-bare-strip .ie-hand-meta { margin: 0; flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; overflow: hidden; }
 .ie-hand-bare-strip .ie-hand-hint { margin-left: auto; min-width: 0; }
-
-/* The CP chain read inline in the quiet row: the chain's operations sit on the
-   cards, so the strip needs only its sum, the chained cards and a stuck
-   reason. Plain text, not a chip inside a chip; the reason ellipsizes. */
-.ie-hand-bare-strip .ie-cp-chain {
-  min-height: 0;
-  max-width: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  gap: 4px;
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-}
-.ie-hand-bare-strip .ie-cp-chain .ie-tray-chain-title { font-size: inherit; }
-.ie-hand-bare-strip .ie-cp-chain .ie-tray-chain-card {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--ie-on-dark);
-}
-.ie-hand-bare-strip .ie-cp-chain .ie-tray-chain-reason {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 .ie-tray-head {
   flex: 0 0 40px;
@@ -487,16 +456,19 @@
 }
 
 /* The pinned card is not a ledger row: its face takes the strip's height and
-   the operations read beside it. */
+   the operations read beside it. The head's right end keeps clear of the close
+   chip, which the strip floats in its top-right corner once a card is pinned. */
 .ie-hand[data-fan="true"] .ie-card.expanded .ie-card-open {
   flex: 0 0 auto;
+  padding-right: 40px;
   border-bottom: 1px solid var(--ie-rule);
 }
 
-/* The body is one row over the card's whole width: the face and the operations
-   sit side by side in the middle of it. The old split pinned the face to 28 %
-   of the width, so a tall strip left most of the body empty and printed the
-   face smaller than a fan tile. */
+/* The body is one row over the card's whole width: the face takes everything
+   the operations leave and is scaled by the strip's height, so the printed text
+   reads at the size the inspector used to give it. The old split pinned the face
+   to 28 % of the width, so a tall strip left most of the body empty and printed
+   the face smaller than a fan tile. */
 .ie-hand[data-fan="true"] .ie-card.expanded .ie-card-body {
   flex: 1 1 auto;
   min-height: 0;
@@ -506,33 +478,51 @@
   padding: var(--ie-space-2) var(--ie-space-3);
 }
 
+/* The face takes every pixel the operations leave: the holder is stretched to
+   the body's height and centres the card in whatever width it was given. A
+   pinned card is the whole card, so its face is the reason the strip is open. */
 .ie-hand[data-fan="true"] .ie-card.expanded .ie-card-face-holder {
-  flex: 0 1 clamp(170px, 38%, 340px);
+  flex: 1 1 0;
   align-self: stretch;
   min-width: 0;
-  overflow: hidden;
-}
-
-/* The operations keep a readable width and never stretch across the strip. */
-.ie-hand[data-fan="true"] .ie-card.expanded .ie-card-body-actions {
-  flex: 0 1 380px;
-  min-width: 0;
-}
-
-.ie-hand[data-fan="true"] .ie-card.expanded .ie-card-zoom {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 100%;
   overflow: hidden;
 }
 
-.ie-hand[data-fan="true"] .ie-card.expanded .ie-card-zoom .ie-card-face {
+/* The operations keep a readable column beside the face and give width back to
+   it on a narrow strip; they never stretch across it. */
+.ie-hand[data-fan="true"] .ie-card.expanded .ie-card-body-actions {
+  flex: 0 1 clamp(200px, 32%, 380px);
+  min-width: 0;
+}
+
+/* The face takes the body's height and its own printed width follows from it,
+   so the element's box *is* the card: the vector face's intrinsic 300 × height
+   (its `viewBox`) keeps the printed proportions and the holder's centring keeps
+   it in the middle of the width it was given. `max-width: 100%` is the one clamp
+   on a narrow strip, where the face scales down and letterboxes inside the box
+   instead of overflowing. This overrides the ledger row's `max-height: 132px`,
+   which sized a thumbnail. */
+.ie-hand[data-fan="true"] .ie-card.expanded .ie-card-face-holder .ie-card-face {
   width: auto;
   max-width: 100%;
   height: 100%;
-  max-height: 100%;
+  max-height: none;
   object-fit: contain;
+}
+
+/* `.ie-map-region` is the `@container` query box (it carries `container-type:
+   inline-size` for the framing bar's own narrow rules), so this measures the
+   map's width — which is the strip's width — not the viewport. Below 660 px the
+   map column is too narrow for a face beside a 200 px operation column: side by
+   side, the 768 px shell drew a 64 px face. Stacked, the operations keep the
+   whole width under the face and the face takes the body's height (168 px at
+   768 × 640, measured). */
+@container (max-width: 660px) {
+  .ie-hand[data-fan="true"] .ie-card.expanded .ie-card-body { flex-direction: column; align-items: stretch; }
+  .ie-hand[data-fan="true"] .ie-card.expanded .ie-card-body-actions { flex: 0 0 auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {

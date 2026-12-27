@@ -70,7 +70,7 @@ const value = (source: string, selector: string, property: string): string | und
 const OPEN = '.ie-map-stage .ie-hand-overlay[data-open="true"]';
 const SURFACE = ".ie-map-stage .ie-hand-surface";
 
-/** The table's own height variables: the strip, and the taller pinned strip. */
+/** The table's own height variable: the fan strip. A pinned card needs no second. */
 const tableVars = (): {property: string; value: string}[] => ruleFor(archive, ".ie-table");
 
 describe("the open hand is bare cards over the map, not a drawer", () => {
@@ -104,40 +104,86 @@ describe("the open hand is bare cards over the map, not a drawer", () => {
     expect(value(cards, ".ie-hand-tray-bare", "box-shadow")).toBe("none");
   });
 
-  test("a pinned card still grows the strip, enough to draw its face", () => {
-    // A pinned card is one card shown whole — face plus every operation. At
-    // `clamp(300px, 46dvh, 440px)` the face was the last thing to get the
-    // space, so it printed smaller than a fan tile and most of the strip was
-    // empty; the taller strip plus the card's own layout (below) give it the
-    // height a 3:4 face needs.
-    expect(tableVars()).toContainEqual({property: "--ie-hand-pinned-h", value: "clamp(320px, 52dvh, 520px)"});
-    expect(value(archive, `${OPEN}:has(.ie-hand[data-pinned="true"])`, "height"))
-      .toBe("var(--ie-hand-pinned-h)");
+  test("a pinned card takes the map by its edges, not by a fixed height", () => {
+    // A pinned card is the whole card — face plus every operation — and it is
+    // also the *readable* card: the desktop strip has no second tap into the
+    // inspector any more, so the face has to print the rule text at the size the
+    // panel used to. It therefore reaches the framing bar and keeps the map's
+    // bottom furniture below it: `height: auto` between edges, so the card grows
+    // with the stage instead of topping out at a `clamp()` that printed it small.
+    expect(tableVars().filter((entry) => entry.property.startsWith("--ie-hand"))).toEqual([
+      {property: "--ie-hand-strip-h", value: "clamp(220px, 34dvh, 360px)"},
+    ]);
+    const pin = ruleFor(archive, `${OPEN}:has(.ie-hand[data-pinned="true"])`);
+    expect(pin).toContainEqual({property: "height", value: "auto"});
+    expect(pin).toContainEqual({property: "top", value: "56px"});
+    // The bottom edge is the strip's own 92 px (the map's zoom stack and legend
+    // row stay readable), so the card owns everything between the bar and it.
+    expect(value(archive, OPEN, "bottom")).toBe("92px");
   });
 
-  test("the guide lifts by the same variable the strip draws with", () => {
-    // The floating guide sits above the strip; reading its height from the same
-    // variable keeps the two from disagreeing when one is tuned.
+  test("the guide steps aside for a pinned card instead of floating above it", () => {
+    // The strip's height is now whatever the map leaves, so there is no number
+    // for the guide to sit above: it is hidden while a card is pinned and back
+    // the moment that card closes.
     expect(value(archive, '.ie-table:has(.ie-hand-overlay[data-open="true"]) > .ie-next-bar', "bottom"))
       .toBe("calc(128px + var(--ie-hand-strip-h))");
     expect(value(archive,
-      '.ie-table:has(.ie-hand-overlay[data-open="true"] .ie-hand[data-pinned="true"]) > .ie-next-bar', "bottom"))
-      .toBe("calc(128px + var(--ie-hand-pinned-h))");
+      '.ie-table:has(.ie-hand-overlay[data-open="true"] .ie-hand[data-pinned="true"]) > .ie-next-bar', "display"))
+      .toBe("none");
+    // Nothing else hides the guide: the folded stack and the fan leave it alone.
+    expect(value(archive, '.ie-table:has(.ie-map-stage[data-legend="true"]) > .ie-next-bar', "display"))
+      .toBeUndefined();
   });
 
-  test("a pinned card's face takes the strip's height, not a sliver of its width", () => {
-    // The old split pinned the face to `clamp(110px, 28%, 200px)` of the width,
-    // so a tall strip left most of the body empty and drew the face smaller
-    // than a fan tile. The face now takes the body's height at a centred width
-    // and the operations keep a readable column beside it.
+  test("the close chip moves inside the strip when a card is pinned", () => {
+    // Normally it floats just above the strip's top edge; with the strip at the
+    // stage's top that edge is outside the stage's clip.
+    expect(ruleFor(archive, `${OPEN}:has(.ie-hand[data-pinned="true"]) .ie-hand-toggle`))
+      .toContainEqual({property: "top", value: "6px"});
+    expect(value(archive, `${OPEN} .ie-hand-toggle`, "bottom")).toBe("calc(100% + 4px)");
+  });
+
+  test("a pinned card's face fills the body beside a readable operation column", () => {
+    // The face takes every pixel the operations leave (`flex: 1 1 0`, stretched
+    // to the body's height) and the operations give width back on a narrow
+    // strip. Both older splits failed the same way: the face was sized by a
+    // slice of the width (`28%`, then `38%`), so the strip was tall and the card
+    // stayed small.
     const body = ruleFor(cards, '.ie-hand[data-fan="true"] .ie-card.expanded .ie-card-body');
     expect(body).toContainEqual({property: "align-items", value: "center"});
     expect(body).toContainEqual({property: "justify-content", value: "center"});
     const holder = ruleFor(cards, '.ie-hand[data-fan="true"] .ie-card.expanded .ie-card-face-holder');
-    expect(holder).toContainEqual({property: "flex", value: "0 1 clamp(170px, 38%, 340px)"});
+    expect(holder).toContainEqual({property: "flex", value: "1 1 0"});
     expect(holder).toContainEqual({property: "align-self", value: "stretch"});
     expect(ruleFor(cards, '.ie-hand[data-fan="true"] .ie-card.expanded .ie-card-body-actions'))
-      .toContainEqual({property: "flex", value: "0 1 380px"});
+      .toContainEqual({property: "flex", value: "0 1 clamp(200px, 32%, 380px)"});
+    // The face takes the body's height and derives its width from the printed
+    // proportions, so its own box is the card — not a stretched container. The
+    // ledger row's `max-height: 132px` thumbnail rule must not win.
+    const face = ruleFor(cards, '.ie-hand[data-fan="true"] .ie-card.expanded .ie-card-face-holder .ie-card-face');
+    expect(face).toContainEqual({property: "width", value: "auto"});
+    expect(face).toContainEqual({property: "max-width", value: "100%"});
+    expect(face).toContainEqual({property: "height", value: "100%"});
+    expect(face).toContainEqual({property: "max-height", value: "none"});
+  });
+
+  test("a narrow map stacks the operations under the face, and the meta row yields", () => {
+    // Below 660 px of map the face cannot sit beside a 200 px operation column:
+    // side by side the 768 px shell drew a 64 px face next to a 200 px column.
+    // The rule is a `@container` query, not a media query, because the strip's
+    // width is the map's (`.ie-map-region` carries the containment).
+    const narrow = rules(cards).filter((rule) => rule.ancestors.some((a) => a.startsWith("@container (max-width: 660px)")));
+    const body = narrow.find((rule) => rule.selector === '.ie-hand[data-fan="true"] .ie-card.expanded .ie-card-body');
+    expect(body).toBeDefined();
+    expect(body!.declarations).toContainEqual({property: "flex-direction", value: "column"});
+    const side = narrow.find((rule) => rule.selector === '.ie-hand[data-fan="true"] .ie-card.expanded .ie-card-body-actions');
+    expect(side!.declarations).toContainEqual({property: "flex", value: "0 0 auto"});
+    // Every pixel of a pinned strip is the card: the quiet meta row would take
+    // ~26 px off the face, and the strip's own chip row already carries the same
+    // counts. It comes back with the fan.
+    expect(value(archive, `${OPEN}:has(.ie-hand[data-pinned="true"]) .ie-hand-bare-strip`, "display")).toBe("none");
+    expect(value(archive, `${OPEN} .ie-hand-bare-strip`, "background")).toBe("var(--ie-panel)");
   });
 
   test("the quiet meta row and the side blocks keep their own paper", () => {
