@@ -50,6 +50,7 @@ import {
     removeUnit,
     rescueGeneral,
     retreat,
+    removeQiUnits,
     returnToHand,
     rollDices,
     search,
@@ -61,7 +62,8 @@ import {
     takeDamage,
     takePlan,
     tieJun,
-    trimUnits
+    trimUnits,
+    weiQi,
 } from "../moves";
 import {ActiveEvents, PendingEvents, PlayerPendingEffect, SJPlayer, SongJinnGame, VictoryReason} from "./general";
 import {logger} from "../../game/logger";
@@ -91,6 +93,8 @@ const moves = {
     returnToHand: returnToHand,
     retreat: retreat,
     trimUnits: trimUnits,
+    weiQi: weiQi,
+    removeQiUnits: removeQiUnits,
     removeReadyUnit: removeReadyUnit,
     drawExtraCard: drawExtraCard,
     siege: siege,
@@ -188,6 +192,16 @@ export const StagedTurnConfig: TurnConfig<SongJinnGame> = {
         trim: {
             moves: {
                 trimUnits: trimUnits,
+            }
+        },
+        weiQi: {
+            moves: {
+                weiQi: weiQi,
+            }
+        },
+        removeQi: {
+            moves: {
+                removeQiUnits: removeQiUnits,
             }
         },
         jianLiDaQi: {

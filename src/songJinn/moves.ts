@@ -15,7 +15,9 @@ import {
     isRegionID,
     JinnBaseCardID,
     JinnGeneral,
+    JinnUnit,
     LetterOfCredence,
+    MAX_TROOP_UNITS,
     NationID,
     Nations,
     PendingEvents,
@@ -70,9 +72,13 @@ import {
     doControlCity,
     doControlProvince,
     doGeneralSkill,
+    doLoseCity,
+    getOpponentCityTroopByCtr,
+    mergeTroopTo,
+    removeNoTroopGeneralByCtr,
+    setTroopCityByCtr,
+    troopIsArmy,
     doLoseProvince,
-    doMoveTroopAll,
-    doMoveTroopPart,
     doPlaceUnit,
     doRecruit,
     doRemoveNation,
@@ -84,6 +90,7 @@ import {
     endDraw,
     endRoundCheck,
     finishReward,
+    flushPendingTrim,
     getCombatStateById,
     getCitySupplyLevel,
     getCtrRecruitCost,
@@ -112,6 +119,7 @@ import {
     moveGeneralToReady,
     nationMoveJinn,
     nationMoveSong,
+    oppoCtr,
     oppoPid,
     oppoPlayerById,
     oppoPub,
@@ -131,6 +139,8 @@ import {
     recordDeployment,
     rollDiceByPid,
     roundTwo,
+    settleProvinceControl,
+    settleQiRecruitPermission,
     setTroopPlaceByCtr,
     sjCardById,
     songLoseEmperor,
@@ -231,25 +241,7 @@ export const checkProvince: LongFormMove = {
         }
         logger.info(`${G.matchID}|p${pid}.moves.checkProvince(${JSON.stringify(arg)})`);
         const {prov} = arg;
-        const provStatus = currentProvStatus(G, prov);
-        switch (provStatus) {
-            case ProvinceState.JINN:
-                doControlProvince(G, ctx, SJPlayer.P2, prov);
-                break;
-            case ProvinceState.SONG:
-                doControlProvince(G, ctx, SJPlayer.P1, prov);
-                break;
-            case ProvinceState.NEUTRAL:
-                const songProv = G.song.provinces;
-                if (songProv.includes(prov)) {
-                    doLoseProvince(G, ctx, SJPlayer.P1, prov, false);
-                }
-                const jinnProv = G.jinn.provinces;
-                if (jinnProv.includes(prov)) {
-                    doLoseProvince(G, ctx, SJPlayer.P2, prov, false);
-                }
-                break;
-        }
+        settleProvinceControl(G, ctx, prov);
         logger.debug(`${G.matchID}|${log.join('')}`);
     }
 }
@@ -1306,6 +1298,15 @@ export const retreat: LongFormMove = {
             logger.debug(`${G.matchID}|${log.join('')}`);
             return INVALID_MOVE;
         }
+        // 规则 10.3.3 第 1 条：突围军团撤回原先被围困的城市区域——军团本来就在
+        // 城内（p === c），这里不能再调用 doMoveTroopAll，否则会自己并给自己、
+        // 把部队数量翻倍。退回原城市既不移动也不被追击，直接结束战斗。
+        const staysInCity = isCityID(pending.from) && dst === pending.from;
+        if (staysInCity) {
+            log.push(`|${placeToStr(dst)}|back|to|city|no|chase`);
+            finishRetreat(G, ctx, pid);
+            return;
+        }
         doMoveTroopAll(G, ctx, pending.from, dst, ctr);
         log.push(`|${placeToStr(pending.from)}|to|${placeToStr(dst)}`);
         // 规则 8.4.6 的追击例外按实际落点判定：军团撤入城市区域（落点区域里有城市，
@@ -1336,6 +1337,102 @@ export const retreat: LongFormMove = {
             return;
         }
         finishRetreat(G, ctx, pid);
+    }
+}
+
+/**
+ * 【废黜伪齐】第一步（规则 S18）：宋国从 G.qi 里选一路齐控制标志移出。
+ * 标志移出后立刻结算该路控制权（金国仍拿下全部城市就是金控制、宋国拿下全部
+ * 城市就是宋控制、否则进入战争状态）；随后还要消灭 2 个齐军，进入 removeQi。
+ */
+export const weiQi: LongFormMove = {
+    move: (G: SongJinnGame, ctx: Ctx, prov: ProvinceID) => {
+        const pid = ctx.playerID;
+        const log = [`weiQi|${prov}`];
+        if (pid === undefined) {
+            return INVALID_MOVE;
+        }
+        logger.info(`${G.matchID}|p${pid}.moves.weiQi(${prov})`);
+        if (getStage(ctx) !== 'weiQi' || !G.qi.includes(prov)) {
+            log.push(`|${getStage(ctx)}|${prov}|not|qi|invalid`);
+            logger.debug(`${G.matchID}|${log.join('')}`);
+            return INVALID_MOVE;
+        }
+        G.qi.splice(G.qi.indexOf(prov), 1);
+        log.push(`|qi${G.qi}`);
+        settleProvinceControl(G, ctx, prov);
+        const remaining = G.pending.qiRemoval === null ? 2 : G.pending.qiRemoval.remaining;
+        const qiCount = G.jinn.troops.reduce((count, t) => count + t.u[JinnUnit.Qi], 0);
+        if (qiCount < remaining) {
+            // 地图上没有足够的齐军可消灭：按「不足则结算完毕」处理
+            log.push(`|${qiCount}|qiUnits|remaining${remaining}`);
+            settleQiRecruitPermission(G);
+            G.pending.qiRemoval = null;
+            endRespondStage(G, ctx);
+            logger.debug(`${G.matchID}|${log.join('')}`);
+            return;
+        }
+        G.pending.qiRemoval = {pid: pid, remaining: remaining};
+        changePlayerStage(G, ctx, 'removeQi', pid);
+        logger.debug(`${G.matchID}|${log.join('')}`);
+    }
+}
+
+interface IRemoveQiUnitsArgs {
+    src: TroopPlace,
+    units: number[],
+}
+
+/**
+ * 【废黜伪齐】第二步：宋国选 1 个齐军消灭（消灭 = 回备用兵库，6.2 用词）。
+ * 指定消灭的总数不能超过 pending.qiRemoval.remaining，且只能选齐军（索引 6）。
+ */
+export const removeQiUnits: LongFormMove = {
+    move: (G: SongJinnGame, ctx: Ctx, arg: IRemoveQiUnitsArgs) => {
+        const pid = ctx.playerID;
+        const log = [`removeQiUnits`];
+        if (pid === undefined || arg === undefined) {
+            return INVALID_MOVE;
+        }
+        logger.info(`${G.matchID}|p${pid}.moves.removeQiUnits(${JSON.stringify(arg)})`);
+        const pending = G.pending.qiRemoval;
+        if (getStage(ctx) !== 'removeQi' || pending === null || pending.pid !== pid) {
+            log.push(`|${getStage(ctx)}|no|pending|invalid`);
+            logger.debug(`${G.matchID}|${log.join('')}`);
+            return INVALID_MOVE;
+        }
+        const expectedLength = JinnUnit.Qi + 1;
+        const {src, units} = arg;
+        if (!Array.isArray(units) || units.length !== expectedLength
+            || units.some(u => !Number.isInteger(u) || u < 0)) {
+            log.push(`|bad|args|invalid`);
+            logger.debug(`${G.matchID}|${log.join('')}`);
+            return INVALID_MOVE;
+        }
+        const count = units.reduce(accumulator);
+        const others = units.reduce((sum, u, idx) => (idx === JinnUnit.Qi ? sum : sum + u), 0);
+        if (count === 0 || count > pending.remaining || others > 0) {
+            log.push(`|${count}count|remaining${pending.remaining}|invalid`);
+            logger.debug(`${G.matchID}|${log.join('')}`);
+            return INVALID_MOVE;
+        }
+        const troop = getTroopByCountryPlace(G, Country.JINN, src);
+        if (troop === null || units[JinnUnit.Qi] > troop.u[JinnUnit.Qi]) {
+            log.push(`|not|enough|qi|invalid`);
+            logger.debug(`${G.matchID}|${log.join('')}`);
+            return INVALID_MOVE;
+        }
+        removeUnitByCountryPlace(G, ctx, units, Country.JINN, src);
+        pending.remaining -= count;
+        log.push(`|remaining${pending.remaining}`);
+        if (pending.remaining > 0) {
+            logger.debug(`${G.matchID}|${log.join('')}`);
+            return;
+        }
+        G.pending.qiRemoval = null;
+        settleQiRecruitPermission(G);
+        endRespondStage(G, ctx);
+        logger.debug(`${G.matchID}|${log.join('')}`);
     }
 }
 
@@ -1435,6 +1532,201 @@ export const moveTroop: LongFormMove = {
         logger.debug(`${G.matchID}|${log.join('')}`);
     }
 }
+
+/**
+ * 编制上限（规则 7.1.2 / 7.4.4）：合并后的军团最多 MAX_TROOP_UNITS 个部队，
+ * 多出的部队由拥有方选择消灭。
+ *
+ * 合并发生在进军/移动内部，而这一步还可能紧接着开战（checkMoveDst）或弹出
+ * MergeORSiege / 废黜伪齐 这类确认提示——它们都会覆盖当前 stage。所以这里只把
+ * 待消灭数写进 pending.trim，只有在「没有正在进行的战斗、也没有待结算事件」时
+ * 才立刻切到 trim stage；否则由 endCombat / flushPendingTrim 在流程恢复后补切。
+ */
+export const scheduleTrim = (G: SongJinnGame, ctx: Ctx, place: TroopPlace, ctr: Country): number => {
+    const log = [`scheduleTrim|${placeToStr(place)}|${ctr}`];
+    if (getOpponentPlaceTroopByCtr(G, ctr, place) !== null) {
+        log.push(`|opponentTroop|skip`);
+        logger.debug(`${G.matchID}|${log.join('')}`);
+        return 0;
+    }
+    const troop = getTroopByCountryPlace(G, ctr, place);
+    if (troop === null) {
+        log.push(`|noTroop`);
+        logger.debug(`${G.matchID}|${log.join('')}`);
+        return 0;
+    }
+    const count = troop.u.reduce(accumulator);
+    log.push(`|${count}count`);
+    if (count <= MAX_TROOP_UNITS) {
+        logger.debug(`${G.matchID}|${log.join('')}`);
+        return 0;
+    }
+    const overflow = count - MAX_TROOP_UNITS;
+    const pid = ctr2pid(ctr);
+    G.pending.trim = {pid: pid, place: place, units: overflow};
+    log.push(`|${overflow}overflow|trim|p${pid}`);
+    if (G.combat.ongoing || G.pending.events.length > 0) {
+        // 战斗或确认提示还在，等流程恢复后由 flushPendingTrim 补切 stage
+        log.push(`|busy|defer`);
+    } else {
+        changePlayerStage(G, ctx, 'trim', pid);
+    }
+    logger.debug(`${G.matchID}|${log.join('')}`);
+    return overflow;
+}
+
+export const doMoveTroopPart = (
+    G: SongJinnGame, ctx: Ctx, src: TroopPlace, dst: TroopPlace, ctr: Country,
+    units: number[], generals: General[]
+) => {
+    const log = [`doMoveTroopPart`];
+    const pub = ctr2pub(G, ctr);
+    const t = getTroopByCountryPlace(G, ctr, src);
+    if (t === null) {
+        log.push(`|noTroop`);
+        logger.debug(`${G.matchID}|${log.join('')}`);
+        return;
+    }
+    for (let i = 0; i < units.length; i++) {
+        if (t.u[i] < units[i]) {
+            log.push(`|${i}|${t.u[i]} < ${units[i]}|error`);
+            logger.debug(`${G.matchID}|${log.join('')}`);
+            return;
+        }
+    }
+    for (let i = 0; i < units.length; i++) {
+        t.u[i] -= units[i];
+    }
+    generals.forEach(gen => moveGeneralByCountry(G, ctr, gen, dst));
+    if (troopEmpty(t)) {
+        pub.troops.splice(pub.troops.indexOf(t), 1);
+    }
+    log.push(`|after|src|${JSON.stringify(t)}|${unitsToString(t.u)}`);
+
+    const destTroops = pub.troops.filter((t2: Troop) => t2.p === dst);
+    log.push(`|destTroops${JSON.stringify(destTroops)}`);
+    if (destTroops.length > 0) {
+        const d = destTroops[0];
+        for (let i = 0; i < d.u.length; i++) {
+            d.u[i] += units[i];
+        }
+        log.push(`|result|${JSON.stringify(d)}|${unitsToString(t.u)}`);
+    } else {
+        let city = null;
+        if (isRegionID(dst)) {
+            const region = getRegionById(dst);
+            city = region.city;
+        }
+        log.push(`|city${city}`);
+        if (city !== null) {
+            const oct = getOpponentCityTroopByCtr(G, ctr, city);
+            if (oct !== null) {
+                log.push(`|${getSimpleTroopText(G, oct)}|oct`);
+                city = null;
+            }
+        }
+        const newTroop = {
+            p: dst,
+            c: city,
+            u: units,
+            g: ctr
+        };
+        log.push(`|new|${JSON.stringify(newTroop)}`);
+        pub.troops.push(newTroop);
+    }
+    scheduleTrim(G, ctx, dst, ctr);
+    logger.debug(`${G.matchID}|${log.join('')}`);
+}
+
+
+export const doMoveTroopAll = (
+    G: SongJinnGame, ctx: Ctx, src: TroopPlace, dst: TroopPlace, ctr: Country,
+) => {
+    const log = [`doMoveTroopAll`];
+    log.push(`|${placeToStr(src)}|to|${placeToStr(dst)}`);
+    log.push(`${ctr}`);
+    const pub = ctr2pub(G, ctr);
+    const generals = getPlaceCountryGeneral(G, ctr, src);
+    generals.forEach(gen => moveGeneralByCountry(G, ctr, gen, dst));
+    const t = getTroopByCountryPlace(G, ctr, src);
+    if (t === null) {
+        log.push(`|noTroop`);
+        logger.debug(`${G.matchID}|${log.join('')}`);
+        return;
+    }
+    log.push(`|${getSimpleTroopText(G, t)}|t`);
+    const srcIdx = pub.troops.indexOf(t);
+    log.push(`|${srcIdx}|srcIdx`);
+    const destTroops = pub.troops.filter((t2: Troop) => t2.p === dst);
+    log.push(`|destTroops${JSON.stringify(destTroops)}`);
+    if (destTroops.length > 0) {
+        const d = destTroops[0];
+        const dstIdx = pub.troops.indexOf(d);
+        log.push(`|before|dst${JSON.stringify(d)}|src${JSON.stringify(t)}`);
+        mergeTroopTo(G, srcIdx, dstIdx, ctr2pid(t.g));
+        log.push(`|after|dst${JSON.stringify(d)}|src${JSON.stringify(t)}`);
+    } else {
+        log.push(`|move`);
+        pub.troops.forEach(pt => {
+            if (pt.p === t.p) {
+                pt.p = dst;
+                if (isRegionID(dst)) {
+                    log.push(`|dst|isRegionID`);
+                    const region = getRegionById(dst);
+                    const cid = region.city;
+                    if (cid !== null) {
+                        log.push(`|hasCity`);
+                        const ot = getOpponentCityTroopByCtr(G, t.g, cid);
+                        if (ot !== null) {
+                            log.push(`|${getSimpleTroopText(G, ot)}|ot`);
+                            log.push(`|hasOt|pt.c=null`);
+                            pt.c = null;
+                        } else {
+                            log.push(`|noOt|pt.c=${cid}`);
+                            pt.c = cid;
+                        }
+                    } else {
+                        log.push(`|noCity|pt.c=null`);
+                        pt.c = null;
+                    }
+                }
+                log.push(`${JSON.stringify(pt)}`);
+            }
+        });
+    }
+    if (isRegionID(src)) {
+        const cid = getRegionById(src).city;
+        log.push(`|${cid}|cid`);
+        if (cid !== null) {
+            const city = getCityById(cid);
+            if (t.g === Country.JINN) {
+                log.push(`|jinn`);
+                if (city.colonizeLevel > G.colony) {
+                    log.push(`|not|colonized`);
+                    doLoseCity(G, ctx, SJPlayer.P2, cid, G.song.provinces.includes(city.province));
+                } else {
+                    log.push(`|colonized`);
+                }
+            }
+            const oppoCityTroop = getOpponentCityTroopByCtr(G, t.g, cid);
+            if (oppoCityTroop !== null) {
+                log.push(`|${getSimpleTroopText(G, oppoCityTroop)}|oppoCityTroop`);
+                log.push(`|weiKunGone`);
+                setTroopPlaceByCtr(G, oppoCtr(t.g), cid, src);
+            }
+            const oppoFieldTroop = getOpponentPlaceTroopByCtr(G, t.g, city.region);
+            if (oppoFieldTroop !== null) {
+                log.push(`|${getSimpleTroopText(G, oppoFieldTroop)}|oppoFieldTroop`);
+                log.push(`|cityToOpponent`);
+                setTroopCityByCtr(G, oppoFieldTroop.g, city.region, cid);
+                doControlCity(G, ctx, ctr2pid(oppoFieldTroop.g), cid);
+            }
+        }
+    }
+    scheduleTrim(G, ctx, dst, ctr);
+    logger.debug(`${G.matchID}|${log.join('')}`);
+}
+
 
 interface IShowLettersArgs {
     letters: LetterOfCredence[],
@@ -2411,6 +2703,17 @@ export const breakout: LongFormMove = {
     }
 }
 
+/**
+ * 非战斗的确认提示（MergeORSiege、废黜伪齐、金太宗驾崩等）：结束这个 stage，
+ * 但如果进军时留了待裁剪的编制上限（pending.trim），就把裁剪让给 trim stage。
+ */
+const endRespondStage = (G: SongJinnGame, ctx: Ctx) => {
+    if (flushPendingTrim(G, ctx)) {
+        return;
+    }
+    eventsOf(ctx).endStage();
+}
+
 interface IConfirmRespondArgs {
     choice: string,
     text: string
@@ -2608,7 +2911,7 @@ export const confirmRespond: LongFormMove = {
                             logger.debug(`${G.matchID}|${log.join('')}`);
                             return;
                         } else {
-                            eventsOf(ctx).endStage();
+                            endRespondStage(G, ctx);
                             doPlaceUnit(G, ctx, [1, 0, 0, 0, 0, 0], Country.SONG, place);
                             logger.debug(`${G.matchID}|${log.join('')}`);
                             return;
@@ -2666,7 +2969,7 @@ export const confirmRespond: LongFormMove = {
                             return;
                         } else {
                             songLoseEmperor(G, ctx);
-                            eventsOf(ctx).endStage();
+                            endRespondStage(G, ctx);
                             logger.debug(`${G.matchID}|${log.join('')}`);
                             return
                         }
@@ -2678,21 +2981,20 @@ export const confirmRespond: LongFormMove = {
                         return;
                     case PendingEvents.BingShi:
                         G.pending.events.splice(G.pending.events.indexOf(PendingEvents.BingShi), 1);
-                        eventsOf(ctx).endStage();
+                        endRespondStage(G, ctx);
                         logger.debug(`${G.matchID}|${log.join('')}`);
                         return;
                     case PendingEvents.WeiQi:
-                        const prov = choice as ProvinceID;
-                        if (Object.values(ProvinceID).includes(prov)) {
-                            if (G.qi.includes(prov)) {
-                                G.qi.splice(G.qi.indexOf(prov), 1);
-                            } else {
-                                log.push(`|error|manual|move`);
-                            }
-                        } else {
-                            log.push(`|error|manual|move`);
+                        // 规则 S18：先由宋国选一路齐控制标志，再结算控制权、消灭 2 个齐军
+                        if (G.qi.length === 0) {
+                            log.push(`|no|qi|flag|settle`);
+                            settleQiRecruitPermission(G);
+                            endRespondStage(G, ctx);
+                            logger.debug(`${G.matchID}|${log.join('')}`);
+                            return;
                         }
-                        eventsOf(ctx).endStage();
+                        G.pending.qiRemoval = {pid: pid, remaining: 2};
+                        changePlayerStage(G, ctx, 'weiQi', pid);
                         logger.debug(`${G.matchID}|${log.join('')}`);
                         return;
                     case PendingEvents.JiaBeng:
@@ -2710,7 +3012,7 @@ export const confirmRespond: LongFormMove = {
                                 }
                             }
                         }
-                        eventsOf(ctx).endStage();
+                        endRespondStage(G, ctx);
                         logger.debug(`${G.matchID}|${log.join('')}`);
                         return;
                     case PendingEvents.HanFang:
@@ -2725,7 +3027,7 @@ export const confirmRespond: LongFormMove = {
                                 changeCivil(G, SJPlayer.P2, 1);
                             }
                         }
-                        eventsOf(ctx).endStage();
+                        endRespondStage(G, ctx);
                         logger.debug(`${G.matchID}|${log.join('')}`);
                         return;
                     default:
@@ -2734,7 +3036,7 @@ export const confirmRespond: LongFormMove = {
             }
         }
         log.push(`|error|no|event|hit|endStage`);
-        eventsOf(ctx).endStage();
+        endRespondStage(G, ctx);
         logger.debug(`${G.matchID}|${log.join('')}`);
     }
 }
