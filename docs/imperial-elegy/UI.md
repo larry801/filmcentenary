@@ -18,7 +18,7 @@
 - **4** 印刷图上的国名等装饰文字同样按令牌取色，不得用字面量十六进制加透明度（旧实现因此降到 1.65:1 且门禁看不到，见 `mapContinentLabels.test.ts`）。
 
 ## 4. 版面
-- 样式分层：`70-archive.css` 定义共享棋盘与桌面档案栏，`90-phone.css` 在 768 px 以下接管手机布局；样式按有序层拆分，`imperial-elegy.css` 是唯一导入点。
+- 样式分层：`70-archive.css` 定义共享棋盘与桌面档案栏，`90-phone.css` 在 768 px 以下或短屏触控横屏接管手机布局；样式按有序层拆分，`imperial-elegy.css` 是唯一导入点。
 - 桌面：72 px 左侧导航（`DesktopNav.tsx`）打开右侧栏（`TurnPanel.tsx`，宽 `clamp(320px, 27vw, 420px)`，可折叠），地图占中间；顶部时间线 56 px，棋盘只有两行（状态行 + 牌桌）；右栏是 Orders / War / 轨道 / 势力 / Log 五页（Hand 不再是档案页）。「势力」（`ie-turn-tab-powers`）把玩家面板的六国总览升为一级页面：点它把面板页签钉到 powers 并打开右侧面板，再点收起；底部工具里的「我的面板」（`ie-nav-panel`）是本国面板（mat）的单独开关，观战者没有它。两处都与档案栏互斥（`data-player-panel="true"`）。1440×900、1280×720、1024×640 下无整页滚动条。
 - 手牌**浮在地图下缘**、不占行：`ie-hand-bar` 是 `.ie-map-stage` 内的浮层，只对私席渲染；**不画托盘头**，收起时只是地图右下角的一小叠卡背（`ie-tray-toggle` 开合 `ie-hand-stack`，张数徽标 `ie-hand-stack-count`，大战爆发后隐藏）。展开时升出 `clamp(220px, 34dvh, 360px)` 的**裸卡面**浮条——`.ie-hand-surface` 没有边框、底色与阴影，卡面本身就是唯一的纸面；右上角关闭 chip（`ie-hand-close`），内部滚动，`Esc` 先收它。浮层本体 `pointer-events: none`，只有卡面瓷砖、大战卡与外挂块、开合 chip 接收指针（无 quiet meta 纸面 pill 或引导句，不报手牌张数、CP 链合计、响应牌张数或已存／预约／工业牌 chip），其余空档的点击、拖拽与右键都落到地图上；桌面浮条不画 CP 链条或摘要 chip（链的操作在每张牌上）；浮条抬高到二维图例与缩放条之上（`bottom: 92px`，3D 牌桌按图例带 `calc(60px + 33px + 16px)`），免得裸卡面压住地图自己的底栏。全屏地图里卡堆也留着，HUD 的 Hand 按钮是第二个入口。开合都不改变地图尺寸；收起时保持挂载，折起不丢已展开的牌。
 - 展开的手牌是**横向扇形**（`HandTray` 的 `fan`，`40-cards.css`）：完整卡面瓷砖端点微倾、彼此重叠、横向滚动；悬停或键盘聚焦时摆正抬高并浮出「作为 CP 打出 / 打出事件」；点击钉住（`data-pinned`）后**浮条铺满地图**——不是第二个高度变量，而是按边定位（`top: 56px` 让出取景条、`bottom` 仍是浮条自己的 92 px／三维图例的 `calc(60px + 33px + 16px)`），高度随舞台变化，1440×900 下卡面约 500 px 高、400 px 宽。**钉住的这张牌就是可读的那张牌**：卡身一行居中，卡面吃满操作栏之外的宽度（`flex: 1 1 0`，按卡身高度撑满，`object-fit: contain` 保持印刷 3:4），操作栏换回 `clamp(200px, 32%, 380px)`；桌面因此**不再有第二次放大**（无 `ie-card-zoom`，原先再点一层 `ie-card-inspector` 只重复屏上已有的内容）。钉住期间回合引导（`ie-next-bar`）让位隐藏（它会落在操作栏上），卡片一关即回；关闭 chip 从浮条上缘挪进右上角（`top: 6px`），卡头留 `padding-right: 40px` 避让。收起用卡头一行（`ie-card-open`，`aria-expanded="true"`）或关闭 chip。**钉开时可翻阅手牌**：`←/→` 方向键或在卡面上横向滑动（指针拖动，阈值与手机 dock 同为 56 px 且水平位移大于垂直两倍）按扇面顺序（`pinHomeCards`，本土牌在前）切到另一张手牌，首尾循环，切换后焦点落在新卡的 `ie-card-open`；弹窗、待决或输入控件内不抢键。卡面沿用显示菜单的 svg/print 偏好，`ie-card-cp`／`ie-card-name` 等 test id 不变。手机 dock、档案页与嵌入（`expandAll`）仍保留 `ie-card-zoom` 与检查器。
@@ -77,6 +77,7 @@
 ### 7.5 机器人与观战
 - [ ] `/localIE/solo/play` 只挂载所选棋盘（无 `ie-seat-strip`、无 `ie-seat-setup`）；`ie-hand-over-seat` 后出现 `ie-bot-banner`、机器人席位只读，日志随机器人增长且控制台无 `invalid move`；观战无 Orders 控件、无 `ie-mat`、无手牌，原手牌位置为 `ie-private-info`，他席待决在 `ie-ref-pending` 具名。
 ### 7.6 手机 390×844 与 320×568
+- [ ] 横屏触控手机（如 844×390）使用 dock 单列布局，桌面导航隐藏，半屏与全屏 dock 均保持地图和底部控件可操作。
 - [ ] 清除偏好后默认平面图、重载恢复；五个底部入口无需横向滚动、44 px 触控目标与安全区正常、`ie-action-available` 首行落首屏、半屏地图 ≥150 px；`.ie-map-views` 有纸面底色与阴影，`.ie-track-step-power` 是 12 px 半粗徽标。
 - [ ] `ie-next-bar` 390×844 低于 60 px、320×568 低于 80 px 且不出 `ie-next-shortcut`；顶栏五个紧张格、达 3 变红；被禁手牌行原因读全且行高 ≥44 px；CP 链（`ie-cp-chain`、`ie-use-cp-chain-<id>`、`ie-cp-chain-reason`）只读；拖 `ie-mobile-bar` 落档、左右滑翻页不循环、松手不误按；检查器贴底约 60 dvh；☰ 菜单无小于 44 px 的控件。
 ### 7.7 仅键盘
@@ -89,5 +90,5 @@
 ## 8. 已知边界
 - 参考抽屉不含玩家面板与六国总览；MPIT 矩阵与同盟轨是档案栏的「轨道」页（桌面）/ 地图轨道浮层（`ie-tracks-panel`，手机，见 §6.1）；大战侧板缺少对应印刷图表，最近的是影响力图表。
 - 手机弹窗的必选提示文案视觉隐藏但保留无障碍文本，`ie-choice-required` 的读屏文本是必选性的唯一来源。
-- 3D 牌桌的浏览器覆盖只跑 `--grep 'the diplomatic archive'` 的档案场景，其余交互由 Jest 与手工清单覆盖；横屏手机（如 844×390）宽于 767 px 仍走桌面三栏，本次只保证 `viewport-fit=cover` 下不被刘海裁切。
+- 3D 牌桌的浏览器覆盖只跑 `--grep 'the diplomatic archive'` 的档案场景，其余交互由 Jest 与手工清单覆盖。
 - 「仍生效的永久事件」只列永久规则，刻意不含 `kielCanal`、A112 的前置闩、`italyUnified`/`italyAlliance`/`imperialGermany`、`usAlliance` 与 GW 的 `politicalPressure`/`exhaustion`；该块只做显示，可打出门控仍直接读 `persistent`。

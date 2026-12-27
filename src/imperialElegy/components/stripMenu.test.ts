@@ -96,7 +96,7 @@ describe("the phone sheet", () => {
 
   test("every phone rule about the menu sits inside a max-width block", () => {
     for (const rule of phoneRules) {
-      expect(rule.ancestors.join(" ")).toContain("max-width: 767px");
+      expect(rule.ancestors.join(" ")).toMatch(/max-width: 767px|pointer: coarse/);
     }
   });
 

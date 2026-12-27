@@ -372,7 +372,7 @@ body.ie-chrome-merged .ie-board {
   white-space: normal;
   border: 0;
 }
-@media (min-width: 768px) {
+@media (min-width: 768px) and (pointer: fine), (min-width: 768px) and (min-height: 501px) {
   /* The floating hand's fan height. Declared on the table itself (every layout
      mode inherits it) so the strip's own `height`, the guide's offset and the
      full-screen rules read the same number instead of repeating a `clamp()`.
@@ -697,6 +697,6 @@ body.ie-chrome-merged .ie-board {
 @media (max-width: 1020px) {
   .ie-track-strip .ie-track-wtt-pips, .ie-track-strip .ie-track-war, .ie-masthead { display: none; }
 }
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   .ie-track-strip .ie-track-status { display: none; }
 }
