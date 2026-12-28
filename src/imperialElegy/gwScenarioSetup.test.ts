@@ -365,6 +365,21 @@ test("an alternate GW's alliance victory is not stolen by a neutral player", () 
   expect(G.result?.winners).not.toContain("GE");
 });
 
+test("every GW scenario grants and logs the printed 33.6 Jihad markers", () => {
+  // The scenario setup is the printed Outbreak Step, so it must write the same
+  // `jihadMarkersGained` line the campaign path logs when the war breaks out.
+  for (const id of ["gwTutorial", "altGw1", "altGw2", "altGw3"] as const) {
+    const G = setup(id);
+    expect(G.powers.OT.jihad).toBe(3);
+    const gained = G.log.find((entry) => entry.key === "jihadMarkersGained");
+    expect(gained?.power).toBe("OT");
+    expect(gained?.args).toMatchObject({markers: 3, total: 3});
+    expect(gained?.gwTurn).toBe(0);
+  }
+  // A campaign start is not a GW start: no markers until the war breaks out.
+  expect(setup("campaign").log.some((entry) => entry.key === "jihadMarkersGained")).toBe(false);
+});
+
 test("every GW scenario still opens inside the Great War", () => {
   for (const id of ["gwTutorial", "altGw1", "altGw2", "altGw3"] as const) {
     expect(startingGwTurn(setup(id))).toBe(0);
