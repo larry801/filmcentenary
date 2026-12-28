@@ -186,6 +186,9 @@ const EXACT_ZH: Readonly<Record<string, string>> = {
   "The railroad destination must be friendly": "铁路目的地必须是友方空间",
   "The railroad move was already used this impulse": "本行动轮已使用过铁路移动",
   "The railroad move would end overstacked (5.5.3)": "铁路移动会导致终点堆叠超限（5.5.3）",
+  "The railroad route is not a continuous Trans-Siberian Railroad":
+    "铁路线路不是连续的西伯利亚铁路",
+  "The railroad route must pass through friendly spaces": "铁路线路必须经过友方空间",
   "The space has no Polish line of communication": "该空间没有波兰的交通线",
   "The Trans-Siberian Railroad is not complete": "西伯利亚铁路尚未建成",
   "The TSRR army allowance applies to action-phase and wartime impulses":

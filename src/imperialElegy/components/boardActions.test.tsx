@@ -647,7 +647,7 @@ describe("33.5 Trans-Siberian Railroad", () => {
     expect(byTestId(tree, "ie-tsrr-actions")).toBeDefined();
     expect(isDisabled(tree, "ie-tsrr-rail")).toBe(false);
     click(tree, "ie-tsrr-rail");
-    expect(moves.tsrrRailMove).toHaveBeenCalledWith(army.id, "tsaritsyn");
+    expect(moves.tsrrRailMove).toHaveBeenCalledWith(army.id, "urals");
   });
 
   test("an incomplete railroad disables the move and shows the reason", () => {

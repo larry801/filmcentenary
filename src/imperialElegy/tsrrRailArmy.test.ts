@@ -110,9 +110,9 @@ describe("33.5 the railroad clause is a movement allowance, not a unit", () => {
     G.powers.RU.tsrr = true;
     const reserve = placeUnit(G, "RU", "reserveArmy", "moscow", 2);
     startAction(G, "RU", 0);
-    expect(tsrrRail(G, "RU", reserve.id, "tsaritsyn").allowed).toBe(true);
-    expect(tsrrRailMove(G, makeCtx([], seat("RU")), reserve.id, "tsaritsyn")).toBeUndefined();
-    expect(G.units[reserve.id].space).toBe("tsaritsyn");
+    expect(tsrrRail(G, "RU", reserve.id, "siberia").allowed).toBe(true);
+    expect(tsrrRailMove(G, makeCtx([], seat("RU")), reserve.id, "siberia")).toBeUndefined();
+    expect(G.units[reserve.id].space).toBe("siberia");
   });
 
   test("only one army may be railed: ECs, EFs and ships are refused", () => {
@@ -123,12 +123,29 @@ describe("33.5 the railroad clause is a movement allowance, not a unit", () => {
     const ef = placeUnit(G, "RU", "expeditionary", "moscow", 1);
     const ship = placeUnit(G, "RU", "squadron", "urals", 2);
     for (const unit of [ec, ef, ship]) {
-      const decision = tsrrRail(G, "RU", unit.id, unit.id === ship.id ? "tsaritsyn" : "urals");
+      const decision = tsrrRail(G, "RU", unit.id, unit.id === ship.id ? "siberia" : "urals");
       expect(decision.allowed).toBe(false);
       expect(decision.reasons.join(" | ")).toMatch(/Only one army/);
     }
     expect(tsrrRailMove(G, makeCtx([], seat("RU")), ec.id, "urals")).toBe(INVALID_MOVE);
     expect(lastLog(G, "tsrrRailRejected")?.args?.reasons).toMatch(/Only one army/);
+  });
+});
+
+describe("15.2.5 the TSRR route must stay friendly", () => {
+  test("a neutral or enemy intermediate station blocks the rail move", () => {
+    const G = fresh();
+    G.powers.RU.tsrr = true;
+    const unitId = russianArmyAtMoscow(G);
+    // Korea is a friendly destination, but Manchuria is still neutral Qing China.
+    G.spaces.korea.control = "RU";
+    startAction(G, "RU", 0);
+    const blocked = tsrrRail(G, "RU", unitId, "korea");
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.reasons.join(" | ")).toMatch(/pass through friendly spaces/);
+
+    G.spaces.manchuria.control = "RU";
+    expect(tsrrRail(G, "RU", unitId, "korea").allowed).toBe(true);
   });
 });
 
@@ -139,7 +156,7 @@ describe("33.5 who may rail", () => {
     const unitId = russianArmyAtMoscow(G);
     startAction(G, "RU", 0);
     expect(tsrrRailMove(G, makeCtx([], seat("RU")), unitId, "urals")).toBeUndefined();
-    expect(tsrrRailMove(G, makeCtx([], seat("RU")), unitId, "tsaritsyn")).toBe(INVALID_MOVE);
+    expect(tsrrRailMove(G, makeCtx([], seat("RU")), unitId, "siberia")).toBe(INVALID_MOVE);
     expect(lastLog(G, "tsrrRailRejected")?.args?.reasons).toMatch(/already used this impulse/);
   });
 
@@ -183,7 +200,7 @@ describe("33.5 per-impulse reset (4.5)", () => {
     const unitId = russianArmyAtMoscow(G);
     startAction(G, "RU", 0);
     expect(tsrrRailMove(G, makeCtx([], seat("RU")), unitId, "urals")).toBeUndefined();
-    expect(tsrrRailMove(G, makeCtx([], seat("RU")), unitId, "tsaritsyn")).toBe(INVALID_MOVE);
+    expect(tsrrRailMove(G, makeCtx([], seat("RU")), unitId, "siberia")).toBe(INVALID_MOVE);
 
     // Hand the impulse over (a played card clears neither 15.0 nor 12.0's pass
     // record); the allowance resets for the next impulse, which may be RU's again.
@@ -193,8 +210,8 @@ describe("33.5 per-impulse reset (4.5)", () => {
 
     G.phase = "action";
     G.activePower = "RU";
-    expect(tsrrRailMove(G, makeCtx([], seat("RU")), unitId, "tsaritsyn")).toBeUndefined();
-    expect(G.units[unitId].space).toBe("tsaritsyn");
+    expect(tsrrRailMove(G, makeCtx([], seat("RU")), unitId, "siberia")).toBeUndefined();
+    expect(G.units[unitId].space).toBe("siberia");
   });
 
   test("the wartime allowance clears when the maneuver passes", () => {
