@@ -904,18 +904,22 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   // The phone's one bottom sheet: Orders / Hand / Panel / Log / War. Hand is
   // private to the current seat; the player panel is public (a spectator reads
   // its six-power overview); War is always offered while declarations happen.
+  // Two glyphs each: the printed text stays under the icon, so the bar still
+  // reads as words at 320 px while the icon column makes the target obvious.
   const mobileTabs: MobileDockTab[] = [
     {
       key: "orders",
       label: decisionOwed ? bi(locale, "Decision", "决策") : bi(locale, "Orders", "指令"),
+      icon: decisionOwed ? "seal-decision" : "arrow-right",
       badge: pending !== null && viewer !== null && pending.power === viewer ? "!" : undefined,
     },
-    ...(privateSeat ? [{key: "hand" as MobileTab, label: bi(locale, "Hand", "手牌")}] : []),
-    {key: "panel" as MobileTab, label: bi(locale, "Panel", "面板")},
-    {key: "log", label: bi(locale, "Log", "记录")},
+    ...(privateSeat ? [{key: "hand" as MobileTab, label: bi(locale, "Hand", "手牌"), icon: "cards" as const}] : []),
+    {key: "panel" as MobileTab, label: bi(locale, "Panel", "面板"), icon: "star"},
+    {key: "log", label: bi(locale, "Log", "记录"), icon: "log"},
     {
       key: "war" as MobileTab,
       label: bi(locale, "War", "战局"),
+      icon: "crossed-sabres",
       badge: war.war
         ? <Icon name="crossed-sabres" size={14}/>
         : war.declarationWaiting ? "!" : undefined,
@@ -1499,7 +1503,6 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         onOpenReference={(anchor) => setRefAnchor(anchor)}
         fullscreen={{on: mapFullscreen, onToggle: toggleMapFullscreen}}
       />
-      {isPhone && nextBar}
       <div className="ie-table" data-lifting={targeting?.dragging || undefined}
         data-orders-open={panelOpen && !isPhone}
         data-player-panel={!isPhone && playerPanelOpen ? "true" : "false"}>
@@ -1645,6 +1648,10 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             ) : undefined}
           />
         </div>
+        {/* The phone's next-step guide lives between the map and the sheet: it is
+            the one action the reader presses most, so it sits in the thumb zone
+            instead of above the map. The desktop keeps its floating guide. */}
+        {isPhone && nextBar}
 
         {/* The desktop player panel and the archive share the right column: while
             the panel is open the archive is hidden and the map gives up its column.

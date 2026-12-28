@@ -1,0 +1,35 @@
+/* Touch baseline: the platform layer that decides whether the board reads as
+   an app or as a page inside a browser. Loaded after 10-base and before every
+   surface layer, so panels, map and phone rules all inherit it.
+
+   Three tells are removed here, each paired with the feedback that replaces it:
+
+   1. the gray/blue tap flash (iOS/Android paints it over any tapped control);
+   2. the ~300 ms double-tap-zoom delay, handed back by `touch-action`;
+   3. long-press text selection and the callout on controls.
+
+   Press feedback is `:active`, which fires the moment the finger lands, at
+   `--ie-motion-press` (100 ms). It is a brightness step rather than a layout
+   or transform change, so it works on every fill (paper buttons, the deep
+   green primary, the dock's tab pills) without per-component styling. Text
+   stays selectable everywhere else: this is scoped to controls, never to the
+   surface as a whole. */
+
+.ie-surface {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+.ie-surface :is(button, [role="button"]) {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.ie-surface button:active:not(:disabled):not([aria-disabled="true"]) {
+  filter: brightness(.94);
+}
+
+/* A disabled control must not flash as if it had answered. */
+.ie-surface button:disabled:active,
+.ie-surface button[aria-disabled="true"]:active { filter: none; }

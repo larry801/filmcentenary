@@ -183,13 +183,30 @@
 
 /* ---------------------------------------------------------------- phones (<=767) */
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
-  .ie-board .ie-next-bar {
+  /* The guide is the phone's action footer: a direct child of the table, it
+     sits directly under the map and above the sheet, in the thumb's reach,
+     instead of pushing the map down from the top. Order 2 puts it between the
+     map (1) and the dock (3). It reads as one quiet strip: paper fill, no side
+     rule; the status is still legible from the icon's color, and its frame's
+     bottom edge is the dock's top edge (the sheet owns the screen's bottom). */
+  .ie-table > .ie-next-bar {
+    order: 2;
+    flex: 0 0 auto;
+    min-height: 0;
     grid-template-columns: minmax(0, 1fr) auto;
-    padding: 2px 6px;
+    padding: 4px 8px;
     gap: 6px;
     font-size: 14px;
     line-height: 19px;
     max-height: max(106px, 20dvh);
+    /* The full border replaces the shared 4 px status rule on the inline
+       start; the bottom edge is dropped because the sheet's top border is the
+       line between them. */
+    border: 1px solid var(--ie-rule);
+    border-bottom: 0;
+    border-radius: var(--ie-radius-md) var(--ie-radius-md) 0 0;
+    background: var(--ie-paper);
+    box-shadow: none;
   }
   /* The copy and its details disclosure share one line, and the two usual
      controls sit side by side: the bar stays under 50 px at 390 and 320 px
@@ -356,7 +373,10 @@
     flex-direction: column;
     flex: 1 1 auto;
     min-height: 0;
-    gap: 4px;
+    /* The map, its action footer and the sheet are one stack: the footer's top
+       rule is the seam, and the sheet's top border is the second one, so a 4 px
+       gap here would read as a stray gutter between two frames. */
+    gap: 0;
     overflow: hidden;
   }
   /* One layout for the phone: the map takes the space above the sheet, and
@@ -475,7 +495,8 @@
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   .ie-mobile-dock {
     --ie-mobile-peek-height: calc(48px + env(safe-area-inset-bottom, 0px));
-    order: 2;
+    /* Below the guide (order 2), which sits between the map and this sheet. */
+    order: 3;
     flex: 0 0 auto;
     position: relative;
     z-index: 9;
@@ -508,59 +529,91 @@
        the browser claim the vertical pointer would stop the gesture. */
     touch-action: none;
   }
-  /* The body keeps its own vertical scrolling; only the horizontal travel is
+  /* No grab handle is drawn: a centred short bar would sit over the middle
+     tab's icon and read as a second selected-page mark. The brass top edge is
+     the sheet's seam, and the whole bar already starts the drag.
+     The body keeps its own vertical scrolling; only the horizontal travel is
      the swipe, and `pan-y` is what hands it over without stopping the scroll. */
   .ie-mobile-body { touch-action: pan-y; }
   /* While a drag is in flight the sheet must follow the finger's verdict at
      release, not animate a second time toward it. */
   .ie-mobile-dock[data-dragging="true"] { transition: none; }
+  /* The two position controls are silent glyphs now: the tabs are what the
+     bar is, and a framed 44 px box on each end read as two extra destinations.
+     The 44 px target stays; only its frame goes. */
   .ie-mobile-toggle,
   .ie-mobile-expand {
     flex: 0 0 44px;
     display: grid;
     place-items: center;
     padding: 0;
-    border: 1px solid var(--ie-rule-strong);
+    border: 0;
     border-radius: var(--ie-radius-sm);
-    background: var(--ie-panel-2);
+    background: transparent;
     color: var(--ie-brass-soft);
     font-size: var(--ie-font-sm);
     line-height: 1;
     cursor: pointer;
+    opacity: .7;
   }
-  .ie-mobile-toggle:hover,
-  .ie-mobile-expand:hover { border-color: var(--ie-brass); color: var(--ie-on-dark); }
   .ie-mobile-toggle[aria-expanded="true"],
-  .ie-mobile-expand[aria-pressed="true"] { border-color: var(--ie-brass); background: var(--ie-panel-3); color: var(--ie-on-dark); }
-  .ie-mobile-expand:disabled { opacity: .35; cursor: not-allowed; }
+  .ie-mobile-expand[aria-pressed="true"] { color: var(--ie-ink); opacity: 1; }
+  .ie-mobile-expand:disabled { opacity: .25; cursor: not-allowed; }
   .ie-mobile-tabs {
     flex: 1 1 0;
     display: flex;
   }
+  /* A tab is an icon over its word, like the system tab bars the reader already
+     uses: the glyph is found by shape, the word proves it. The label keeps the
+     full printed string (and with it the tab's accessible name), so 320 px still
+     reads "指令" whole under a 16 px arrow. */
   .ie-mobile-tab {
     position: relative;
     flex: 1 1 auto;
     display: inline-flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 0 3px;
-    border: 1px solid transparent;
+    gap: 1px;
+    padding: 2px 3px;
+    border: 0;
     border-radius: var(--ie-radius-sm);
     background: transparent;
     color: var(--ie-on-dark-2);
-    font-size: var(--ie-font-sm);
+    font-size: var(--ie-font-xs);
     line-height: var(--ie-font-xs-line);
     white-space: nowrap;
     cursor: pointer;
   }
-  .ie-mobile-tab:hover:not([aria-selected="true"]) { background: var(--ie-panel-3); color: var(--ie-on-dark); }
+  .ie-mobile-tab-icon { display: grid; place-items: center; line-height: 0; opacity: .82; }
+  .ie-mobile-tab-label { display: block; line-height: 14px; }
+  /* Hover is gated: touch has no hover, and an ungated `:hover` leaves the
+     tapped tab looking pressed until something else is tapped. Press feedback
+     is the shared `:active` step in 15-touch.css. */
+  @media (hover: hover) and (pointer: fine) {
+    .ie-mobile-tab:hover:not([aria-selected="true"]) { background: var(--ie-panel-3); color: var(--ie-on-dark); }
+  }
   .ie-mobile-tab[aria-selected="true"],
   .ie-mobile-tab.selected {
-    border-color: var(--ie-rule-strong);
-    background: var(--ie-panel-2);
-    color: var(--ie-brass-soft);
-    box-shadow: inset 0 2px 0 var(--ie-brass-soft);
-    font-weight: 600;
+    background: transparent;
+    color: var(--ie-ink);
+    font-weight: 700;
+  }
+  .ie-mobile-tab[aria-selected="true"] .ie-mobile-tab-icon { opacity: 1; }
+  /* The selected page is marked by a gilt rule under its icon, not by a
+     full-height box: the bar stays one quiet surface and the mark moves with
+     the page like a segmented control's indicator. */
+  .ie-mobile-tab.selected::after,
+  .ie-mobile-tab[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 1px;
+    width: 18px;
+    margin-left: -9px;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--ie-gilt);
   }
   .ie-mobile-tab.urgent:not([aria-selected="true"]) { color: var(--ie-warn-text-dark); }
 
@@ -955,9 +1008,9 @@
      landscape table that row reaches past the viewport's bottom edge: at
      844 x 390 the sheet rose to 97 px and ran to 391, so its last pixel — and
      with it the bottom border of the bar — fell off screen.  Measure against
-     the viewport instead.  The table starts at 97 px there (6 px surface
-     padding + 44 px status + two 4 px gaps + a 39 px next-step row), so
-     `100dvh - 104px` caps the sheet 7 px above the edge and still leaves the
+     the viewport instead.  The table starts at 44 px (the status strip) and
+     carries the guide (53 px) above the sheet, so `100dvh - 104px` leaves the
+     guide plus a 7 px map sliver in front of the sheet and still gives the
      body 238 px, past the half-viewport floor the spec asks of the expanded
      state. */
   .ie-mobile-dock[data-open="true"][data-expanded="true"] {
