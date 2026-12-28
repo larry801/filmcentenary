@@ -21,7 +21,7 @@ import {
   initiativeRollOff,
   truceRivals,
 } from "./engine/limitedWar";
-import {applyGwKeyCapture} from "./engine/greatWar";
+import {applyGwKeyCapture, outbreakGreatWar} from "./engine/greatWar";
 import {enterGwAlly, majorEntryOptions, usAllianceBox} from "./engine/greatWarFlow";
 import {checkGermanUnification} from "./engine/victory";
 import {SPACES, neighboursOf} from "./constant/spaces";
@@ -284,6 +284,51 @@ describe("Imperial Germany +1 manpower", () => {
     expect(G.powers.GE.manpower).toBe(base + 1);
     resolveEnd(G, makeCtx([6]));
     expect(G.powers.GE.manpower).toBe(base + 1);
+  });
+
+  test("unification during an active GW grants the +1 immediately and only once", () => {
+    const G = fresh();
+    G.gw = gwState();
+    const base = G.powers.GE.manpower;
+    for (const def of Object.values(SPACES)) {
+      if (def.flashpoints?.includes("germany")) G.spaces[def.id].control = "GE";
+    }
+
+    expect(checkGermanUnification(G)).toBe(true);
+    expect(G.persistent.imperialGermany).toBe("granted");
+    expect(G.powers.GE.manpower).toBe(base + 1);
+    expect(G.log.filter((entry) => entry.key === "imperialGermanyManpower")).toHaveLength(1);
+
+    recomputeTracks(G);
+    expect(G.powers.GE.manpower).toBe(base + 1);
+    expect(checkGermanUnification(G)).toBe(false);
+    expect(G.log.filter((entry) => entry.key === "imperialGermanyManpower")).toHaveLength(1);
+  });
+
+  test("an outbreak before the end phase pays a pending bonus instead of losing it", () => {
+    const G = fresh();
+    for (const def of Object.values(SPACES)) {
+      if (def.flashpoints?.includes("germany")) G.spaces[def.id].control = "GE";
+    }
+    recomputeTracks(G);
+    const base = G.powers.GE.manpower;
+    expect(checkGermanUnification(G)).toBe(true);
+    expect(G.persistent.imperialGermany).toBe("pending");
+    expect(G.powers.GE.manpower).toBe(base);
+
+    // The outbreak itself (25.5/25.6) also changes tracks, so compare with an
+    // identical state that never had a pending award.
+    const control = JSON.parse(JSON.stringify(G)) as ImperialElegyState;
+    delete control.persistent.imperialGermany;
+    outbreakGreatWar(G, makeCtx([6]), "GE", "incident");
+    outbreakGreatWar(control, makeCtx([6]), "GE", "incident");
+
+    expect(G.persistent.imperialGermany).toBe("granted");
+    expect(G.powers.GE.manpower).toBe(control.powers.GE.manpower + 1);
+    expect(G.log.filter((entry) => entry.key === "imperialGermanyManpower")).toHaveLength(1);
+    const after = G.powers.GE.manpower;
+    recomputeTracks(G);
+    expect(G.powers.GE.manpower).toBe(after);
   });
 });
 

@@ -383,6 +383,19 @@ export const scoreGame = (G: ImperialElegyState): {
   return {scores, details, winners, breakdown};
 };
 
+/**
+ * 33.1 Imperial Germany: pay the latched one-time +1 manpower exactly once.
+ * During an active GW there is no end phase (and `recomputeTracks` leaves
+ * manpower frozen), so callers grant it immediately instead of losing it.
+ */
+export const grantImperialGermanyManpower = (G: ImperialElegyState): boolean => {
+  if (G.persistent.imperialGermany !== "pending") return false;
+  G.persistent.imperialGermany = "granted";
+  G.powers.GE.manpower += 1;
+  log(G, "GE", "imperialGermanyManpower", {});
+  return true;
+};
+
 export const checkGermanUnification = (G: ImperialElegyState, ctx?: Ctx): boolean => {
   if (G.powers.GE.unified) return false;
   const german = Object.values(SPACES).filter((s) => s.flashpoints?.includes("germany"));
@@ -414,10 +427,12 @@ export const checkGermanUnification = (G: ImperialElegyState, ctx?: Ctx): boolea
   }
   // Imperial Germany: "+1 manpower during the end phase (one time)".  The bonus is
   // granted by the next end phase and is then permanent on top of the track in
-  // `recomputeTracks`, so the per-turn recomputation does not wipe it out.
+  // `recomputeTracks`, so the per-turn recomputation does not wipe it out.  A
+  // unification completed during the GW has no end phase to wait for.
   if (G.persistent.imperialGermany !== "granted") G.persistent.imperialGermany = "pending";
   log(G, "GE", "germanUnification", {});
   recomputeTracks(G);
+  if (G.gw?.active) grantImperialGermanyManpower(G);
   if (absorbedMinors.length > 0) sweepOrphanedMinorUnits(G, {candidates: absorbedMinors});
   return true;
 };
