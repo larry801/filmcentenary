@@ -2,7 +2,7 @@ import {Ctx} from "boardgame.io";
 import {BattleDrmBreakdown, BattleReport, BattleState, ImperialElegyState, NavalTransitState, PendingDecision, Power, PowerOrMinor, POWERS, SpaceId, Unit} from "../types";
 import {SPACES, connectionBetween, connectionsOf, isNavalBox, neighboursOf, portBoxes, spaceLabel} from "../constant/spaces";
 import {POWER_DEFS} from "../constant/powers";
-import {endlessSpaceSupport, landBattleModifier} from "./characteristics";
+import {endlessSpaceSupport, landBattleModifier, settleCulturalSymbolLoss} from "./characteristics";
 import {battleDrmRecords, recordBattleDrm} from "./battleDrm";
 import {
   allied,
@@ -181,7 +181,12 @@ export const pruneTrenchBattle = (G: ImperialElegyState, space: SpaceId): boolea
   }
   if (contested) return false;
   clearTrenchBattleMarker(G, space);
-  if (playerSides.length === 1) state.occupiedBy = playerSides[0];
+  if (playerSides.length === 1) {
+    state.occupiedBy = playerSides[0];
+    // 33.3 Cultural Symbol: this direct marker write can occupy Paris (or close a
+    // liberation) outside the decision layer, so settle the episode here.
+    if (space === "paris") settleCulturalSymbolLoss(G);
+  }
   log(G, playerSides[0], "trenchBattleLifted", {space});
   return true;
 };
@@ -3959,6 +3964,10 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
   // The advance writes `occupiedBy` directly, so `recordOccupation` never sees it;
   // settle at the tail, when the battle's own mutation is done.
   settleIndiaOccupation(G);
+  // 33.3 Cultural Symbol: a battle can capture or liberate Paris; `finishBattle` is
+  // the single tail for every battle, including the ones the decision layer did not
+  // resolve, so the episode is settled here as well as in `moves.ts`.
+  settleCulturalSymbolLoss(G);
   // Every seat reads this from shared state: the result dialog is a public report,
   // not the active player's private notification.
   G.battleReport = buildBattleReport(G, battle, winner);

@@ -430,7 +430,6 @@ export interface LandBattleSource {
   id:
     | "britishFirstArmy"
     | "indianArmy"
-    | "zouaves"
     | "bewegungskrieg"
     | "prussianMilitaryTradition"
     | "dreyfusAffair"
@@ -506,10 +505,15 @@ export const endlessSpaceSupport = (
 };
 
 /**
- * Land-battle DRMs: UK 1st Army +1 / Indian armies -1 while India is unstable; FR
- * Zouaves +1, Dreyfus Affair (A98) -1 (`flags.frLandDrm`); GE Bewegungskrieg's
- * tie-break and Prussian Military Tradition (`flags.landDrm`, attacker, outside GW);
- * RU Endless Space halves support; OT Jihad gives the opponent -1.
+ * Land-battle DRMs: UK 1st Army +1 / Indian armies -1 while India is unstable;
+ * FR's Dreyfus Affair (A98) -1 (`flags.frLandDrm`); GE Bewegungskrieg's tie-break
+ * and Prussian Military Tradition (`flags.landDrm`, attacker, outside GW); RU
+ * Endless Space halves support; OT Jihad gives the opponent -1.
+ *
+ * The Zouaves'/elite colonial EF's printed +1 is *optional* ("may provide a +1
+ * modifier to land battles", 5.1.6), so it is not intrinsic: `engine/eliteBonus.ts`
+ * models the commitment and auto-destruction, and `combat.ts` adds its DRM when
+ * the owner commits. Adding it here as well would double-count it.
  */
 export const landBattleModifier = (
   G: ImperialElegyState,
@@ -548,17 +552,6 @@ export const landBattleModifier = (
           note: "India unstable: Indian armies in the main force suffer -1 DRM",
         });
       }
-    }
-
-    if (power === "FR" && units.some((u) => u.kind === "zouave")) {
-      drm += 1;
-      sources.push({
-        id: "zouaves",
-        drm: 1,
-        side,
-        origin: "national",
-        note: "Zouaves: +1 land battle DRM when in the main force",
-      });
     }
 
     // A98 Dreyfus Affair: -1 on every French land battle this turn, either side, "no
