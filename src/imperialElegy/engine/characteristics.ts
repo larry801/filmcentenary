@@ -25,6 +25,7 @@ import {isMetternichTurn} from "./scenario";
 import {hasOttomanArmyCounterFor, hasUkArmyCounterFor, nonPlayerHasCounterFor} from "./counters";
 import {ottomanArmyVariantOf} from "./ottomanArmy";
 import {isCwArmySpace, isIndianArmySpace} from "./ukArmy";
+import {landDisplacementTarget, navalDisplacementTarget} from "./displacement";
 import {
   ARAB_KEY_SPACES,
   EGYPTIAN_SPACES,
@@ -781,7 +782,7 @@ export const recruitmentLimits = (G: ImperialElegyState, power: Power): Recruitm
     reasons.push(
       preGw
         ? "Professional Army: no reserves and only the 1st British Army before the GW"
-        : "Professional Army: no reserve armies (British army limit is now manpower)",
+        : "Professional Army: no reserve armies; during the GW British armies are built by draft",
     );
   } else if (power === "RU") {
     reasons.push("Russian Steamroller: reserve limit is the lower of manpower or industry, +1");
@@ -1022,7 +1023,9 @@ export const canRecruitIn = (
             return reject(["No colonial manpower available"]);
           }
           const cap = indianArmyCap(G);
-          if (currentColonialArmies(G) >= cap) {
+          // 27.6 / 33.2.1: manpower is the GW draft budget; it caps standing
+          // Indian/CW armies only during peacetime.
+          if (!G.gw?.active && currentColonialArmies(G) >= cap) {
             return reject([`Colonial manpower limit ${cap} reached for Indian and CW armies`]);
           }
           if (!hasUkArmyCounterFor(G, "indian")) {
@@ -1038,9 +1041,6 @@ export const canRecruitIn = (
       }
       if (!upgrade && limits.british?.preGw && !limits.british.canBuildAnotherBritishArmy) {
         return reject(["Professional Army: only the 1st British Army may be built before the GW"]);
-      }
-      if (!upgrade && !limits.british?.preGw && limits.currentArmies >= limits.armyLimit) {
-        return reject([`British manpower limit ${limits.armyLimit} reached`]);
       }
       if (!upgrade && !hasUkArmyCounterFor(G, "british")) {
         return reject(["No British army counter remains"]);
@@ -1281,6 +1281,7 @@ export const indianArmyDestination = (
       if (candidate === from) continue;
       if (G.spaces[candidate]?.control !== "UK") continue;
       if (spaceHasHostileUnits(G, "UK", candidate)) continue;
+      if (!hasLoc(G, "UK", candidate)) continue;
       return candidate;
     }
   }
@@ -1370,19 +1371,14 @@ export const planIndiaIndependence = (
     };
   }
 
-  // Naval units displace to an adjacent box (5.7), preferring one without enemy
-  // naval units, else the printed port box, else eliminated.
-  const portBoxesForIndia = SPACES.india?.ports ?? [];
-  const navalBox = portBoxesForIndia.find((box) => !spaceHasHostileUnits(G, "UK", box)) ?? portBoxesForIndia[0] ?? null;
+  // 5.7: every land unit (Power, minor or rebel) uses the closest friendly LoC
+  // space, and every naval unit the adjacent naval box; no target means eliminated.
   for (const unit of unitsIn(G, "india").sort(byUnitId)) {
-    if (unit.naval === true) {
-      if (navalBox === null) eliminatedUnitIds.push(unit.id);
-      else navalDisplacements.push({unitId: unit.id, to: navalBox});
-      continue;
-    }
-    const owner = unit.owner;
-    const to = isPower(owner) ? indianArmyDestination(G, "india", owner) : null;
+    const to = unit.naval === true
+      ? navalDisplacementTarget(G, unit.owner, "india")
+      : landDisplacementTarget(G, unit.owner, "india");
     if (to === null) eliminatedUnitIds.push(unit.id);
+    else if (unit.naval === true) navalDisplacements.push({unitId: unit.id, to});
     else landDisplacements.push({unitId: unit.id, to});
   }
 

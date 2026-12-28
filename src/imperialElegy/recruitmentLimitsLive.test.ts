@@ -104,19 +104,44 @@ describe("UK Professional Army (33.2)", () => {
     removeUnit(G, first.id);
     expect(recruit(G, ctx, "scotland", "army")).toBeUndefined();
     expect(unitCount(G, "UK", (flags) => flags.indian !== true)).toBe(1);
+    // 33.2: the replacement British army is the 1st Army again for its innate DRM.
+    const rebuilt = landUnitsIn(G, "scotland").find((u) => u.owner === "UK" && u.kind === "army")!;
+    expect(rebuilt.flags?.firstArmy).toBe(true);
   });
 
-  test("after the GW the British army limit is British manpower", () => {
+  test("during the GW there is no British standing-army ceiling", () => {
     const G = fresh();
     activateGw(G);
     startAction(G, "UK", 6);
     const ctx = makeCtx([], seat("UK"));
-    // The manpower track (3) allows two more British armies alongside the 1st;
-    // 12.2's 1 CP per step makes a full-strength counter cost 2 CP.
+    // 27.6 / 33.2.1: during the GW British manpower is the draft budget, not a
+    // standing-army count ceiling; three full-strength builds exceed the track.
     expect(recruit(G, ctx, "scotland", "army", 2)).toBeUndefined();
     expect(recruit(G, ctx, "scotland", "army", 2)).toBeUndefined();
-    expect(recruit(G, ctx, "scotland", "army", 2)).toBe(INVALID_MOVE);
-    expect(lastLog(G, "recruitRejected")?.args?.reasons).toMatch(/British manpower/);
+    expect(recruit(G, ctx, "wales", "army", 2)).toBeUndefined();
+    expect(G.cpRemaining).toBe(0);
+    const limits = recruitmentLimits(G, "UK");
+    expect(limits.british).toMatchObject({preGw: false, britishArmyLimit: null});
+    expect(limits.currentArmies).toBeGreaterThan(limits.armyLimit);
+    expect(canRecruitIn(G, "UK", "scotland", "army").allowed).toBe(true);
+    // Only the original London counter carries the firstArmy identity.
+    expect(unitCount(G, "UK", (flags) => flags.firstArmy === true)).toBe(1);
+  });
+
+  test("a rebuilt 1st British Army regains the identity without duplicating it", () => {
+    const G = fresh();
+    activateGw(G);
+    startAction(G, "UK", 6);
+    const ctx = makeCtx([], seat("UK"));
+    const first = Object.values(G.units).find((u) => u.owner === "UK" && u.flags?.firstArmy === true)!;
+    removeUnit(G, first.id);
+    expect(recruit(G, ctx, "scotland", "army", 1)).toBeUndefined();
+    expect(recruit(G, ctx, "wales", "army", 1)).toBeUndefined();
+    const scotland = landUnitsIn(G, "scotland").find((u) => u.owner === "UK" && u.kind === "army")!;
+    const wales = landUnitsIn(G, "wales").find((u) => u.owner === "UK" && u.kind === "army")!;
+    expect(scotland.flags?.firstArmy).toBe(true);
+    expect(wales.flags?.firstArmy).toBeUndefined();
+    expect(unitCount(G, "UK", (flags) => flags.firstArmy === true)).toBe(1);
   });
 
   test("Indian armies are limited by colonial manpower and carry the indian flag", () => {

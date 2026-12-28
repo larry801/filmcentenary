@@ -138,6 +138,42 @@ describe("Rapid Deployment rows", () => {
     const rapid = rows.find((candidate) => candidate.id === "rapidDeploy");
     expect(rapid?.enabled).toBe(true);
     expect(rapid?.label).toMatch(/transport/);
+
+    // The same row is disabled outside the UK's own impulse, matching rapidDeploy's activePower gate.
+    const inactive = spaceActions(input({
+      G,
+      viewer: "UK",
+      space: "brittany",
+      phase: "wartime",
+      selectedUnit: army?.id ?? null,
+      war: G.war,
+      canAct: false,
+    }));
+    const disabled = inactive.find((candidate) => candidate.id === "rapidDeploy");
+    expect(disabled?.enabled).toBe(false);
+    expect(disabled?.reason).toMatch(/own impulse/);
+  });
+
+  test("the free naval rapid-deployment row is disabled outside the UK's own impulse", () => {
+    const G = game("UK", 0);
+    G.phase = "wartime";
+    G.war = createWarState(G, "GE", "UK", "conquest", ["scotland"], 2);
+    G.war.status = "maneuver";
+    G.powers.UK.rapidDeployment = {scope: "limited", turn: 1, spent: false};
+    const squadron = Object.values(G.units).find((unit) => unit.owner === "UK" && unit.naval === true);
+    expect(squadron).toBeDefined();
+    const rows = spaceActions(input({
+      G,
+      viewer: "UK",
+      space: "north-atlantic",
+      phase: "wartime",
+      selectedUnit: squadron?.id ?? null,
+      war: G.war,
+      canAct: false,
+    }));
+    const rapid = rows.find((candidate) => candidate.id === "rapidDeploy");
+    expect(rapid?.enabled).toBe(false);
+    expect(rapid?.reason).toMatch(/own impulse/);
   });
 });
 

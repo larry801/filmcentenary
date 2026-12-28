@@ -162,13 +162,27 @@ describe("Join Your Country's Army! (33.2 / 25.6.1)", () => {
     const second = G.pending!.options[0].id;
     expect(resolvePending(G, ctx, second)).toBeUndefined();
 
+    // Removing the 1st Army lets the first drafted British counter take its identity.
+    expect(freed.flags?.firstArmy).toBe(true);
     const drafted = Object.values(G.units).filter(
       (unit) => unit.owner === "UK" && unit.kind === "army" && unit.steps === 1,
     );
     expect(drafted).toHaveLength(2);
+    expect(drafted.filter((unit) => unit.flags?.firstArmy === true)).toHaveLength(1);
     expect(drafted.map((unit) => unit.space).sort()).toEqual(["scotland", second].sort());
     expect(londonArmies(G).filter((unit) => unit!.steps === 2)).toHaveLength(fullStrength);
     expect(G.powers.UK.manpower).toBe(manpowerBefore - 1);
     expect(G.powers.UK.flags.joinYourCountrysArmy).toBe(true);
+  });
+
+  test("free outbreak armies restore one 1st Army identity when it was eliminated", () => {
+    const G = fresh();
+    maxedUk(G);
+    const first = londonArmies(G).find((unit) => unit?.flags?.firstArmy === true)!;
+    removeUnit(G, first.id);
+    outbreakUkBelligerent(G);
+    startTurn1Planning(G);
+    const placed = londonArmies(G).filter((unit) => unit?.flags?.firstArmy === true);
+    expect(placed).toHaveLength(1);
   });
 });

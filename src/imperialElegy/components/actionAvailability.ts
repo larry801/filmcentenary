@@ -976,7 +976,8 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
     rows.push({
       id: "rapidDeploy", group: "move", cost: 0,
       label: bi(locale, "Rapid Deployment (free naval move)", "快速部署（免费海军移动）"),
-      enabled: true,
+      enabled: canAct,
+      reason: canAct ? undefined : REASON.notYourTurn(locale),
       run: () => doAction(() => moves.rapidDeploy([selected.id], space)),
     });
   }
@@ -990,10 +991,12 @@ export const spaceActions = (input: SpaceActionsInput): SpaceAction[] => {
       push({
         id: "rapidDeploy", group: "move", cost: 0,
         label: bi(locale, "Rapid Deployment (free transport)", "快速部署（免费海运）"),
-        enabled: plan.ok,
-        reason: plan.ok
-          ? undefined
-          : transportReasonText(locale, plan.reason === "ok" ? undefined : plan.reason),
+        enabled: canAct && plan.ok,
+        reason: !canAct
+          ? REASON.notYourTurn(locale)
+          : plan.ok
+            ? undefined
+            : transportReasonText(locale, plan.reason === "ok" ? undefined : plan.reason),
         run: () => doAction(() => moves.rapidDeploy(fleet.map((unit) => unit.id), space, selected.id)),
       });
     }

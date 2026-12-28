@@ -104,6 +104,8 @@ describe("UK-3 Sun Never Sets resolves every printed clause", () => {
     playSun(G);
     expect(G.powers.UK.indiaStable).toBe(false);
     expect(G.spaces.india.fort).toBeNull();
+    expect(freeGrantCp(G, "UK", "freeIndianCp")).toBe(0);
+    expect(freeGrantCp(G, "UK", "freeOperationCp")).toBe(2);
     expect(navalUnitsIn(G, "london")).toHaveLength(1);
   });
 });

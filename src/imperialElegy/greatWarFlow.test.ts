@@ -745,6 +745,7 @@ describe("25.2 / 25.4 printed entry rules", () => {
     expect(joinNeutralAlliance(G, makeCtx(), "UK", "te")).toBe(true);
     expect(G.powers.UK.stability).toBe(1);
     expect(G.gw!.belligerents).toContain("UK");
+    expect(G.powers.UK.rapidDeployment).toMatchObject({scope: "gw", spent: false});
   });
 
   test("25.4: a belligerent at 0 stability gains 1 at the Outbreak Step itself", () => {

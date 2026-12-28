@@ -127,7 +127,7 @@ import {
   ottomanArmyCounterRemaining,
   ukArmyCounterRemaining,
 } from "./counters";
-import {isCwArmySpace, isIndianArmySpace} from "./ukArmy";
+import {isCwArmySpace, isIndianArmySpace, markFirstArmyIfMissing} from "./ukArmy";
 import {ALLIANCE_MAX_PLAYERS} from "./alliance";
 import {
   facedownGwCombatCards,
@@ -805,6 +805,7 @@ const placeDraftArmy = (G: ImperialElegyState, power: Power, space: SpaceId): Un
   if (power === "UK" && isIndianArmySpace(space)) unit.flags = {indian: true};
   if (power === "UK" && isCwArmySpace(space)) unit.flags = {cw: true};
   if (power === "OT" && ottomanArmyTypeFor(space) === "arab") unit.flags = {arab: true};
+  if (power === "UK") markFirstArmyIfMissing(G, unit);
   return unit;
 };
 
@@ -1288,7 +1289,7 @@ export const beginGwTurn = (G: ImperialElegyState, ctx: Ctx): GwBeginResult => {
   // decision (or the previous card resolution) closes, restore it to the pool.
   delete G.flags.italianNationalistWaveApplied;
 
-  // 33.2 Rapid Deployment: a UK that joins while neutral gets the grant when the next planning step opens (the outbreak grants it if the UK starts at war).
+  // 33.2 Rapid Deployment: ensure a UK belligerent has its GW grant when a new turn opens (joining neutrals also receive it on entry).
   if (gw.belligerents.includes("UK")) grantRapidDeployment(G, "gw");
   // 33.2 "Join Your Country's Army!": outbreak armies are placed in London in the Planning Step of GW turn 1, even if the UK is neutral here.
   const joinArmies = placeJoinYourCountrysArmy(G);
@@ -1334,7 +1335,8 @@ export const placeJoinYourCountrysArmy = (G: ImperialElegyState): number => {
     // never exceed the printed British family even if counters were used since the outbreak.
     if (ukArmyCounterRemaining(G, "british") <= 0) break;
     // Full-strength British armies: 33.2 says the free outbreak armies cost no manpower.
-    placeUnit(G, "UK", "army", "london", 2);
+    const unit = placeUnit(G, "UK", "army", "london", 2);
+    markFirstArmyIfMissing(G, unit);
     placed += 1;
   }
   // The printed reminder counter; it also records that the placement ran.
@@ -3117,6 +3119,8 @@ export const joinNeutralAlliance = (
   else G.gw.ta.push(power);
   G.gw.belligerents.push(power);
   G.gw.neutrals = G.gw.neutrals.filter((p) => p !== power);
+  // 33.2 Rapid Deployment: entering the GW grants the UK its one free naval move.
+  if (power === "UK") grantRapidDeployment(G, "gw");
   // 25.4: "If a player enters the GW at 0 stability that player immediately gains 1 stability" — applied after entry so 30.0's elimination check sees a live entrant.
   if (G.powers[power].stability <= 0) changeStability(G, power, 1, ctx);
   const slot = insertNeutralOrderSlot(G, power);

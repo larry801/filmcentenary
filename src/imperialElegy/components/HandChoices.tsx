@@ -65,8 +65,8 @@ export const handChoiceAvailability = ({
   const discard = phase === "prep" && canPhaseAct && !me.flags.prepStability &&
     hand.some((id) => isDiscardableForStability(id));
   // 10.4's separate UK action: discard a random card to flip India stable.
-  const india = phase === "prep" && canPhaseAct && viewer === "UK" && me.indiaStable === false &&
-    !me.flags.prepIndiaStability && hand.some((id) => isDiscardableForStability(id));
+  const india = phase === "prep" && canPhaseAct && viewer === "UK" && me.indiaIndependent !== true &&
+    me.indiaStable === false && !me.flags.prepIndiaStability && hand.some((id) => isDiscardableForStability(id));
   return {required: home || goals, optional: discard || india};
 };
 
@@ -145,8 +145,8 @@ export const HandChoices = (props: HandChoicesProps) => {
   const showGoals = phase === "end" && ngChoices.length > 0;
   const showDiscard = phase === "prep" && canPhaseAct && !me.flags.prepStability &&
     hand.some((id) => isDiscardableForStability(id));
-  const showIndia = phase === "prep" && canPhaseAct && viewer === "UK" && me.indiaStable === false &&
-    !me.flags.prepIndiaStability && hand.some((id) => isDiscardableForStability(id));
+  const showIndia = phase === "prep" && canPhaseAct && viewer === "UK" && me.indiaIndependent !== true &&
+    me.indiaStable === false && !me.flags.prepIndiaStability && hand.some((id) => isDiscardableForStability(id));
   if (!showHome && !showGoals && !showDiscard && !showIndia) return null;
 
   const chooseLabel = bi(locale, "Choose", "选择");

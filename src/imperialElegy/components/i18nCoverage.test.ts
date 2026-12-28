@@ -147,7 +147,7 @@ describe("engine-built English cannot reach the zh_CN board", () => {
     // canRecruitIn never draws them on a refused action.
     const allowedOnly = new Set([
       "Professional Army: no reserves and only the 1st British Army before the GW",
-      "Professional Army: no reserve armies (British army limit is now manpower)",
+      "Professional Army: no reserve armies; during the GW British armies are built by draft",
       "Reserve army available",
       "Elite corps can attach to a friendly army with a LoC",
       "Recruitment legal",
