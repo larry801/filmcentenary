@@ -331,7 +331,7 @@ export const CHARACTERISTICS_COVERAGE: readonly CharacteristicCoverageEntry[] = 
     label: "Jihad",
     status: "live",
     implementation:
-      "engine/characteristics.ts#jihadUse; engine/characteristics.ts#landBattleModifier; engine/greatWar.ts#outbreakGreatWar; moves.ts#applyWarEndCharacteristics",
+      "engine/characteristics.ts#jihadUse; engine/characteristics.ts#landBattleModifier; engine/greatWar.ts#outbreakGreatWar; engine/greatWar.ts#beginScenarioGw; moves.ts#applyWarEndCharacteristics",
   },
 ];
 
