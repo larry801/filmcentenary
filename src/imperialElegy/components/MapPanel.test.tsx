@@ -406,3 +406,27 @@ test("the 3D renderer is only reachable through a lazy import", () => {
   const scene = fs.readFileSync(path.join(__dirname, "table3d", "scene.ts"), "utf8");
   expect(scene).toContain('from "three"');
 });
+
+// ---------------------------------------------------------------------------
+// A context the browser takes away and gives back (Android backgrounding)
+// ---------------------------------------------------------------------------
+
+test("a taken context never unmounts the table or claims the browser has no WebGL", () => {
+  const fs = require("fs") as typeof import("fs");
+  const path = require("path") as typeof import("path");
+  const table = fs.readFileSync(path.join(__dirname, "table3d", "TableMap.tsx"), "utf8");
+  const scene = fs.readFileSync(path.join(__dirname, "table3d", "scene.ts"), "utf8");
+  const panel = fs.readFileSync(path.join(__dirname, "MapPanel.tsx"), "utf8");
+  // The lost handler reports a held breath, never `onUnavailable` (which is the
+  // "this browser has no WebGL at all" path that costs the reader the table).
+  expect(table).toMatch(/onContextLost: \(\) => \{[\s\S]*setContextLost\(true\)/);
+  expect(table).not.toContain("onContextLost: () => onUnavailable()");
+  // The scene listens for the restore and answers it with a redraw.
+  expect(scene).toContain('addEventListener("webglcontextrestored"');
+  expect(scene).toContain('removeEventListener("webglcontextrestored"');
+  // Disposing while the browser holds the context must not ask for a second loss.
+  expect(scene).toMatch(/if \(!this\.renderer\.getContext\(\)\.isContextLost\(\)\) this\.renderer\.forceContextLoss\(\)/);
+  // The panel keeps a fresh canvas for a retry and tells the two failures apart.
+  expect(panel).toContain("key={sceneNonce}");
+  expect(panel).toContain('data-reason={rendererLost}');
+});

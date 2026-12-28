@@ -89,8 +89,14 @@ export interface TableSceneOptions {
   art: TableArt;
   /** Standees (the default) or printed faces lying flat on the sheet. */
   counters?: TableTokenStyle;
-  /** Called when the browser takes the WebGL context away. */
+  /**
+   * Called when the browser takes the WebGL context away.  Android does this to
+   * any app it backgrounds, and the same context normally comes back: this is a
+   * held breath, not a failure, so a host must keep the canvas mounted.
+   */
   onContextLost?: () => void;
+  /** Called once the browser has given the context back and the table is drawn again. */
+  onContextRestored?: () => void;
   /**
    * Called whenever the sheet's state changes: the preview scan is on it, the
    * full scan has replaced it, or both tiers failed.
@@ -298,6 +304,8 @@ export class TableScene {
   private selectionSignature: string | null = null;
   private markerCount = 0;
   private disposed = false;
+  /** The browser has taken the context away and has not given it back yet. */
+  private contextLost = false;
   /** The scan on the sheet, once one is; the stand-in is tracked separately. */
   private sheetTexture: THREE.Texture | null = null;
   private sheetStandInTexture: THREE.CanvasTexture | null = null;
@@ -335,6 +343,7 @@ export class TableScene {
     this.renderer.info.autoReset = false;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     canvas.addEventListener("webglcontextlost", this.handleContextLost);
+    canvas.addEventListener("webglcontextrestored", this.handleContextRestored);
 
     this.ambient = new THREE.AmbientLight(0xffffff, 0.28);
     this.fill = new THREE.HemisphereLight(0xffffff, 0x30302c, 0.55);
@@ -370,10 +379,65 @@ export class TableScene {
 
   // ---------------------------------------------------------------- lifecycle
 
+  /**
+   * The context is gone, but `preventDefault` tells the browser the loss can be
+   * undone, and it does undo it (`webglcontextrestored`) after an app switch on
+   * Android.  Dropping the canvas here would throw that away, so the table holds
+   * its breath and waits.
+   */
   private handleContextLost = (event: Event): void => {
     event.preventDefault();
+    if (this.contextLost) return;
+    this.contextLost = true;
     this.options.onContextLost?.();
   };
+
+  /**
+   * The browser handed the context back; three rebuilt its GL state from the
+   * same scene graph in `initGLContext`.  Re-uploading happens on the next draw,
+   * so clear the diff signatures (the layers must rebuild their textures) and
+   * ask for that frame.
+   */
+  private handleContextRestored = (): void => {
+    if (!this.contextLost) {
+      // A restore we never asked for still means every GPU object is new.
+      this.requestRender();
+      return;
+    }
+    this.contextLost = false;
+    this.controlsSignature = "";
+    this.targetsSignature = "";
+    this.selectionSignature = null;
+    this.unitsSignature = "";
+    this.sun.shadow.needsUpdate = true;
+    if (this.state) this.setState(this.state);
+    this.requestRender();
+    this.options.onContextRestored?.();
+  };
+
+  /** Whether the browser currently holds the table's context away. */
+  contextLostNow(): boolean {
+    return this.contextLost;
+  }
+
+  /**
+   * Ask the browser for a context it is still holding.  Android restores on its
+   * own when the page is visible again; this covers a restore that never arrives
+   * (the host calls it when the app comes back to the foreground) and is a no-op
+   * once the context is back.
+   */
+  recoverContext(): void {
+    if (this.disposed || !this.contextLost) return;
+    if (!this.renderer.getContext().isContextLost()) {
+      // The context is back and only the event was missed.
+      this.handleContextRestored();
+      return;
+    }
+    const loseContext = this.renderer.extensions.get("WEBGL_lose_context") as
+      {restoreContext?: () => void} | null;
+    loseContext?.restoreContext?.();
+    this.requestRender();
+  }
 
   resize(width: number, height: number, pixelRatio: number): void {
     this.viewport = {width: Math.max(1, width), height: Math.max(1, height)};
@@ -527,6 +591,7 @@ export class TableScene {
     if (this.frame !== 0) cancelAnimationFrame(this.frame);
     if (this.panelPaintFrame !== 0) cancelAnimationFrame(this.panelPaintFrame);
     this.canvas.removeEventListener("webglcontextlost", this.handleContextLost);
+    this.canvas.removeEventListener("webglcontextrestored", this.handleContextRestored);
     disposeTree(this.scene);
     // The batched layers and the selection ring share one plane and one set of
     // standee solids, so `disposeTree` skipped them; release their buffers explicitly.
@@ -541,8 +606,10 @@ export class TableScene {
     this.sheetTexture?.dispose();
     this.sheetStandInTexture?.dispose();
     this.renderer.dispose();
-    // A hotseat mounts a board per seat; without this the 17th seat silently loses WebGL.
-    this.renderer.forceContextLoss();
+    // A hotseat mounts a board per seat; without this the 17th seat silently loses
+    // WebGL.  A context the browser already took needs no second loss (and asking
+    // for one on a dead context is what the spec forbids).
+    if (!this.renderer.getContext().isContextLost()) this.renderer.forceContextLoss();
   }
 
   // ---------------------------------------------------------------- build
