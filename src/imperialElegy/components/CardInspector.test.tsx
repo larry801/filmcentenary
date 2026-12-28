@@ -80,6 +80,24 @@ describe("CardInspector", () => {
     expect(markup).not.toContain("<img");
   });
 
+  test("a reason nested inside another leaves the one line", () => {
+    // A spent impulse pushes the short "finish this impulse" line for the CP
+    // control and the long one-card rule for the card, and the long rule ends
+    // with the short line's own instruction; the aggregate printed it twice.
+    const markup = render({unavailable: [
+      "Finish this impulse first",
+      "Events are played before spending CP",
+      "One card per impulse; finish this impulse first",
+    ]});
+
+    expect(markup).toContain(
+      "Events are played before spending CP · One card per impulse; finish this impulse first",
+    );
+    // The short line survives alone when it is the only reason at all.
+    expect(render({unavailable: ["Finish this impulse first"]}))
+      .toContain("Finish this impulse first</div>");
+  });
+
   test("the dialog contract is explicit in static markup", () => {
     const markup = render();
 

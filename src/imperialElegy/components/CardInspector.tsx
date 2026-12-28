@@ -103,7 +103,15 @@ export const CardInspector = ({
     ? `${goal.number} · ${goal.vp} VP`
     : `${card!.number === undefined ? "" : `${card!.number} · `}${card!.cp} CP`;
   const closeLabel = ieStringsFor(locale).close;
-  const reasons = unavailable ?? [];
+  // The aggregated line joins every reason, and the model can nest one inside
+  // another: "Finish this impulse first" is the tail of "One card per
+  // impulse; finish this impulse first", so both wordings printed the same
+  // instruction twice.  A reason that another reason already contains adds
+  // nothing to the one line and leaves it; the model's own array keeps every
+  // entry, which the controls' titles read.
+  const allReasons = [...new Set(unavailable ?? [])];
+  const reasons = allReasons.filter((reason) =>
+    !allReasons.some((other) => other !== reason && other.includes(reason)));
   const originalImage = card ? cardImageSrc(card.image) : null;
   const stopPropagation = (event: MouseEvent<HTMLElement>) => event.stopPropagation();
 

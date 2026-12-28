@@ -104,7 +104,7 @@ describe("cardAvailability", () => {
     const midImpulse = cardAvailability(input(G, id, {G: withCp(G, 3)}));
     expect(midImpulse.cpAllowed).toBe(true);
     expect(midImpulse.cpModeOk).toBe(false);
-    expect(midImpulse.reasons).toContain("Finish the current impulse first");
+    expect(midImpulse.reasons).toContain("Finish this impulse first");
     expect(midImpulse.firstReason).toBe(midImpulse.reasons[0]);
     expect(new Set(midImpulse.reasons).size).toBe(midImpulse.reasons.length);
 
