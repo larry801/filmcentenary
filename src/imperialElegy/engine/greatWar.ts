@@ -33,6 +33,7 @@ import {
   setSpaceControl,
   displacementTargetForLoc,
   keyTypeForPower,
+  OT_AUTONOMY_KEYS,
   flashpointController,
 } from "./rules";
 import {closeDecision, decision, openDecision, option} from "./pending";
@@ -914,8 +915,15 @@ export const applyGwKeyCapture = (
     gwStabilityKey(G, spaceId, previousHolder) &&
     G.gw.belligerents.includes(previousHolder)
   ) {
-    result.loser = applyKeyLoss(G, previousHolder, spaceId, ctx);
-    log(G, previousHolder, "gwKeyLost", {space: spaceId, by: captor, stability: result.loser});
+    // 33.6 Local Autonomy: "during the GW, OT does not lose stability for losing
+    // Tunisia or Tripoli." The clause exempts the loss only — the captor's +1 for
+    // recapturing a key it once held still follows 30.0 below.
+    if (previousHolder === "OT" && OT_AUTONOMY_KEYS.has(spaceId)) {
+      log(G, "OT", "gwKeyLossExempt", {space: spaceId, by: captor});
+    } else {
+      result.loser = applyKeyLoss(G, previousHolder, spaceId, ctx);
+      log(G, previousHolder, "gwKeyLost", {space: spaceId, by: captor, stability: result.loser});
+    }
   }
   if (G.spaces[spaceId]?.control === captor && gwStabilityKey(G, spaceId, captor) && !G.powers[captor]?.eliminated) {
     result.captor = changeStability(G, captor, 1, ctx);

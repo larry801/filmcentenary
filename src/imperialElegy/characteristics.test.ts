@@ -391,7 +391,8 @@ describe("landBattleModifier", () => {
       makeBattle("OT", "RU", "istanbul", "ankara"),
     );
     expect(qualifying.jihad).toMatchObject({available: true, opponentDrm: -1, consume: true, markers: 3});
-    expect(qualifying.jihad.qualifyingSpaces).toEqual(expect.arrayContaining(["istanbul", "ankara"]));
+    // The battle is fought in `ankara`; attacking *out of* Istanbul does not qualify.
+    expect(qualifying.jihad.qualifyingSpaces).toEqual(["ankara"]);
     expect(qualifying.drm).toBe(0);
 
     G.powers.OT.jihad = 0;
@@ -405,6 +406,15 @@ describe("landBattleModifier", () => {
     );
     expect(nonQualifying.jihad.available).toBe(false);
     expect(nonQualifying.jihad.opponentDrm).toBe(0);
+
+    // Attacking out of an OT home space into a non-qualifying one is not "a battle
+    // in an OT home space": only the battle space decides.
+    const outOfHome = landBattleModifier(
+      G,
+      "OT",
+      makeBattle("OT", "RU", "istanbul", "berlin"),
+    );
+    expect(outOfHome.jihad.available).toBe(false);
   });
 
   test("AU has no land-battle DRM (sixth power covered)", () => {
