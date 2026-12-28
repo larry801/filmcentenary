@@ -303,3 +303,52 @@ test.describe("on a phone", () => {
         expect(Buffer.compare(settled, await stage.screenshot())).toBe(0);
     });
 });
+
+/**
+ * Android takes the WebGL context from a backgrounded app and gives it back on
+ * the return.  Dropping the scene on that first event is what used to say
+ * "this browser has no WebGL" after every app switch, so the table must keep
+ * its canvas and draw again into the same context.
+ */
+test("the table survives a graphics context loss", async ({page}) => {
+    const stage = await openTable(page);
+    await expect(stage).toHaveAttribute("data-context-lost", "false");
+
+    // Lose the context the way the system does, from inside the live canvas. The
+    // extension handle has to be kept: once the context is gone, asking the canvas
+    // for it again answers null, so a test that re-asked could never give it back.
+    expect(await page.evaluate(() => {
+        const canvas = document.querySelector<HTMLCanvasElement>(".ie-table-3d-canvas");
+        const lose = canvas?.getContext("webgl2")?.getExtension("WEBGL_lose_context");
+        if (!lose) return false;
+        (window as unknown as {__ieLose: unknown}).__ieLose = lose;
+        lose.loseContext();
+        return true;
+    })).toBe(true);
+
+    // The table is held, not thrown away: no print-sheet notice, a restoring note,
+    // and the canvas still on the page.
+    await expect(stage).toHaveAttribute("data-context-lost", "true");
+    await expect(page.getByTestId("ie-table-3d-context-lost")).toBeVisible();
+    await expect(page.getByTestId("ie-table-3d-fallback")).toHaveCount(0);
+    await expect(page.getByTestId("ie-map")).toHaveCount(0);
+    expect(await page.evaluate(() => {
+        const canvas = document.querySelector(".ie-table-3d-canvas");
+        return canvas !== null && canvas.isConnected;
+    })).toBe(true);
+
+    // Give it back: the table notices, says so, and draws into the same canvas.
+    await page.evaluate(() => {
+        (window as unknown as {__ieLose: {restoreContext: () => void}}).__ieLose.restoreContext();
+    });
+    await expect(stage).toHaveAttribute("data-context-lost", "false", {timeout: 15000});
+    await expect(page.getByTestId("ie-table-3d-context-lost")).toHaveCount(0);
+    await expect(page.getByTestId("ie-table-3d-fallback")).toHaveCount(0);
+    expect(Number(await stage.getAttribute("data-draw-calls"))).toBeGreaterThan(0);
+
+    // And the board still works: the same layers, and a click still selects.
+    await expect(stage).toHaveAttribute("data-markers", "145");
+    const box = await stage.boundingBox();
+    await page.mouse.click(box!.x + box!.width * 0.52, box!.y + box!.height * 0.45);
+    await expect(page.locator('[data-testid="ie-space-card"] .ie-space-card-title')).toBeVisible();
+});
