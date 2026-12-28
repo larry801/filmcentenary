@@ -37,7 +37,7 @@ import {
 } from "./rules";
 import {closeDecision, decision, openDecision, option} from "./pending";
 import {counterRemaining, hasCounterFor, ukArmyCounterRemaining} from "./counters";
-import {colonialKeysVp, finishScenario, gameOutcome, goalCapFor, scoreGame, scoreGoals, stabilityVp} from "./victory";
+import {colonialKeysVp, finishScenario, gameOutcome, goalCapFor, grantImperialGermanyManpower, scoreGame, scoreGoals, stabilityVp} from "./victory";
 import {drawBotGoals} from "./botGoals";
 import {grantRapidDeployment, placeNonPlayerCounter, placeUnit, removeUnit} from "./effects";
 import {maxIndustryOf, resolveGwNeutralOption, resolveGwWinter, resolveItalyAtOutbreak, redeployItaly} from "./greatWarFlow";
@@ -1131,6 +1131,9 @@ export const outbreakGreatWar = (
     nationalWillDone: false,
     bonusImpulses: [],
   };
+  // 33.1 Imperial Germany: the outbreak skips the end phase, so pay any pending
+  // one-time +1 now; the GW's frozen manpower must not silently drop it.
+  grantImperialGermanyManpower(G);
   // 25.4: "If a player enters the GW at 0 stability that player immediately gains
   // 1 stability."  The grant reads `G.gw.belligerents`, so it runs after the roster
   // above is built; before this move it was called while `G.gw` was still undefined
