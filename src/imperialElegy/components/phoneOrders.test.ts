@@ -14,11 +14,11 @@ import {join} from "node:path";
 const stylesDir = join(__dirname, "styles");
 const phone = readFileSync(join(stylesDir, "90-phone.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
-/** The declarations of the rule whose selector is exactly `selector`. */
+/** The declarations of every rule whose selector is exactly `selector`, joined. */
 const declarations = (selector: string): string | undefined => {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const found = phone.match(new RegExp(`(?:^|[},])\\s*${escaped}\\s*\\{([^}]*)\\}`));
-  return found?.[1];
+  const blocks = [...phone.matchAll(new RegExp(`(?:^|[},])\\s*${escaped}\\s*\\{([^}]*)\\}`, "g"))];
+  return blocks.length > 0 ? blocks.map((block) => block[1]).join(";") : undefined;
 };
 
 /** One declaration's value, or undefined when the rule or property is absent. */
@@ -76,6 +76,32 @@ test("the heading's unselected hint leaves the screen but not the tree", () => {
   // The selected-space control owner lives inside `.ie-orders-heading-space`,
   // which the child-selector rule above does not match.
   expect(declarations(".ie-mobile-dock .ie-orders-heading > .ie-orders-heading-meta")).not.toContain(".ie-orders-heading-space");
+});
+
+test("the heading shares the page tabs' row", () => {
+  // The heading is one line naming the space, the tabs are the three pages
+  // beside it: together one 36 px strip instead of two stacked rows.
+  expect(value(".ie-mobile-dock .ie-orders", "display")).toBe("grid");
+  expect(compact(value(".ie-mobile-dock .ie-orders", "grid-template-columns"))).toBe("auto minmax(0, 1fr)");
+  expect(value(".ie-mobile-dock .ie-orders-heading", "grid-row")).toBe("1");
+  expect(value(".ie-mobile-dock .ie-orders-nav", "grid-row")).toBe("1");
+  // The tabs sit beside the heading; without one they take the whole row.
+  expect(value(".ie-mobile-dock .ie-orders-nav", "grid-column")).toBe("2");
+  expect(value(".ie-mobile-dock .ie-orders:not(:has(.ie-orders-heading)) .ie-orders-nav", "grid-column")).toBe("1 / -1");
+  // The page body always spans the full width under the pair.
+  expect(value(".ie-mobile-dock .ie-orders-pane", "grid-column")).toBe("1 / -1");
+});
+
+test("no space selected keeps the heading sentence whole, over full-width tabs", () => {
+  // "No space selected" plus its sentence is a whole line (184 px in English),
+  // so the pair cannot share a row: the heading takes row 1, the tabs row 2.
+  expect(value(".ie-mobile-dock .ie-orders:has(.ie-orders-heading > .ie-orders-heading-meta) .ie-orders-heading", "grid-column")).toBe("1 / -1");
+  expect(value(".ie-mobile-dock .ie-orders:has(.ie-orders-heading > .ie-orders-heading-meta) .ie-orders-nav", "grid-row")).toBe("2");
+  // The selected space's owner (`· Control: …`) leaves the screen from inside
+  // `.ie-orders-heading-space`, so only the place name fills the merged row.
+  const owner = value(".ie-mobile-dock .ie-orders-heading-space .ie-orders-heading-meta", "clip-path");
+  expect(owner).toBe("inset(50%)");
+  expect(value(".ie-mobile-dock .ie-orders-heading-space .ie-orders-heading-meta", "position")).toBe("absolute");
 });
 
 test("the action list's own row heights are untouched", () => {

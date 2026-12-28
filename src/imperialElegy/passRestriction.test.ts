@@ -125,7 +125,7 @@ describe("12.0 A047 The Dual Monarchy", () => {
 
     expect(playCard(G, au, "IE-A018", "cp")).toBeUndefined();
     // A018 grants 1 CP, so the banked-CP wording is the live reason here.
-    expect(passCardReason(G, DUAL_MONARCHY_CARD)).toContain("Finish the current impulse first");
+    expect(passCardReason(G, DUAL_MONARCHY_CARD)).toContain("Finish this impulse first");
     expect(playCard(G, au, DUAL_MONARCHY_CARD, "cp")).toBe(INVALID_MOVE);
     expect(G.powers.AU.hand).toContain(DUAL_MONARCHY_CARD);
     expect(G.cpRemaining).toBe(1);

@@ -666,6 +666,20 @@
      scroll the newest lines inside `.ie-log`, so it keeps `flex: 1 1 auto`. */
   .ie-mobile-dock .ie-turn-body > *:not(.ie-log-panel) { flex: 0 0 auto; }
   .ie-mobile-dock .ie-turn-body > .ie-log-panel { flex: 1 1 auto; min-height: 0; }
+  /* The Log page's own h3 repeats the dock tab that just opened it ("History"
+     twice in 67 px), so the heading leaves the screen but not the tree; its
+     strip of height goes to the history below. */
+  .ie-mobile-dock .ie-log-panel > h3 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
   .ie-mobile-dock .ie-turn-body {
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
@@ -807,8 +821,64 @@
      fingertip-tall, and on a 320×568 phone the half-height body was 145 px, so
      the action list itself started below the fold.  The rows go back to their
      printed sizes here, and each control among them gets its 44 px back from a
-     pseudo-element. */
-  .ie-mobile-dock .ie-orders { gap: 2px; }
+     pseudo-element.
+     The heading then shares the tabs' row: it is one line naming the space and
+     its owner, the tabs are the three pages beside it, so the pair costs one
+     strip instead of two.  The selected space's owner (`· Control: …`) sits
+     inside `.ie-orders-heading-space`; it leaves the screen but not the tree,
+     like the unselected hint below.  With no space selected the heading is the
+     sentence that names what to do next, so it keeps its own row and the tabs
+     follow it. */
+  .ie-mobile-dock .ie-orders {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 6px;
+    row-gap: 2px;
+  }
+  .ie-mobile-dock .ie-orders-heading { grid-column: 1; grid-row: 1; align-self: center; margin: 0; min-width: 0; }
+  .ie-mobile-dock .ie-orders-nav { grid-column: 2; grid-row: 1; }
+  .ie-mobile-dock .ie-orders:not(:has(.ie-orders-heading)) .ie-orders-nav { grid-column: 1 / -1; }
+  .ie-mobile-dock .ie-orders-pane { grid-column: 1 / -1; }
+  /* With nothing selected the heading is the whole "pick a space" sentence
+     ("No space selected" is 184 px in English), so it keeps its own row and
+     the tabs take the full width beneath it, as they did before the merge. */
+  .ie-mobile-dock .ie-orders:has(.ie-orders-heading > .ie-orders-heading-meta) .ie-orders-heading {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .ie-mobile-dock .ie-orders:has(.ie-orders-heading > .ie-orders-heading-meta) .ie-orders-nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  /* The CP chain bar repeats the header's own "CP chain: 0/2" chip while the
+     chain is empty and then disagrees with it (its total is the 4 CP cap, the
+     chip's is the 2-card cap).  An empty bar says nothing the chip has not
+     said, so it leaves the screen — still in the tree, so its "No chained
+     cards." line stays reachable — and the first hand row rises into the
+     body by its height.  A chain with cards keeps the bar: it names them. */
+  .ie-mobile-dock .ie-cp-chain:not(:has(.ie-chip)) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  .ie-mobile-dock .ie-orders-heading-space .ie-orders-heading-meta {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
   /* The tabs: 34 px of box inside a 36 px strip; the -5 px inset on each side
      restores 44 px of vertical target, and the strip has no padding to lose. */
   .ie-mobile-dock .ie-orders-nav .ie-orders-tab {
@@ -1119,14 +1189,29 @@
   .ie-space-card-line,
   .ie-space-card-tag { white-space: nowrap; }
   .ie-space-card-hint { display: none; }
-  /* One line, so the title, the facts and the Actions button compete for it.
-     Only the facts may shrink: the title names the space and the button is the
+  /* One line, so the title, the tag and the Actions button compete for it.
+     Only the tag may shrink: the title names the space and the button is the
      map-first action, and `nowrap` + `overflow: hidden` used to clip the
      button off the right edge on a 390 px card. */
   .ie-space-card-title,
-  .ie-space-card-tag,
   .ie-space-card-actions { flex: 0 0 auto; }
-  .ie-space-card-line { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .ie-space-card-tag { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* The facts line (units · fort · pacification, flashpoints) repeats what the
+     Orders heading and the space page already print, and at 320 px it was
+     clipped both ways — 103 px of a 142 px line, inside a 51 px card.  On a
+     phone the card is the space's name and its one map-first button; the
+     facts stay in the DOM for the space page and for assistive tech. */
+  .ie-table .ie-space-card > .ie-space-card-line {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
   /* The dock owns the entry to the Orders drawer, but the map-first Actions
      button stays: it opens this space's rows without the drawer at all. */
   .ie-space-card-orders { display: none; }

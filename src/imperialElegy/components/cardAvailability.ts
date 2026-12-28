@@ -226,12 +226,14 @@ export const cardAvailability = (input: CardAvailabilityInput): CardAvailability
   const reasons: string[] = [];
   // 12.0: the impulse's card play comes before its CP. Two wordings keep the
   // familiar reason while CP are banked and name the one-card rule once the
-  // budget is gone and the impulse is only being closed.
+  // budget is gone and the impulse is only being closed.  The short wording is
+  // the tail of the long one in both languages, so the inspector's aggregate
+  // line can print the instruction once (see `CardInspector`).
   const oneCardReason = bi("One card per impulse; finish this impulse first", "每次行动轮只能打出 1 张牌；请先结束本次行动");
   if (!cpModeOk) {
     if (!cpAllowed) reasons.push(cpBlockReason ?? bi("Cannot be played for CP", "不能作为 CP 打出"));
     else if (!canActionCard) reasons.push(bi("Only during your Action-phase impulse", "仅限你的行动阶段行动轮"));
-    else if (impulseUsed) reasons.push(G.cpRemaining > 0 ? bi("Finish the current impulse first", "请先结束本次行动") : oneCardReason);
+    else if (impulseUsed) reasons.push(G.cpRemaining > 0 ? bi("Finish this impulse first", "请先结束本次行动") : oneCardReason);
   }
   if (!eventModeOk) {
     // A mandatory response has no impulse event at all; its plays are the CP
