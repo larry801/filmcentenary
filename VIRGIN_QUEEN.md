@@ -1,10 +1,11 @@
 # Virgin Queen: Wars of Religion ~ 1559-1598
 
-基于 `boardgame.io` 实现的卡驱/骰驱策略游戏，依据仓库根目录 2024 Living Rules、Scenario Book、勘误、参考卡与教学手册，支持 Campaign / Tournament（2–6 人）及双人“勒班陀海战”教学。本文件是入口、实现范围、已知简化与验证的权威主文档。
+基于 `boardgame.io` 实现的卡驱/骰驱策略游戏，依据 [`docs/reference/virgin-queen/`](docs/reference/virgin-queen/) 中的 2024 Living Rules、Scenario Book、勘误、参考卡与教学手册，支持 Campaign / Tournament（2–6 人）及双人“勒班陀海战”教学。本文件是入口、实现范围、已知简化与验证的权威主文档。
 
 - 入口：在线 `/virginQueen`、本地热座 `/localVQ`、双人教学 `/localVQ/tutorial`（P1 奥斯曼，P2 西班牙），API 游戏名 `virginQueen`；热座快捷键数字 `1–6`（双人 `1–2`）切换玩家面板，`[` / `]` 循环切换（输入框与菜单内不触发）。
 
 ## 文档地图
+- [`docs/reference/README.md`](docs/reference/README.md)：官方规则书、场景书、勘误、参考卡、教学与卡表索引。
 - [`docs/VQ_RULES_EXTRACTION.md`](docs/VQ_RULES_EXTRACTION.md)：2024 Living Rules 条款抽取与关键数值阈值。
 - [`docs/virgin-queen/BOARD_UI.md`](docs/virgin-queen/BOARD_UI.md)：棋盘界面契约（令牌、布局、选择器/ARIA、测试映射）。
 - [`docs/vq-negotiation.md`](docs/vq-negotiation.md)：外交谈判桌（9.1）状态机、校验与隐私边界。

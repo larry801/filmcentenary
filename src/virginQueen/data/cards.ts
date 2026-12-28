@@ -3,8 +3,8 @@ import {OfficialCardDef, CardCpCoverage} from "./types";
 /**
  * Official 112-card deck.
  *
- * Card numbers follow the 中文卡表.pdf reading order, verified against the
- * printed numbers on the scans in public/vq-cards/.
+ * Card numbers follow the docs/reference/virgin-queen/card-list-zh.pdf reading
+ * order, verified against the printed numbers on the scans in public/vq-cards/.
  *
  * nameZh and textZh are OCR transcriptions of those scans (RapidOCR
  * cross-checked with Apple Vision, then hand-checked). textEn is an English

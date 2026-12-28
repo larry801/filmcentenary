@@ -56,7 +56,7 @@ export const canPlayGrandVizier = (G: VQGame, power: Power, numPlayers: number):
 // be cancelled at any timing. Army Mutiny (#17), City State Rebels (#18),
 // German Recruitment Curtailed (#23), Sack! (#44) and Treachery! (#31) may be
 // cancelled only when their target is France (the area).
-// The Chinese card table (中文卡表.pdf p. 18) lists 胡格諾四旬齋 (Huguenot Lent)
+// The Chinese card table (docs/reference/virgin-queen/card-list-zh.pdf p. 18) lists 胡格諾四旬齋 (Huguenot Lent)
 // explicitly; the OCR of #42 dropped it, and the engine had followed the OCR.
 const CATHERINE_ANY_TIMING = new Set(["vq-052", "vq-054", "vq-055", "vq-058"]);
 const CATHERINE_FRANCE_ONLY = new Set(["vq-017", "vq-018", "vq-023", "vq-031", "vq-044"]);

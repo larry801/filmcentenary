@@ -6,10 +6,10 @@
 
 | 数据 | 来源 |
 | --- | --- |
-| 场景设置、VP、外交、王室、科学奖励、海船长、将领入场 | `VQ_ScenarioBook_Final_Lo-Res.pdf`（文本层） |
+| 场景设置、VP、外交、王室、科学奖励、海船长、将领入场 | [`docs/reference/virgin-queen/scenario-book.pdf`](../../../docs/reference/virgin-queen/scenario-book.pdf)（文本层） |
 | 欧洲印刷地图 155 地区/249 邻接、赞助人评级与 VP 标记、HRE 宗教 VP 列 | `Virgin_Queen_4.6.0.vmod`（`images/*`、`buildFile.xml`） |
 | 112 张卡 CP、入场回合与印刷类别 | `中文規則.pdf` 第 42–56 页 |
-| 112 张卡中文名与效果 | `public/vq-cards/` 扫描 OCR + 人工核对 |
+| 112 张卡中文名与效果 | `public/vq-cards/` 扫描 OCR + 人工核对；扫描原图见 [`docs/reference/virgin-queen/card-scans.zip`](../../../docs/reference/virgin-queen/card-scans.zip) |
 | 欧洲与世界离线地理底图 | Natural Earth 1:10m（欧洲）与 1:50m（世界），公有领域 |
 
 ## 文件说明
