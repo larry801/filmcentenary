@@ -144,7 +144,7 @@ export const POWER_DEFS: Record<Power, PowerDef> = {
     autoVictoryKeys: 15,
     reserveFormula: "minManpowerIndustry",
     characteristics: [
-      {en: "The Zouaves: an elite colonial EF.  +1 pacification and +1 land battle; may be rebuilt in Algeria for 1 CP, and for free at the start of each Prep Phase.", zh: "祖阿夫：精英殖民远征军，绥靖 +1、陆战 +1；可在阿尔及利亚花 1 CP 重建，并在每个准备阶段开始时免费重建。"},
+      {en: "The Zouaves: an elite colonial EF.  +1 pacification, and may commit its bonus for +1 in a land battle; rebuilt in Algeria for 1 CP, and for free at the start of any Prep Phase.", zh: "祖阿夫：精英殖民远征军，绥靖 +1，可在陆战中自愿投入以获得 +1；可在阿尔及利亚花 1 CP 重建，并在任一准备阶段开始时免费重建。"},
       {en: "Second French Empire: after calculating the CP war budget (including the GW), France automatically increases it by 1.", zh: "法兰西第二帝国：计算战争预算（包括大战）后，法国自动 +1 CP。"},
       {en: "The Third Republic: once per turn at the start of the alliance resolution step, France gains 2 free CP for alliance track actions.", zh: "法兰西第三共和国：每回合联盟结算阶段开始时，法国获得 2 点免费 CP，仅用于联盟轨道行动。"},
       {en: "Cultural Symbol: with at least 4 City of Light points France draws +1 card per turn (maximum 6 points).", zh: "文化象征：拥有至少 4 点“光之城”点数时，法国每回合多抽 1 张牌（上限 6 点）。"},

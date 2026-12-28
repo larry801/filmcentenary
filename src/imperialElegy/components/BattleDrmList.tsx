@@ -28,7 +28,6 @@ const SOURCE_LABELS: Record<string, {en: string; zh: string}> = {
   combatCard: {en: "Combat card", zh: "战斗牌"},
   britishFirstArmy: {en: "British 1st Army", zh: "英国第一军团"},
   indianArmy: {en: "Indian army while India is unstable", zh: "印度不稳时的印度军团"},
-  zouaves: {en: "Zouaves", zh: "祖阿夫兵"},
   bewegungskrieg: {en: "Bewegungskrieg", zh: "运动战"},
   prussianMilitaryTradition: {en: "Prussian Military Tradition", zh: "普鲁士军事传统"},
   dreyfusAffair: {en: "Dreyfus Affair", zh: "德雷福斯事件"},
