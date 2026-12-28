@@ -357,14 +357,17 @@ describe("Unstable Situation (33.4)", () => {
     expect(withRights.powers.AU.hand).toEqual(["IE-A018"]);
   });
 
-  test("negative: inert during the Great War", () => {
+  test("the check still fires during the Great War", () => {
+    // 33.4 prints no GW exemption; only 33.3's government switch carries one.
     const G = fresh();
     activateGw(G);
     G.powers.AU.stability = 3;
     G.powers.AU.hand = ["IE-A018"];
     changeStability(G, "AU", -1, makeCtx([1, 1]));
-    expect(G.powers.AU.hand).toEqual(["IE-A018"]);
-    expect(G.log.some((entry) => entry.key === "auUnstable")).toBe(false);
+    expect(G.pending?.kind).toBe("auUnstable");
+    expect(resolvePending(G, makeCtx([1], "3"), "discard")).toBeUndefined();
+    expect(G.powers.AU.hand).toEqual([]);
+    expect(G.log.some((entry) => entry.key === "auUnstable")).toBe(true);
   });
 });
 

@@ -160,6 +160,30 @@ test("1870 and 1880 keep the Dual Monarchy's effects live after its card is remo
   }
 });
 
+test("every scenario printing a citizens' marker also starts with their rights", () => {
+  // 33.4.1: rights precede citizenship and citizenship keeps them. A scenario that
+  // prints "Citizenship: Hungarians" must not leave AU short a right (which would
+  // also cost Unstable Situation one DRM) nor make AU buy it back with Reforms.
+  for (const id of ["s1870", "s1880", "gwTutorial", "altGw1", "altGw2", "altGw3"] as const) {
+    const G = setupScenario(id);
+    for (const nationality of G.powers.AU.citizenship) {
+      expect(G.powers.AU.rights).toContain(nationality);
+    }
+    // The Dual Monarchy is historical fact in all of them, so the Hungarians hold
+    // both markers; the campaign and the 1850 tutorial grant it through A047.
+    expect(G.powers.AU.citizenship).toContain("Hungarians");
+    expect(G.powers.AU.rights).toContain("Hungarians");
+  }
+});
+
+test("the campaign and tutorial start with no citizen, leaving A047 to grant it", () => {
+  for (const id of ["campaign", "tutorial1850"] as const) {
+    const G = setupScenario(id);
+    expect(G.powers.AU.citizenship).toEqual([]);
+    expect(G.powers.AU.rights).toEqual([]);
+  }
+});
+
 test("1880 brings Japan into play with the removed Meiji Restoration", () => {
   const G = setupScenario("s1880");
   expect(G.removed).toContain("IE-A072");

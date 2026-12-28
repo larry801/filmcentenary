@@ -41,8 +41,10 @@ export const GW_TUTORIAL_SCENARIO: ScenarioDef = {
     },
     // FR: Stability 5, Industry 5, Manpower 4.
     FR: {stability: 5, manpower: 4, industry: 5, alliance: "teCommitted"},
-    // AU: Stability 5, Industry 4, Manpower 4.
-    AU: {stability: 5, manpower: 4, industry: 4, alliance: "taCommitted"},
+    // AU: Stability 5, Industry 4, Manpower 4.  The 1867 Compromise is seventy
+    // years old, so the Hungarians hold the citizenship A047 would have granted;
+    // `createEmptyPowerState` records their rights with it (33.4.1).
+    AU: {stability: 5, manpower: 4, industry: 4, citizenship: ["Hungarians"], alliance: "taCommitted"},
     // RU: Stability 5, Industry 4, Manpower 6, "TSRR: Built".
     RU: {stability: 5, manpower: 6, industry: 4, tsrr: true, alliance: "teCommitted"},
     // OT: Stability 5, Industry 3, Turkish Manpower 3, Arab Manpower 1.

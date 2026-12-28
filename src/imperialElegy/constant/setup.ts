@@ -72,8 +72,12 @@ export const createEmptyPowerState = (power: Power, scenario: ScenarioDef = CAMP
     colonialKeys: setup.colonialKeys ?? campaignColonial,
     arabKeys: setup.arabKeys,
     cityOfLight: power === "FR" ? (setup.cityOfLight ?? 0) : undefined,
+    // 33.4.1: rights precede citizenship and citizenship keeps them, so a scenario
+    // that prints a citizens' marker (1870/1880/GW "Citizenship: Hungarians") starts
+    // with that nationality's rights too — otherwise AU would have to buy back a
+    // right it should already hold, and Unstable Situation would be short a DRM.
     citizenship: [...(setup.citizenship ?? [])],
-    rights: [],
+    rights: [...(setup.citizenship ?? [])],
     government: power === "FR" ? (setup.government ?? "secondEmpire") : undefined,
     // A scenario may print an already unified Germany (1880) or a completed TSRR (the GW setups); everything else starts at the campaign default.
     unified: power === "GE" ? (setup.unified ?? false) : undefined,

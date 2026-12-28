@@ -172,8 +172,11 @@ export interface StabilityLossResult {
 /**
  * Resolve a stability change against the characteristics: RU Scorched Earth (33.5),
  * AU Unstable Situation (33.4, roll 6+ after rights DRMs), FR Second Empire ->
- * Third Republic (33.3, at stability 1 or after a lost war) — the last two never
- * during the GW.
+ * Third Republic (33.3, at stability 1 or after a lost war).
+ *
+ * Only the FR switch prints a Great War exemption ("This switch cannot happen
+ * during the GW"). The AU display's Unstable Situation paragraph prints no such
+ * clause — unlike 33.3 — so it keeps rolling through the war.
  */
 export const stabilityLoss = (
   G: ImperialElegyState,
@@ -208,8 +211,10 @@ export const stabilityLoss = (
   const appliedDelta = stabilityAfter - stabilityBefore;
   const prevented = appliedDelta > requestedDelta;
 
-  // AU Unstable Situation (33.4): no effect during the GW, and only on a real loss.
-  const unstableApplies = power === "AU" && appliedDelta < 0 && !gw;
+  // AU Unstable Situation (33.4): only on a real stability loss. The printed
+  // paragraph carries no GW exemption (the one on the FR display is 33.3's
+  // government switch), so the roll keeps applying during the Great War.
+  const unstableApplies = power === "AU" && appliedDelta < 0;
   // 33.4.1: a citizen "retains the benefits of having rights". The +1 per rights
   // nationality stays; full citizenship only removes minority targeting/exemptions.
   const rights = p.rights.length;
@@ -230,11 +235,9 @@ export const stabilityLoss = (
           ? "none"
           : "discardCardOrMinusOneMarker",
     reason: !unstableApplies
-      ? gw
-        ? "no effect during the Great War"
-        : appliedDelta >= 0
-          ? "no actual stability loss"
-          : "not Austria-Hungary"
+      ? appliedDelta >= 0
+        ? "no actual stability loss"
+        : "not Austria-Hungary"
       : null,
   };
   if (unstableApplies) reasons.push("unstableSituation");
