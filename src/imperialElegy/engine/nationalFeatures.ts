@@ -308,7 +308,7 @@ const britishFeatures = (G: ImperialElegyState, p: PowerState): NationalFeature[
         ? L("—", "—")
         : british.preGw
           ? L("1st Army only", "第 1 军团")
-          : L(`Limit ${british.britishArmyLimit ?? limits.armyLimit}`, `上限 ${british.britishArmyLimit ?? limits.armyLimit}`),
+          : L("No standing cap", "无现役上限"),
       detail: british === null
         ? L("No Professional Army restriction", "无职业陆军限制")
         : L(
@@ -318,7 +318,7 @@ const britishFeatures = (G: ImperialElegyState, p: PowerState): NationalFeature[
       threshold: L("GW outbreak", "大战爆发"),
       reward: british?.preGw
         ? L("Before the GW only the 1st British Army (+1 innate DRM)", "大战前只能建造第 1 军团（固有 +1 DRM）")
-        : L("After the GW the manpower ceiling applies", "大战后按人力上限建造"),
+        : L("During the GW British armies are built by draft using British manpower", "大战期间英国军团消耗英国人力征召建造"),
     },
     {
       id: "colonialManpower",

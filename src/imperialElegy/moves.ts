@@ -155,7 +155,7 @@ import {
 } from "./engine/foreignAffairs";
 import {canRebuildEliteColonialEf, hasCounterFor, hasOttomanArmyCounterFor, hasUkArmyCounterFor} from "./engine/counters";
 import {ottomanArmyVariantOf} from "./engine/ottomanArmy";
-import {isIndianArmySpace, ukArmyFlavorOf} from "./engine/ukArmy";
+import {isIndianArmySpace, markFirstArmyIfMissing, ukArmyFlavorOf} from "./engine/ukArmy";
 import {
   cpPlayability,
   eventPlayability,
@@ -867,6 +867,7 @@ export const discardForIndianStability = (G: ImperialElegyState, ctx: Ctx): stri
   const power = actor(G, playerID);
   if (power !== "UK" || G.phase !== "prep") return INVALID_MOVE;
   const p = G.powers.UK;
+  if (p.indiaIndependent === true) return INVALID_MOVE;
   if (p.indiaStable !== false) return INVALID_MOVE;
   if (p.flags.prepIndiaStability) return INVALID_MOVE;
   const eligible = handWithoutSpecials(G, "UK");
@@ -1479,7 +1480,9 @@ export const recruit = (
     const indianRefit = landUnitsIn(G, space).some(
       (unit) => unit.owner === "UK" && unit.kind === "army" && unit.steps < 2 && unit.flags?.indian === true,
     );
-    if (!indianRefit && (G.powers.UK.indiaIndependent === true || current >= cap)) {
+    // 27.6 / 33.2.1: during the GW manpower is the draft budget, so the standing
+    // Indian-army cap applies only in peacetime.
+    if (!indianRefit && (G.powers.UK.indiaIndependent === true || (!G.gw?.active && current >= cap))) {
       log(G, power, "recruitRejected", {
         kind,
         space,
@@ -1555,6 +1558,7 @@ export const recruit = (
     if (cw) flags.cw = true;
     // 12.2: one CP buys one step; a full-strength build costs both.
     const built = placeUnit(G, power, "army", space, steps, {flags});
+    if (power === "UK") markFirstArmyIfMissing(G, built);
     log(G, power, "recruited", {
       kind,
       space,
@@ -4623,6 +4627,8 @@ export const joinWarAsNeutral = (G: ImperialElegyState, ctx: Ctx, cardId?: CardI
   if (G.pending !== null || G.battle !== null) return INVALID_MOVE;
   if (!neutralJoinEligibility(G, war, power, {cardId}).ok) return INVALID_MOVE;
   if (!applyNeutralJoin(G, war, power, {cardId}).applied) return INVALID_MOVE;
+  // 33.2: joining a war is entering it; the UK immediately gets its free naval move.
+  if (power === "UK") grantRapidDeployment(G, "limited");
   return undefined;
 };
 
@@ -7354,7 +7360,8 @@ export const applyMilitarismChoice = (
       const flags: Record<string, boolean> = {};
       if (power === "OT" && ottomanArmyTypeFor(space) === "arab") flags.arab = true;
       if (power === "UK" && (space === "india" || space === "bengal")) flags.indian = true;
-      placeUnit(G, power, "army", space, 1, {flags});
+      const gained = placeUnit(G, power, "army", space, 1, {flags});
+      if (power === "UK") markFirstArmyIfMissing(G, gained);
     }
     log(G, power, "militarism", {choice: "army", space});
     return;

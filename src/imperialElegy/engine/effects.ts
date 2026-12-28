@@ -34,24 +34,18 @@ import {
   randomIndex,
   EGYPTIAN_SPACES,
   controlledBy,
-  crossesSuez,
-  displacementTargetForLoc,
   dominatedFlashpoints,
   effectiveKeyType,
   eliteColonialEfDestinationAllowed,
   enemiesOf,
   friendlySpace,
+  hasLiveRebelArmy,
   hasPacificationMarker,
   hasLoc,
   hostileOwner,
   isHomeSpace,
-  isMinorPowerOwner,
   italianMinorSpaces,
-  minorController,
-  minorFriendlySpace,
-  minorHasLoc,
   minorAlliesOf,
-  minorUpkeepPower,
   navalUnitsIn,
   PAPAL_STATES_SPACE,
   PORT_NAVAL_LIMIT,
@@ -85,7 +79,8 @@ import {
   grantWarDeclarationEntitlement,
 } from "./rules";
 import {isIndependentMinor} from "./limitedWar";
-import {POLAND, isPolandIndependent, polishController, polishHasLoc, polishReserveIds} from "./poland";
+import {POLAND, isPolandIndependent, polishReserveIds} from "./poland";
+import {landDisplacementTarget, navalDisplacementTarget} from "./displacement";
 import {closeDecision, decision, openDecision, option} from "./pending";
 import {gwExhaustionTurnZero, powerListAllows, removesAfterEvent, removesAfterPlay} from "./playability";
 import {
@@ -392,14 +387,18 @@ export const removeUnit = (G: ImperialElegyState, unitId: string): void => {
 
 /** Rule 33.2.3 — place/upgrade the Indian Fort (UK home card, max 2; `indian` skips 20.2). */
 export const placeIndianFort = (G: ImperialElegyState, space: SpaceId = "india", level: 1 | 2 = 1): boolean => {
+  // 33.2.3: the Indian Fort exists only in India, at level 1 or 2.
+  if (space !== "india") return false;
   const state = G.spaces[space];
   if (!state) return false;
   // 33.2.2: independence removes the Indian Fort and it can never come back.
-  if (G.powers.UK.indiaIndependent === true && space === "india") return false;
+  if (G.powers.UK.indiaIndependent === true) return false;
   if (state.fort && state.fort.indian !== true) return false;
   const current = state.fort?.level ?? 0;
-  // First placement is level 1; the card's other use upgrades it to level 2.
-  const next = (current >= 1 && level < 2 ? 2 : Math.max(current, level)) as 1 | 2;
+  // The first placement is level 1; a second use of the card upgrades level 1
+  // to level 2. There is nothing to do at level 2.
+  if (current >= 2) return false;
+  const next = level === 2 || current >= 1 ? 2 : 1;
   state.fort = {power: "UK", level: next, indian: true};
   log(G, "UK", "indianFortPlaced", {space, level: next});
   return true;
@@ -429,76 +428,8 @@ export interface UnitDisplacementResult {
   eliminated: boolean;
 }
 
-/** Deterministic breadth-first search for the closest space satisfying `accept`. */
-const closestSpace = (
-  G: ImperialElegyState,
-  from: SpaceId,
-  accept: (space: SpaceId) => boolean,
-): SpaceId | null => {
-  if (!G.spaces[from]) return null;
-  const seen = new Set<SpaceId>([from]);
-  const queue: SpaceId[] = [from];
-  while (queue.length > 0) {
-    const current = queue.shift()!;
-    for (const next of neighboursOf(current)) {
-      if (seen.has(next) || isNavalBox(next)) continue;
-      seen.add(next);
-      if (accept(next)) return next;
-      queue.push(next);
-    }
-  }
-  return null;
-};
-
-/**
- * 5.7: displaced land units teleport to the closest friendly LoC space; the BFS runs
- * in printed connection order, and a minor traces to its own (5.6.1) spaces.
- */
-export const landDisplacementTarget = (
-  G: ImperialElegyState,
-  owner: PowerOrMinor,
-  from: SpaceId,
-): SpaceId | null => {
-  if (!G.spaces[from]) return null;
-  if (isPower(owner)) return displacementTargetForLoc(G, owner, from);
-  if (owner === POLAND) {
-    const controller = polishController(G);
-    if (controller !== null) return displacementTargetForLoc(G, controller, from);
-    return closestSpace(
-      G,
-      from,
-      (space) =>
-        (G.spaces[space]?.control === POLAND || G.spaces[space]?.occupiedBy === POLAND) &&
-        polishHasLoc(G, space),
-    );
-  }
-  if (isMinorPowerOwner(owner)) {
-    const controller = minorController(G, owner) ?? minorUpkeepPower(G, owner);
-    if (controller !== null) return displacementTargetForLoc(G, controller, from);
-    return closestSpace(
-      G,
-      from,
-      (space) => minorFriendlySpace(G, owner, space) && minorHasLoc(G, owner, space),
-    );
-  }
-  return null;
-};
-
-/** 5.7: naval units displace to an adjacent naval box (no hostile unit preferred; Suez open). */
-export const navalDisplacementTarget = (
-  G: ImperialElegyState,
-  owner: PowerOrMinor,
-  from: SpaceId,
-): SpaceId | null => {
-  const boxes = neighboursOf(from)
-    .filter((next) => isNavalBox(next))
-    .filter((next) => !(crossesSuez(from, next) && G.persistent.suezCanal !== true))
-    .sort();
-  if (boxes.length === 0) return null;
-  const hostile = (box: SpaceId): boolean =>
-    unitsIn(G, box).some((unit) => unit.owner !== owner && isPower(owner) && hostileOwner(G, owner, unit.owner));
-  return boxes.find((box) => !hostile(box)) ?? boxes[0];
-};
+// 5.7 displacement destinations live in `engine/displacement.ts`; re-exported for existing callers.
+export {landDisplacementTarget, navalDisplacementTarget} from "./displacement";
 
 /** 5.7 — displace one unit to the closest friendly LoC space or naval box; eliminates if none. */
 export const displaceUnitToFriendlyLoc = (
@@ -701,6 +632,10 @@ export const applyIndiaIndependence = (G: ImperialElegyState): boolean => {
   india.ally = null;
   india.occupiedBy = null;
   india.pacification = 0;
+  india.pacificationMarker = false;
+  // During the GW displacement is skipped, so a Sepoy rebellion can still have
+  // live rebel armies in India; keep its marker while those units remain.
+  if (!hasLiveRebelArmy(G, "india")) india.rebellion = null;
   // 30.0/6.x key counting lives in recomputeTracks; India now contributes none.
   recomputeTracks(G);
   log(G, "UK", "indiaIndependence", {
@@ -3564,7 +3499,13 @@ const placeSunNeverSetsFleet = (
 
 /** UK-3: the India clauses (stable marker, Indian Fort, and the 2 CP Indian grant). */
 const applySunNeverSetsIndia = (G: ImperialElegyState): void => {
-  G.powers.UK.indiaStable = G.powers.UK.indiaIndependent === true ? false : true;
+  // Card A033: once India is independent the India clauses cannot restore the
+  // stable marker, the fort or the Indian CP grant.
+  if (G.powers.UK.indiaIndependent === true) {
+    G.powers.UK.indiaStable = false;
+    return;
+  }
+  G.powers.UK.indiaStable = true;
   placeIndianFort(G, "india");
   G.powers.UK.flags.freeIndianCp = 2;
 };

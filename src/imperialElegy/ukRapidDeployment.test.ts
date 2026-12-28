@@ -14,7 +14,8 @@ import {setupImperialElegy} from "./engine/setup";
 import {placeUnit} from "./engine/effects";
 import {outbreakGreatWar} from "./engine/greatWar";
 import {canUseRapidDeployment} from "./engine/characteristics";
-import {declareWar, declineRapidDeployment, rapidDeploy} from "./moves";
+import {AUX_ARMES_HOME_CARD} from "./engine/rules";
+import {declareWar, declineRapidDeployment, joinWarAsNeutral, playCard, rapidDeploy} from "./moves";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
   let index = 0;
@@ -88,6 +89,21 @@ describe("Rapid Deployment grant", () => {
     gwWithUk(G);
     expect(G.gw?.belligerents).toContain("UK");
     expect(G.powers.UK.rapidDeployment).toMatchObject({scope: "gw", spent: false});
+  });
+
+  test("a neutral UK joining under Aux Armes gets the limited-war grant", () => {
+    const G = fresh();
+    G.phase = "action";
+    G.activePower = "FR";
+    G.turn = 5;
+    G.powers.FR.hand = [AUX_ARMES_HOME_CARD];
+    G.powers.FR.selectedHomeCard = AUX_ARMES_HOME_CARD;
+    expect(playCard(G, makeCtx([], seat("FR")), AUX_ARMES_HOME_CARD, "event")).toBeUndefined();
+    expect(declareWar(G, makeCtx([], seat("FR")), "GE", "conquest", ["silesia", "pomerania"], 3))
+      .toBeUndefined();
+    G.powers.UK.hand = ["IE-H-UK-3"];
+    expect(joinWarAsNeutral(G, makeCtx([], seat("UK")), "IE-H-UK-3")).toBeUndefined();
+    expect(G.powers.UK.rapidDeployment).toMatchObject({scope: "limited", spent: false});
   });
 
   test("a neutral UK at the outbreak does not receive the GW grant", () => {

@@ -19,6 +19,7 @@ import {cardsToDraw} from "./engine/rules";
 import {ImperialElegyGameDef} from "./game";
 import {buildForMinor, declareWar, discardForIndianStability, playCard, playResponseCard, redeploy, removeInfluence, resolvePending} from "./moves";
 import {CARDS} from "./constant/cards.data";
+import {handChoiceAvailability} from "./components/HandChoices";
 
 type PhaseHooks = Record<string, {onBegin?: (G: ImperialElegyState, ctx: Ctx) => void}>;
 
@@ -98,6 +99,31 @@ describe("10.4 the UK's Indian Stability discard", () => {
     G.phase = "prep";
     G.powers.UK.indiaStable = false;
     expect(discardForIndianStability(G, makeCtx([1], seat("FR")))).toBe(INVALID_MOVE);
+  });
+
+  test("after independence the India discard is neither offered nor accepted", () => {
+    const G = fresh();
+    G.phase = "prep";
+    G.activePower = "UK";
+    G.powers.UK.indiaStable = false;
+    G.pending = null;
+    // Suppress the ordinary prep-stability discard so `optional` isolates the India one.
+    G.powers.UK.flags.prepStability = true;
+    const props = {
+      phase: "prep" as const,
+      canPhaseAct: true,
+      me: G.powers.UK,
+      ngChoices: [],
+      viewer: "UK" as const,
+      hand: G.powers.UK.hand,
+    };
+    expect(handChoiceAvailability(props).optional).toBe(true);
+    G.powers.UK.indiaIndependent = true;
+    expect(handChoiceAvailability(props).optional).toBe(false);
+    const hand = [...G.powers.UK.hand];
+    expect(discardForIndianStability(G, makeCtx([1], seat("UK")))).toBe(INVALID_MOVE);
+    expect(G.powers.UK.hand).toEqual(hand);
+    expect(G.powers.UK.indiaStable).toBe(false);
   });
 });
 

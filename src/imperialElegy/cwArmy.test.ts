@@ -202,7 +202,7 @@ describe("during the Great War", () => {
     expect(G.powers.UK.gwBudget).toBe(6);
   });
 
-  test("the Indian Army and the CW army share the colonial manpower ceiling", () => {
+  test("during the GW colonial manpower is the draft budget, not a standing-army ceiling", () => {
     const G = fresh();
     startGwBuild(G, 12);
     openColonialTrack(G);
@@ -213,10 +213,15 @@ describe("during the Great War", () => {
     expect(colonialCount(G)).toBe(1);
     expect(recruitmentLimits(G, "UK").british).toMatchObject({currentCwArmies: 1, currentIndianArmies: 0});
 
+    // 27.6 / 33.2.1: during the GW new Indian/CW armies draw on the draft budget;
+    // the colonial-manpower count is a peacetime ceiling only.
     G.powers.UK.secondaryManpower = 1;
-    const bengal = canRecruitIn(G, "UK", "bengal", "army", {indian: true});
-    expect(bengal.allowed).toBe(false);
-    expect(bengal.reasons.join(" ")).toMatch(/Colonial manpower limit 1/);
+    expect(canRecruitIn(G, "UK", "bengal", "army", {indian: true}).allowed).toBe(true);
+    G.gw = null;
+    G.phase = "action";
+    const peacetime = canRecruitIn(G, "UK", "bengal", "army", {indian: true});
+    expect(peacetime.allowed).toBe(false);
+    expect(peacetime.reasons.join(" ")).toMatch(/Colonial manpower limit 1/);
   });
 
   test("the normal stacking rule still caps a CW build in one space", () => {
