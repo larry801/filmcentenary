@@ -78,6 +78,7 @@ yarn build:single  # 服务端 → build/server.js（约 9 MB）
 边界：服务端不依赖 `node_modules`（koa-static、boardgame.io、ioredis、pg 等全部内联；`pg-native` 是唯一外置项，`pg` 只可选加载，FlatFile 不会走到）；前端产物不在 js 里，`build/` 需单独上传，改代码后要重新 `yarn build` + `yarn build:single`；`package-lock.json` 与 `package.json` 保持同步，锁文件被面板改写会让工作区变脏、导致 `git pull` 被拒。
 
 ## 代码结构
+- 规则/场景参考资料：官方规则书、场景书、勘误、参考卡、教学与卡表按游戏归档在 [`docs/reference/`](docs/reference/README.md)
 - 电影百年：`src/game/`（主要逻辑在 `src/game/util.ts`）
 - 宋金战争：`src/songJinn/`（界面规范见 [`docs/songjinn/ONE_SHEET.md`](docs/songjinn/ONE_SHEET.md)）
 - Virgin Queen：`src/virginQueen/`（主文档 [`VIRGIN_QUEEN.md`](VIRGIN_QUEEN.md)，界面契约见 [`docs/virgin-queen/BOARD_UI.md`](docs/virgin-queen/BOARD_UI.md)）
