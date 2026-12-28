@@ -5239,10 +5239,14 @@ export const applyWarEndCharacteristics = (G: ImperialElegyState, ctx: Ctx): voi
     G.persistent.otCapital = "ankara";
     log(G, "RU", "secondRome", {space: "istanbul"});
   }
-  const markers = G.powers.OT.jihad ?? 0;
-  if (markers > 0) {
-    G.powers.OT.jihad = 0;
-    log(G, "OT", "jihadDiscarded", {markers});
+  // 33.6 Jihad: "Discard all Jihad markers at the end of a war." The markers are
+  // OT's, so a war the Ottomans sat out does not touch them.
+  if (belligerentsOf(war).includes("OT")) {
+    const markers = G.powers.OT.jihad ?? 0;
+    if (markers > 0) {
+      G.powers.OT.jihad = 0;
+      log(G, "OT", "jihadDiscarded", {markers});
+    }
   }
 };
 

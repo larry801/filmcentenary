@@ -3019,6 +3019,17 @@ const FORMATTERS: Record<string, Formatter> = {
     );
   },
 
+  gwKeyLossExempt: (entry, locale) => {
+    const space = spaceName(entry.args?.space, locale);
+    const by = powerLabel(entry.args?.by, locale);
+    return withActor(
+      entry,
+      locale,
+      `lost ${space} to ${by} with no stability loss (Local Autonomy).`,
+      `${space}被${by}夺取，未损失稳定度（地方自治）。`,
+    );
+  },
+
   gwKeyRecaptured: (entry, locale) => {
     const space = spaceName(entry.args?.space, locale);
     return withActor(entry, locale, `recaptured ${space} (+1 stability).`, `收复${space}（稳定度 +1）。`);

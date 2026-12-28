@@ -588,6 +588,15 @@ describe("Jihad (33.6)", () => {
     expect(G.powers.OT.jihad).toBe(0);
     expect(lastLog(G, "jihadDiscarded")?.args).toMatchObject({markers: 2});
   });
+
+  test("a war the Ottomans sat out does not discard their Jihad markers", () => {
+    const G = fresh();
+    G.powers.OT.jihad = 2;
+    G.war = makeWar("GE", "FR", {victor: "attacker"});
+    applyWarEndCharacteristics(G, makeCtx());
+    expect(G.powers.OT.jihad).toBe(2);
+    expect(G.log.some((entry) => entry.key === "jihadDiscarded")).toBe(false);
+  });
 });
 
 describe("Europeanization (33.6)", () => {

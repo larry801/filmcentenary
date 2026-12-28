@@ -612,9 +612,12 @@ export const landBattleModifier = (
     });
   }
 
-  // OT Jihad (33.6).
+  // OT Jihad (33.6). The marker modifies "a battle in an OT home space, a Caucasus
+  // space, or a Great Game space" — the battle space, which is `to` (`from === to`
+  // in a same-space trench battle). Merely attacking out of such a space does not
+  // qualify.
   const markers = p.jihad ?? 0;
-  const qualifyingSpaces = [...new Set([battle.from, battle.to].filter((s) => jihadQualifies(G, s)))];
+  const qualifyingSpaces = jihadQualifies(G, battle.to) ? [battle.to] : [];
   const jihadAvailable = power === "OT" && markers > 0 && qualifyingSpaces.length > 0;
   const jihad: JihadDecision = {
     markers,
