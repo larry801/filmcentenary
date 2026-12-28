@@ -10,7 +10,7 @@ import {SPACES, TSRR_ROUTE, isNavalBox, portBoxes, spaceLabel} from "../constant
 import {MINOR_POWER_HOMES} from "../constant/setup";
 import {scenarioOf} from "../constant/scenarios";
 import {canJoinAlliance, sideOfAllianceBox} from "../engine/alliance";
-import {cpBudgetFor, deployReserveSpaceProblem, friendlySpace, gwAllyImpulseFor, hasLoc, isArmyKind, isHomeSpace, landStackingLimit, landUnitsIn, minorAlliesOf, navalUnitsIn, ownsKey, warDeclarationEntitlement} from "../engine/rules";
+import {cpBudgetFor, deployReserveSpaceProblem, eliteColonialEfDestinationAllowed, friendlySpace, gwAllyImpulseFor, hasLoc, isArmyKind, isHomeSpace, landStackingLimit, landUnitsIn, minorAlliesOf, navalUnitsIn, ownsKey, warDeclarationEntitlement} from "../engine/rules";
 import {CARD_BY_ID, cardById, decadeLabel} from "../engine/deck";
 import {Decade} from "../constant/cards";
 import {cpChainResolution, cpChainSpent} from "../engine/economy";
@@ -746,11 +746,16 @@ export const useBoardModel = ({
     : "";
   const auIncorporate = auIncorporateValue !== "" ? auIncorporateDecision(G, auIncorporateValue) : null;
   const zouaveInPlay = Object.values(G.units).some((unit) => unit.kind === "zouave" && unit.owner === "FR");
+  // 33.3: the rebuild is *in Algeria* — a controlled FR colonial key with no rebel
+  // army.  The engine refuses it there, so the button must not offer it.
+  const zouaveDestinationOk = eliteColonialEfDestinationAllowed(G, "algeria", "FR");
   const zouaveReason = zouaveInPlay
     ? bi(actualLocale, "The Zouaves are already in play.", "祖阿夫已在场上。")
-    : cpBudget() < 1
-      ? bi(actualLocale, "Needs 1 CP in this impulse.", "本行动轮需要 1 CP。")
-      : undefined;
+    : !zouaveDestinationOk
+      ? bi(actualLocale, "Algeria must be a controlled colonial key with no rebel army.", "阿尔及利亚必须是受控的殖民关键区，且没有叛军。")
+      : cpBudget() < 1
+        ? bi(actualLocale, "Needs 1 CP in this impulse.", "本行动轮需要 1 CP。")
+        : undefined;
   const tsrrPhase = viewer !== null && !eliminated && isActive && (phase === "action" || phase === "wartime") && pending === null;
   const tsrrArmies = tsrrPhase && viewer !== null
     ? Object.values(G.units).filter((unit) => unit.owner === viewer && TSRR_RAIL_ARMY_KINDS.includes(unit.kind) && unit.space && TSRR_ROUTE.includes(unit.space))

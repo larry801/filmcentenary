@@ -963,6 +963,9 @@ const recordOccupationMarker = (
       // half of 15.3 — the controller marching back ends an enemy's occupation.
       if (before === null) return unchanged();
       state.occupiedBy = null;
+      // 33.3 Cultural Symbol: liberation closes the occupation episode, so a later
+      // enemy occupation can cost a point again ("this can happen multiple times").
+      if (space === "paris") settleCulturalSymbolLoss(G);
       return {space, before, after: null, changed: true, cleared: true};
     }
     if (before === occupant) return unchanged();
@@ -2643,6 +2646,8 @@ export const removeAllUnitsOf = (G: ImperialElegyState, owner: PowerOrMinor): nu
   for (const state of Object.values(G.spaces)) {
     if (state.occupiedBy === owner) state.occupiedBy = null;
   }
+  // 33.3 Cultural Symbol: a surrender/elimination that empties Paris ends the episode.
+  settleCulturalSymbolLoss(G);
   // 4.2: the reserve box lists the same counters. A power that leaves takes its box with
   // it; stale ids would make later bookkeeping read counters that no longer exist.
   const leaving = (G.powers as Record<string, {reserves?: string[]} | undefined>)[String(owner)];
@@ -2865,6 +2870,9 @@ export const setSpaceControl = (
   // (a treaty freeing a home space that still carried an enemy marker).
   if (control !== null && control !== undefined && options.preserveOccupation !== true) {
     state.occupiedBy = null;
+    // 33.3 Cultural Symbol: ending the occupation closes the Paris episode. Only a
+    // real clear re-arms the loss; `settleCulturalSymbolLoss` re-checks the marker.
+    if (space === "paris") settleCulturalSymbolLoss(G);
   }
   if (options.clearInfluence === true) state.influence = null;
   if (options.clearDiplomacy === true) {

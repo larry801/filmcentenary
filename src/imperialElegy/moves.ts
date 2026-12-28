@@ -9,6 +9,7 @@ import {
   GamePhase,
   ImperialElegyState,
   PendingDecision,
+  PendingOption,
   Power,
   POWERS,
   PowerOrMinor,
@@ -2648,6 +2649,16 @@ export const rebuildZouave = (G: ImperialElegyState, ctx: Ctx): string | void =>
   if (power !== "FR" || G.phase !== "action") return INVALID_MOVE;
   if (Object.values(G.units).some((u) => u.kind === "zouave" && u.owner === "FR")) {
     log(G, "FR", "zouaveRebuildRejected", {reasons: "The Zouaves are already in play"});
+    return INVALID_MOVE;
+  }
+  // 33.3: the rebuild happens *in Algeria* — a controlled FR colonial key with no
+  // live rebel army. A lost Algeria therefore blocks the action before CP are spent.
+  if (G.powers.FR.eliminated) {
+    log(G, "FR", "zouaveRebuildRejected", {reasons: "France is eliminated"});
+    return INVALID_MOVE;
+  }
+  if (!eliteColonialEfDestinationAllowed(G, "algeria", "FR")) {
+    log(G, "FR", "zouaveRebuildRejected", {reasons: "The Zouaves can only be rebuilt in controlled Algeria"});
     return INVALID_MOVE;
   }
   const paid = requireCp(G, ctx, playerID, 1);
@@ -6779,7 +6790,8 @@ const resolvePendingDecision = (G: ImperialElegyState, ctx: Ctx, optionId: strin
     pending.kind === "militarism" ||
     pending.kind === "manpowerExcess" ||
     pending.kind === "allianceTie" ||
-    pending.kind === "qingPenalty"
+    pending.kind === "qingPenalty" ||
+    pending.kind === "thirdRepublicCp"
   ) {
     // 20.1 / 20.5 / 20.9 / 20.12: record the choice and resume the printed end-phase order.
     return resolveEndPhasePending(G, ctx, pending, optionId);
@@ -7118,7 +7130,8 @@ const declinePendingDecision = (G: ImperialElegyState, ctx: Ctx): string | void 
     pending.kind === "militarism" ||
     pending.kind === "manpowerExcess" ||
     pending.kind === "allianceTie" ||
-    pending.kind === "qingPenalty"
+    pending.kind === "qingPenalty" ||
+    pending.kind === "thirdRepublicCp"
   ) {
     return declineEndPhasePending(G, ctx, pending);
   }
@@ -7299,9 +7312,13 @@ export const applyPrepCharacteristics = (G: ImperialElegyState): void => {
     log(G, "AU", "dualMonarchyAdded", {card: DUAL_MONARCHY_CARD});
   }
   // 33.3 The Zouaves rebuild for free in Algeria at the start of the prep phase.
+  // The printed placement is "in Algeria": a controlled FR colonial key without a
+  // live rebel army.  When Algeria is lost or occupied by rebels the free rebuild
+  // simply does not happen (it is a grant, not a forced placement).
   if (G.powers.FR.eliminated) return;
   if (Object.values(G.units).some((u) => u.kind === "zouave" && u.owner === "FR")) return;
   if (!G.spaces.algeria) return;
+  if (!eliteColonialEfDestinationAllowed(G, "algeria", "FR")) return;
   placeUnit(G, "FR", "zouave", "algeria", 1);
   log(G, "FR", "zouaveRebuilt", {space: "algeria", free: true});
 };
@@ -7694,12 +7711,29 @@ const endPhaseAllianceResolution = (
   progress: EndPhaseProgress,
   interactive: boolean,
 ): boolean => {
-  // 33.3 The Third Republic: 2 free alliance-track CP at the start of this step, once per turn, belligerent or not.
+  // 33.3 The Third Republic: 2 free alliance-track CP at the start of this step, once per turn, belligerent or not. The grant replaces any unspent CP from a previous turn (the grant is 2, not a bank).
   const republic = thirdRepublicCp(G);
   if (republic.applies) {
-    G.flags.frAllianceCp = Number(G.flags.frAllianceCp ?? 0) + republic.cp;
+    G.flags.frAllianceCp = republic.cp;
     G.flags.frAllianceCpTurn = G.turn;
     log(G, "FR", "thirdRepublicCp", {cp: republic.cp});
+  }
+  // 33.3: "at the beginning … FR gains 2 free CP that may immediately spend on alliance track actions [12.7]" — the live phase suspends here so FR spends them before 8.6 resolves, rather than after the turn advanced.
+  if (interactive && frThirdRepublicCpWindow(G)) {
+    openDecision(
+      G,
+      endPhaseCtx(ctx),
+      decision(
+        "thirdRepublicCp",
+        "FR",
+        "The Third Republic: spend 2 free CP on alliance track actions before the alliance resolution rolls",
+        thirdRepublicCpOptions(G),
+        undefined,
+        undefined,
+        "第三共和国：在同盟结算掷骰前，将 2 点免费 CP 用于联盟轨道行动",
+      ),
+    );
+    return true;
   }
   const state = (progress.alliance ??= {order: allianceResolutionOrder(G), index: 0, entries: []});
   state.entries ??= [];
@@ -7982,6 +8016,27 @@ const resolveEndPhasePending = (
 ): string | void => {
   const choice = pending.options.find((candidate) => candidate.id === optionId);
   if (!choice) return INVALID_MOVE;
+  if (pending.kind === "thirdRepublicCp") {
+    // 33.3: a placement spends one of the two free CP; "done" lets the rest lapse
+    // at the end of the step ("may immediately spend" — the window does not bank).
+    if (choice.id !== "done") {
+      const target = choice.data?.target;
+      const track = choice.data?.track;
+      if (!isPower(target) || G.powers[target].eliminated) return INVALID_MOVE;
+      if (track !== "te" && track !== "ta" && track !== "neutral") return INVALID_MOVE;
+      if (Number(G.flags.frAllianceCp ?? 0) <= 0) return INVALID_MOVE;
+    }
+    G.pending = null;
+    if (choice.id === "done") {
+      G.flags.frAllianceCp = 0;
+    } else {
+      const target = choice.data?.target as Power;
+      const track = choice.data?.track as "te" | "ta" | "neutral";
+      applyThirdRepublicMpitPlacement(G, target, track);
+    }
+    continueEndPhase(G, ctx);
+    return undefined;
+  }
   G.pending = null;
   if (pending.kind === "militarism") {
     const data = choice.data ?? {};
@@ -8031,6 +8086,11 @@ const declineEndPhasePending = (
       pending.options[0];
     if (!choice) return INVALID_MOVE;
     return resolveEndPhasePending(G, ctx, pending, choice.id);
+  }
+  if (pending.kind === "thirdRepublicCp") {
+    // 33.3: an unattended FR spends nothing and lets the free CP lapse (the
+    // printed "may spend" is optional, and the step must not stall).
+    return resolveEndPhasePending(G, ctx, pending, "done");
   }
   if (pending.kind === "manpowerExcess" || pending.kind === "qingPenalty") {
     const first = pending.options[0];
@@ -9141,6 +9201,57 @@ const frRepublicMpitAvailable = (G: ImperialElegyState, power: Power): boolean =
   && Number(G.flags.frAllianceCpTurn ?? -1) === G.turn
   && Number(G.flags.frAllianceCp ?? 0) > 0;
 
+/** 33.3: FR still has Third Republic CP to spend this turn and is alive. */
+const frThirdRepublicCpWindow = (G: ImperialElegyState): boolean =>
+  G.powers.FR?.government === "thirdRepublic"
+  && !G.powers.FR.eliminated
+  && Number(G.flags.frAllianceCpTurn ?? -1) === G.turn
+  && Number(G.flags.frAllianceCp ?? 0) > 0;
+
+const MPIT_TRACKS: readonly ("te" | "ta" | "neutral")[] = ["te", "ta", "neutral"];
+
+/** 12.7: one option per legal (power, track) placement, plus the printed "done". */
+const thirdRepublicCpOptions = (G: ImperialElegyState): PendingOption[] => {
+  const left = Number(G.flags.frAllianceCp ?? 0);
+  const options: PendingOption[] = [];
+  for (const target of POWERS) {
+    // 12.7 influences a power's track; an eliminated power has left the game.
+    if (!G.powers[target] || G.powers[target].eliminated) continue;
+    for (const track of MPIT_TRACKS) {
+      options.push(option(
+        `place:${target}:${track}`,
+        `Place ${POWER_DEFS[target].name} ${track === "te" ? "Triple Entente" : track === "ta" ? "Triple Alliance" : "Neutrality"} influence (1 free CP)`,
+        {target, track},
+        false,
+        `放置 ${POWER_DEFS[target].nameZh} 的${track === "te" ? "协约国" : track === "ta" ? "同盟国" : "中立"}影响力（1 点免费 CP）`,
+      ));
+    }
+  }
+  options.push(option(
+    "done",
+    `Done (${left} free CP lapse)`,
+    undefined,
+    false,
+    `完成（${left} 点免费 CP 作废）`,
+  ));
+  return options;
+};
+
+/** Apply one Third Republic placement, shared by the window option and any direct move. */
+const applyThirdRepublicMpitPlacement = (
+  G: ImperialElegyState,
+  target: Power,
+  track: "te" | "ta" | "neutral",
+): string | void => {
+  if (!G.powers[target] || G.powers[target].eliminated) return INVALID_MOVE;
+  const left = Number(G.flags.frAllianceCp ?? 0);
+  if (left <= 0) return INVALID_MOVE;
+  G.flags.frAllianceCp = left - 1;
+  G.powers[target].mpit[track] += 1;
+  log(G, "FR", "mpitPlaced", {target, track, free: true});
+  return undefined;
+};
+
 export const placeMpit = (G: ImperialElegyState, ctx: Ctx, target: Power, track: "te" | "ta" | "neutral"): string | void => {
   const playerID = ctx.playerID ?? null;
   // 12.7's influence action is a 12.1 peacetime action that 15.2 and 27.5 do not offer once a war replaces the action list — except 33.3's printed Third Republic grant, spent here.
@@ -9153,8 +9264,8 @@ export const placeMpit = (G: ImperialElegyState, ctx: Ctx, target: Power, track:
   const active = requireActive(G, ctx, playerID);
   if (active === INVALID_MOVE) return INVALID_MOVE;
   if (!G.powers[target]) return INVALID_MOVE;
+  if (track !== "te" && track !== "ta" && track !== "neutral") return INVALID_MOVE;
   // 33.3 The Third Republic: FR's 2 free CP are spendable only on alliance track actions, in the turn granted.
-  const freeTurn = Number(G.flags.frAllianceCpTurn ?? -1);
   const freeCp = Number(G.flags.frAllianceCp ?? 0);
   let free = false;
   if (frRepublicMpitAvailable(G, power)) {

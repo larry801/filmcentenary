@@ -85,6 +85,9 @@ const EXACT_ZH: Readonly<Record<string, string>> = {
     "将 1 支减员的波兰预备军翻回满编（12.2）",
   "France does not hold Napoleon's Legacy": "法国未持有“拿破仑的遗产”",
   "France is eliminated": "法国已被消灭",
+  "The Zouaves can only be rebuilt in controlled Algeria": "祖阿夫只能在受控的阿尔及利亚重建",
+  "Algeria must be a controlled colonial key with no rebel army.":
+    "阿尔及利亚必须是受控的殖民关键区，且没有叛军。",
   "France is not the Second Empire": "法国已不是第二帝国",
   "France is not the Third Republic": "法国已不是第三共和国",
   "France was not a belligerent": "法国不是参战国",

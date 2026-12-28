@@ -476,9 +476,9 @@ const frenchFeatures = (G: ImperialElegyState): NationalFeature[] => {
         draw.sources.map((source) => source.note).join("；") || "无抽牌修正",
       ),
     },
-    standing("zouaves", ["The Zouaves", "祖阿夫"], ["+1 pacification · +1 land battle", "绥靖 +1 · 陆战 +1"],
-      ["An elite colonial EF: +1 pacification and +1 land battle; rebuilt in Algeria for 1 CP, and free at the start of each Prep phase.",
-        "祖阿夫：精英殖民远征军，绥靖 +1、陆战 +1；可花 1 CP 在阿尔及利亚重建，并每回合准备阶段开始时免费重建。"]),
+    standing("zouaves", ["The Zouaves", "祖阿夫"], ["+1 pacification · +1 optional land battle", "绥靖 +1 · 陆战可选 +1"],
+      ["An elite colonial EF: +1 pacification, and may commit its bonus for +1 in a land battle; rebuilt in Algeria for 1 CP, and free at the start of any Prep phase.",
+        "祖阿夫：精英殖民远征军，绥靖 +1，可在陆战中自愿投入以获得 +1；可在阿尔及利亚花 1 CP 重建，并在任一准备阶段开始时免费重建。"]),
     {
       id: "napoleonsLegacy",
       label: L("Napoleon's Legacy", "拿破仑的遗产"),

@@ -57,6 +57,8 @@ const SELF_ANSWERING: Readonly<Record<string, string>> = {
   navalAvoid: "fight",
   // 25.7.1: declining the bonus impulse is the printed "skip".
   gwBonusImpulse: "skip",
+  // 33.3 The Third Republic: the window prints "done" (the unspent CP lapse).
+  thirdRepublicCp: "done",
   // 32.4: declining stays out of the opposing alliance.
   gwNonPlayerJoin: "stay",
   // 29.3: declining a neutral decision takes the printed no-op.

@@ -75,7 +75,7 @@ export const NationalActionsPanel = (props: NationalActionsPanelProps) => {
       <div className="ie-national-actions" data-testid="ie-national-actions">
         {viewer === "FR" && (
           <div className="ie-inline" data-testid="ie-fr-actions">
-            <button className="ie-btn secondary" data-testid="ie-rebuild-zouave" disabled={cpBudget() < 1 || zouaveInPlay} title={zouaveReason} onClick={() => doAction(() => moves.rebuildZouave(), {label: t.rebuildZouave, reason: zouaveReason})}>{t.rebuildZouave}</button>
+            <button className="ie-btn secondary" data-testid="ie-rebuild-zouave" disabled={cpBudget() < 1 || zouaveInPlay || zouaveReason !== undefined} title={zouaveReason} onClick={() => doAction(() => moves.rebuildZouave(), {label: t.rebuildZouave, reason: zouaveReason})}>{t.rebuildZouave}</button>
           </div>
         )}
 
