@@ -104,6 +104,48 @@ test("no space selected keeps the heading sentence whole, over full-width tabs",
   expect(value(".ie-mobile-dock .ie-orders-heading-space .ie-orders-heading-meta", "position")).toBe("absolute");
 });
 
+test("a half-height landscape sheet puts the action list ahead of the chrome", () => {
+  // Portrait and the expanded sheet fit the heading row, the unit strip and the
+  // section head before the list. A 92.4 px body (844×390) or 72 px one
+  // (740×360) cannot, so the half sheet on a short landscape touch screen draws
+  // the page's content first and the chrome after it. Paint order only: the
+  // document order and every test id are unchanged.
+  const half = `.ie-mobile-dock[data-tab="orders"][data-open="true"]:not([data-expanded="true"])`;
+  expect(value(`${half} .ie-orders`, "display")).toBe("flex");
+  expect(value(`${half} .ie-orders`, "flex-direction")).toBe("column");
+  // The merged-row phone grid centred its items; stacked, each row fills the width.
+  expect(value(`${half} .ie-orders`, "align-items")).toBe("stretch");
+  expect(value(`${half} .ie-orders-pane`, "order")).toBe("1");
+  expect(value(`${half} .ie-orders-heading`, "order")).toBe("2");
+  expect(value(`${half} .ie-orders-nav`, "order")).toBe("3");
+  // The tabs scroll with the body instead of pinning over the rows below them.
+  expect(value(`${half} .ie-orders-nav`, "position")).toBe("static");
+});
+
+test("a half-height landscape sheet leads with the legal rows", () => {
+  const half = `.ie-mobile-dock[data-tab="orders"][data-open="true"]:not([data-expanded="true"])`;
+  // The pane: the space's actions first, then the card choices (only rendered
+  // while a choice is open), then the national actions and the unit strip.
+  expect(value(`${half} .ie-orders-pane-actions > .ie-space-actions`, "order")).toBe("-1");
+  expect(value(`${half} .ie-orders-pane-actions > .ie-dock-choices`, "order")).toBe("-2");
+  // The section: legal rows, then the title and cost link, then the refusals.
+  const groups = `${half} .ie-orders-pane-actions .ie-action-groups >`;
+  expect(value(`${groups} .ie-action-now`, "order")).toBe("1");
+  expect(value(`${groups} .ie-muted`, "order")).toBe("1");
+  expect(value(`${groups} .ie-action-section-head`, "order")).toBe("2");
+  expect(value(`${groups} .ie-unavailable`, "order")).toBe("3");
+  // The no-space label would push the first row's bottom past a 72 px body; it
+  // leaves the screen but not the tree, like the picker's heading.
+  expect(value(`${half} .ie-orders-pane-actions .ie-action-subgroup-label`, "clip-path")).toBe("inset(50%)");
+  expect(value(`${half} .ie-orders-pane-actions .ie-action-subgroup-label`, "position")).toBe("absolute");
+});
+
+test("the landscape reorder does not shrink a row", () => {
+  // The 44 px targets are the page's controls; the reorder moves paint order.
+  const half = `.ie-mobile-dock[data-tab="orders"][data-open="true"]:not([data-expanded="true"])`;
+  expect(value(`${half} .ie-space-actions .ie-action > .ie-btn`, "min-height")).toBeUndefined();
+});
+
 test("the action list's own row heights are untouched", () => {
   // The rows are the page's controls; nothing here may shrink them.
   for (const selector of [

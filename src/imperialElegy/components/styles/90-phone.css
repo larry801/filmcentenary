@@ -1086,6 +1086,67 @@
   .ie-mobile-dock[data-open="true"][data-expanded="true"] {
     height: calc(100dvh - 104px);
   }
+
+  /* ---- Half-height landscape: the action list leads the sheet's scroll ----
+     A half-height landscape sheet is short: at 844×390 its body is 92.4 px
+     under the 46 px bar, and at 740×360 the viewport cap leaves it 72 px.
+     The Orders chrome above the list — the heading sharing the page tabs'
+     row, the unit strip and the "可做行动" line with its 28 px cost link —
+     still costs about 98 px, so the first action row sat below the first
+     screen at both sizes.  The chrome cannot shrink further without losing
+     controls, so on a half-height landscape sheet the body's one scroll
+     carries it: the page's content comes first, and the heading, the page
+     switcher, the unit strip and the section's title follow it.  Inside the
+     page the space's legal rows lead everything; the optional card choices
+     keep their first position.
+
+     Every rule here is scoped to the half sheet (`data-open="true"`, not
+     expanded) inside this landscape media query, so the expanded sheet keeps
+     the merged heading row and portrait's first screen and its pins are
+     untouched.  The document order is unchanged (the markup-order specs pin
+     it) and every control keeps its 44 px target — only paint order moves.
+
+     Geometry: with the body's 6 px padding and `.ie-action-now`'s 2 px top
+     border and 8 px padding, the first 44 px row runs 16–60 px inside the
+     port, and the second begins at 64 px.  The no-space subgroup's label
+     leaves the screen the way the picker's heading does — at 72 px it would
+     push the first row's bottom to about 81 px, past the port — and stays in
+     the accessibility tree. */
+  .ie-mobile-dock[data-tab="orders"][data-open="true"]:not([data-expanded="true"]) .ie-orders {
+    display: flex;
+    flex-direction: column;
+    /* The merged-row grid centred its items on the row's cross axis; stacked,
+       every row (pane, heading, tabs) takes the full width. */
+    align-items: stretch;
+  }
+  .ie-mobile-dock[data-tab="orders"][data-open="true"]:not([data-expanded="true"]) .ie-orders-pane { order: 1; }
+  .ie-mobile-dock[data-tab="orders"][data-open="true"]:not([data-expanded="true"]) .ie-orders-heading { order: 2; align-self: stretch; }
+  .ie-mobile-dock[data-tab="orders"][data-open="true"]:not([data-expanded="true"]) .ie-orders-nav { order: 3; position: static; }
+  /* The pane's own order: the space's actions lead; the optional card choices
+     keep their place above them, and the national actions and the unit strip
+     follow in document order. */
+  .ie-mobile-dock[data-tab="orders"][data-open="true"]:not([data-expanded="true"]) .ie-orders-pane-actions > .ie-space-actions { order: -1; }
+  .ie-mobile-dock[data-tab="orders"][data-open="true"]:not([data-expanded="true"]) .ie-orders-pane-actions > .ie-dock-choices { order: -2; }
+  /* Inside the section: the legal rows, then the title and its cost link, then
+     the folded refusals. */
+  .ie-mobile-dock[data-tab="orders"][data-open="true"]:not([data-expanded="true"]) .ie-orders-pane-actions .ie-action-groups > .ie-action-now { order: 1; }
+  .ie-mobile-dock[data-tab="orders"][data-open="true"]:not([data-expanded="true"]) .ie-orders-pane-actions .ie-action-groups > .ie-muted { order: 1; }
+  .ie-mobile-dock[data-tab="orders"][data-open="true"]:not([data-expanded="true"]) .ie-orders-pane-actions .ie-action-groups > .ie-action-section-head { order: 2; }
+  .ie-mobile-dock[data-tab="orders"][data-open="true"]:not([data-expanded="true"]) .ie-orders-pane-actions .ie-action-groups > .ie-unavailable { order: 3; }
+  /* The no-space group's label names a subgroup of rows that are already
+     explained by their own labels; at a 72 px body it would be the row's
+     visible bottom that went instead. */
+  .ie-mobile-dock[data-tab="orders"][data-open="true"]:not([data-expanded="true"]) .ie-orders-pane-actions .ie-action-subgroup-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
 }
 
 /* The sheet animates its height; reduced motion turns that off with the rest. */
