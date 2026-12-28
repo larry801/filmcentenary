@@ -269,7 +269,14 @@ import {
   pacificationProblem,
 } from "./engine/pacification";
 import {phaseActionProblem, type ActionFamily} from "./engine/phaseActions";
-import {checkGermanUnification, resolveAutoVictory, gameOutcome, finishScenario, scoreGame} from "./engine/victory";
+import {
+  checkGermanUnification,
+  grantImperialGermanyManpower,
+  resolveAutoVictory,
+  gameOutcome,
+  finishScenario,
+  scoreGame,
+} from "./engine/victory";
 import {
   blocksUkAmphibiousPort,
   buildPointsRemaining,
@@ -6406,7 +6413,8 @@ const resolveBloodAndIron = (
     markGoalRevealed(G, GE_UNIFICATION_GOAL);
     log(G, "GE", "bloodAndIron", {goal: GE_UNIFICATION_GOAL});
   } else {
-    const drawn = p.goalDeck.splice(0, 3);
+    p.goalDeck = shuffle(ctx, p.goalDeck);
+    const drawn = p.goalDeck.splice(0, ngDrawCount(G, "GE"));
     p.flags.ngChoices = drawn.join(",");
   }
   G.pending = null;
@@ -7553,10 +7561,7 @@ const endPhaseSetManpower = (
   interactive: boolean,
 ): boolean => {
   if (progress.manpowerSet !== true) {
-    if (G.persistent.imperialGermany === "pending") {
-      G.persistent.imperialGermany = "granted";
-      log(G, "GE", "imperialGermanyManpower", {});
-    }
+    grantImperialGermanyManpower(G);
     // 33.4 A New Way Forward: the +1 is granted once, during the end phase, and latched for later recomputations.
     grantAuNewWayForward(G);
     // A81 Conquest of Central Asia: "it is eliminated if during peacetime it is not on the Asia submap" — read as region "asia", the part holding the card's own placement; the sweep runs only in peacetime.
