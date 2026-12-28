@@ -115,7 +115,7 @@ describe("stabilityLoss", () => {
     expect(stabilityLoss(G, "RU", -1, {cause: "card"}).delta).toBe(-1);
   });
 
-  test("AU Unstable Situation rolls 6+ with rights DRMs and is inert during the GW", () => {
+  test("AU Unstable Situation rolls 6+ with rights DRMs, and keeps rolling during the GW", () => {
     const G = fresh();
     G.powers.AU.stability = 3;
     G.powers.AU.rights = ["Hungarians", "Czechs"];
@@ -137,10 +137,13 @@ describe("stabilityLoss", () => {
     expect(pending.unstableSituation.effect).toBe("pending");
     expect(pending.unstableSituation.passes).toBeNull();
 
+    // 33.4's paragraph prints no Great War exemption (only 33.3's government
+    // switch does), so the check still applies once the war starts.
     activateGw(G);
     const duringGw = stabilityLoss(G, "AU", -1, {dieRoll: 1});
-    expect(duringGw.unstableSituation.applies).toBe(false);
-    expect(duringGw.unstableSituation.effect).toBe("none");
+    expect(duringGw.unstableSituation.applies).toBe(true);
+    expect(duringGw.unstableSituation).toMatchObject({rights: 2, total: 3, passes: false});
+    expect(duringGw.unstableSituation.effect).toBe("discardCardOrMinusOneMarker");
   });
 
   test("AU retains the +1 DRM for its nationalities with full citizenship", () => {

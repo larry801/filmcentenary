@@ -155,19 +155,25 @@ describe("changeStability national characteristics", () => {
     expect(G.log.some((e) => e.key === "auUnstable")).toBe(false);
   });
 
-  test("AU Unstable Situation is inert during the Great War and rolls no die", () => {
+  test("AU Unstable Situation keeps rolling during the Great War", () => {
+    // 33.4 prints no GW exemption; the one carried by the FR display is 33.3's
+    // government switch. So AU still spends a die here and logs the outcome.
     const G = fresh();
     activateGw(G);
     G.powers.AU.stability = 3;
     G.powers.AU.rights = ["Hungarians", "Czechs"];
+    G.powers.AU.hand = [];
+    const markers = G.powers.AU.cardMarkers;
     let rolls = 0;
     const ctx = {...makeCtx(), random: {Die: () => { rolls += 1; return 1; }}};
 
     changeStability(G, "AU", -1, ctx);
 
     expect(G.powers.AU.stability).toBe(2);
-    expect(G.log.some((e) => e.key === "auUnstable")).toBe(false);
-    expect(rolls).toBe(0);
+    // Die 1 + two rights = 3 < 6, and with no card to discard AU takes the marker.
+    expect(G.log.some((e) => e.key === "auUnstable")).toBe(true);
+    expect(G.powers.AU.cardMarkers).toBe(markers - 1);
+    expect(rolls).toBe(1);
   });
 
   test("FR Second Empire becomes Third Republic at stability 1 outside the GW", () => {

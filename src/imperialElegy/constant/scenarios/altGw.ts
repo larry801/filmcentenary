@@ -20,7 +20,11 @@ const CAMPAIGN_START = {
   GE: {stability: 3, industry: 1},
   UK: {stability: 3, industry: 2},
   FR: {stability: 3, industry: 1},
-  AU: {stability: 3, industry: 1},
+  // The Dual Monarchy is historical fact in every alternate GW: the Hungarians
+  // hold the citizenship A047 would have granted, with their rights recorded.
+  // `as string[]` keeps the spread into a mutable `ScenarioPowerStart` legal
+  // under the surrounding `as const`.
+  AU: {stability: 3, industry: 1, citizenship: ["Hungarians"] as string[]},
   RU: {stability: 3, industry: 0},
   OT: {stability: 3, industry: 0},
 } as const;

@@ -81,12 +81,28 @@ describe("applyKeyLoss", () => {
     expect(G.powers.RU.scorchedEarth).toBe(false);
   });
 
-  test("AU and FR characteristics stay inert during the Great War", () => {
+  test("AU Unstable Situation still rolls on a GW key loss", () => {
+    // 33.4's paragraph prints no Great War exemption, so a key loss costs AU
+    // the point and opens the check; the FR display's switch exemption is 33.3's.
     const G = fresh();
     activateGw(G);
     G.powers.AU.stability = 3;
     G.powers.AU.rights = ["Hungarians", "Czechs"];
+    G.powers.AU.hand = [];
     G.spaces.vienna.control = "GE";
+    const ctx = makeCtx(1);
+
+    expect(applyKeyLoss(G, "AU", "vienna", ctx)).toBe(-1);
+    expect(G.powers.AU.stability).toBe(2);
+    // Die 1 + two rights = 3 < 6: with no card to discard AU takes the -1 marker.
+    const unstable = G.log.find((entry) => entry.key === "auUnstable");
+    expect(unstable?.args).toMatchObject({roll: 1, rights: 2, discarded: null, marker: true});
+  });
+
+  test("FR's government switch stays inert during the Great War", () => {
+    // "This switch cannot happen during the GW" is printed on the FR display.
+    const G = fresh();
+    activateGw(G);
     G.powers.FR.stability = 2;
     G.spaces.paris.control = "GE";
     let rolls = 0;
@@ -94,15 +110,11 @@ describe("applyKeyLoss", () => {
       rolls += 1;
     });
 
-    expect(applyKeyLoss(G, "AU", "vienna", ctx)).toBe(-1);
-    expect(G.powers.AU.stability).toBe(2);
-    expect(G.log.some((entry) => entry.key === "auUnstable")).toBe(false);
-
     expect(applyKeyLoss(G, "FR", "paris", ctx)).toBe(-1);
     expect(G.powers.FR.stability).toBe(1);
     expect(G.powers.FR.government).toBe("secondEmpire");
     expect(G.log.some((entry) => entry.key === "frThirdRepublic")).toBe(false);
-    // Neither AU's Unstable Situation nor FR's government check consumes a die.
+    // The blocked switch consumes no die.
     expect(rolls).toBe(0);
   });
 
