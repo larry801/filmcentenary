@@ -240,6 +240,7 @@ prepIndiaStabilityDiscard: {key: "prepIndiaStabilityDiscard", power: "GE", args:
   gwColonialBonusCp: {key: "gwColonialBonusCp", args: {side: "te", pool: 3, regions: "africa,asia", recipients: "UK,FR", lost: false}},
   gwAllyEntry: {key: "gwAllyEntry", args: {ally: "IT", side: "ta"}},
   gwKeyLost: {key: "gwKeyLost", power: "RU", args: {space: "st-petersburg", by: "GE", stability: -1}},
+  gwKeyLossExempt: {key: "gwKeyLossExempt", power: "OT", args: {space: "tunisia", by: "IT"}},
   gwKeyRecaptured: {key: "gwKeyRecaptured", power: "RU", args: {space: "st-petersburg"}},
   gwMajorStability: {key: "gwMajorStability", args: {major: "US", delta: -1, stability: 2, cause: "northAtlantic", space: "north-atlantic"}},
   gwMajorSurrender: {key: "gwMajorSurrender", args: {major: "IT", side: "te", reason: "stability", removed: 4}},

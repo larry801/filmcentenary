@@ -12,7 +12,7 @@ import type {ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {placeUnit} from "./engine/effects";
-import {recomputeTracks, recordOccupation} from "./engine/rules";
+import {recomputeTracks, recordOccupation, removeAllUnitsOf, setSpaceControl} from "./engine/rules";
 import {createWarState} from "./engine/limitedWar";
 import {culturalSymbolLoss, settleCulturalSymbolLoss} from "./engine/characteristics";
 import {landBattle, resolvePending} from "./moves";
@@ -98,23 +98,61 @@ describe("33.3 Cultural Symbol", () => {
     expect(settleCulturalSymbolLoss(G)).toBe(0);
   });
 
-  test("liberating Paris re-arms the loss for a later occupation", () => {
+  test("liberating Paris clears the episode and re-arms the loss for a later occupation", () => {
     const G = fresh();
     warAtParis(G);
     G.powers.FR.cityOfLight = 4;
     G.spaces.paris.occupiedBy = "GE";
     expect(settleCulturalSymbolLoss(G)).toBe(1);
     expect(G.powers.FR.cityOfLight).toBe(3);
+    expect(G.powers.FR.flags.culturalSymbolEpisode).toBe(true);
 
     // 15.3 persistence: the marker stays when the enemy leaves and clears only when
-    // France marches back in as sole land occupant with control.
+    // France marches back in as sole land occupant with control. The clear closes
+    // the episode in the same step, so a second occupation is not swallowed.
     G.spaces.paris.control = "FR";
     placeUnit(G, "FR", "army", "paris", 2);
     expect(recordOccupation(G, "paris").cleared).toBe(true);
     expect(G.spaces.paris.occupiedBy).toBeNull();
+    expect(G.powers.FR.flags.culturalSymbolEpisode).toBeUndefined();
     expect(settleCulturalSymbolLoss(G)).toBe(0);
 
     // A later enemy occupation costs another point ("this can happen multiple times").
+    G.spaces.paris.occupiedBy = "GE";
+    expect(settleCulturalSymbolLoss(G)).toBe(1);
+    expect(G.powers.FR.cityOfLight).toBe(2);
+  });
+
+  test("a control write that retires the Paris marker also closes the episode", () => {
+    const G = fresh();
+    warAtParis(G);
+    G.powers.FR.cityOfLight = 4;
+    G.spaces.paris.occupiedBy = "GE";
+    expect(settleCulturalSymbolLoss(G)).toBe(1);
+    expect(G.powers.FR.flags.culturalSymbolEpisode).toBe(true);
+
+    // 15.3 / 16.2: a treaty or control write supersedes the occupation marker.
+    setSpaceControl(G, "paris", "FR");
+    expect(G.spaces.paris.occupiedBy).toBeNull();
+    expect(G.powers.FR.flags.culturalSymbolEpisode).toBeUndefined();
+    expect(G.powers.FR.cityOfLight).toBe(3);
+
+    G.spaces.paris.occupiedBy = "GE";
+    expect(settleCulturalSymbolLoss(G)).toBe(1);
+    expect(G.powers.FR.cityOfLight).toBe(2);
+  });
+
+  test("a surrender that empties Paris closes the episode", () => {
+    const G = fresh();
+    warAtParis(G);
+    G.powers.FR.cityOfLight = 4;
+    G.spaces.paris.occupiedBy = "GE";
+    expect(settleCulturalSymbolLoss(G)).toBe(1);
+
+    removeAllUnitsOf(G, "GE");
+    expect(G.spaces.paris.occupiedBy).toBeNull();
+    expect(G.powers.FR.flags.culturalSymbolEpisode).toBeUndefined();
+
     G.spaces.paris.occupiedBy = "GE";
     expect(settleCulturalSymbolLoss(G)).toBe(1);
     expect(G.powers.FR.cityOfLight).toBe(2);

@@ -50,7 +50,7 @@ import {
   subcapitalOf,
   warDeclarationGrantsWinStability,
 } from "./rules";
-import {AU_NATIONALITIES, governmentBenefits} from "./characteristics";
+import {AU_NATIONALITIES, governmentBenefits, settleCulturalSymbolLoss} from "./characteristics";
 import {ITALY_WARTIME_INDUSTRY, italyInvolvedInWar} from "./italyMilitary";
 import {blockadedAt} from "./blockade";
 import {deployableReserveIds, displaceUnitToFriendlyLoc, displaceUnitsNotFriendlyTo, MINOR_ALLY_CAP, registerPolishIndependence} from "./effects";
@@ -3122,6 +3122,9 @@ export const demobilizeWar = (
   // marker leaves play; without this, persistence would leak a wartime occupation
   // into peacetime LoC traces (5.6 traces only through controlled spaces at peace).
   for (const state of Object.values(G.spaces)) state.occupiedBy = null;
+  // 33.3 Cultural Symbol: a wartime occupation ends with the war, so the Paris
+  // episode closes and a later war's occupation can cost a point again.
+  settleCulturalSymbolLoss(G);
   const historyRecorded = !G.wars.includes(war);
   if (historyRecorded) G.wars.push(war);
   // A096 Empire of the Sun: "At the end of the war the active player becomes the

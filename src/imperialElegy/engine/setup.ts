@@ -51,6 +51,7 @@ import {
   openGwBuildPointDecision,
 } from "./scenarioSetup";
 import {beginScenarioGw} from "./greatWar";
+import {markFirstArmyIfMissing} from "./ukArmy";
 
 const newUnit = (
   G: ImperialElegyState,
@@ -202,9 +203,9 @@ export const setupImperialElegy = (ctx: Ctx, setupData?: unknown): ImperialElegy
       unit.kind = "eliteColonialEf";
       unit.elite = true;
     }
-    if (setup.owner === "UK" && setup.kind === "army" && setup.space === "london") {
-      unit.flags = {...(unit.flags ?? {}), firstArmy: true};
-    }
+    // 33.2: the printed first British standing army is the 1st Army (London in the
+    // campaign/1870/1880, Picardy in the GW tutorial); only one may carry the flag.
+    markFirstArmyIfMissing(G, unit);
     // 5.1.3 / 5.1.5 / 5.1.6: a counter the printed setup places on its own (the FR
     // Zouave in Algeria, the UK elite colonial EF at Suez) is exempt from the
     // end-of-movement alone clause until the game has moved on.

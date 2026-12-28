@@ -20,11 +20,12 @@ import {
 } from "../types";
 import {POWER_DEFS, PowerDef} from "../constant/powers";
 import {MINOR_POWER_HOMES} from "../constant/setup";
-import {SPACES, TSRR_ROUTE, isNavalBox, neighboursOf} from "../constant/spaces";
+import {SPACES, TSRR_ROUTE, connectionBetween, isNavalBox, neighboursOf} from "../constant/spaces";
 import {isMetternichTurn} from "./scenario";
 import {hasOttomanArmyCounterFor, hasUkArmyCounterFor, nonPlayerHasCounterFor} from "./counters";
 import {ottomanArmyVariantOf} from "./ottomanArmy";
 import {isCwArmySpace, isIndianArmySpace} from "./ukArmy";
+import {landDisplacementTarget, navalDisplacementTarget} from "./displacement";
 import {
   ARAB_KEY_SPACES,
   EGYPTIAN_SPACES,
@@ -429,7 +430,6 @@ export interface LandBattleSource {
   id:
     | "britishFirstArmy"
     | "indianArmy"
-    | "zouaves"
     | "bewegungskrieg"
     | "prussianMilitaryTradition"
     | "dreyfusAffair"
@@ -505,10 +505,15 @@ export const endlessSpaceSupport = (
 };
 
 /**
- * Land-battle DRMs: UK 1st Army +1 / Indian armies -1 while India is unstable; FR
- * Zouaves +1, Dreyfus Affair (A98) -1 (`flags.frLandDrm`); GE Bewegungskrieg's
- * tie-break and Prussian Military Tradition (`flags.landDrm`, attacker, outside GW);
- * RU Endless Space halves support; OT Jihad gives the opponent -1.
+ * Land-battle DRMs: UK 1st Army +1 / Indian armies -1 while India is unstable;
+ * FR's Dreyfus Affair (A98) -1 (`flags.frLandDrm`); GE Bewegungskrieg's tie-break
+ * and Prussian Military Tradition (`flags.landDrm`, attacker, outside GW); RU
+ * Endless Space halves support; OT Jihad gives the opponent -1.
+ *
+ * The Zouaves'/elite colonial EF's printed +1 is *optional* ("may provide a +1
+ * modifier to land battles", 5.1.6), so it is not intrinsic: `engine/eliteBonus.ts`
+ * models the commitment and auto-destruction, and `combat.ts` adds its DRM when
+ * the owner commits. Adding it here as well would double-count it.
  */
 export const landBattleModifier = (
   G: ImperialElegyState,
@@ -547,17 +552,6 @@ export const landBattleModifier = (
           note: "India unstable: Indian armies in the main force suffer -1 DRM",
         });
       }
-    }
-
-    if (power === "FR" && units.some((u) => u.kind === "zouave")) {
-      drm += 1;
-      sources.push({
-        id: "zouaves",
-        drm: 1,
-        side,
-        origin: "national",
-        note: "Zouaves: +1 land battle DRM when in the main force",
-      });
     }
 
     // A98 Dreyfus Affair: -1 on every French land battle this turn, either side, "no
@@ -611,9 +605,12 @@ export const landBattleModifier = (
     });
   }
 
-  // OT Jihad (33.6).
+  // OT Jihad (33.6). The marker modifies "a battle in an OT home space, a Caucasus
+  // space, or a Great Game space" — the battle space, which is `to` (`from === to`
+  // in a same-space trench battle). Merely attacking out of such a space does not
+  // qualify.
   const markers = p.jihad ?? 0;
-  const qualifyingSpaces = [...new Set([battle.from, battle.to].filter((s) => jihadQualifies(G, s)))];
+  const qualifyingSpaces = jihadQualifies(G, battle.to) ? [battle.to] : [];
   const jihadAvailable = power === "OT" && markers > 0 && qualifyingSpaces.length > 0;
   const jihad: JihadDecision = {
     markers,
@@ -781,7 +778,7 @@ export const recruitmentLimits = (G: ImperialElegyState, power: Power): Recruitm
     reasons.push(
       preGw
         ? "Professional Army: no reserves and only the 1st British Army before the GW"
-        : "Professional Army: no reserve armies (British army limit is now manpower)",
+        : "Professional Army: no reserve armies; during the GW British armies are built by draft",
     );
   } else if (power === "RU") {
     reasons.push("Russian Steamroller: reserve limit is the lower of manpower or industry, +1");
@@ -1022,7 +1019,9 @@ export const canRecruitIn = (
             return reject(["No colonial manpower available"]);
           }
           const cap = indianArmyCap(G);
-          if (currentColonialArmies(G) >= cap) {
+          // 27.6 / 33.2.1: manpower is the GW draft budget; it caps standing
+          // Indian/CW armies only during peacetime.
+          if (!G.gw?.active && currentColonialArmies(G) >= cap) {
             return reject([`Colonial manpower limit ${cap} reached for Indian and CW armies`]);
           }
           if (!hasUkArmyCounterFor(G, "indian")) {
@@ -1038,9 +1037,6 @@ export const canRecruitIn = (
       }
       if (!upgrade && limits.british?.preGw && !limits.british.canBuildAnotherBritishArmy) {
         return reject(["Professional Army: only the 1st British Army may be built before the GW"]);
-      }
-      if (!upgrade && !limits.british?.preGw && limits.currentArmies >= limits.armyLimit) {
-        return reject([`British manpower limit ${limits.armyLimit} reached`]);
       }
       if (!upgrade && !hasUkArmyCounterFor(G, "british")) {
         return reject(["No British army counter remains"]);
@@ -1281,6 +1277,7 @@ export const indianArmyDestination = (
       if (candidate === from) continue;
       if (G.spaces[candidate]?.control !== "UK") continue;
       if (spaceHasHostileUnits(G, "UK", candidate)) continue;
+      if (!hasLoc(G, "UK", candidate)) continue;
       return candidate;
     }
   }
@@ -1370,19 +1367,14 @@ export const planIndiaIndependence = (
     };
   }
 
-  // Naval units displace to an adjacent box (5.7), preferring one without enemy
-  // naval units, else the printed port box, else eliminated.
-  const portBoxesForIndia = SPACES.india?.ports ?? [];
-  const navalBox = portBoxesForIndia.find((box) => !spaceHasHostileUnits(G, "UK", box)) ?? portBoxesForIndia[0] ?? null;
+  // 5.7: every land unit (Power, minor or rebel) uses the closest friendly LoC
+  // space, and every naval unit the adjacent naval box; no target means eliminated.
   for (const unit of unitsIn(G, "india").sort(byUnitId)) {
-    if (unit.naval === true) {
-      if (navalBox === null) eliminatedUnitIds.push(unit.id);
-      else navalDisplacements.push({unitId: unit.id, to: navalBox});
-      continue;
-    }
-    const owner = unit.owner;
-    const to = isPower(owner) ? indianArmyDestination(G, "india", owner) : null;
+    const to = unit.naval === true
+      ? navalDisplacementTarget(G, unit.owner, "india")
+      : landDisplacementTarget(G, unit.owner, "india");
     if (to === null) eliminatedUnitIds.push(unit.id);
+    else if (unit.naval === true) navalDisplacements.push({unitId: unit.id, to});
     else landDisplacements.push({unitId: unit.id, to});
   }
 
@@ -2257,17 +2249,36 @@ export const tsrrRail = (
   if (G.powers[power].flags.tsrrRailImpulse === tsrrImpulseKey(G)) {
     reasons.push("The railroad move was already used this impulse");
   }
+  const friendlyRailSpace = (space: SpaceId): boolean =>
+    friendlySpace(G, space, power) ||
+    (G.phase === "wartime" &&
+      ruAllyAtWar(G, power) &&
+      (G.spaces[space]?.control === "RU" || G.spaces[space]?.occupiedBy === "RU"));
+  const fromIndex = from === null ? -1 : TSRR_ROUTE.indexOf(from);
+  const toIndex = TSRR_ROUTE.indexOf(to);
   if (from === null) reasons.push("The army is not on the map");
-  else if (!TSRR_ROUTE.includes(from) || !TSRR_ROUTE.includes(to)) {
+  else if (fromIndex < 0 || toIndex < 0) {
     reasons.push("Both ends of the rail move must be on the Trans-Siberian Railroad");
   }
   if (from === to) reasons.push("The army must move to a different railroad space");
-  const friendlyDestination =
-    friendlySpace(G, to, power) ||
-    (G.phase === "wartime" &&
-      ruAllyAtWar(G, power) &&
-      (G.spaces[to]?.control === "RU" || G.spaces[to]?.occupiedBy === "RU"));
-  if (G.spaces[to] && !friendlyDestination) reasons.push("The railroad destination must be friendly");
+  if (fromIndex >= 0 && toIndex >= 0 && fromIndex !== toIndex) {
+    const step = fromIndex < toIndex ? 1 : -1;
+    // 15.2.5: the route is a chain of printed TSRR links, and the army may not
+    // pass through enemy or neutral spaces on its way to the destination.
+    for (let i = fromIndex; i !== toIndex; i += step) {
+      if (connectionBetween(TSRR_ROUTE[i], TSRR_ROUTE[i + step])?.type !== "tsrr") {
+        reasons.push("The railroad route is not a continuous Trans-Siberian Railroad");
+        break;
+      }
+    }
+    for (let i = fromIndex + step; i !== toIndex; i += step) {
+      if (!friendlyRailSpace(TSRR_ROUTE[i])) {
+        reasons.push("The railroad route must pass through friendly spaces");
+        break;
+      }
+    }
+  }
+  if (G.spaces[to] && !friendlyRailSpace(to)) reasons.push("The railroad destination must be friendly");
   // 5.5.3: a free TSRR rail move still cannot end overstacked.
   if (unit && from !== null && from !== to && movementEndProblem(G, to, [unit]) !== null) {
     reasons.push("The railroad move would end overstacked (5.5.3)");

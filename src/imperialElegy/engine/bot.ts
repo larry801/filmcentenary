@@ -1217,6 +1217,14 @@ export const botPendingMove = (
     case "gwDraft":
       return {move: "resolvePending", args: [pending.options[botChoiceIndex(ctx, pending.options.length)].id]};
 
+    case "thirdRepublicCp": {
+      // 33.3: the free CP lapse if unspent, so a bot takes a placement while one
+      // is left and finishes with "done".
+      const placement = pending.options.find((entry) => entry.id.startsWith("place:"));
+      const pick = placement ?? pending.options.find((entry) => entry.id === "done") ?? pending.options[0];
+      return {move: "resolvePending", args: [pick.id]};
+    }
+
     case "militarism":
       // End phase 20.1: bot always builds army step (B1: "bots will always build an army step instead of maintaining a fort").
       {

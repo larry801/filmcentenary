@@ -514,6 +514,16 @@ describe("33.3 French Zouaves", () => {
     expect(titleOf(noCpTree, "ie-rebuild-zouave")).toContain("Needs 1 CP");
   });
 
+  test("the button is disabled when Algeria is not a legal rebuild destination", () => {
+    const G = fresh("FR", 2);
+    removeUnit(G, Object.values(G.units).find((unit) => unit.kind === "zouave" && unit.owner === "FR")!.id);
+    G.spaces.algeria.control = "GE";
+    const tree = renderTree(G, "FR", moveBag("rebuildZouave"));
+    expect(isDisabled(tree, "ie-rebuild-zouave")).toBe(true);
+    expect(titleOf(tree, "ie-rebuild-zouave")).toContain("Algeria");
+    expect(byTestId(tree, "ie-rebuild-zouave")?.props?.disabled).toBe(true);
+  });
+
   test("the FR panel only appears for the active French player", () => {
     const G = fresh("GE", 3);
     const tree = renderTree(G, "FR", moveBag("rebuildZouave"));
@@ -647,7 +657,7 @@ describe("33.5 Trans-Siberian Railroad", () => {
     expect(byTestId(tree, "ie-tsrr-actions")).toBeDefined();
     expect(isDisabled(tree, "ie-tsrr-rail")).toBe(false);
     click(tree, "ie-tsrr-rail");
-    expect(moves.tsrrRailMove).toHaveBeenCalledWith(army.id, "tsaritsyn");
+    expect(moves.tsrrRailMove).toHaveBeenCalledWith(army.id, "urals");
   });
 
   test("an incomplete railroad disables the move and shows the reason", () => {

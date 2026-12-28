@@ -159,7 +159,7 @@ export const CHARACTERISTICS_COVERAGE: readonly CharacteristicCoverageEntry[] = 
     label: "The Zouaves",
     status: "live",
     implementation:
-      "engine/characteristics.ts#pacificationModifier; engine/characteristics.ts#landBattleModifier; moves.ts#rebuildZouave",
+      "engine/characteristics.ts#pacificationModifier; engine/eliteBonus.ts#eliteBonusDrm; moves.ts#rebuildZouave; moves.ts#applyPrepCharacteristics",
   },
   {
     power: "FR",
@@ -174,7 +174,8 @@ export const CHARACTERISTICS_COVERAGE: readonly CharacteristicCoverageEntry[] = 
     index: 2,
     label: "The Third Republic",
     status: "live",
-    implementation: "engine/characteristics.ts#governmentBenefits; engine/characteristics.ts#thirdRepublicCp",
+    implementation:
+      "engine/characteristics.ts#governmentBenefits; engine/characteristics.ts#thirdRepublicCp; moves.ts#endPhaseAllianceResolution; moves.ts#placeMpit",
   },
   {
     power: "FR",
@@ -182,7 +183,7 @@ export const CHARACTERISTICS_COVERAGE: readonly CharacteristicCoverageEntry[] = 
     label: "Cultural Symbol",
     status: "live",
     implementation:
-      "engine/characteristics.ts#culturalSymbolLoss; engine/characteristics.ts#settleCulturalSymbolLoss; engine/rules.ts#recordOccupation; moves.ts#resolvePending",
+      "engine/characteristics.ts#culturalSymbolLoss; engine/characteristics.ts#settleCulturalSymbolLoss; engine/rules.ts#recordOccupation; engine/rules.ts#setSpaceControl; engine/limitedWar.ts#demobilizeWar; engine/combat.ts#finishBattle",
   },
 
   // ------------------------------------------------------------------- AU
@@ -300,7 +301,7 @@ export const CHARACTERISTICS_COVERAGE: readonly CharacteristicCoverageEntry[] = 
     label: "Local Autonomy",
     status: "live",
     implementation:
-      "engine/rules.ts#keyTypeForPower; engine/rules.ts#recomputeTracks; engine/greatWar.ts#gwStabilityKey; constant/spaces.ts#otLandLocKeyType",
+      "engine/rules.ts#keyTypeForPower; engine/rules.ts#recomputeTracks; engine/greatWar.ts#applyGwKeyCapture; engine/greatWar.ts#gwStabilityKey; constant/spaces.ts#otLandLocKeyType",
   },
   {
     power: "OT",
@@ -330,7 +331,7 @@ export const CHARACTERISTICS_COVERAGE: readonly CharacteristicCoverageEntry[] = 
     label: "Jihad",
     status: "live",
     implementation:
-      "engine/characteristics.ts#jihadUse; engine/characteristics.ts#landBattleModifier; engine/greatWar.ts#outbreakGreatWar",
+      "engine/characteristics.ts#jihadUse; engine/characteristics.ts#landBattleModifier; engine/greatWar.ts#outbreakGreatWar; moves.ts#applyWarEndCharacteristics",
   },
 ];
 

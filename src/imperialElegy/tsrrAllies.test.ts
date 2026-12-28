@@ -98,7 +98,7 @@ describe("15.4 the free TSRR rail move can carry a controlled minor's army", () 
   test("a second rail in the same impulse is refused", () => {
     const {G, unitId} = wartimeWithSerbianArmy();
     expect(tsrrRailMove(G, makeCtx([], seat("FR")), unitId, "urals")).toBeUndefined();
-    expect(tsrrRailMove(G, makeCtx([], seat("FR")), unitId, "tsaritsyn")).toBe(INVALID_MOVE);
+    expect(tsrrRailMove(G, makeCtx([], seat("FR")), unitId, "siberia")).toBe(INVALID_MOVE);
     expect(lastLog(G, "tsrrRailRejected")?.args?.reasons).toMatch(/already used this impulse/);
     expect(G.units[unitId].space).toBe("urals");
   });
@@ -226,7 +226,7 @@ describe("27.5/15.2.5 GW rail moves and the TSRR", () => {
   test("a power not allied to RU may not use the TSRR connections", () => {
     const G = baseGw();
     // Give GE a friendly corridor along the same route so only the TSRR rule can stop it.
-    for (const space of ["moscow", "orel", "tsaritsyn", "urals"]) G.spaces[space].control = "GE";
+    for (const space of ["moscow", "orel", "urals", "siberia", "russian-far-east", "manchuria", "korea"]) G.spaces[space].control = "GE";
     const {ctx, unitId} = gwActorWithArmy(G, "GE");
     const res = performGwManeuver(G, ctx, {kind: "rail", power: "GE", unitId, to: "urals"});
     expect(res.ok).toBe(false);

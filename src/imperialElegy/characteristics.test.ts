@@ -323,18 +323,20 @@ describe("landBattleModifier", () => {
     expect(stable.drm).toBe(0);
   });
 
-  test("FR Zouaves give +1, and a FR army without Zouaves gets nothing", () => {
+  test("FR Zouaves have no automatic land DRM (their +1 is the optional elite commitment)", () => {
     const G = fresh();
     const zouave = findUnit(G, (u) => u.kind === "zouave");
     const frenchArmy = findUnit(G, (u) => u.owner === "FR" && u.kind === "army");
 
+    // 5.1.6/33.3: "may provide a +1 modifier to land battles" — committing the
+    // elite bonus is a choice, so it never appears as an intrinsic source.
     const withZouave = landBattleModifier(
       G,
       "FR",
       makeBattle("FR", "GE", "algeria", "tunisia", [zouave.id]),
     );
-    expect(withZouave.drm).toBe(1);
-    expect(withZouave.sources.some((s) => s.id === "zouaves" && s.drm === 1)).toBe(true);
+    expect(withZouave.drm).toBe(0);
+    expect(withZouave.sources.some((s) => s.id === "zouaves")).toBe(false);
 
     const without = landBattleModifier(
       G,
@@ -389,7 +391,8 @@ describe("landBattleModifier", () => {
       makeBattle("OT", "RU", "istanbul", "ankara"),
     );
     expect(qualifying.jihad).toMatchObject({available: true, opponentDrm: -1, consume: true, markers: 3});
-    expect(qualifying.jihad.qualifyingSpaces).toEqual(expect.arrayContaining(["istanbul", "ankara"]));
+    // The battle is fought in `ankara`; attacking *out of* Istanbul does not qualify.
+    expect(qualifying.jihad.qualifyingSpaces).toEqual(["ankara"]);
     expect(qualifying.drm).toBe(0);
 
     G.powers.OT.jihad = 0;
@@ -403,6 +406,15 @@ describe("landBattleModifier", () => {
     );
     expect(nonQualifying.jihad.available).toBe(false);
     expect(nonQualifying.jihad.opponentDrm).toBe(0);
+
+    // Attacking out of an OT home space into a non-qualifying one is not "a battle
+    // in an OT home space": only the battle space decides.
+    const outOfHome = landBattleModifier(
+      G,
+      "OT",
+      makeBattle("OT", "RU", "istanbul", "berlin"),
+    );
+    expect(outOfHome.jihad.available).toBe(false);
   });
 
   test("AU has no land-battle DRM (sixth power covered)", () => {

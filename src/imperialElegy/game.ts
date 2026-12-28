@@ -126,7 +126,7 @@ import {redactForView} from "./engine/privacy";
 import {closeLoneHumanNegotiation, expireOffers} from "./engine/negotiation";
 import {ensureStateDefaults} from "./engine/migrations";
 import {checkGermanUnification, gameOutcome, resolveAutoVictory} from "./engine/victory";
-import {beginEndPhase} from "./moves";
+import {applyPrepCharacteristics, beginEndPhase} from "./moves";
 import {enumerateBot} from "./engine/bot";
 
 const ALL_MOVES = {
@@ -329,6 +329,10 @@ const prepBegin = (G: ImperialElegyState, ctx: Ctx): void => {
     // persistent marker is deliberately kept.
     for (const p of POWERS) G.powers[p].cardMarkers = 0;
   }
+  // 33.3 / 33.4: the prep phase's own turn-start characteristics — the free Zouave
+  // rebuild and, on turn 2, The Dual Monarchy. The live path also runs this from
+  // `endPhaseTurn`; the helper is idempotent, so both hooks are safe.
+  applyPrepCharacteristics(G);
 };
 
 const diplomacyBegin = (G: ImperialElegyState, ctx: Ctx): void => {

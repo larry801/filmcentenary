@@ -64,7 +64,12 @@ test("taking colonial transfers reaches the Great War and ends on an automatic v
   // B2's "+1 DRM or greater" attack line (2026-12) then refused the even-matched
   // battles this path used to fight, so the bot campaigns run differently again;
   // this seed reaches the outbreak on turn 6 and the UK's key tally wins it.
-  expect(conquest.result).toMatchObject({reason: "autoVictory:UK", winners: ["UK"]});
+  // The France-rule fixes then removed an automatic Zouave land DRM that was
+  // double-counting the optional elite bonus, moved the turn-2 prep hook and put
+  // the Third Republic's free CP before the alliance roll; battles and alliances
+  // on this seed resolve differently, so the GW turn-5 stability tally ends it
+  // with the Ottomans on top instead of the UK's key tally.  Path fact again.
+  expect(conquest.result).toMatchObject({reason: "gwTurnLimit:stability", winners: ["OT"]});
 });
 
 test("declining colonial transfers reaches the Great War turn limit without a refused move", () => {

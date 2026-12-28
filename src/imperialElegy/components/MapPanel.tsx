@@ -162,13 +162,37 @@ export const MapPanel = ({
     setTheatre("capital");
     setFrame({kind: "capital", space: capital, nonce: Date.now()});
   }, [capital]);
-  // A browser without WebGL gets the sheet, with a note, instead of a blank
-  // map: a renderer must never cost a player their turn.
-  const [rendererUnavailable, setRendererUnavailable] = React.useState(false);
+  // A browser that cannot give the table a context gets the sheet, with a note,
+  // instead of a blank map: a renderer must never cost a player their turn.  A
+  // context the browser merely took away (Android backgrounding) is *not* this:
+  // `TableMap` keeps its canvas and waits for the browser to give it back, and
+  // only reports here after a restore that never came.
+  const [rendererLost, setRendererLost] = React.useState<"unsupported" | "gone" | null>(null);
+  // A new mount means a new `<canvas>`: a canvas that lost its context for good
+  // cannot be given another one, so a retry has to start from a fresh element.
+  const [sceneNonce, setSceneNonce] = React.useState(0);
   React.useEffect(() => {
-    if (view === "table") setRendererUnavailable(false);
+    if (view === "table") setRendererLost(null);
   }, [view]);
-  const showTable = view === "table" && !rendererUnavailable;
+  // Returning to the front after a failed restore is the cheapest moment to try
+  // again (a phone that is out of GPU memory may have some now). The retry is
+  // bounded by the failure itself: one fresh mount per return, and if that mount
+  // cannot get a context it says so and waits for the next return.
+  React.useEffect(() => {
+    if (view !== "table" || rendererLost === null) return;
+    const retry = (): void => {
+      if (document.visibilityState !== "visible") return;
+      setRendererLost(null);
+      setSceneNonce((nonce) => nonce + 1);
+    };
+    document.addEventListener("visibilitychange", retry);
+    window.addEventListener("pageshow", retry);
+    return () => {
+      document.removeEventListener("visibilitychange", retry);
+      window.removeEventListener("pageshow", retry);
+    };
+  }, [view, rendererLost]);
+  const showTable = view === "table" && rendererLost === null;
   const [search, setSearch] = React.useState("");
   const [localFocus, setLocalFocus] = React.useState<{x: number; y: number; nonce: number} | null>(null);
   // The map owns its roving keyboard focus; lift the focused target here so the
@@ -346,6 +370,7 @@ export const MapPanel = ({
             </div>
           )}>
             <TableMap
+              key={sceneNonce}
               G={G}
               selected={selected}
               onSelect={onSelect}
@@ -362,7 +387,8 @@ export const MapPanel = ({
               section={sectionBox}
               art={art}
               counters={counters}
-              onUnavailable={() => setRendererUnavailable(true)}
+              onUnavailable={() => setRendererLost("unsupported")}
+              onRecoveryFailed={() => setRendererLost("gone")}
               onContextRequest={renderActions !== undefined ? onContextRequest : undefined}
               viewer={viewer}
               mapHint={mapHint}
@@ -390,9 +416,17 @@ export const MapPanel = ({
           />
         )}
 
-        {view === "table" && rendererUnavailable && (
-          <div className="ie-table-3d-fallback" data-testid="ie-table-3d-fallback" role="status">
-            {bi(locale, "This browser has no WebGL, so the printed sheet is shown instead.", "此浏览器不支持 WebGL，已改为显示平面图。")}
+        {view === "table" && rendererLost !== null && (
+          <div className="ie-table-3d-fallback" data-testid="ie-table-3d-fallback"
+            data-reason={rendererLost} role="status">
+            {rendererLost === "unsupported"
+              // Nothing this browser can do: no WebGL at all, on the first try.
+              ? bi(locale, "This browser has no WebGL, so the printed sheet is shown instead.",
+                "此浏览器不支持 WebGL，已改为显示平面图。")
+              // It worked before and the system took the context away: the browser
+              // supports WebGL, it just could not give the table a new one yet.
+              : bi(locale, "The table could not be restored after the app switch, so the printed sheet is shown instead.",
+                "切换应用后 3D 桌面未能恢复，已改为显示平面图。")}
           </div>
         )}
 

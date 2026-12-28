@@ -12,7 +12,7 @@
  * `flags.firstArmy` (the 1st Army is a British counter); naming it once here keeps
  * the recruit gate, counter pool and display layers in agreement.
  */
-import type {SpaceId, UnitIdentity} from "../types";
+import type {ImperialElegyState, SpaceId, Unit, UnitIdentity} from "../types";
 
 /** The counter families a UK standing army can belong to. */
 export type UkArmyFlavor = "british" | "indian" | "cw";
@@ -46,4 +46,30 @@ export const ukArmyVariantOf = (unit: UnitIdentity): UkArmyVariant | null => {
   if (unit.flags?.cw === true) return "cw";
   if (unit.flags?.firstArmy === true) return "first";
   return "british";
+};
+
+/**
+ * 33.2: the UK has exactly one 1st British Army counter.  Scan every unit,
+ * including off-map/reserve entries, so a rebuilt 1st Army is never duplicated.
+ */
+export const hasFirstArmy = (G: Pick<ImperialElegyState, "units">): boolean =>
+  Object.values(G.units).some(
+    (unit) =>
+      unit.owner === "UK" &&
+      unit.kind === "army" &&
+      unit.flags?.firstArmy === true &&
+      unit.flags?.indian !== true &&
+      unit.flags?.cw !== true,
+  );
+
+/**
+ * When the 1st British Army is absent (never eliminated-and-replaced, or a
+ * scenario setup without it), the next new British standing army takes that
+ * identity.  Indian and Commonwealth armies are separate families.
+ */
+export const markFirstArmyIfMissing = (G: Pick<ImperialElegyState, "units">, unit: Unit): void => {
+  if (unit.owner !== "UK" || unit.kind !== "army") return;
+  if (unit.flags?.indian === true || unit.flags?.cw === true) return;
+  if (hasFirstArmy(G)) return;
+  unit.flags = {...(unit.flags ?? {}), firstArmy: true};
 };

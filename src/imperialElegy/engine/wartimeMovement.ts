@@ -10,6 +10,7 @@
 import type {ImperialElegyState, Power, SpaceId, Unit} from "../types";
 import {ITALY_WARTIME_INDUSTRY} from "./italyMilitary";
 import {SPACES, connectionBetween, isNavalBox, neighboursOf} from "../constant/spaces";
+import {tsrrConnectionUsable} from "./blockade";
 import {allied, armyBarredFromNavalBase, atWar, commandsAlliedMinor, formerlyControlledMarchAllowed, friendlySpace, hostileOwner, isPower, landUnitsIn, limitedWarSide, minorController} from "./rules";
 
 /** Which of the two printed wartime land actions a move is. */
@@ -274,6 +275,8 @@ const friendlyRailPath = (
       // 15.2.5: "Units using rail movement cannot move along severe connections";
       // march already treats severe as its one-space case.
       if (!connection || connection.type === "sea" || connection.type === "severe") continue;
+      // 15.2.5 / 33.5: only RU and its wartime allies may use the completed TSRR.
+      if (connection.type === "tsrr" && !tsrrConnectionUsable(G, power)) continue;
       if (!friendly(next)) continue;
       if (rebelStop(next) && next !== to) continue;
       previous.set(next, current);

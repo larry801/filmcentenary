@@ -11,14 +11,14 @@ import type {GreatWarState, ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {applyIndiaIndependence, placeIndianFort, placeUnit, resolveEffects} from "./engine/effects";
-import {applyWarEndCharacteristics, minorAlliance, pacify, placeInfluence, recruit, resolvePending} from "./moves";
+import {applyWarEndCharacteristics, discardForIndianStability, minorAlliance, pacify, placeInfluence, recruit, resolvePending} from "./moves";
 import {
   canRecruitIn,
   cardDrawModifier,
   planIndiaIndependence,
   recruitmentLimits,
 } from "./engine/characteristics";
-import {recomputeTracks} from "./engine/rules";
+import {freeGrantCp, recomputeTracks} from "./engine/rules";
 import {colonialKeys} from "./engine/victory";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
@@ -91,14 +91,21 @@ describe("planIndiaIndependence (33.2.2)", () => {
     const squadron = placeUnit(G, "UK", "squadron", "india", 2);
     const extraIndian = makeIndianArmy(G, "india");
     const rebel = placeUnit(G, "REBEL:Sepoy", "rebelArmy", "india", 2);
+    // A non-player unit uses the same 5.7 rule: closest friendly LoC space.
+    G.spaces.afghanistan.control = "Persia";
+    const persian = placeUnit(G, "Persia", "army", "india", 2);
 
     const plan = planIndiaIndependence(G);
 
     expect(plan.displace).toBe(true);
     expect(plan.removeFort).toBe(true);
     // Land and naval units in India leave; a rebel with no friendly space goes.
-    expect(plan.landDisplacements.map((entry) => entry.unitId)).toEqual(
-      expect.arrayContaining([british.id, extraIndian.id]),
+    expect(plan.landDisplacements).toEqual(
+      expect.arrayContaining([
+        {unitId: british.id, to: "bengal"},
+        {unitId: extraIndian.id, to: "bengal"},
+        {unitId: persian.id, to: "afghanistan"},
+      ]),
     );
     expect(plan.navalDisplacements).toEqual([{unitId: squadron.id, to: "indian-ocean"}]);
     expect(plan.eliminatedUnitIds).toEqual([rebel.id]);
@@ -192,7 +199,64 @@ describe("Indian Nationalism (A077) trigger", () => {
     expect(G.powers.UK.indiaStable).toBe(false);
     expect(G.spaces.india.control).toBeNull();
     expect(G.spaces.india.fort).toBeNull();
+    expect(freeGrantCp(G, "UK", "freeIndianCp")).toBe(0);
     expect(placeIndianFort(G, "india")).toBe(false);
+  });
+
+  test("the Indian Fort can only be placed in India and never beyond level 2", () => {
+    const G = fresh();
+    expect(placeIndianFort(G, "bengal")).toBe(false);
+    expect(G.spaces.bengal.fort).toBeNull();
+
+    expect(placeIndianFort(G, "india")).toBe(true);
+    expect(G.spaces.india.fort).toMatchObject({power: "UK", level: 1, indian: true});
+    const logs = G.log.length;
+    // The card's second use upgrades level 1 to level 2.
+    expect(placeIndianFort(G, "india")).toBe(true);
+    expect(G.spaces.india.fort).toMatchObject({power: "UK", level: 2, indian: true});
+    expect(G.log.length).toBe(logs + 1);
+    // A further use at level 2 is a no-op: no mutation and no log line.
+    expect(placeIndianFort(G, "india", 2)).toBe(false);
+    expect(G.log.length).toBe(logs + 1);
+
+    G.spaces.india.fort = {power: "FR", level: 1};
+    expect(placeIndianFort(G, "india")).toBe(false);
+    expect(G.spaces.india.fort).toMatchObject({power: "FR", level: 1});
+  });
+
+  test("independence clears the pacification marker and stale rebellion marker", () => {
+    const G = fresh();
+    G.spaces.india.pacificationMarker = true;
+    G.spaces.india.pacification = 2;
+    G.spaces.india.rebellion = {minor: "Sepoy", step: 0, rebels: []};
+    expect(applyIndiaIndependence(G)).toBe(true);
+    expect(G.spaces.india.pacificationMarker).toBe(false);
+    expect(G.spaces.india.pacification).toBe(0);
+    expect(G.spaces.india.rebellion).toBeNull();
+  });
+
+  test("GW independence keeps a live rebel marker in India", () => {
+    const G = fresh();
+    activateGw(G);
+    const rebel = placeUnit(G, "REBEL:Sepoy", "rebelArmy", "india", 2);
+    G.spaces.india.rebellion = {minor: "Sepoy", step: 0, rebels: [rebel.id]};
+    expect(applyIndiaIndependence(G)).toBe(true);
+    expect(G.units[rebel.id]?.space).toBe("india");
+    expect(G.spaces.india.rebellion).not.toBeNull();
+  });
+
+  test("after independence the prep India-stability discard is refused", () => {
+    const G = fresh();
+    const ctx = makeCtx([1], seat("UK"));
+    expect(applyIndiaIndependence(G)).toBe(true);
+    G.phase = "prep";
+    G.activePower = "UK";
+    G.powers.UK.indiaStable = false;
+    G.powers.UK.flags.prepIndiaStability = false;
+    const hand = [...G.powers.UK.hand];
+    expect(discardForIndianStability(G, ctx)).toBe(INVALID_MOVE);
+    expect(G.powers.UK.hand).toEqual(hand);
+    expect(G.powers.UK.indiaStable).toBe(false);
   });
 
   test("during the GW the units in India stay put but the other effects apply", () => {

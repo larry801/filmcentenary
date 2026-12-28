@@ -308,7 +308,7 @@ const britishFeatures = (G: ImperialElegyState, p: PowerState): NationalFeature[
         ? L("—", "—")
         : british.preGw
           ? L("1st Army only", "第 1 军团")
-          : L(`Limit ${british.britishArmyLimit ?? limits.armyLimit}`, `上限 ${british.britishArmyLimit ?? limits.armyLimit}`),
+          : L("No standing cap", "无现役上限"),
       detail: british === null
         ? L("No Professional Army restriction", "无职业陆军限制")
         : L(
@@ -318,7 +318,7 @@ const britishFeatures = (G: ImperialElegyState, p: PowerState): NationalFeature[
       threshold: L("GW outbreak", "大战爆发"),
       reward: british?.preGw
         ? L("Before the GW only the 1st British Army (+1 innate DRM)", "大战前只能建造第 1 军团（固有 +1 DRM）")
-        : L("After the GW the manpower ceiling applies", "大战后按人力上限建造"),
+        : L("During the GW British armies are built by draft using British manpower", "大战期间英国军团消耗英国人力征召建造"),
     },
     {
       id: "colonialManpower",
@@ -476,9 +476,9 @@ const frenchFeatures = (G: ImperialElegyState): NationalFeature[] => {
         draw.sources.map((source) => source.note).join("；") || "无抽牌修正",
       ),
     },
-    standing("zouaves", ["The Zouaves", "祖阿夫"], ["+1 pacification · +1 land battle", "绥靖 +1 · 陆战 +1"],
-      ["An elite colonial EF: +1 pacification and +1 land battle; rebuilt in Algeria for 1 CP, and free at the start of each Prep phase.",
-        "祖阿夫：精英殖民远征军，绥靖 +1、陆战 +1；可花 1 CP 在阿尔及利亚重建，并每回合准备阶段开始时免费重建。"]),
+    standing("zouaves", ["The Zouaves", "祖阿夫"], ["+1 pacification · +1 optional land battle", "绥靖 +1 · 陆战可选 +1"],
+      ["An elite colonial EF: +1 pacification, and may commit its bonus for +1 in a land battle; rebuilt in Algeria for 1 CP, and free at the start of any Prep phase.",
+        "祖阿夫：精英殖民远征军，绥靖 +1，可在陆战中自愿投入以获得 +1；可在阿尔及利亚花 1 CP 重建，并在任一准备阶段开始时免费重建。"]),
     {
       id: "napoleonsLegacy",
       label: L("Napoleon's Legacy", "拿破仑的遗产"),

@@ -1162,6 +1162,8 @@ export const PENDING_KINDS = [
   "manpowerExcess",
   /** 8.6 / 20.9: the player chooses the direction of a tied alliance roll. */
   "allianceTie",
+  /** 33.3 The Third Republic: FR spends its 2 free alliance-track CP at the start of 20.9. */
+  "thirdRepublicCp",
   /** A026: the Qing army survived the turn — the owner's stability-or-marker choice. */
   "qingPenalty",
   /** 32.4: a neutral player with a marker in the attacked non-player's space. */

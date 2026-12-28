@@ -10,13 +10,15 @@ import {INVALID_MOVE} from "boardgame.io/core";
 import type {BattleState, GreatWarState, ImperialElegyState, Power, WarState} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
+import {ImperialElegyGameDef} from "./game";
 import {placeUnit, removeUnit, resolveEffects} from "./engine/effects";
-import {landUnitsIn, recomputeTracks} from "./engine/rules";
+import {isHomeSpace, landUnitsIn, recomputeTracks} from "./engine/rules";
 import {changeStability} from "./engine/rules";
 import {outbreakGreatWar} from "./engine/greatWar";
 import {
   auAction,
   applyPrepCharacteristics,
+  beginEndPhase,
   applyWarEndCharacteristics,
   industrialize,
   pacify,
@@ -28,7 +30,7 @@ import {
   tsrrRailMove,
   useJihad,
 } from "./moves";
-import {pacificationCost, thirdRepublicCp} from "./engine/characteristics";
+import {endlessSpaceSupport, pacificationCost, thirdRepublicCp} from "./engine/characteristics";
 import {DUAL_MONARCHY_CARD} from "./engine/characteristics";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
@@ -452,6 +454,56 @@ describe("FR government (33.3)", () => {
     expect(lastLog(G, "mpitPlaced")?.args).toMatchObject({free: true});
   });
 
+  test("33.3 live: the free CP are spent inside 20.9, before the alliance rolls", () => {
+    const G = fresh();
+    G.powers.FR.government = "thirdRepublic";
+    G.phase = "end";
+    G.turn = 2;
+    G.flags.frAllianceCpTurn = 1;
+    for (const power of POWERS) G.powers[power].mpit = {te: 0, ta: 0, neutral: 0};
+    const before = G.powers.GE.mpit.te;
+    beginEndPhase(G, makeCtx([], seat("FR")));
+
+    // Walk the earlier 20.x steps (20.1/20.5) until 20.9 opens FR's own window.
+    let guard = 0;
+    while (G.pending !== null && G.pending.kind !== "thirdRepublicCp" && guard < 50) {
+      guard += 1;
+      const pending = G.pending;
+      const pick = pending.options.find((entry) => entry.id === "skip") ?? pending.options[0];
+      expect(resolvePending(G, makeCtx([], seat(pending.power)), pick.id)).toBeUndefined();
+    }
+
+    // The step suspends on FR's own window before any 8.6 roll.
+    expect(G.pending?.kind).toBe("thirdRepublicCp");
+    expect(G.pending?.power).toBe("FR");
+    expect(G.flags.frAllianceCp).toBe(2);
+
+    // One placement spends one free CP and the window re-opens for the second.
+    expect(resolvePending(G, makeCtx([], seat("FR")), "place:GE:te")).toBeUndefined();
+    expect(G.pending?.kind).toBe("thirdRepublicCp");
+    expect(G.powers.GE.mpit.te).toBe(before + 1);
+    expect(G.flags.frAllianceCp).toBe(1);
+    expect(lastLog(G, "mpitPlaced")?.args).toMatchObject({target: "GE", track: "te", free: true});
+
+    // "Done" lets the unspent CP lapse and the resolution rolls run.
+    expect(resolvePending(G, makeCtx([], seat("FR")), "done")).toBeUndefined();
+    expect(G.pending).toBeNull();
+    expect(G.flags.frAllianceCp).toBe(0);
+    expect(G.allianceReport).not.toBeNull();
+  });
+
+  test("33.3 live: the grant replaces an unspent balance instead of banking it", () => {
+    const G = fresh();
+    G.powers.FR.government = "thirdRepublic";
+    G.phase = "end";
+    G.turn = 2;
+    G.flags.frAllianceCpTurn = 1;
+    G.flags.frAllianceCp = 1;
+    resolveEnd(G, makeCtx());
+    expect(G.flags.frAllianceCp).toBe(2);
+    expect(G.flags.frAllianceCpTurn).toBe(2);
+  });
+
   test("negative: the grant is once per turn and needs the Third Republic", () => {
     const G = fresh();
     G.powers.FR.government = "secondEmpire";
@@ -475,6 +527,55 @@ describe("FR government (33.3)", () => {
 
     expect(rebuildZouave(G, makeCtx([], seat("FR")))).toBe(INVALID_MOVE);
     expect(lastLog(G, "zouaveRebuildRejected")).toBeDefined();
+  });
+
+  test("negative: a lost Algeria refuses the paid rebuild without spending CP", () => {
+    const G = fresh();
+    startAction(G, "FR", 4);
+    removeUnit(G, Object.values(G.units).find((u) => u.kind === "zouave")!.id);
+    G.spaces.algeria.control = "GE";
+
+    expect(rebuildZouave(G, makeCtx([], seat("FR")))).toBe(INVALID_MOVE);
+    expect(G.cpRemaining).toBe(4);
+    expect(landUnitsIn(G, "algeria").some((u) => u.kind === "zouave")).toBe(false);
+    expect(lastLog(G, "zouaveRebuildRejected")?.args).toMatchObject({
+      reasons: "The Zouaves can only be rebuilt in controlled Algeria",
+    });
+  });
+
+  test("negative: a live rebel army in Algeria refuses the paid rebuild", () => {
+    const G = fresh();
+    startAction(G, "FR", 4);
+    removeUnit(G, Object.values(G.units).find((u) => u.kind === "zouave")!.id);
+    placeUnit(G, "FR", "rebelArmy", "algeria", 1);
+
+    expect(rebuildZouave(G, makeCtx([], seat("FR")))).toBe(INVALID_MOVE);
+    expect(G.cpRemaining).toBe(4);
+  });
+
+  test("the prep rebuild only happens while Algeria is a legal destination", () => {
+    const G = fresh();
+    G.phase = "end";
+    removeUnit(G, Object.values(G.units).find((u) => u.kind === "zouave")!.id);
+    G.spaces.algeria.control = "GE";
+    applyPrepCharacteristics(G);
+    expect(landUnitsIn(G, "algeria").some((u) => u.kind === "zouave")).toBe(false);
+
+    G.spaces.algeria.control = "FR";
+    applyPrepCharacteristics(G);
+    expect(landUnitsIn(G, "algeria").some((u) => u.kind === "zouave")).toBe(true);
+    expect(lastLog(G, "zouaveRebuilt")?.args).toMatchObject({free: true});
+  });
+
+  test("the prep hook runs the free rebuild on the opening Prep Phase (not only at turn end)", () => {
+    const G = fresh();
+    removeUnit(G, Object.values(G.units).find((u) => u.kind === "zouave")!.id);
+    const prepBegin = (ImperialElegyGameDef.phases as unknown as Record<string, {onBegin: (G: ImperialElegyState, ctx: Ctx) => void}>).prep.onBegin;
+    prepBegin(G, makeCtx());
+    expect(landUnitsIn(G, "algeria").some((u) => u.kind === "zouave")).toBe(true);
+    // A repeat hook (the phase re-entry boardgame.io may make) does not duplicate.
+    prepBegin(G, makeCtx());
+    expect(Object.values(G.units).filter((u) => u.kind === "zouave" && u.owner === "FR")).toHaveLength(1);
   });
 });
 
@@ -588,6 +689,15 @@ describe("Jihad (33.6)", () => {
     expect(G.powers.OT.jihad).toBe(0);
     expect(lastLog(G, "jihadDiscarded")?.args).toMatchObject({markers: 2});
   });
+
+  test("a war the Ottomans sat out does not discard their Jihad markers", () => {
+    const G = fresh();
+    G.powers.OT.jihad = 2;
+    G.war = makeWar("GE", "FR", {victor: "attacker"});
+    applyWarEndCharacteristics(G, makeCtx());
+    expect(G.powers.OT.jihad).toBe(2);
+    expect(G.log.some((entry) => entry.key === "jihadDiscarded")).toBe(false);
+  });
 });
 
 describe("Europeanization (33.6)", () => {
@@ -615,6 +725,11 @@ describe("The Second Rome (33.5)", () => {
     expect(G.spaces.istanbul.occupiedBy).toBeNull();
     expect(G.persistent.otCapital).toBe("ankara");
     expect(lastLog(G, "secondRome")?.args).toMatchObject({space: "istanbul"});
+    // 33.5 gives control, not a Russian home space: no Endless Space halving or
+    // Russian home-space privileges follow from the Second Rome.
+    expect(G.spaces.istanbul.homeOverride).toBeUndefined();
+    expect(isHomeSpace(G, "istanbul", "RU")).toBe(false);
+    expect(endlessSpaceSupport(G, ["istanbul", "kavala"]).halvesSupport).toBe(false);
   });
 
   test("negative: an unoccupied Istanbul or a losing war leaves the space alone", () => {

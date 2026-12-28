@@ -82,8 +82,19 @@ export interface TableMapProps {
   art: TableArt;
   /** Unit counters: standing standees (default) or printed faces lying flat. */
   counters?: TableTokenStyle;
-  /** The renderer could not start; the host falls back to the sheet. */
+  /**
+   * The renderer could not start at all (no WebGL in this browser, or this
+   * canvas refused a second context): the host falls back to the sheet.  A
+   * context the browser merely took away is a different thing — see
+   * `onContextLost`.
+   */
   onUnavailable: () => void;
+  /** The browser took the context away (Android backgrounding); the table waits for it. */
+  onContextLost?: () => void;
+  /** The context came back and the table is drawn again. */
+  onContextRestored?: () => void;
+  /** Neither the browser nor a hand-requested restore brought the context back. */
+  onRecoveryFailed?: () => void;
   /** Right-click or long-press on a space: the host opens that space's action popover, the same list the sheet opens. */
   onContextRequest?: (id: SpaceId, point: {clientX: number; clientY: number}) => void;
   /** The seat reading the table: adds its supply line to the hover card. */
@@ -191,9 +202,15 @@ function statsEqual(a: TableStats, b: TableStats): boolean {
     && a.shadowsEnabled === b.shadowsEnabled && a.pixelRatio === b.pixelRatio;
 }
 
+/** How long a backgrounded app may hold the context before the host is told it is not coming back. */
+const RECOVERY_GRACE_MS = 4000;
+/** A second window after asking the browser for the context by hand. */
+const RECOVERY_RETRY_MS = 1000;
+
 export const TableMap = ({
   G, selected, onSelect, layerToggle, directMove = null, targets, locale, t, focusedTarget = null, onFocusTarget,
   frame = null, focus = null, homeCapital = null, section = null, art, counters = "standee", onUnavailable,
+  onContextLost = undefined, onContextRestored = undefined, onRecoveryFailed = undefined,
   onContextRequest = undefined, viewer = null, mapHint = null, mpit = null,
 }: TableMapProps) => {
   const holder = React.useRef<HTMLDivElement | null>(null);
@@ -218,6 +235,11 @@ export const TableMap = ({
   const walkingRef = React.useRef(0);
 
   const [ready, setReady] = React.useState(false);
+  /** The browser holds the table's context away (the canvas is blank until it returns). */
+  const [contextLost, setContextLost] = React.useState(false);
+  /** The armed recovery window, and whether the hand-requested restore has been made. */
+  const recoveryRef = React.useRef<number | null>(null);
+  const recoveryStage = React.useRef(0);
   const [stats, setStats] = React.useState<TableStats>({
     markers: 0,
     tokens: 0,
@@ -296,6 +318,45 @@ export const TableMap = ({
 
   // --------------------------------------------------------------- lifecycle
 
+  /** The latest host callbacks, read by the clock so a fresh closure per render cannot re-arm it. */
+  const hostRef = React.useRef({onContextLost, onContextRestored, onRecoveryFailed});
+  hostRef.current = {onContextLost, onContextRestored, onRecoveryFailed};
+
+  /** Drop the recovery clock; a restore or an unmount cancels it. */
+  const clearRecovery = React.useCallback(() => {
+    if (recoveryRef.current !== null) window.clearTimeout(recoveryRef.current);
+    recoveryRef.current = null;
+    recoveryStage.current = 0;
+  }, []);
+
+  /**
+   * The recovery clock, armed while the context is held. A backgrounded Android
+   * app comes back within a second or two of becoming visible, so the first window
+   * is generous; the second, shorter one follows a restore asked for by hand. Only
+   * after both does the host hear that the table is gone for good.
+   */
+  const armRecovery = React.useCallback(() => {
+    clearRecovery();
+    // A page nobody can see must not fail: the clock starts when the app is in
+    // front again (see the visibility effect), so a long trip to another app is
+    // not a trip to the printed sheet.
+    if (typeof document !== "undefined" && document.hidden) return;
+    const step = (): void => {
+      recoveryRef.current = null;
+      const scene = sceneRef.current;
+      if (scene === null || !scene.contextLostNow()) return;
+      if (recoveryStage.current === 0) {
+        recoveryStage.current = 1;
+        scene.recoverContext();
+        if (!scene.contextLostNow()) return;
+        recoveryRef.current = window.setTimeout(step, RECOVERY_RETRY_MS);
+        return;
+      }
+      hostRef.current.onRecoveryFailed?.();
+    };
+    recoveryRef.current = window.setTimeout(step, RECOVERY_GRACE_MS);
+  }, [clearRecovery]);
+
   React.useEffect(() => {
     const canvas = canvasRef.current;
     const holderNode = holder.current;
@@ -306,7 +367,18 @@ export const TableMap = ({
         art,
         counters,
         sheetTitle: bi(locale, "IMPERIAL ELEGY", "帝国挽歌"),
-        onContextLost: () => onUnavailable(),
+        // A taken context is a held breath, not a failure: keep the canvas and
+        // let the browser hand the same context back (see `scene.ts`).
+        onContextLost: () => {
+          setContextLost(true);
+          hostRef.current.onContextLost?.();
+          armRecovery();
+        },
+        onContextRestored: () => {
+          clearRecovery();
+          setContextLost(false);
+          hostRef.current.onContextRestored?.();
+        },
         onSheetLoaded: () => setStats(prev => { const next = sceneRef.current?.stats() ?? prev; return statsEqual(prev, next) ? prev : next; }),
         onFacePainted: () => setStats(prev => { const next = sceneRef.current?.stats() ?? prev; return statsEqual(prev, next) ? prev : next; }),
         // `renderer.info` is only populated after `renderer.render`; read it then.
@@ -336,6 +408,7 @@ export const TableMap = ({
     observer?.observe(holderNode);
     return () => {
       observer?.disconnect();
+      clearRecovery();
       sceneRef.current = null;
       scene.dispose();
       if (overlayFrame.current !== 0) cancelAnimationFrame(overlayFrame.current);
@@ -346,6 +419,26 @@ export const TableMap = ({
     // The scene is built once per mount; art and state changes use their own effects below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Coming back to the foreground while the context is still held: ask for it (a
+  // restore event that never arrives is the observed Android behaviour), and keep
+  // the recovery clock running so a silent failure still reaches the host.
+  React.useEffect(() => {
+    if (!contextLost) return;
+    const onVisible = (): void => {
+      if (document.visibilityState !== "visible") return;
+      // The restore likely arrives on its own now; ask for it in case it does not,
+      // and only then start (or restart) the clock that can report a real failure.
+      if (!sceneRef.current?.contextLostNow()) return;
+      if (recoveryRef.current === null) armRecovery();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("pageshow", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pageshow", onVisible);
+    };
+  }, [contextLost, armRecovery]);
 
   React.useEffect(() => {
     sceneRef.current?.setArt(art);
@@ -749,6 +842,7 @@ export const TableMap = ({
       data-triangles={stats.triangles}
       data-shadows={stats.shadowsEnabled ? "on" : "off"}
       data-pixel-ratio={stats.pixelRatio}
+      data-context-lost={contextLost ? "true" : "false"}
       role="application"
       aria-label={t.map}
       aria-describedby="ie-table-3d-legend"
@@ -792,7 +886,15 @@ export const TableMap = ({
           }}
         />
       )}
-      {(!ready || stats.texture === "pending" || stats.texture === "failed") && (
+      {contextLost ? (
+        // Android takes the context from a backgrounded app and usually gives it
+        // back within a second of the return. Say so instead of unmounting the
+        // table: the same canvas is what the browser restores into.
+        <div className="ie-table-3d-note" role="status" data-testid="ie-table-3d-context-lost">
+          {bi(locale, "The graphics context was released; restoring the table…",
+            "图形上下文已被系统释放，正在恢复桌面…")}
+        </div>
+      ) : (!ready || stats.texture === "pending" || stats.texture === "failed") && (
         // The paper stand-in is already on the sheet; this only says what is
         // happening, and it leaves once a scan (preview or full) is drawn.
         <div className="ie-table-3d-note" role="status" data-testid="ie-table-3d-loading">

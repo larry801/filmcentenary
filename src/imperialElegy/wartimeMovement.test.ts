@@ -197,6 +197,21 @@ describe("15.2.5 rail movement", () => {
     expect(planRail(G, "GE", army, "istanbul")).toMatchObject({ok: true, kind: "rail"});
   });
 
+  test("ordinary rail only uses the completed TSRR for RU and its wartime allies", () => {
+    const {G} = war();
+    G.powers.RU.tsrr = true;
+    for (const space of ["moscow", "urals", "siberia"]) {
+      G.spaces[space].control = "GE";
+      G.spaces[space].occupiedBy = null;
+      G.spaces[space].ally = null;
+    }
+    const army = placeUnit(G, "GE", "army", "moscow", 2).id;
+    // Siberia is reachable from Moscow only across the TSRR links.
+    expect(planRail(G, "GE", army, "siberia")).toMatchObject({ok: false, reason: "no-rail-path"});
+    G.war!.attackerAllies = ["RU"];
+    expect(planRail(G, "GE", army, "siberia")).toMatchObject({ok: true, kind: "rail"});
+  });
+
   test("rail cannot pass through or end in enemy or neutral space", () => {
     const {G, army} = war();
     G.spaces.pomerania.control = "GE";

@@ -429,6 +429,17 @@ describe("33.1 Blood and Iron!", () => {
     expect(G.revealedGoals ?? []).not.toContain("NG-08");
   });
 
+  test("declining shuffles the GE NG deck before drawing, like a normal draw", () => {
+    const G = fresh();
+    G.turn = 1;
+    G.powers.GE.goalDeck = ["NG-01", "NG-02", "NG-08", "NG-03"];
+    // Every die shows 1: Fisher-Yates swaps each position with index 0, so the
+    // deck order changes instead of drawing the unshuffled top three.
+    const ctx = makeCtx([1], "0");
+    runEndPhase(G, ctx, (pending) => (pending.kind === "bloodAndIron" ? "draw" : undefined));
+    expect(G.powers.GE.flags.ngChoices).toBe("NG-02,NG-08,NG-03");
+  });
+
   test("the choice is only offered on turn 1", () => {
     const G = fresh();
     G.turn = 3;
