@@ -2779,8 +2779,11 @@ export const beginScenarioGw = (G: ImperialElegyState, def: ScenarioDef): void =
   G.phase = "gwPlanning";
   G.persistent.italyAlliance = G.gw.italyAlliance ?? "neutral";
   G.flags.gwOutbreakItalyResolved = true;
-  // 33.6 Jihad: the Ottomans gain 3 Jihad markers at the start of the GW.
+  // 33.6 Jihad: the Ottomans gain 3 Jihad markers at the start of the GW. The
+  // scenario setup *is* the Outbreak Step, so it logs the grant like
+  // `outbreakGreatWar` does.
   G.powers.OT.jihad = (G.powers.OT.jihad ?? 0) + 3;
+  log(G, "OT", "jihadMarkersGained", {markers: 3, total: G.powers.OT.jihad});
   // 25.7: an alternate setup prints no order, so build one: "the alliance with the
   // GE player always goes first" (or, if GE is neutral, the UK's, then FR, AU,
   // RU). The alliances alternate and 25.7.1 puts the outnumbered alliance's bonus
