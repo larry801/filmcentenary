@@ -17,7 +17,7 @@
  * so the three panels keep their grid areas and the tab bar is hidden.
  */
 import React from "react";
-import {Icon} from "./Icon";
+import {Icon, type IconName} from "./Icon";
 import {bi} from "./boardHelpers";
 import type {MobileTab} from "./modelValues";
 import {useRovingTabs} from "./useRovingTabs";
@@ -26,6 +26,8 @@ import {sheetPosition, swipeDirection, stepTab, type SheetPosition} from "./shee
 export interface MobileDockTab {
   key: MobileTab;
   label: string;
+  /** The tab's icon; the printed family, 16 px, over its label on a phone. */
+  icon?: IconName;
   /** Optional marker on the tab, e.g. "!" for an owed decision or "⚔" for war. */
   badge?: React.ReactNode;
 }
@@ -218,7 +220,7 @@ export const MobileDock = ({
         </button>
 
         <div className="ie-mobile-tabs" role="tablist" aria-label={bi(locale, "Board sections", "面板分页")}>
-          {tabs.map(({key, label, badge}) => (
+          {tabs.map(({key, label, icon, badge}) => (
             <button
               key={key}
               type="button"
@@ -231,7 +233,8 @@ export const MobileDock = ({
               {...roving(key)}
               onClick={() => choose(key)}
             >
-              {label}
+              {icon !== undefined && <span className="ie-mobile-tab-icon" aria-hidden="true"><Icon name={icon} size={16}/></span>}
+              <span className="ie-mobile-tab-label">{label}</span>
               {badge !== undefined && badge !== null && <span className="ie-mobile-tab-badge">{badge}</span>}
             </button>
           ))}
@@ -247,7 +250,7 @@ export const MobileDock = ({
           title={isExpanded ? bi(locale, "Half-height panel", "半屏面板") : bi(locale, "Full-height panel", "全屏面板")}
           onClick={expand}
         >
-          <span aria-hidden="true"><Icon name={isExpanded ? "chevron-down" : "chevron-up"} size={16}/></span>
+          <span aria-hidden="true"><Icon name={isExpanded ? "minimize" : "maximize"} size={16}/></span>
         </button>
 
       </header>

@@ -164,6 +164,24 @@ test("a tab badge is rendered inside its own button", () => {
   expect(buttonMarkup(html, "ie-mobile-tab-hand")).not.toContain("ie-mobile-tab-badge");
 });
 
+test("a tab's icon sits over its label, and the label keeps the accessible name", () => {
+  const html = markup({
+    tabs: [
+      {key: "orders", label: "Orders", icon: "arrow-right"},
+      {key: "hand", label: "Hand"},
+    ],
+  });
+
+  const orders = buttonMarkup(html, "ie-mobile-tab-orders");
+  // The glyph is decorative: the button's own name is the printed word, so the
+  // icon wrapper is hidden from assistive tech and the label carries the text.
+  expect(orders).toMatch(/<span class="ie-mobile-tab-icon" aria-hidden="true">[\s\S]*data-icon="arrow-right"/);
+  expect(orders).toContain('<span class="ie-mobile-tab-label">Orders</span>');
+  expect(orders.indexOf("ie-mobile-tab-icon")).toBeLessThan(orders.indexOf("ie-mobile-tab-label"));
+  // A tab without an icon renders neither the wrapper nor an empty svg.
+  expect(buttonMarkup(html, "ie-mobile-tab-hand")).not.toContain("ie-mobile-tab-icon");
+});
+
 /* ------------------------------- expansion ------------------------------- */
 
 test("the expanded flag marks the full-height position on the root and its control", () => {

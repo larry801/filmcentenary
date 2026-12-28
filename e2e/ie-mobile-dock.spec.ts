@@ -160,6 +160,64 @@ test("the next-step bar stays compact at 390 and 320", async ({page}) => {
     await expect.poll(async () => (await bar.boundingBox())!.height).toBeLessThan(80);
 });
 
+/**
+ * The guide used to sit above the map, pushing it down from the top.  It is now
+ * the table's action footer: a direct child of `.ie-table`, between the map and
+ * the sheet, and it reads as one stack with them — the seams are measured, not
+ * looked at, because a stray gap or a lost `order` is exactly what this move
+ * gets wrong.
+ */
+for (const [width, height] of [[320, 568], [390, 844]]) {
+    test(`the guide stacks map → footer → sheet at ${width}×${height}`, async ({page}) => {
+        await page.setViewportSize({width, height});
+        await page.goto("/localIE");
+        const map = page.locator(".ie-map-region");
+        const guide = page.locator(".ie-table > .ie-next-bar");
+        const dock = page.getByTestId("ie-mobile-dock");
+        await expect(guide).toBeVisible();
+
+        const seams = async () => {
+            const [m, g, d] = [(await map.boundingBox())!, (await guide.boundingBox())!, (await dock.boundingBox())!];
+            return {
+                mapToGuide: g.y - (m.y + m.height),
+                guideToDock: d.y - (g.y + g.height),
+                guideBelowMap: g.y >= m.y + m.height - 1,
+                dockBelowGuide: d.y >= g.y + g.height - 1,
+            };
+        };
+
+        // Closed, half-open and full: the sheet changes height, the stack does not.
+        const closed = await seams();
+        await dock.getByTestId("ie-mobile-tab-log").tap();
+        await expect(dock).toHaveAttribute("data-open", "true");
+        const half = await seams();
+        await dock.getByTestId("ie-mobile-expand").tap();
+        await expect(dock).toHaveAttribute("data-expanded", "true");
+        const full = await seams();
+        for (const state of [closed, half, full]) {
+            expect(Math.abs(state.mapToGuide)).toBeLessThanOrEqual(1);
+            expect(Math.abs(state.guideToDock)).toBeLessThanOrEqual(1);
+            expect(state.guideBelowMap).toBe(true);
+            expect(state.dockBelowGuide).toBe(true);
+        }
+    });
+}
+
+test("every dock tab prints an icon over its word", async ({page}) => {
+    await page.goto("/localIE");
+    const tabs = page.getByTestId("ie-mobile-dock").getByRole("tab");
+    await expect(tabs).toHaveText(["指令", "手牌", "面板", "记录", "战局"]);
+    for (const tab of await tabs.all()) {
+        await expect(tab.locator(".ie-mobile-tab-icon svg")).toHaveCount(1);
+        await expect(tab.locator(".ie-mobile-tab-label")).toBeVisible();
+    }
+    // The selected tab is marked in the stylesheet, not by a markup class only:
+    // one selected page, and it carries the gilt mark's pseudo-element host.
+    const selected = page.getByTestId("ie-mobile-tab-orders");
+    await expect(selected).toHaveAttribute("aria-selected", "true");
+    expect(await selected.evaluate((node) => getComputedStyle(node, "::after").width)).toBe("18px");
+});
+
 test("the phone strip still reports World Tension", async ({page}) => {
     await page.goto("/localIE");
     const wtt = page.getByTestId("ie-track-wtt");
