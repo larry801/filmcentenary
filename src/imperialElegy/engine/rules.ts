@@ -2105,6 +2105,9 @@ export const OT_AUTONOMY_KEYS: ReadonlySet<SpaceId> = new Set<SpaceId>(["tripoli
 /**
  * 33.6: the land trace must reach another OT key — the pair cannot certify each other. At
  * setup none is reachable (Egypt is independent), so both are excluded until one is.
+ * The reached key must actually count: 12.11's pacification marker and a live rebel army
+ * keep a space from being counted as a controlled key (`controlCountsForScoring`), so
+ * neither can certify Tripoli/Tunisia while the key itself is suppressed.
  */
 export const hasOtAutonomyLandLoc = (G: ImperialElegyState, space: SpaceId): boolean => {
   if (!OT_AUTONOMY_KEYS.has(space)) return true;
@@ -2116,7 +2119,8 @@ export const hasOtAutonomyLandLoc = (G: ImperialElegyState, space: SpaceId): boo
       current !== space &&
       !OT_AUTONOMY_KEYS.has(current) &&
       ownsKey(G, current, "OT") &&
-      keyTypeForPower(G, current, "OT") !== undefined
+      keyTypeForPower(G, current, "OT") !== undefined &&
+      controlCountsForScoring(G, current)
     ) {
       return true;
     }
