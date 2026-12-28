@@ -735,9 +735,16 @@ test("a swipe's release does not also press the control under the finger", async
  * "now available" — four rows, all fingertip-tall, ahead of the action list, so
  * at 320×568 no action was on screen.  This walks a real match to the action
  * phase and proves the first action row is inside the body's scroll port at
- * both phone sizes.
+ * four phone sizes, including the two landscape ones: a half-height landscape
+ * sheet has a 92.4 px body at 844×390 and 72 px at 740×360, so its chrome
+ * cannot fit above the list and the sheet paints the list first, with the
+ * heading, the tabs and the unit strip after it.
+ *
+ * Some enabled buttons carry legacy test ids (`ie-gw-march`, …) instead of
+ * `ie-action-now-<id>`, and a hint line sits below the button inside its
+ * `ie-action` wrapper, so the boxes measured are the buttons themselves.
  */
-for (const [width, height] of [[320, 568], [390, 844]]) {
+for (const [width, height] of [[320, 568], [390, 844], [844, 390], [740, 360]]) {
     test(`the first action row is on screen when Orders opens at ${width}×${height}`, async ({page}) => {
         await page.setViewportSize({width: 1440, height: 900});
         await page.addInitScript(() => {
@@ -790,11 +797,20 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
         await page.waitForTimeout(1200);
 
         const port = (await page.getByTestId("ie-turn-panel-action").boundingBox())!;
-        const row = (await page.locator('[data-testid^="ie-action-now-"]').first().boundingBox())!;
-        const second = await page.locator('[data-testid^="ie-action-now-"]').nth(1).boundingBox();
+        // The rows' own buttons: some enabled buttons carry legacy ids
+        // (`ie-gw-march`, …) instead of `ie-action-now-<id>`, and a hint sits
+        // below the button inside its `ie-action` wrapper, so neither the button
+        // test ids nor the wrapper heights can locate the first row.
+        const rows = page.locator(".ie-mobile-dock .ie-orders-pane-actions .ie-action-now .ie-action > .ie-btn");
+        const row = (await rows.first().boundingBox())!;
+        const second = await rows.nth(1).boundingBox();
         expect(row.y + row.height).toBeLessThanOrEqual(port.y + port.height + 1);
         expect(second === null || second.y < port.y + port.height).toBe(true);
-        // The map keeps its floor while the sheet is half-open.
-        expect((await page.locator(".ie-map-region").boundingBox())!.height).toBeGreaterThanOrEqual(150);
+        // The map keeps its 150 px floor while the half sheet is open in
+        // portrait.  A landscape table has the sheet's own 36 dvh against the
+        // viewport's 390 px, so there the map only has to stay visible.
+        const map = (await page.locator(".ie-map-region").boundingBox())!.height;
+        if (height > 500) expect(map).toBeGreaterThanOrEqual(150);
+        else expect(map).toBeGreaterThan(0);
     });
 }
