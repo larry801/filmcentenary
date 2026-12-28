@@ -241,8 +241,15 @@ const ROWS: Row[] = [
 
 export const SPACES: Record<SpaceId, SpaceDef> = Object.fromEntries(ROWS.map((row) => [row.id, R(row)]));
 
-/** 33.5: the spaces joined by the printed `type: "tsrr"` railroad, plus Siberia. */
-export const TSRR_ROUTE: readonly SpaceId[] = ["moscow", "tsaritsyn", "urals", "siberia"];
+/** 33.5: the printed yellow-highlighted red-line route from Moscow to Korea, in order. */
+export const TSRR_ROUTE: readonly SpaceId[] = [
+  "moscow",
+  "urals",
+  "siberia",
+  "russian-far-east",
+  "manchuria",
+  "korea",
+];
 
 export const SPACE_IDS = ROWS.map((r) => r.id);
 
@@ -449,6 +456,7 @@ const CONNECTION_ROWS: [SpaceId, SpaceId, ConnectionType?][] = [
   ["st-petersburg", "finland"],
   ["st-petersburg", "baltic-states"],
   ["st-petersburg", "novgorod"],
+  ["st-petersburg", "urals", "severe"],
   ["finland", "baltic-states"],
   ["finland", "baltic-sea", "sea"],
   ["baltic-states", "riga"],
@@ -460,7 +468,7 @@ const CONNECTION_ROWS: [SpaceId, SpaceId, ConnectionType?][] = [
   ["northern-russia", "moscow"],
   ["moscow", "smolensk"],
   ["moscow", "orel"],
-  ["moscow", "tsaritsyn", "tsrr"],
+  ["moscow", "urals", "tsrr"],
   ["smolensk", "belorussia"],
   ["smolensk", "orel"],
   ["smolensk", "kiev"],
@@ -486,7 +494,7 @@ const CONNECTION_ROWS: [SpaceId, SpaceId, ConnectionType?][] = [
   ["southern-ukraine", "black-sea", "sea"],
   ["bessarabia", "black-sea", "sea"],
   ["tsaritsyn", "astrakhan"],
-  ["tsaritsyn", "urals", "tsrr"],
+  ["tsaritsyn", "urals", "severe"],
   ["astrakhan", "caucasus"],
   ["caucasus", "dagestan"],
   ["caucasus", "georgia"],
@@ -495,11 +503,11 @@ const CONNECTION_ROWS: [SpaceId, SpaceId, ConnectionType?][] = [
   ["dagestan", "azerbaijan"],
   ["georgia", "azerbaijan"],
   ["azerbaijan", "baku"],
-  ["urals", "siberia"],
+  ["urals", "siberia", "tsrr"],
   ["urals", "central-asia"],
-  ["siberia", "russian-far-east"],
+  ["siberia", "russian-far-east", "tsrr"],
   ["russian-far-east", "pacific-ocean", "sea"],
-  ["russian-far-east", "manchuria"],
+  ["russian-far-east", "manchuria", "tsrr"],
   ["riga", "baltic-sea", "sea"],
   ["baltic-states", "baltic-sea", "sea"],
   ["st-petersburg", "baltic-sea", "sea"],
@@ -533,8 +541,7 @@ const CONNECTION_ROWS: [SpaceId, SpaceId, ConnectionType?][] = [
   ["shanghai", "pacific-ocean", "sea"],
   ["guangzhou", "pacific-ocean", "sea"],
   ["shandong-peninsula", "manchuria"],
-  ["manchuria", "korea"],
-  ["manchuria", "russian-far-east"],
+  ["manchuria", "korea", "tsrr"],
   ["korea", "japan"],
   ["japan", "pacific-ocean", "sea"],
   ["caroline-islands", "pacific-ocean", "sea"],

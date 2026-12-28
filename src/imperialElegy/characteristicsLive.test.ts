@@ -11,7 +11,7 @@ import type {BattleState, GreatWarState, ImperialElegyState, Power, WarState} fr
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {placeUnit, removeUnit, resolveEffects} from "./engine/effects";
-import {landUnitsIn, recomputeTracks} from "./engine/rules";
+import {isHomeSpace, landUnitsIn, recomputeTracks} from "./engine/rules";
 import {changeStability} from "./engine/rules";
 import {outbreakGreatWar} from "./engine/greatWar";
 import {
@@ -28,7 +28,7 @@ import {
   tsrrRailMove,
   useJihad,
 } from "./moves";
-import {pacificationCost, thirdRepublicCp} from "./engine/characteristics";
+import {endlessSpaceSupport, pacificationCost, thirdRepublicCp} from "./engine/characteristics";
 import {DUAL_MONARCHY_CARD} from "./engine/characteristics";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
@@ -615,6 +615,11 @@ describe("The Second Rome (33.5)", () => {
     expect(G.spaces.istanbul.occupiedBy).toBeNull();
     expect(G.persistent.otCapital).toBe("ankara");
     expect(lastLog(G, "secondRome")?.args).toMatchObject({space: "istanbul"});
+    // 33.5 gives control, not a Russian home space: no Endless Space halving or
+    // Russian home-space privileges follow from the Second Rome.
+    expect(G.spaces.istanbul.homeOverride).toBeUndefined();
+    expect(isHomeSpace(G, "istanbul", "RU")).toBe(false);
+    expect(endlessSpaceSupport(G, ["istanbul", "kavala"]).halvesSupport).toBe(false);
   });
 
   test("negative: an unoccupied Istanbul or a losing war leaves the space alone", () => {

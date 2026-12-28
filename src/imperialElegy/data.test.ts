@@ -1,6 +1,6 @@
 import {ACTION_CARDS, HOME_CARDS, GREAT_WAR_CARDS} from "./constant/cards.data";
 import {GOALS, CAMPAIGN_GOALS, GOALS_BY_ID} from "./constant/goals";
-import {SPACES, SPACE_IDS, CONNECTIONS, connectionsOf} from "./constant/spaces";
+import {SPACES, SPACE_IDS, CONNECTIONS, TSRR_ROUTE, connectionBetween, connectionsOf} from "./constant/spaces";
 import {CAMPAIGN_SETUP} from "./constant/setup";
 import {setupImperialElegy} from "./engine/setup";
 import {recomputeTracks} from "./engine/rules";
@@ -91,6 +91,27 @@ test("setup quantities match the playbook", () => {
   expect(CAMPAIGN_SETUP.powers.UK.colonialKeys).toBe(7);
   expect(CAMPAIGN_SETUP.powers.OT.territorialKeys).toBe(8);
   expect(CAMPAIGN_SETUP.powers.OT.arabKeys).toBe(5);
+});
+
+test("the Trans-Siberian Railroad matches the printed Moscow–Korea route", () => {
+  const route = ["moscow", "urals", "siberia", "russian-far-east", "manchuria", "korea"];
+  expect(TSRR_ROUTE).toEqual(route);
+  const routeEdges = route.slice(1).map((space, index) => [route[index], space].sort().join("|")).sort();
+  const printedTsrrEdges = CONNECTIONS
+    .filter((connection) => connection.type === "tsrr")
+    .map((connection) => [connection.a, connection.b].sort().join("|"))
+    .sort();
+  expect(printedTsrrEdges).toEqual(routeEdges);
+  for (let i = 0; i < route.length - 1; i += 1) {
+    expect(connectionBetween(route[i], route[i + 1])?.type).toBe("tsrr");
+  }
+  // The western approach to Urals is the cross-map severe line from St. Petersburg
+  // and Tsaritsyn (yellow only on Moscow–Urals); Urals–Central Asia is an ordinary
+  // printed red land line, not part of the railroad.
+  expect(connectionBetween("st-petersburg", "urals")?.type).toBe("severe");
+  expect(connectionBetween("tsaritsyn", "urals")?.type).toBe("severe");
+  expect(connectionBetween("moscow", "tsaritsyn")).toBeUndefined();
+  expect(connectionBetween("urals", "central-asia")?.type).toBe("clear");
 });
 
 test("map data is closed and symmetric", () => {

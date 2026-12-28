@@ -20,7 +20,7 @@ import {
 } from "../types";
 import {POWER_DEFS, PowerDef} from "../constant/powers";
 import {MINOR_POWER_HOMES} from "../constant/setup";
-import {SPACES, TSRR_ROUTE, isNavalBox, neighboursOf} from "../constant/spaces";
+import {SPACES, TSRR_ROUTE, connectionBetween, isNavalBox, neighboursOf} from "../constant/spaces";
 import {isMetternichTurn} from "./scenario";
 import {hasOttomanArmyCounterFor, hasUkArmyCounterFor, nonPlayerHasCounterFor} from "./counters";
 import {ottomanArmyVariantOf} from "./ottomanArmy";
@@ -2257,17 +2257,36 @@ export const tsrrRail = (
   if (G.powers[power].flags.tsrrRailImpulse === tsrrImpulseKey(G)) {
     reasons.push("The railroad move was already used this impulse");
   }
+  const friendlyRailSpace = (space: SpaceId): boolean =>
+    friendlySpace(G, space, power) ||
+    (G.phase === "wartime" &&
+      ruAllyAtWar(G, power) &&
+      (G.spaces[space]?.control === "RU" || G.spaces[space]?.occupiedBy === "RU"));
+  const fromIndex = from === null ? -1 : TSRR_ROUTE.indexOf(from);
+  const toIndex = TSRR_ROUTE.indexOf(to);
   if (from === null) reasons.push("The army is not on the map");
-  else if (!TSRR_ROUTE.includes(from) || !TSRR_ROUTE.includes(to)) {
+  else if (fromIndex < 0 || toIndex < 0) {
     reasons.push("Both ends of the rail move must be on the Trans-Siberian Railroad");
   }
   if (from === to) reasons.push("The army must move to a different railroad space");
-  const friendlyDestination =
-    friendlySpace(G, to, power) ||
-    (G.phase === "wartime" &&
-      ruAllyAtWar(G, power) &&
-      (G.spaces[to]?.control === "RU" || G.spaces[to]?.occupiedBy === "RU"));
-  if (G.spaces[to] && !friendlyDestination) reasons.push("The railroad destination must be friendly");
+  if (fromIndex >= 0 && toIndex >= 0 && fromIndex !== toIndex) {
+    const step = fromIndex < toIndex ? 1 : -1;
+    // 15.2.5: the route is a chain of printed TSRR links, and the army may not
+    // pass through enemy or neutral spaces on its way to the destination.
+    for (let i = fromIndex; i !== toIndex; i += step) {
+      if (connectionBetween(TSRR_ROUTE[i], TSRR_ROUTE[i + step])?.type !== "tsrr") {
+        reasons.push("The railroad route is not a continuous Trans-Siberian Railroad");
+        break;
+      }
+    }
+    for (let i = fromIndex + step; i !== toIndex; i += step) {
+      if (!friendlyRailSpace(TSRR_ROUTE[i])) {
+        reasons.push("The railroad route must pass through friendly spaces");
+        break;
+      }
+    }
+  }
+  if (G.spaces[to] && !friendlyRailSpace(to)) reasons.push("The railroad destination must be friendly");
   // 5.5.3: a free TSRR rail move still cannot end overstacked.
   if (unit && from !== null && from !== to && movementEndProblem(G, to, [unit]) !== null) {
     reasons.push("The railroad move would end overstacked (5.5.3)");

@@ -5221,7 +5221,7 @@ export const applyWarEndCharacteristics = (G: ImperialElegyState, ctx: Ctx): voi
   const rome = secondRome(G, war);
   if (rome.applies) {
     setSpaceControl(G, "istanbul", "RU");
-    G.spaces.istanbul.homeOverride = "RU";
+    // 33.5 gives Russia control, not a home space: Istanbul stays an Ottoman home.
     // If RU takes Istanbul, Ankara becomes the Ottoman capital (33.5 special).
     G.persistent.otCapital = "ankara";
     log(G, "RU", "secondRome", {space: "istanbul"});
