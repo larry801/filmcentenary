@@ -72,6 +72,7 @@ import {
   keyTypeForPower,
   isPower,
   ITALIAN_ARMY_COUNTER_MAX,
+  ITALIAN_MINOR_POWERS,
   ITALIAN_STANDING_ARMIES,
   italianArmyDeploySpaces,
   italianArmyTarget,
@@ -4097,7 +4098,7 @@ export const establishItalianPresence = (G: ImperialElegyState, ctx?: Ctx): numb
   for (const unitId of Object.keys(G.units)) {
     const unit = G.units[unitId];
     if (!unit.space || !homes.includes(unit.space)) continue;
-    if (unit.owner === "Sardinia-Piedmont" || unit.owner === "Tuscany" || unit.owner === "Two Sicilies") removeUnit(G, unitId);
+    if (ITALIAN_MINOR_POWERS.has(String(unit.owner))) removeUnit(G, unitId);
   }
   const redeploy = redeployItaly(G, ctx);
   if (G.persistent.italyUnifiedAt === undefined) G.persistent.italyUnifiedAt = G.turn;

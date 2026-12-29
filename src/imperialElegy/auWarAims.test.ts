@@ -12,7 +12,7 @@ import type {ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {validateWarAim} from "./engine/limitedWar";
-import {declareWar} from "./moves";
+import {resolveWar, declareWar} from "./moves";
 import {placeUnit} from "./engine/effects";
 
 const makeCtx = (playerID: string | null = "0"): Ctx =>
@@ -101,6 +101,31 @@ describe("33.4 AU wars of unification on citizen nationalities", () => {
     expect(G.war?.attacker).toBe("AU");
     expect(G.war?.warAim).toBe("unification");
     expect(G.phase).toBe("wartime");
+  });
+
+  test("winning an AU citizenship war on an Italian space is not an Italian war of unification", () => {
+    const G = fresh();
+    startAction(G, "AU", 4);
+    G.spaces.tuscany.control = "GE";
+    G.spaces.tuscany.occupiedBy = "AU";
+    G.powers.AU.citizenship = ["Italians"];
+    // 22.1.2 clarification: AU does not gain the +1 card marker from its Incorporate wars.
+    G.flags.italyPetition = true;
+    const ctx = makeCtx(seat("AU"));
+    expect(declareWar(G, ctx, "GE", "unification", ["tuscany"], 2)).toBeUndefined();
+    const war = G.war!;
+    expect(war.italianBeneficiary).toBeUndefined();
+    const markers = G.powers.AU.cardMarkers;
+    war.status = "victory";
+
+    // 16.2.1 does not force a cession here, so an empty settlement is accepted.
+    expect(resolveWar(G, ctx, [])).toBeUndefined();
+    expect(G.war).toBeNull();
+    expect(G.persistent.italyUnified).toBeFalsy();
+    expect(G.flags.italyUnificationMpitCp).toBeUndefined();
+    expect(G.powers.AU.cardMarkers).toBe(markers);
+    expect(G.flags.italyPetition).toBe(true);
+    expect(G.log.some((entry) => entry.args?.issues === "mandatory-cession-missing")).toBe(false);
   });
 });
 

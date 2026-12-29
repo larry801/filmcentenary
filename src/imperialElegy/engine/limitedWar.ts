@@ -1816,9 +1816,17 @@ const printedNationalitiesOf = (space: SpaceId): readonly string[] => {
   return DEFAULT_SPACE_NATIONALITIES[space] ?? [];
 };
 
-/** Rule 16.2.1: a victorious attacker must cede territory in a liberation or Italian unification war (objectives hold Italian nationality). */
+/**
+ * Rule 13.2.1: an Italian war of unification is declared by a player holding a
+ * diplomacy/ally marker with Sardinia-Piedmont or the Two Sicilies, and the
+ * declaration names the state that receives the conquered land.  A
+ * unification-aim war without that beneficiary is a 33.4 AU citizenship war
+ * (or a GE unification war), not 13.2.1 — 22.1.2's clarification excludes the
+ * AU's Incorporate wars from the Italian marker for exactly that reason.
+ */
 export const isItalianUnificationWar = (war: WarState): boolean =>
   war.warAim === "unification" &&
+  war.italianBeneficiary !== undefined &&
   war.objectives.some((space) => printedNationalitiesOf(space).includes("Italians"));
 
 export const warRequiresMandatoryCession = (war: WarState): boolean =>
@@ -2795,8 +2803,12 @@ export const applyTreaty = (
       ? italyKnockoutCessionSpaces(G, war, validation.imposingSide)
       : war.objectives);
     // 13.2.1: an Italian unification war's cessions go to the named Italian state,
-    // not the victorious player; it stays allied to the winning attacker.
-    const italianRecipient = isItalianUnificationWar(war) ? war.italianBeneficiary : undefined;
+    // not the victorious player; it stays allied to the winning attacker.  If
+    // Italy already unified, its minor powers ceased to exist (22.2) and the
+    // ceded space is Italian-controlled.
+    const italianRecipient = isItalianUnificationWar(war)
+      ? (isItalyUnified(G) ? "IT" : war.italianBeneficiary)
+      : undefined;
     for (const space of spaces) {
       const original = SPACES[space]?.control ?? null;
       // 14.1: the space may belong to a co-defender, not the primary loser; that
@@ -2808,7 +2820,7 @@ export const applyTreaty = (
         cessionReceivers.push(holder);
       }
       if (italianRecipient !== undefined) {
-        setControl(G, space, italianRecipient, {ally: war.attacker});
+        setControl(G, space, italianRecipient, {ally: italianRecipient === "IT" ? null : war.attacker});
         affectedSpaces.push(space);
         continue;
       }
