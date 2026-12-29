@@ -100,7 +100,7 @@ import {
 import {applyAuSerbiaClause, applyOttomanWinterJoin} from "./scenario";
 import {beginGwImpulse, gwActionAllowance, gwMilitaryFinished, recordGwAction} from "./gwImpulse";
 import {deployReserveLimit, planDeployReserves} from "./limitedWar";
-import {planMarch} from "./wartimeMovement";
+import {planMarch, railAllowance} from "./wartimeMovement";
 import {blockadedAt, tsrrConnectionUsable} from "./blockade";
 
 // 17.1 / 29.1: keep the historical greatWarFlow exports working for callers (and tests) that import the shared blockade helpers from this module.
@@ -2013,6 +2013,16 @@ export const performGwManeuver = (
       for (const id of ids) {
         const problem = gwLandMoveProblem(G, power, id, request.to, request.kind);
         if (problem !== null) return problem;
+      }
+      // 15.2.5 / 27.5: rail is limited to "armies equal to half their industry
+      // (round up)", so one rail action may carry only that many army counters.
+      // ECs attached to a railed army ride for free; a lone EC/EF counts as one.
+      if (request.kind === "rail") {
+        const allowance = railAllowance(G, gwAllyImpulseFor(G, power) === "IT" ? "IT" : power);
+        const carried = units.filter((unit) => !unit.attachedTo || !ids.includes(unit.attachedTo)).length;
+        if (carried > allowance) {
+          return fail("invalidTarget", `15.2.5 permits railing at most ${allowance} army counters per action`);
+        }
       }
       const friendlyDestination = maneuverFriendly(G, request.to, power);
       const freeMarchTo = formerlyControlledMarchAllowed(G, power, request.to);

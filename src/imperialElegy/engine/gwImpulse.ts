@@ -48,6 +48,10 @@ export const beginGwImpulse = (G: ImperialElegyState, power: Power): void => {
     power, turn: G.gw.turn, index: G.turnIndex, serial: G.gw.impulseSeq, acted: false,
   };
   G.powers[power].flags.gwActionsThisImpulse = 0;
+  // 18.8: "this can only happen once per impulse".  The decisive-battle bonus is
+  // impulse-scoped, and the action/war resets in `moves.ts` never run on a GW
+  // impulse, so a used bonus would otherwise stay spent for the whole war.
+  delete G.flags.decisiveBonusUsed;
 };
 
 export type GwImpulseReason = "busy" | "notActive" | "notBelligerent" | "budget" |
