@@ -152,6 +152,7 @@ import {
   usCanLeaveNorthAmerica,
   usNorthAtlanticCheck,
   usSouthEntryRefusal,
+  usSouthForceRefusal,
   italyEntryAvailable,
 } from "./gwMajors";
 import {openDecision, option} from "./pending";
@@ -1977,8 +1978,10 @@ export const performGwManeuver = (
       const usAttackers = landUnitsIn(G, request.from).filter((unit) => unit.owner === "US");
       const usBlocked = usNorthAmericaExitGuard(G, power, usAttackers, request.to);
       if (usBlocked) return usBlocked;
-      // 32.1: the South can never be invaded — no non-US land battle there.
-      const southBlocked = usSouthEntryRefusal(G, power, request.to);
+      // 32.1: the South can never be invaded — no non-US land battle there.  During
+      // the US impulse the controller is a player (26.3), so the force check in
+      // `checkLandBattle` (all attackers must be US) decides instead.
+      const southBlocked = gwAllyImpulseFor(G, power) === "US" ? null : usSouthEntryRefusal(G, power, request.to);
       if (southBlocked !== null) return fail("invalidTarget", southBlocked);
       const battle = beginLandBattle(G, ctx, power, request.from, request.to);
       if (!battle) return fail("invalidBattle", "No legal land battle from that space");
@@ -2029,6 +2032,9 @@ export const performGwManeuver = (
       // 32.1: the US may not march or rail armies out of North America while an enemy-held Mexico/Canada gate remains unoccupied.
       const usBlocked = usNorthAmericaExitGuard(G, power, units.filter((unit) => unit.owner === "US"), request.to);
       if (usBlocked) return usBlocked;
+      // 32.1: only US units may enter the South; the acting player is not the US.
+      const southRefused = usSouthForceRefusal(G, units, request.to);
+      if (southRefused !== null) return fail("invalidTarget", southRefused);
       for (const unit of units) moveUnit(G, unit, request.to);
       if (request.kind === "march" && !friendlyDestination && freeMarchTo) {
         log(G, power, "gwFreeMarch", {
@@ -2061,13 +2067,18 @@ export const performGwManeuver = (
       // 19.0: enemy ships at the destination are a contact battle, not an illegal parking spot.
       const contact = navalUnitsIn(G, request.to).some((unit) => hostileOwner(G, power, unit.owner));
       // 12.3: unlimited movement through European Waters, so the GW maneuver uses the same multi-box planner as the wartime move (gates, port entry, NMP).
-      const plan = planNavalMove(G, power, from, request.to, {allowEnemyDestination: contact});
+      // 32.1: the moving force's owners decide whether the South may be entered.
+      const plan = planNavalMove(G, power, from, request.to, {
+        allowEnemyDestination: contact,
+        owners: units.map((unit) => String(unit?.owner)),
+      });
       if (!plan.ok) {
         // 3.4.1: a direct caller gets the same permission prompt as the live wrappers before the budget is spent.
         if (plan.reason === "dardanellesPermission" || plan.reason === "denmarkPermission") {
           const route = planNavalMove(G, power, from, request.to, {
             allowEnemyDestination: contact,
             ignoreDardanellesGate: true,
+            owners: units.map((unit) => String(unit?.owner)),
           });
           if (route.ok && requestStraitPassages(G, ctx, power, from, request.to, route.path)) {
             return fail("invalidTarget", "The strait controller's permission is required", true);

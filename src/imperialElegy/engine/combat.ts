@@ -8,6 +8,7 @@ import {
   allied,
   gwEntryLocked,
   gwSideOfPower,
+  gwMajorOnPowerSide,
   ownerFriendlyTo,
   atWar,
   brokenLoc,
@@ -68,7 +69,7 @@ import {
   opponentIsNonRebelArmy,
   eliteDecisionPower,
 } from "./eliteBonus";
-import {applyGwMajorDecisiveDefeat, forceLeader, forceLeaderFromOwners, syncItalianHomeKeys, usSouthEntryRefusal} from "./gwMajors";
+import {applyGwMajorDecisiveDefeat, forceLeader, forceLeaderFromOwners, syncItalianHomeKeys, usSouthForceRefusal} from "./gwMajors";
 import {
   COMBAT_CARD_BY_ID,
   a043DiscardCostCards,
@@ -294,6 +295,12 @@ const unitCanSupportSide = (
   unit: Unit,
 ): boolean => {
   const leader = side === "attacker" ? battle.attacker : defenderSupportPower(G, battle);
+  // 26.3: US/Italian units may participate in a player-launched battle, including
+  // as supporting armies, without spending the player's budget to command them.
+  if (gwMajorOnPowerSide(G, battle.attacker, unit.owner)) {
+    if (side === "attacker") return true;
+    return leader !== null && gwMajorOnPowerSide(G, leader, unit.owner);
+  }
   if (isPower(unit.owner)) {
     if (side === "attacker") {
       return unit.owner === battle.attacker || allied(G, unit.owner, battle.attacker);
@@ -549,9 +556,6 @@ export const checkLandBattle = (
       return deny("not-adjacent");
     }
   }
-  // 32.1: a non-US attack into the South would put enemy units in the one space
-  // reserved for the US — no legal battle.
-  if (usSouthEntryRefusal(G, actor, to) !== null) return deny("us-south");
   const allyImpulse = gwAllyImpulseFor(G, actor);
   // Owner filter first, then 15.2.3, so the panel can tell "nothing to attack
   // with" from "everything deployed this impulse".
@@ -560,8 +564,10 @@ export const checkLandBattle = (
       u.owner === actor ||
       // 15.4.1: Italian units attack during the Italian wartime impulse.
       (u.owner === "IT" && G.flags.italyImpulse === true && actor === G.activePower) ||
-      // 26.3: the controller attacks with US/Italian units during their impulse.
+      // 26.3: the controller attacks with US/Italian units during their impulse,
+      // and those units may also join a player-launched battle on their side.
       (allyImpulse !== null && u.owner === allyImpulse) ||
+      gwMajorOnPowerSide(G, actor, u.owner) ||
       commandsAlliedMinor(G, actor, u.owner),
   );
   if (candidates.length === 0) return deny("no-attacker");
@@ -571,6 +577,9 @@ export const checkLandBattle = (
   // GW-01: a power entering the GW cannot attack until after the active player's next impulse.
   const attackUnits = notDeployed.filter((u) => !gwEntryLocked(u));
   if (attackUnits.length === 0) return deny("attackers-gw-entry-locked");
+  // 32.1: only US units may enter the South — checked on the actual attacking
+  // force, because the US impulse is run by a player (26.3).
+  if (usSouthForceRefusal(G, attackUnits, to) !== null) return deny("us-south");
   const hostileDefenders = landUnitsIn(G, to).filter((u) => hostileOwner(G, actor, u.owner, to));
   // 21.4: players must first attack the units of enemy powers, so rebels in a
   // space also holding enemy-power units stand out of this battle; a rebel-only

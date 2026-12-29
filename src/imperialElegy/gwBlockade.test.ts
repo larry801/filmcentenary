@@ -185,6 +185,22 @@ describe("29.1.1 the US and blockade", () => {
     expect(res.usStabilityLoss).toBe(0);
     expect(G.gw!.usStability).toBe(3);
   });
+
+  test("an enemy-controlled minor's squadron costs the US 1 stability (32.4 / 15.4)", () => {
+    const G = baseGw({neutrals: [], usIn: true});
+    G.flags.usSide = "te";
+    // Japan under GE's control fights on the TA side, so its ships are enemies of the US.
+    G.spaces.japan.ally = "GE";
+    placeUnit(G, "Japan", "squadron", "north-atlantic", 2);
+    const res = resolveGwWinter(G, makeCtx());
+    expect(res.ok).toBe(true);
+    if (!res.ok) throw new Error(res.message);
+    expect(res.usStabilityLoss).toBe(-1);
+    expect(G.gw!.usStability).toBe(2);
+    expect(G.log.find((entry) => entry.key === "gwMajorStability")?.args).toMatchObject({
+      cause: "northAtlantic",
+    });
+  });
 });
 
 describe("29.1/29.2 sea-route gates", () => {

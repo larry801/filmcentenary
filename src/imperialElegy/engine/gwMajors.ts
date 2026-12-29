@@ -12,14 +12,18 @@ import {SPACES} from "../constant/spaces";
 import {
   displaceAlliedUnitsInTerritory,
   gwMajorSide,
+  gwSideOfPower,
   isArmyKind,
+  isMinorPowerOwner,
   isPower,
   log,
+  minorController,
   occupyingOwners,
   removeAllUnitsOf,
   removeGwSurrenderMarkers,
   sweepOrphanedMinorUnits,
 } from "./rules";
+import {gwNonPlayerSide} from "./gwNonPlayer";
 import {isItalyUnified} from "./italyEntry";
 
 export type GwMajor = "US" | "IT";
@@ -79,29 +83,59 @@ export const gw02EventOpen = (G: ImperialElegyState, power: Power): boolean => {
 export const gwMajorFighting = (G: ImperialElegyState, major: GwMajor): boolean =>
   G.gw?.active === true && !hasSurrendered(G, major) && gwMajorSide(G, major) !== null;
 
-/** Whether a power/major owner is an enemy of `major`'s GW side. */
+/**
+ * 30.2/32.1: whether `owner` is an enemy of `major`'s GW side.  A neutral player or
+ * an undeclared, uncontrolled minor is NOT an enemy (32.3); a minor is hostile only
+ * when 32.4 put it on the opposing side or a player on that side controls it.  This
+ * is the same question `rules.ts#hostileOwner` answers for a player, so the two
+ * gates (battles and the US stability lists) agree.
+ */
 const enemyOfMajor = (G: ImperialElegyState, major: GwMajor, owner: unknown): boolean => {
+  if (typeof owner !== "string") return false;
   const side = gwMajorSide(G, major);
   if (!G.gw || side === null) return false;
+  if (owner === major) return false;
   if (isPower(owner)) {
     if (G.powers[owner]?.eliminated) return false;
     const other = side === "te" ? G.gw.ta : G.gw.te;
     return other.includes(owner);
   }
-  if (owner === "US" || owner === "IT") {
-    if (owner === major) return false;
-    const otherSide = gwMajorSide(G, owner);
+  if (owner === "US" || owner === "United States" || owner === "IT" || owner === "Italy") {
+    const other = owner === "US" || owner === "United States" ? "US" : "IT";
+    if (other === major) return false;
+    const otherSide = gwMajorSide(G, other) ?? gwNonPlayerSide(G, other);
     return otherSide !== null && otherSide !== side;
+  }
+  if (isMinorPowerOwner(owner)) {
+    // 32.4: a declared non-player fights for the alliance that declared on it.
+    const declared = gwNonPlayerSide(G, owner);
+    if (declared !== null) return declared !== side;
+    // 15.4: a player-controlled minor follows that controller's side.
+    const controller = minorController(G, owner);
+    if (controller !== null) {
+      const controllerSide = gwSideOfPower(G, controller);
+      return controllerSide !== null && controllerSide !== side;
+    }
   }
   return false;
 };
 
 const friendOfMajor = (G: ImperialElegyState, major: GwMajor, owner: unknown): boolean => {
+  if (typeof owner !== "string") return false;
   const side = gwMajorSide(G, major);
   if (!G.gw || side === null) return false;
   if (owner === major) return true;
   if (isPower(owner)) return (side === "te" ? G.gw.te : G.gw.ta).includes(owner);
-  if (owner === "US" || owner === "IT") return gwMajorSide(G, owner) === side;
+  if (owner === "US" || owner === "United States" || owner === "IT" || owner === "Italy") {
+    const other = owner === "US" || owner === "United States" ? "US" : "IT";
+    return (gwMajorSide(G, other) ?? gwNonPlayerSide(G, other)) === side;
+  }
+  if (isMinorPowerOwner(owner)) {
+    const declared = gwNonPlayerSide(G, owner);
+    if (declared !== null) return declared === side;
+    const controller = minorController(G, owner);
+    return controller !== null && gwSideOfPower(G, controller) === side;
+  }
   return false;
 };
 
@@ -265,42 +299,38 @@ export interface NorthAmericaExitCheck {
 /** The two North America submap spaces the printed rule names. */
 export const NORTH_AMERICA_GATE_SPACES: readonly SpaceId[] = ["mexico", "canada"];
 
-/** Whether an owner belongs to the US's Great War side (US or an ally). */
+/** Whether an owner belongs to the US's Great War side (US or an ally, including an allied minor). */
 const usSideOwner = (G: ImperialElegyState, owner: unknown): boolean => {
   if (owner === "US" || owner === "United States") return true;
-  if (owner === "IT") {
-    const usSide = gwMajorSide(G, "US");
-    return usSide !== null && gwMajorSide(G, "IT") === usSide;
-  }
-  if (!isPower(owner)) return false;
   const side = gwMajorSide(G, "US");
   if (side === null || !G.gw) return false;
-  return (side === "te" ? G.gw.te : G.gw.ta).includes(owner);
+  if (owner === "IT" || owner === "Italy") {
+    return (gwMajorSide(G, "IT") ?? gwNonPlayerSide(G, "IT")) === side;
+  }
+  if (isPower(owner)) return (side === "te" ? G.gw.te : G.gw.ta).includes(owner);
+  if (typeof owner === "string" && isMinorPowerOwner(owner)) {
+    const declared = gwNonPlayerSide(G, owner);
+    if (declared !== null) return declared === side;
+    const controller = minorController(G, owner);
+    return controller !== null && gwSideOfPower(G, controller) === side;
+  }
+  return false;
 };
 
-/** Enemy (or hostile minor) control, occupation or land unit in a gate space. */
+/** Enemy control, occupation, alliance marker or land unit in a gate space (32.1 "now enemies of the US"). */
 const usEnemyHolds = (G: ImperialElegyState, space: SpaceId): boolean => {
   const state = G.spaces[space];
   if (!state) return false;
-  const hostileOwner = (owner: unknown): boolean => {
-    if (owner === null || owner === undefined) return false;
-    if (usSideOwner(G, owner)) return false;
-    if (isPower(owner)) {
-      // A player power is an enemy only when it is a belligerent on the other side; a neutral power is not at war with the US (32.3).
-      return G.gw?.te.includes(owner) === true || G.gw?.ta.includes(owner) === true;
-    }
-    if (owner === "IT") {
-      const side = gwMajorSide(G, "IT");
-      return side !== null && side !== gwMajorSide(G, "US");
-    }
-    // An independent minor power is hostile unless it is allied to the US side.
-    return !(state.ally !== null && state.ally !== undefined && usSideOwner(G, state.ally));
-  };
-  if (hostileOwner(state.control)) return true;
-  if (hostileOwner(state.occupiedBy)) return true;
+  // 32.5: active rebels are hostile to every power involved in the GW.
+  const hostile = (owner: unknown): boolean =>
+    enemyOfMajor(G, "US", owner) ||
+    (typeof owner === "string" && owner.startsWith("REBEL:"));
+  if (hostile(state.control)) return true;
+  if (hostile(state.occupiedBy)) return true;
+  if (hostile(state.ally)) return true;
   return state.units.some((id) => {
     const unit = G.units[id];
-    return Boolean(unit) && unit!.naval !== true && hostileOwner(unit!.owner);
+    return Boolean(unit) && unit!.naval !== true && hostile(unit!.owner);
   });
 };
 
@@ -336,6 +366,27 @@ export const usSouthEntryRefusal = (G: ImperialElegyState, owner: string, to: Sp
   if (owner === "US") return null;
   return "Only the US can have units in the South space";
 };
+
+/**
+ * 32.1 on the units actually entering: US units may enter their own home, every
+ * other owner may not.  The acting player is not the US (26.3), so the live move
+ * gates must ask the force, not the seat.
+ */
+export const usSouthOwnersRefusal = (
+  G: ImperialElegyState,
+  owners: readonly string[],
+  to: SpaceId,
+): string | null => {
+  if (to !== US_SOUTH_SPACE || !G.gw?.active || owners.length === 0) return null;
+  if (owners.every((owner) => owner === "US" || owner === "United States")) return null;
+  return "Only the US can have units in the South space";
+};
+
+export const usSouthForceRefusal = (
+  G: ImperialElegyState,
+  units: readonly Unit[],
+  to: SpaceId,
+): string | null => usSouthOwnersRefusal(G, units.map((unit) => String(unit.owner)), to);
 
 /** 32.1: only a US army leaving North America is restricted; fleets and moves inside North America are not. */
 export const usArmyMayLeaveNorthAmerica = (G: ImperialElegyState, unit: Unit, to: SpaceId): boolean => {

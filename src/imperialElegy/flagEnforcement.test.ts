@@ -426,6 +426,20 @@ describe("GW-07 Submarines", () => {
     }
   });
 
+  test("a 6 does not move the US chit once the US has joined the war", () => {
+    const G = baseGw();
+    G.gw!.usIn = true;
+    G.flags.usSide = "te";
+    G.persistent.usAlliance = "teCommitted";
+    G.powers.GE.gwBudget = 5;
+    playGwEvent(G, "IE-GW-07");
+    resolvePending(G, ctxFor("GE"), "GE");
+    expect(resolvePending(G, ctxFor("GE", [6]), "zero")).toBeUndefined();
+    expect(G.persistent.usAlliance).toBe("teCommitted");
+    expect(G.flags.usSide).toBe("te");
+    expect(G.powers.GE.gwBudget).toBe(3);
+  });
+
   test("a 6 without a shift direction still costs two CP", () => {
     const G = baseGw();
     G.powers.FR.gwBudget = 6;

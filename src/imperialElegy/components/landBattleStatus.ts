@@ -9,7 +9,7 @@
 import type {ImperialElegyState, Power, SpaceId} from "../types";
 import {neighboursOf} from "../constant/spaces";
 import {landBattleProblem, type LandBattleProblem} from "../engine/combat";
-import {commandsAlliedMinor, gwAllyImpulseFor, hostileOwner, maneuverDestinationProblem} from "../engine/rules";
+import {commandsAlliedMinor, gwAllyImpulseFor, hostileOwner, maneuverDestinationProblem, gwMajorOnPowerSide} from "../engine/rules";
 import {gwActionAllowance, type GwImpulseReason} from "../engine/gwImpulse";
 import {onMySide} from "./battleSides";
 
@@ -55,9 +55,11 @@ const commandedForBattle = (G: ImperialElegyState, power: Power, unitId: string)
   if (unit.owner === power) return true;
   // 15.4.1: Italian units attack during the Italian wartime impulse.
   if (unit.owner === "IT" && G.flags.italyImpulse === true && power === G.activePower) return true;
-  // 26.3: the controller attacks with US/Italian units during their impulse.
+  // 26.3: the controller attacks with US/Italian units during their impulse; those
+  // units may also join a player-launched battle on their side.
   const allyImpulse = gwAllyImpulseFor(G, power);
   if (allyImpulse !== null && unit.owner === allyImpulse) return true;
+  if (gwMajorOnPowerSide(G, power, unit.owner)) return true;
   return commandsAlliedMinor(G, power, unit.owner);
 };
 

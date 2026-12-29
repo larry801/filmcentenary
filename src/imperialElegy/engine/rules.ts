@@ -570,6 +570,25 @@ export const gwSideOfPower = (G: ImperialElegyState, power: Power): GwSide | nul
   !G.gw?.active ? null : G.gw.te.includes(power) ? "te" : G.gw.ta.includes(power) ? "ta" : null;
 
 /**
+ * 26.3: a US/Italian major fights on `power`'s Great War side.  The units stay on
+ * their own budget, but they may join the player's land battle, so the battle gate
+ * and the support window must recognise them.
+ */
+export const gwMajorOnPowerSide = (
+  G: ImperialElegyState,
+  power: Power,
+  owner: unknown,
+): owner is "US" | "IT" => {
+  const major = owner === "US" || owner === "United States" ? "US"
+    : owner === "IT" || owner === "Italy" ? "IT"
+      : null;
+  if (major === null) return false;
+  const side = gwMajorSide(G, major) ?? gwNonPlayerSide(G, major);
+  const mine = gwSideOfPower(G, power);
+  return side !== null && mine !== null && side === mine;
+};
+
+/**
  * Whether `owner` is an enemy of `power` in battle. 15.4: an allied minor fights for its
  * controller, resolved before `atWar`, so a controller cannot attack its own minor ally.
  */
@@ -1243,9 +1262,12 @@ export const brokenLoc = (G: ImperialElegyState, power: Power, space: SpaceId): 
 /**
  * 5.5.1: 3 armies on main-map land, 2 elsewhere, 2 in OT home spaces (Europe included);
  * ECs and EFs never count (5.5.2). North Africa counts as main map; OT applies first.
+ * The South is the printed exception: 32.1 puts 3 US armies there on entry, so the
+ * space must hold them (only the US may enter it anyway).
  */
 export const landStackingLimit = (space: SpaceId): number => {
   if (SPACES[space]?.home === "OT") return 2;
+  if (space === "the-south") return 3;
   if (SPACES[space]?.submap === "main") return 3;
   return 2;
 };
