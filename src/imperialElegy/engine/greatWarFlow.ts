@@ -276,6 +276,9 @@ export const gwLandMoveProblem = (
     return fail("invalidTarget", "The unit starts in an unfriendly space");
   }
   if (!landSpace(G, to)) return fail("invalidTarget", "Destination must be a land space");
+  // 32.1: only US units may enter the South; the acting player is not the US (26.3).
+  const southRefused = usSouthForceRefusal(G, [unit], to);
+  if (southRefused !== null) return fail("invalidTarget", southRefused);
   if (kind === "march") {
     // 15.2.4/27.5: the Great War march is the ordinary wartime march: one
     // space, or two clear connections into a space with no enemy land/fort.
@@ -2033,9 +2036,6 @@ export const performGwManeuver = (
       // 32.1: the US may not march or rail armies out of North America while an enemy-held Mexico/Canada gate remains unoccupied.
       const usBlocked = usNorthAmericaExitGuard(G, power, units.filter((unit) => unit.owner === "US"), request.to);
       if (usBlocked) return usBlocked;
-      // 32.1: only US units may enter the South; the acting player is not the US.
-      const southRefused = usSouthForceRefusal(G, units, request.to);
-      if (southRefused !== null) return fail("invalidTarget", southRefused);
       for (const unit of units) moveUnit(G, unit, request.to);
       if (request.kind === "march" && !friendlyDestination && freeMarchTo) {
         log(G, power, "gwFreeMarch", {

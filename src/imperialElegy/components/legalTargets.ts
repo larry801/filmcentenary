@@ -72,7 +72,8 @@ const navalTargets = (input: LegalTargetsInput): SpaceId[] => {
   return Object.keys(G.spaces).filter((id) => {
     const to = id as SpaceId;
     if (to === from) return false;
-    const plan = planNavalMove(G, power, from, to);
+    // 32.1: the selected fleet's owner decides whether the South may be entered.
+    const plan = planNavalMove(G, power, from, to, {owners: [String(unit.owner)]});
     // 19.0: contact with enemy ships is a battle, offered by the naval-battle
     // intent; the plain move lists only reachable spaces.
     return plan.ok;
