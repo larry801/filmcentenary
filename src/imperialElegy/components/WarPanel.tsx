@@ -102,11 +102,6 @@ export const WarPanel = (props: WarPanelProps) => {
   const surrenderVisible = isPrincipal && viewer !== null && !readOnly && !eliminated && pending === null && canSurrender(G, viewer)
     && (war.status !== "maneuver" || holdsWarImpulse(G, viewer));
   const peaceVisible = isPrincipal && phase === "wartime" && war.status === "maneuver" && viewer !== null && !readOnly && !pending;
-  const reportSummary = [
-    `${t.seats[war.attacker]} ${war.budgets[war.attacker] ?? 0}`,
-    `${isLoneMinorWar(war) ? minorName(t, locale, loneMinorDefender(war)) : powerOrMinorLabel(t, locale, war.defender)} ${war.budgets[war.defender] ?? 0}`,
-    bi(locale, "CP", "CP"),
-  ].join(" · ");
   return (
     <IEPanel title={`${t.phases.wartime} · ${warStatusLabel}`} actions={<IEBadge tone="warn">{warStatusLabel}</IEBadge>}>
       <div className="ie-war" data-testid="ie-war">
@@ -283,7 +278,6 @@ export const WarPanel = (props: WarPanelProps) => {
         <details className="ie-war-fold" data-testid="ie-war-report">
           <summary className="ie-war-fold-summary">
             {bi(locale, "Sides, budgets & aims", "阵营、预算与目的")}
-            <span className="ie-war-fold-hint"> · {reportSummary}</span>
           </summary>
           <div className="ie-war-sides">
             <div className="ie-war-side">
