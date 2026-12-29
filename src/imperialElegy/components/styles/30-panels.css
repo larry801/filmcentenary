@@ -1801,3 +1801,49 @@
 .ie-gw-stage-actions { margin-bottom: 6px; }
 .ie-gw-stage-actions > .ie-hint,
 .ie-gw-stage-actions > .ie-inline { margin-top: 4px; }
+
+/* ---------------------------------------------------------------- war progress */
+/* The War page's standing progress, printed under the stage header: the printed
+   rungs already taken, the two sides, the aim and its objectives, every
+   belligerent's war budget and — in the maneuver — the initiative order and the
+   passed seats.  Foldless by design: a reader must not open the report to know
+   where the war stands.  Public information, so it renders for every seat. */
+.ie-war-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--ie-rule-strong);
+  border-inline-start: 4px solid var(--ie-brass);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-panel-2);
+  font-size: var(--ie-font-xs);
+  line-height: 1.45;
+}
+.ie-war-progress-stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ie-war-progress-stages li {
+  border: 1px solid var(--ie-rule-strong);
+  border-radius: var(--ie-radius-sm);
+  padding: 0 5px;
+  background: var(--ie-panel-3);
+  color: var(--ie-on-dark-2);
+}
+.ie-war-progress-stages li[data-state="current"] { border-color: var(--ie-brass); color: var(--ie-brass-soft); }
+.ie-war-progress-stages li[data-state="done"] { border-color: var(--ie-ok); color: var(--ie-ok-text-dark); }
+.ie-war-progress-sides { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 5px; color: var(--ie-on-dark); }
+.ie-war-progress-side { color: var(--ie-brass-soft); font-weight: 600; }
+.ie-war-progress-ally { color: var(--ie-on-dark-2); }
+.ie-war-progress-arrow { color: var(--ie-on-dark-2); }
+.ie-war-progress-facts,
+.ie-war-progress-order { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.ie-war-progress-fact b { color: var(--ie-brass-soft); font-weight: 600; }
+.ie-war-progress-fact [data-current="true"] { color: var(--ie-brass-soft); font-weight: 600; }
