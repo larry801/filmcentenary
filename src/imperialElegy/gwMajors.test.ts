@@ -268,10 +268,19 @@ describe("32.2 Italian stability", () => {
     return G;
   };
 
-  test("Italy's home keys are the Italian-flashpoint keys outside AU's home", () => {
+  test("Italy's home keys are every Italian unification space, including Lombardy (3.2.5.1 / 3.2.5.2)", () => {
     const keys = italianHomeKeys();
-    expect(keys).toEqual(expect.arrayContaining(["piedmont", "tuscany", "naples"]));
-    expect(keys).not.toContain("lombardy");
+    expect(keys).toEqual(expect.arrayContaining(["piedmont", "lombardy", "tuscany", "rome", "naples"]));
+  });
+
+  test("an enemy occupying Lombardy costs Italy 1 stability, even though Lombardy stays an AU home", () => {
+    const G = italySetup();
+    clearSpace(G, "lombardy");
+    placeUnit(G, "GE", "army", "lombardy", 2);
+
+    syncItalianHomeKeys(G);
+    expect(G.gw!.italyStability).toBe(2);
+    expect(G.gw!.italyLostKeys).toEqual(["lombardy"]);
   });
 
   test("an enemy capture costs 1 once, and a friendly recapture gives it back", () => {

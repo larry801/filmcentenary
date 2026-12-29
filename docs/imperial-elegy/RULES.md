@@ -81,6 +81,7 @@
 - 战争部分审计（2026-12，回归 `combatAuditFixes.test.ts`、`trenchBattleSpace.test.ts`、`greatWarFlow.test.ts`、`warEndingRules.test.ts`）：19.7 同格海战败方按 19.7 撤退或消灭（随行陆军跟随护航舰）、18.6.3 EF 耦合每军团每次步损一次、18.5 液压后坐力统一进损失步骤、19.10 只投入选定 1–2 军团、18.6.2/18.6.3 只有被消灭军团带走 EC/EF、28.1.1 战壕记录印刷进攻方、25.4 爆发 0 稳定 +1 位置、17.1/29.1 封锁改用 `locFriendlySpace`。
 - 其余收尾：Powder Keg/Balkan Wars 第 2 步掷出国际会议中止爆发（`crisisFlow.test.ts`）；机器人 `warPeace` 按 34.3 掷骰；18.7/19.7 多目的地改为玩家选择；`gwScenarios.test.ts` 与 CI 矩阵覆盖全部 GW 剧本；框架已确认的 A06/A07/A08 来源裁定保留（Mediterranean、31.0、2.2.2/2.3）。
 - 大战章节复核（2026-12-29，回归 `gwAudit20261229.test.ts`）：15.2.5/27.5 的铁路额度（「半数工业、向上取整」的军团计数）此前只在战时路径生效，大战的 `performGwManeuver` 未校验，现补上（附挂 EC 随军免费、独立 EC/EF 计 1）；18.8 决定性会战奖励「每行动轮一次」在 `beginGwImpulse` 重置 `decisiveBonusUsed`（此前只有行动/战时 impulsive 复位，大战中一次用后整场锁死）。
+- 意大利章节复核（2026-12-29，回归 `italianUnificationWar.test.ts`、`auWarAims.test.ts`、`mandatoryCession.test.ts`、`gwMajors.test.ts`）：13.2.1 意大利统一战争改按「声明指定受赠邦国」识别，AU 33.4 公民权统一战争不再误套 16.2.1 强制割让与 22.2 统一掷骰；22.1.2 的 +1 卡标记在战争期间意大利已统一时仍归胜方，22.2 的 2 点免费 MPIT CP 只给本战后立即统一的情形（已统一时割让地归意大利）；22.2 统一时补记四个意大利小国永久出局、清出建造框、意大利同盟标记置于中立格；3.3.3 统一后意大利热点不再计分或授卡；3.2.5.2 伦巴第在统一后计入意大利本土（32.2 稳定度）。
 
 ## 命令
 

@@ -27,6 +27,7 @@ import {
   log,
   ownsKey,
   ITALIAN_EXTRA_NAVAL_MAX,
+  ITALIAN_MINOR_POWERS,
   ITALIAN_REBELS_MINOR,
   ITALIAN_RESERVE_ARMY_MAX,
   resolveWoiIndependenceMinor,
@@ -827,8 +828,17 @@ export const unifyItaly = (G: ImperialElegyState, ctx: Ctx, actor: Power): void 
   }
   for (const id of Object.keys(G.units)) {
     const u = G.units[id];
-    if (u.owner === "Sardinia-Piedmont" || u.owner === "Two Sicilies" || u.owner === "Tuscany") removeUnit(G, id);
+    if (ITALIAN_MINOR_POWERS.has(String(u.owner))) removeUnit(G, id);
   }
+  // 22.2: "All Italian minor powers cease to exist" — permanently eliminated.
+  const eliminated = new Set(G.eliminatedMinors ?? []);
+  for (const minor of ITALIAN_MINOR_POWERS) eliminated.add(minor);
+  G.eliminatedMinors = [...eliminated];
+  if (G.nonPlayerBuildBox) {
+    G.nonPlayerBuildBox.minors = G.nonPlayerBuildBox.minors.filter((entry) => !ITALIAN_MINOR_POWERS.has(entry));
+  }
+  // 22.2: "Place the Italian alliance marker in the neutral box of the alliance track".
+  setItalyAllianceBox(G, "neutral");
   // 22.2/22.4: three standing armies and one naval squadron, placed by the
   // printed Italian redeployment (Rome plus the frontier spaces).
   redeployItaly(G, ctx);

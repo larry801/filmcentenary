@@ -42,6 +42,7 @@ import {
   type WarSideName,
 } from "./limitedWar";
 import {POWER_ORDER, controlledBy, isPower, powerLabel} from "./rules";
+import {isItalyUnified} from "./italyEntry";
 import {isIndependentIndia} from "./characteristics";
 import {liberationNationalities, nationalityLabel} from "./nationality";
 
@@ -507,8 +508,9 @@ const beneficiaryCandidates = (
   if (option === "territorialCession" && war.italianBeneficiary !== undefined) {
     // Rule 13.2.1: "Any land gained in such a war must be given to either
     // Sardinia-Piedmont or the Kingdom of the Two Sicilies" — the beneficiary
-    // chosen at the start of the war is not allocatable.
-    return [war.italianBeneficiary];
+    // chosen at the start of the war is not allocatable.  Once Italy unified, its
+    // minor powers ceased to exist (22.2) and the primary attacker holds the option.
+    return isItalyUnified(G) ? primaryPlayers : [war.italianBeneficiary];
   }
   if (
     option === "territorialCession" ||
