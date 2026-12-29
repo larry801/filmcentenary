@@ -80,6 +80,7 @@
 - 按规则书逐章核验并修复 B–F 批次（18.3 支援空间与半额、15.2.6 相邻门禁、18.6 紫色单位、18.7 推进、19.4/19.6 水雷与无畏舰、13.7/14.0 预算牌、9.1.1.1 随机弃牌、A040/A052/A013/A014、12.2 预备军、8.1.2 小国封锁、22.1 意大利起义、21.1 叛军热点、23.5 危机拉入、29.2 Zouave、4.1.1 分舰队 FP、33.2 英国陆军分池），回归 `rulebookAuditFixes.test.ts`；33.4 梅特涅遗产已改为按第 1 回合触发。
 - 战争部分审计（2026-12，回归 `combatAuditFixes.test.ts`、`trenchBattleSpace.test.ts`、`greatWarFlow.test.ts`、`warEndingRules.test.ts`）：19.7 同格海战败方按 19.7 撤退或消灭（随行陆军跟随护航舰）、18.6.3 EF 耦合每军团每次步损一次、18.5 液压后坐力统一进损失步骤、19.10 只投入选定 1–2 军团、18.6.2/18.6.3 只有被消灭军团带走 EC/EF、28.1.1 战壕记录印刷进攻方、25.4 爆发 0 稳定 +1 位置、17.1/29.1 封锁改用 `locFriendlySpace`。
 - 其余收尾：Powder Keg/Balkan Wars 第 2 步掷出国际会议中止爆发（`crisisFlow.test.ts`）；机器人 `warPeace` 按 34.3 掷骰；18.7/19.7 多目的地改为玩家选择；`gwScenarios.test.ts` 与 CI 矩阵覆盖全部 GW 剧本；框架已确认的 A06/A07/A08 来源裁定保留（Mediterranean、31.0、2.2.2/2.3）。
+- 大战章节复核（2026-12-29，回归 `gwAudit20261229.test.ts`）：15.2.5/27.5 的铁路额度（「半数工业、向上取整」的军团计数）此前只在战时路径生效，大战的 `performGwManeuver` 未校验，现补上（附挂 EC 随军免费、独立 EC/EF 计 1）；18.8 决定性会战奖励「每行动轮一次」在 `beginGwImpulse` 重置 `decisiveBonusUsed`（此前只有行动/战时 impulsive 复位，大战中一次用后整场锁死）。
 
 ## 命令
 
