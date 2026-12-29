@@ -13,6 +13,7 @@ import {
   displaceAlliedUnitsInTerritory,
   gwMajorSide,
   gwSideOfPower,
+  ITALIAN_HOME_SPACES,
   isArmyKind,
   isMinorPowerOwner,
   isPower,
@@ -42,15 +43,8 @@ const US_ARMY_KINDS: ReadonlySet<Unit["kind"]> = new Set(["usArmy", "army"]);
 const isKeyType = (type: string | undefined): boolean =>
   type === "key" || type === "capital" || type === "subcapital";
 
-/** 32.2: Italy's home keys — Italian-flashpoint keys not owned by a player (Lombardy stays AU), plus Rome. */
-export const italianHomeKeys = (): SpaceId[] =>
-  Object.values(SPACES)
-    .filter(
-      (def) =>
-        (def.flashpoints?.includes("italy") === true && isKeyType(def.type) && !def.home) ||
-        def.id === ITALIAN_CAPITAL,
-    )
-    .map((def) => def.id);
+/** 32.2: Italy's home keys — every Italian unification space (3.2.5.1), including Lombardy (3.2.5.2: it stays an AU home space too), plus Rome. */
+export const italianHomeKeys = (): SpaceId[] => ITALIAN_HOME_SPACES.filter((id) => isKeyType(SPACES[id]?.type) || id === ITALIAN_CAPITAL);
 
 const stabilityOf = (G: ImperialElegyState, major: GwMajor): number =>
   major === "US" ? G.gw?.usStability ?? 0 : G.gw?.italyStability ?? 0;

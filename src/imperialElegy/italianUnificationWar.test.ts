@@ -12,6 +12,16 @@ import type {ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {chooseWarAim, declareWar, resolvePending, resolveWar} from "./moves";
+import {unifyItaly} from "./engine/greatWar";
+import {
+  ITALIAN_MINOR_POWERS,
+  dominatedFlashpoints,
+  flashpointController,
+  flashpointCounts,
+  flashpointMemberCount,
+} from "./engine/rules";
+import {placeUnit} from "./engine/effects";
+import {italyAllianceBox, setItalyAllianceBox} from "./engine/italyEntry";
 
 const makeCtx = (dice: number | number[] = 3, playerID = "0"): Ctx => {
   const values = Array.isArray(dice) ? dice : [dice];
@@ -159,6 +169,36 @@ describe("13.2.1 Italian war of unification", () => {
     expect(G.spaces.lombardy.control).toBe("IT");
   });
 
+  test("a win after Italy unified during the war takes 22.1.2's marker without new free MPIT CP", () => {
+    const G = fresh();
+    beginAction(G, "GE");
+    G.spaces.piedmont.diplomacy = "GE";
+    expect(
+      declareWar(G, makeCtx([1, 1], seat("GE")), "AU", "unification", ["lombardy"], 2, {
+        italianBeneficiary: "Sardinia-Piedmont",
+      }),
+    ).toBeUndefined();
+    const war = G.war!;
+    G.spaces.lombardy.control = "AU";
+    G.spaces.lombardy.occupiedBy = "GE";
+    // Italy unified earlier in the war (for example by 22.1.1 Uprising).
+    G.persistent.italyUnified = true;
+    G.flags.italyUnified = true;
+    G.flags.italyPetition = true;
+    const markers = G.powers.GE.cardMarkers;
+    G.phase = "wartime";
+    war.status = "victory";
+
+    expect(
+      resolveWar(G, makeCtx([6], seat("GE")), [{option: "territorialCession", spaces: ["lombardy"]}]),
+    ).toBeUndefined();
+    expect(G.powers.GE.cardMarkers).toBe(markers + 1);
+    expect(G.flags.italyPetition).toBeUndefined();
+    expect(G.flags.italyUnificationMpitCp).toBeUndefined();
+    // 22.2: the minor beneficiary ceased to exist, so the ceded space is Italian.
+    expect(G.spaces.lombardy.control).toBe("IT");
+  });
+
   test("the war-aim step revalidates the Italian branch recorded by the declaration", () => {
     const G = fresh();
     beginAction(G, "FR");
@@ -187,6 +227,44 @@ describe("13.2.1 Italian war of unification", () => {
     ).toBeUndefined();
     expect(chooseWarAim(G, ctx, "unification")).toBeUndefined();
     expect(G.war!.status).toBe("alliance");
+  });
+});
+
+describe("22.2 Italian unification", () => {
+  test("the minor powers cease to exist, the alliance marker sits in neutral, and the Italy flashpoint ceases to exist", () => {
+    const G = fresh();
+    // GE holds four Italian keys, so it would dominate the Italy flashpoint before unification.
+    for (const space of ["piedmont", "tuscany", "naples", "rome"]) {
+      G.spaces[space].control = "GE";
+      G.spaces[space].occupiedBy = null;
+      for (const id of [...G.spaces[space].units]) delete G.units[id];
+      G.spaces[space].units = [];
+    }
+    G.spaces.lombardy.control = "AU";
+    expect(flashpointController(G, "italy")).toEqual(["GE"]);
+    expect(flashpointMemberCount(G, "italy")).toBeGreaterThan(0);
+
+    placeUnit(G, "Papal States", "army", "rome", 2);
+    placeUnit(G, "Tuscany", "army", "tuscany", 2);
+    placeUnit(G, "Sardinia-Piedmont", "army", "piedmont", 2);
+    placeUnit(G, "Two Sicilies", "army", "naples", 2);
+    setItalyAllianceBox(G, "teAligned");
+
+    unifyItaly(G, makeCtx(), "GE");
+
+    expect(G.persistent.italyUnified).toBe(true);
+    for (const minor of ITALIAN_MINOR_POWERS) {
+      expect(G.eliminatedMinors).toContain(minor);
+    }
+    expect(Object.values(G.units).some((unit) => ITALIAN_MINOR_POWERS.has(String(unit.owner)))).toBe(false);
+    expect(G.nonPlayerBuildBox?.minors).not.toContain("Tuscany");
+    expect(italyAllianceBox(G)).toBe("neutral");
+
+    // 3.3.3 / 22.2: the Italy flashpoint ceases to exist for all purposes.
+    expect(flashpointController(G, "italy")).toEqual([]);
+    expect(flashpointCounts(G, "italy").get("GE")).toBe(0);
+    expect(flashpointMemberCount(G, "italy")).toBe(0);
+    expect(dominatedFlashpoints(G, "GE")).not.toContain("italy");
   });
 });
 

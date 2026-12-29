@@ -126,10 +126,15 @@ describe("16.2.1 mandatory territorial cession", () => {
     expect(G.war).toBeNull();
   });
 
-  test("an Italian unification war is covered, while German unification is not", () => {
+  test("an Italian unification war is covered, while German unification and AU citizenship wars are not", () => {
     const G = fresh();
     const italian = createWarState(G, "GE", "AU", "unification", ["piedmont"], 2);
+    italian.italianBeneficiary = "Sardinia-Piedmont";
     expect(warRequiresMandatoryCession(italian)).toBe(true);
+
+    // 13.2.1 / 22.1.2: an AU Incorporate war on an Italian-nationality space names no beneficiary, so it is not an Italian war of unification.
+    const auCitizenship = createWarState(G, "AU", "GE", "unification", ["tuscany"], 2);
+    expect(warRequiresMandatoryCession(auCitizenship)).toBe(false);
 
     const german = createWarState(G, "GE", "AU", "unification", ["bavaria"], 2);
     expect(warRequiresMandatoryCession(german)).toBe(false);

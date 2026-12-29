@@ -17,6 +17,7 @@ import {LogList} from "./LogList";
 import {RulesInForce} from "./RulesInForce";
 import {PhaseActions, type PhaseAction} from "./PhaseActions";
 import {WarStageBanner} from "./WarStageBanner";
+import {WarProgress} from "./WarProgress";
 import type {CardFaceMode} from "./preferences";
 import {MapPanel} from "./MapPanel";
 import {SpaceActionPopover} from "./SpaceActionPopover";
@@ -506,6 +507,17 @@ export const WarRegion = (props: WarSlice & {
     <>
       {warOperation !== undefined && warOperation.kind !== "none" && (
         <WarStageBanner G={G} warOperation={warOperation} locale={locale} t={t} warStatusLabel={warStatusLabel}/>
+      )}
+      {/* The war's standing progress sits under the stage header and above the
+          stage's controls: aim, objectives, both budgets, the rungs already taken
+          and — in the maneuver — the initiative order and who has passed. Public
+          information, so every reader (spectator, bot seat) sees it; the report
+          fold below keeps the archival detail. */}
+      {war && war.status !== "done" && !(gw?.active === true) && (
+        <WarProgress
+          war={war} locale={locale} t={t} warAimLabel={warAimLabel}
+          warBudgetRows={warBudgetRows} active={active} italian={G.flags.italyImpulse === true}
+        />
       )}
       {/* The stage's advance buttons for this reader (owner only; a spectator/bot/
           inactive hotseat seat receives none from the model). */}

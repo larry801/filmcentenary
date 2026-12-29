@@ -5455,8 +5455,8 @@ const grantItalianUnificationMpitCp = (
   unified = false,
 ): void => {
   if (!isItalianUnificationWar(war) || victor !== "attacker") return;
-  // 22.2: the 2 free CP are conditional on the unification roll, not on merely winning.
-  if (!unified && !isItalyUnified(G)) return;
+  // 22.2: the 2 free CP are conditional on the unification happening immediately after this war.
+  if (!unified) return;
   const winner = war.attacker;
   G.flags.italyUnificationMpitCp = 2;
   G.flags.italyUnificationMpitCpTurn = G.turn;
@@ -5472,17 +5472,21 @@ const resolveItalianWarVictory = (
   victor: "attacker" | "defender" | null,
 ): boolean => {
   if (!isItalianUnificationWar(war) || victor !== "attacker") return false;
-  if (isItalyUnified(G)) return true;
+  // 22.1.2: "After a player wins an Italian war of unification they gain the
+  // +1 card marker" — the marker in the box is claimed by the winning primary
+  // belligerent even when Italy already unified during the war.
   if (G.flags.italyPetition === true) {
-    // 22.1.2: winning takes the "+1 card marker" placed in the Italian unification box by the Petition for Aid result.
     delete G.flags.italyPetition;
     G.powers[war.attacker].cardMarkers += 1;
     log(G, war.attacker, "italyPetitionMarkerGained", {
       cardMarkers: G.powers[war.attacker].cardMarkers,
     });
   }
-  const unified = italianUnificationRoll(G, ctx, war.attacker);
-  return unified;
+  // 22.1.5/22.2: a unification roll and the 2 free MPIT CP belong to a
+  // unification that happens immediately after this war, not to one finished
+  // earlier in the same war.
+  if (isItalyUnified(G)) return false;
+  return italianUnificationRoll(G, ctx, war.attacker);
 };
 
 /** Demobilize the settled war and open the rule 17.0 free actions. */

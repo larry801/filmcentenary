@@ -2416,6 +2416,8 @@ export const resolveWoiIndependenceMinor = (space: SpaceId, minor: string): stri
 
 /** The printed members of a flashpoint that count: keys for every row but the Caucasus, which counts spaces. */
 export const flashpointMemberCount = (G: ImperialElegyState, flashpoint: string): number => {
+  // 3.3.3: after Italian unification the Italy flashpoint "ceases to exist for all purposes".
+  if (flashpoint === "italy" && isItalyUnified(G)) return 0;
   const unit = FLASHPOINTS[flashpoint]?.unit ?? "keys";
   return Object.values(SPACES).filter((def) =>
     def.flashpoints?.includes(flashpoint) === true &&
@@ -2425,6 +2427,8 @@ export const flashpointMemberCount = (G: ImperialElegyState, flashpoint: string)
 /** How many counted members of one flashpoint each power controls. */
 export const flashpointCounts = (G: ImperialElegyState, flashpoint: string): Map<Power, number> => {
   const counts = new Map<Power, number>(POWERS.map((power) => [power, 0]));
+  // 3.3.3: after Italian unification the Italy flashpoint ceases to exist.
+  if (flashpoint === "italy" && isItalyUnified(G)) return counts;
   const unit = FLASHPOINTS[flashpoint]?.unit ?? "keys";
   for (const def of Object.values(SPACES)) {
     if (!def.flashpoints?.includes(flashpoint)) continue;
@@ -2440,6 +2444,8 @@ export const flashpointCounts = (G: ImperialElegyState, flashpoint: string): Map
 };
 
 export const flashpointController = (G: ImperialElegyState, flashpoint: string): Power[] => {
+  // 3.3.3: after Italian unification the Italy flashpoint ceases to exist for all purposes.
+  if (flashpoint === "italy" && isItalyUnified(G)) return [];
   if (flashpoint === "powerProjection") {
     const ranked = [...POWERS].sort((a, b) => Number(G.powers[b].flags.powerProjection ?? 0) - Number(G.powers[a].flags.powerProjection ?? 0));
     const first = Number(G.powers[ranked[0]].flags.powerProjection ?? 0);

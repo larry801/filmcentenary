@@ -134,6 +134,11 @@ describe("war page ordered by stage", () => {
     expect(attacker).toContain('data-responsible="FR"');
     expect(attacker).toContain("ie-war-start-maneuver");
     expect(attacker).not.toContain("ie-war-move-console");
+    // The standing progress strip sits between the stage header and the report.
+    expect(attacker).toContain('data-testid="ie-war-progress"');
+    expect(attacker).toContain('data-testid="ie-war-progress-stage-alliance"');
+    expect(attacker.indexOf('data-testid="ie-war-stage"')).toBeLessThan(attacker.indexOf('data-testid="ie-war-progress"'));
+    expect(attacker.indexOf('data-testid="ie-war-progress"')).toBeLessThan(attacker.indexOf('data-testid="ie-war"'));
     expect(attacker.indexOf('data-testid="ie-war-stage"')).toBeLessThan(attacker.indexOf('data-testid="ie-war"'));
 
     const defender = html(G, "FR");
@@ -188,6 +193,11 @@ describe("war page ordered by stage", () => {
     expect(markup.indexOf('data-testid="ie-war-move-console"'))
       .toBeLessThan(markup.indexOf('data-testid="ie-war"'));
     expect(markup).toContain('data-stage="maneuver"');
+    // The maneuver's order and passed seats are on the standing strip, not only
+    // inside the report fold.
+    expect(markup).toContain('data-testid="ie-war-progress"');
+    expect(markup).toContain('data-testid="ie-war-progress-initiative"');
+    expect(markup).toContain('data-testid="ie-war-progress-passed"');
   });
 
   test("a bot seat and a spectator see the war report without any operation", () => {
@@ -200,6 +210,8 @@ describe("war page ordered by stage", () => {
     expect(spectator).not.toContain('data-testid="ie-war-pass"');
     expect(spectator).not.toContain('data-testid="ie-surrender"');
     expect(spectator).toContain('data-testid="ie-war"');
+    // The standing progress is public information, so a spectator reads it too.
+    expect(spectator).toContain('data-testid="ie-war-progress"');
   });
 
   test("a pass blocked by a high budget is shown with its reason and next step", () => {
@@ -253,6 +265,8 @@ describe("war declaration summary", () => {
     const markup = html(G, "GE");
     expect(markup).toContain("ie-war-declare-summary");
     expect(markup).toContain("ie-declare-war");
+    // No war yet, so no standing progress strip.
+    expect(markup).not.toContain('data-testid="ie-war-progress"');
     expect(markup.indexOf('data-testid="ie-war-declare-summary"'))
       .toBeLessThan(markup.indexOf('data-testid="ie-declare-war"'));
   });
