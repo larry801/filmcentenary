@@ -2755,7 +2755,8 @@ const applySubmarines = (
   G.powers[target].gwBudget = after;
   // 25.2: without the US chit on the alliance track there is nothing to shift
   // — the ACW exception (CSA won, or the war running) keeps the US out.
-  if (total === 6 && usChitOnTrack(G)) {
+  // 32.1: once the US joins the GW its chit stays put — it will not switch sides.
+  if (total === 6 && usChitOnTrack(G) && G.gw?.usIn !== true && G.gw?.usSurrendered !== true) {
     const box = G.powers[target].alliance;
     const side: "te" | "ta" | null = box.startsWith("te") ? "te" : box.startsWith("ta") ? "ta" : null;
     if (side !== null) {

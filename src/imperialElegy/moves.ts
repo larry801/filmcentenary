@@ -226,7 +226,7 @@ import {
 } from "./engine/combat";
 import {recordBattleDrm} from "./engine/battleDrm";
 import {isCombatCardId} from "./engine/combatCards";
-import {usArmyMayLeaveNorthAmerica, usCanLeaveNorthAmerica, usSouthEntryRefusal} from "./engine/gwMajors";
+import {usArmyMayLeaveNorthAmerica, usCanLeaveNorthAmerica, usSouthEntryRefusal, usSouthForceRefusal} from "./engine/gwMajors";
 import {
   auIncorporateDecision,
   auRightsDecision,
@@ -1759,6 +1759,7 @@ export const navalMove = (G: ImperialElegyState, ctx: Ctx, unitIds: string[], to
       const route = planNavalMove(G, preview, from, to, {
         allowEnemyDestination: true,
         ignoreDardanellesGate: true,
+        owners: previewUnits.map((unit) => String(unit.owner)),
       });
       if (route.ok && requestStraitPassages(G, ctx, preview, from, to, route.path)) {
         return undefined;
@@ -1783,7 +1784,11 @@ export const navalMove = (G: ImperialElegyState, ctx: Ctx, unitIds: string[], to
       gwUnits.every((unit) => unit.space === gwFrom)
     ) {
       const contact = navalUnitsIn(G, to).some((unit) => hostileOwner(G, gwPower, unit.owner));
-      const route = planNavalMove(G, gwPower, gwFrom, to, {allowEnemyDestination: contact});
+      const route = planNavalMove(G, gwPower, gwFrom, to, {
+        allowEnemyDestination: contact,
+        // 32.1: the moving force (not the acting seat) decides whether the South may be entered.
+        owners: gwUnits.map((unit) => String(unit.owner)),
+      });
       if (route.ok) {
         const transitIndex = firstTransitInterceptHop(G, gwPower, route.path);
         if (transitIndex > 0) {
@@ -1827,7 +1832,10 @@ export const navalMove = (G: ImperialElegyState, ctx: Ctx, unitIds: string[], to
   // Every activated stack moves together and must start in the same space.
   if (units.some((u) => u.space !== from)) return INVALID_MOVE;
   // Rule 12.3: one NMP through connected boxes and ports; an enemy destination is a 19.0 contact battle, never a stepping stone.
-  const plan = planNavalMove(G, power, from, to, {allowEnemyDestination: true});
+  const plan = planNavalMove(G, power, from, to, {
+    allowEnemyDestination: true,
+    owners: units.map((u) => String(u.owner)),
+  });
   if (!plan.ok) return INVALID_MOVE;
   const defenders = navalUnitsIn(G, to).filter((unit) => hostileOwner(G, power, unit.owner));
   if (defenders.length > 0) {
@@ -3177,12 +3185,13 @@ export const amphibiousAssaultCheck = (
   if (armyBarredFromNavalBase(to, "army")) return {ok: false, reason: "naval-base"};
   const target = G.spaces[to];
   if (!target) return {ok: false, reason: "target-port"};
-  // 32.1: only the US can have units in the South space.
-  if (usSouthEntryRefusal(G, power, to) !== null) return {ok: false, reason: "us-south"};
-  if (cpBudgetFor(G, power) < 1) return {ok: false, reason: "no-cp"};
+  // 26.3: during the US/Italian impulse the controller commands that major's units.
   const armies = unitIds
     .map((id) => G.units[id])
-    .filter((unit): unit is Unit => Boolean(unit) && unit!.owner === power && !unit!.naval);
+    .filter((unit): unit is Unit => Boolean(unit) && commandsUnit(G, power, unit) && !unit!.naval);
+  // 32.1: only US units may enter the South — ask the landing force, not the seat.
+  if (usSouthForceRefusal(G, armies, to) !== null) return {ok: false, reason: "us-south"};
+  if (cpBudgetFor(G, power) < 1) return {ok: false, reason: "no-cp"};
   if (armies.length !== unitIds.length || !armies.every((unit) => isArmyKind(unit.kind))) {
     return {ok: false, reason: "army"};
   }
@@ -3224,7 +3233,7 @@ export const amphibiousAssaultCheck = (
   let ownNaval = 0;
   if (enemyNaval > 0) {
     ownNaval = (toDef.ports ?? []).reduce(
-      (count, adjacent) => count + navalUnitsIn(G, adjacent).filter((unit) => unit.owner === power).length,
+      (count, adjacent) => count + navalUnitsIn(G, adjacent).filter((unit) => commandsUnit(G, power, unit)).length,
       0,
     );
     const needShips = enemyNaval * 2;
@@ -3261,9 +3270,10 @@ export const amphibiousAssault = (
       })()
     : requireCp(G, ctx, playerID, 1);
   if (power === INVALID_MOVE) return INVALID_MOVE;
+  // 26.3: during the US/Italian impulse the controller commands that major's units.
   const armies = unitIds
     .map((id) => G.units[id])
-    .filter((unit): unit is Unit => Boolean(unit) && unit!.owner === power && !unit!.naval);
+    .filter((unit): unit is Unit => Boolean(unit) && commandsUnit(G, power, unit) && !unit!.naval);
   const box = check.box!;
   const target = G.spaces[to];
   // The origin is an adjacent naval box, or a friendly port that loads the armies into one (19.10).
@@ -6162,7 +6172,8 @@ const resolveNavalContinuation = (
   if (!destinations.includes(optionId as SpaceId)) return INVALID_MOVE;
   const to = optionId as SpaceId;
   // Re-validate the pick against the live state: the route, the ally's own gates and the destination's stacking/capacity.
-  const plan = planNavalMove(G, pending.power, contact, to);
+  // 32.1: the survivors' owners decide whether the South may be entered.
+  const plan = planNavalMove(G, pending.power, contact, to, {owners: units.map((unit) => String(unit.owner))});
   if (!plan.ok) return INVALID_MOVE;
   if (allies.some((ally) => !planNavalMove(G, ally, contact, to).ok)) return INVALID_MOVE;
   if (movementEndProblem(G, to, units) !== null) return INVALID_MOVE;

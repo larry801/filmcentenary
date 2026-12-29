@@ -92,9 +92,25 @@ const enemyCanada = (G: ImperialElegyState): void => {
   G.powers.UK.alliance = "taCommitted";
 };
 
+/** An enemy-controlled Mexico (32.1 "now enemies of the US"; an independent Mexico is neutral). */
+const enemyMexico = (G: ImperialElegyState): void => {
+  G.spaces.mexico.control = "GE";
+};
+
 describe("32.1 live US army route out of North America", () => {
+  test("a neutral independent Mexico does not block the US armies", () => {
+    const G = usSetup();
+    // The map's own Mexican control marker is neither a belligerent nor enemy controlled.
+    expect(G.spaces.mexico.control).toBe("Mexico");
+    expect(usCanLeaveNorthAmerica(G).required).toEqual([]);
+    const {army, fleet} = usUnits(G);
+    expect(navalTransport(G, makeCtx(), army.id, [fleet.id], "brittany")).toBeUndefined();
+    expect(G.units[army.id].space).toBe("brittany");
+  });
+
   test("a US army transport is refused while enemy Mexico is unoccupied", () => {
     const G = usSetup();
+    enemyMexico(G);
     expect(usCanLeaveNorthAmerica(G).required).toEqual(["mexico"]);
     const {army, fleet} = usUnits(G);
     const budget = G.gw!.usBudget;
@@ -113,6 +129,7 @@ describe("32.1 live US army route out of North America", () => {
 
   test("occupying enemy Mexico unlocks the legal transport out of North America", () => {
     const G = usSetup();
+    enemyMexico(G);
     placeUnit(G, "FR", "army", "mexico", 2);
     expect(usCanLeaveNorthAmerica(G).allowed).toBe(true);
     const {army, fleet} = usUnits(G);
@@ -136,6 +153,7 @@ describe("32.1 live US army route out of North America", () => {
   test("a transport inside North America needs no gate occupation", () => {
     const G = usSetup();
     // Enemy Mexico is still unoccupied, but Canada is inside the submap.
+    enemyMexico(G);
     const {army, fleet} = usUnits(G);
     expect(navalTransport(G, makeCtx(), army.id, [fleet.id], "canada")).toBeUndefined();
     expect(G.units[army.id].space).toBe("canada");
@@ -144,6 +162,7 @@ describe("32.1 live US army route out of North America", () => {
   test("both enemy gates must be occupied before the army can leave", () => {
     const G = usSetup();
     enemyCanada(G);
+    enemyMexico(G);
     expect(usCanLeaveNorthAmerica(G).required).toEqual(["mexico", "canada"]);
 
     placeUnit(G, "FR", "army", "mexico", 2);

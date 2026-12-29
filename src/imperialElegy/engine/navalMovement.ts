@@ -40,7 +40,7 @@ import {
   spaceHostileTo,
   trenchExitBlocked,
 } from "./rules";
-import {usSouthEntryRefusal} from "./gwMajors";
+import {usSouthOwnersRefusal} from "./gwMajors";
 import {decision, openDecision, option} from "./pending";
 
 // The Suez / Dardanelles gate helpers live in `rules.ts` so LoC traces can use the
@@ -138,6 +138,12 @@ export interface NavalMoveOptions {
    * one-NMP cap while keeping the same route gates (Suez, straits, enemy boxes).
    */
   unlimitedNmp?: boolean;
+  /**
+   * 32.1: the owners of the units actually moving.  The South accepts only US
+   * units; the live move wrappers must pass the force, because the US impulse is
+   * run by a player (26.3).  Omitted callers fall back to the acting power.
+   */
+  owners?: readonly string[];
 }
 
 const isNavalOrPort = (space: SpaceId): boolean =>
@@ -436,8 +442,11 @@ export const planNavalMove = (
   if (!G.spaces[from] || !G.spaces[to]) return {ok: false, cost: 0, path: [], reason: "unknownSpace"};
   if (!isNavalOrPort(from) || !isNavalOrPort(to)) return {ok: false, cost: 0, path: [], reason: "notNavalSpace"};
   if (from === to) return {ok: true, cost: 0, path: [from], reason: "ok"};
-  // 32.1: only the US can have units in the South space.
-  if (usSouthEntryRefusal(G, power, to) !== null) return {ok: false, cost: 0, path: [], reason: "usSouth"};
+  // 32.1: only the US can have units in the South space.  The owners of the moved
+  // force decide, not the acting seat (the US impulse is run by a player, 26.3).
+  if (usSouthOwnersRefusal(G, options.owners ?? [power], to) !== null) {
+    return {ok: false, cost: 0, path: [], reason: "usSouth"};
+  }
   const trenchPort = G.spaces[to]?.trench != null;
   if (portBoxes(to).length > 0 && !(trenchPort && options.allowTrenchPort === true)) {
     const control = G.spaces[to].control;
@@ -610,7 +619,9 @@ export const planNavalTransport = (
     return fail("target-not-controlled", from);
   }
 
-  const plan = planNavalMove(G, power, from, to, {allowTrenchPort: trenchPort(to)});
+  // 32.1: the transported army and its escorts are the force entering the South.
+  const owners = [String(land.owner), ...naval.map((unit) => String(unit?.owner))];
+  const plan = planNavalMove(G, power, from, to, {allowTrenchPort: trenchPort(to), owners});
   if (!plan.ok) return fail("path", from);
   const arriving: Unit[] = [land, ...naval.filter((unit): unit is Unit => unit !== undefined)];
   const capacity = movementEndProblem(G, to, arriving);
@@ -679,7 +690,8 @@ export const navalContinuationDestinations = (
   const out: SpaceId[] = [];
   for (const dest of Object.keys(G.spaces).sort()) {
     if (dest === contact) continue;
-    if (!planNavalMove(G, continuation.power, contact, dest).ok) continue;
+    // 32.1: the survivors' owners decide whether the South may be entered.
+    if (!planNavalMove(G, continuation.power, contact, dest, {owners: units.map((unit) => String(unit.owner))}).ok) continue;
     if (allies.some((ally) => !planNavalMove(G, ally, contact, dest).ok)) continue;
     if (movementEndProblem(G, dest, units) !== null) continue;
     out.push(dest);

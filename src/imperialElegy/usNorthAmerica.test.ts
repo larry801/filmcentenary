@@ -82,10 +82,15 @@ const allyCanada = (G: ImperialElegyState): void => {
   G.powers.UK.alliance = "teCommitted";
 };
 
+/** An enemy-controlled Mexico (32.1 "now enemies of the US"; an independent Mexico is neutral). */
+const enemyMexico = (G: ImperialElegyState): void => {
+  G.spaces.mexico.control = "GE";
+};
+
 describe("32.1 usCanLeaveNorthAmerica", () => {
   test("is unrestricted before the US enters the Great War", () => {
     const G = gwState();
-    G.spaces.mexico.control = "Mexico";
+    enemyMexico(G);
     const check = usCanLeaveNorthAmerica(G);
     expect(check).toEqual({allowed: true, required: [], unoccupied: []});
     const army = placeUnit(G, "US", "usArmy", "the-south", 2);
@@ -94,10 +99,10 @@ describe("32.1 usCanLeaveNorthAmerica", () => {
 
   test("enemy Mexico and enemy Canada must both be occupied", () => {
     const G = usSetup();
-    // Mexico is an independent (hostile) minor; Canada is British and the UK is on the other GW side.
+    // Enemy-controlled Mexico and Canada (the UK on the other GW side).
     G.gw!.ta.push("UK");
     G.gw!.belligerents.push("UK");
-    G.spaces.mexico.control = "Mexico";
+    enemyMexico(G);
 
     const check = usCanLeaveNorthAmerica(G);
     expect(check.required).toEqual(["mexico", "canada"]);
@@ -116,7 +121,7 @@ describe("32.1 usCanLeaveNorthAmerica", () => {
   test("only one enemy-controlled space must be occupied", () => {
     const G = usSetup();
     allyCanada(G);
-    G.spaces.mexico.control = "Mexico";
+    enemyMexico(G);
 
     const check = usCanLeaveNorthAmerica(G);
     expect(check.required).toEqual(["mexico"]);
@@ -144,7 +149,7 @@ describe("32.1 usCanLeaveNorthAmerica", () => {
   test("US armies inside North America are never restricted", () => {
     const G = usSetup();
     G.gw!.ta.push("UK");
-    G.spaces.mexico.control = "Mexico";
+    enemyMexico(G);
     const army = Object.values(G.units).find((unit) => unit.owner === "US")!;
     expect(usArmyMayLeaveNorthAmerica(G, army, "canada")).toBe(true);
     expect(usArmyMayLeaveNorthAmerica(G, army, "mexico")).toBe(true);
@@ -153,7 +158,7 @@ describe("32.1 usCanLeaveNorthAmerica", () => {
   test("US fleets are not armies and may leave North America", () => {
     const G = usSetup();
     G.gw!.ta.push("UK");
-    G.spaces.mexico.control = "Mexico";
+    enemyMexico(G);
     const fleet = Object.values(G.units).find((unit) => unit.owner === "US" && unit.naval)!;
     expect(usArmyMayLeaveNorthAmerica(G, fleet, "north-atlantic")).toBe(true);
   });
@@ -163,7 +168,7 @@ describe("32.1 live US GW maneuver", () => {
   test("a US fleet may sail out of the South even while both gates are enemy-held", () => {
     const G = usSetup();
     G.gw!.ta.push("UK");
-    G.spaces.mexico.control = "Mexico";
+    enemyMexico(G);
     const fleet = Object.values(G.units).find((unit) => unit.owner === "US" && unit.kind === "squadron")!;
     const budget = G.gw!.usBudget;
 
@@ -183,7 +188,7 @@ describe("32.1 live US GW maneuver", () => {
   test("a US army may march inside North America while the gate is unoccupied", () => {
     const G = usSetup();
     allyCanada(G);
-    G.spaces.mexico.control = "Mexico";
+    enemyMexico(G);
     G.spaces.canada.control = "FR";
     const army = Object.values(G.units).find((unit) => unit.owner === "US")!;
 
@@ -196,7 +201,7 @@ describe("32.1 live US GW maneuver", () => {
   test("a US army may not leave the submap while an enemy gate is unoccupied", () => {
     const G = usSetup();
     allyCanada(G);
-    G.spaces.mexico.control = "Mexico";
+    enemyMexico(G);
     G.spaces.canada.control = "FR";
     const army = Object.values(G.units).find((unit) => unit.owner === "US")!;
     const budget = G.gw!.usBudget;
@@ -222,7 +227,7 @@ describe("32.1 live US GW maneuver", () => {
   test("occupying the enemy gate unlocks the US army movement", () => {
     const G = usSetup();
     allyCanada(G);
-    G.spaces.mexico.control = "Mexico";
+    enemyMexico(G);
     G.spaces.canada.control = "FR";
     placeUnit(G, "FR", "army", "mexico", 2);
     const army = Object.values(G.units).find((unit) => unit.owner === "US")!;
