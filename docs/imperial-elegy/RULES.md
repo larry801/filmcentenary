@@ -83,6 +83,7 @@
 - 其余收尾：Powder Keg/Balkan Wars 第 2 步掷出国际会议中止爆发（`crisisFlow.test.ts`）；机器人 `warPeace` 按 34.3 掷骰；18.7/19.7 多目的地改为玩家选择；`gwScenarios.test.ts` 与 CI 矩阵覆盖全部 GW 剧本；框架已确认的 A06/A07/A08 来源裁定保留（Mediterranean、31.0、2.2.2/2.3）。
 - 大战章节复核（2026-12-29，回归 `gwAudit20261229.test.ts`）：15.2.5/27.5 的铁路额度（「半数工业、向上取整」的军团计数）此前只在战时路径生效，大战的 `performGwManeuver` 未校验，现补上（附挂 EC 随军免费、独立 EC/EF 计 1）；18.8 决定性会战奖励「每行动轮一次」在 `beginGwImpulse` 重置 `decisiveBonusUsed`（此前只有行动/战时 impulsive 复位，大战中一次用后整场锁死）。
 - 意大利章节复核（2026-12-29，回归 `italianUnificationWar.test.ts`、`auWarAims.test.ts`、`mandatoryCession.test.ts`、`gwMajors.test.ts`）：13.2.1 意大利统一战争改按「声明指定受赠邦国」识别，AU 33.4 公民权统一战争不再误套 16.2.1 强制割让与 22.2 统一掷骰；22.1.2 的 +1 卡标记在战争期间意大利已统一时仍归胜方，22.2 的 2 点免费 MPIT CP 只给本战后立即统一的情形（已统一时割让地归意大利）；22.2 统一时补记四个意大利小国永久出局、清出建造框、意大利同盟标记置于中立格；3.3.3 统一后意大利热点不再计分或授卡；3.2.5.2 伦巴第在统一后计入意大利本土（32.2 稳定度）。
+- 印度章节复核（2026-12-30，回归 `indiaControl.test.ts`、`indiaIndependence.test.ts`、`indianArmyDisplacement.test.ts`、`indiaOccupation.test.ts`、`indiaTreatyGuard.test.ts`）：33.2.2「Only the UK player can control India」现在**独立前也成立**——`setSpaceControl`/`mayControlIndia` 是单一防线，卡牌 `controlSpace`、`placeControlMarker`、小国独立、条约（领地/殖民/正义防御/解放）与 29.2 殖民战争转移都不再能把印度交给非英国，`recomputeTracks` 也不给非英国控制者计皇冠明珠；独立后印度军团上限按印刷「limited to 1」执行，**已有 0 个时可在孟加拉补建 1 个**（印度本土不可控制故不能建），满 1 后征募与 GW 27.5.2 征召都拒绝而补员翻面仍允许；独立序列按 5.7 位移全部单位，GW 跳过位移时保留 15.3 `occupiedBy` 占领标记，Bengal 始终是普通独立空间。
 
 ## 命令
 

@@ -2479,6 +2479,17 @@ export const canApplyTreaty = (
     target === "Italy" && victory.italyKnockout !== undefined && victory.italyKnockout !== null
       ? victory.italyKnockout
       : undefined;
+  // 33.2.2: only the UK may control India (and after independence nobody may).
+  // No treaty may name it, whichever option would write that control marker —
+  // including an omitted `spaces` list that defaults to every war objective.
+  const treatySpaces = choice.option === "territorialCession"
+    ? choice.spaces ?? (italyKnockout !== undefined
+      ? italyKnockoutCessionSpaces(G, war, imposingSide ?? "attacker")
+      : war.objectives)
+    : choice.space === undefined ? [] : [choice.space];
+  if (treatySpaces.includes("india")) {
+    add("india-uk-only", "only the UK may control India (33.2.2)");
+  }
   /** Whether the treaty target controls (or is allied to) `space`. */
   const targetControls = (space: SpaceId): boolean => {
     if (target === null) return false;

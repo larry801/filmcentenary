@@ -68,6 +68,7 @@ import {
   reducedRebelSpaces,
   refreshPowerProjection,
   resolveWoiIndependenceMinor,
+  mayControlIndia,
   setSpaceControl,
   spendCpFor,
   unitById,
@@ -630,7 +631,9 @@ export const applyIndiaIndependence = (G: ImperialElegyState): boolean => {
   india.influence = null;
   clearDiplomacyMarkers(india);
   india.ally = null;
-  india.occupiedBy = null;
+  // 15.3: the occupation marker follows the units. During the GW displacement is
+  // skipped, so enemy units may remain in India and their marker must survive.
+  if (plan.displace) india.occupiedBy = null;
   india.pacification = 0;
   india.pacificationMarker = false;
   // During the GW displacement is skipped, so a Sepoy rebellion can still have
@@ -1417,14 +1420,28 @@ const finishCardChain = (G: ImperialElegyState, ctx: Ctx, pending: PendingDecisi
   resumeEffects(G, ctx, pending, {});
 };
 
-/** 33.2.2: after independence India cannot be controlled; every marker write funnels here. */
-const rejectIndependentIndiaMarker = (
+/**
+ * 33.2.2 marker guard: only the UK may control India (and never after
+ * independence); after independence India also takes no influence, diplomacy or
+ * alliance marker.  Every effect path that writes a marker funnels here so the
+ * rejection is logged rather than silently skipped.
+ */
+const rejectIndiaMarker = (
   G: ImperialElegyState,
   actor: Power | undefined,
   space: SpaceId | undefined,
   marker: "control" | "influence" | "diplomacy" | "ally",
+  proposedControl?: PowerOrMinor | null,
 ): boolean => {
-  if (!space || !isIndependentIndia(G, space)) return false;
+  if (!space || space !== "india") return false;
+  if (marker === "control") {
+    if (proposedControl === undefined || !mayControlIndia(G, proposedControl)) {
+      log(G, actor, "indiaMarkerRejected", {space, marker});
+      return true;
+    }
+    return false;
+  }
+  if (!isIndependentIndia(G, space)) return false;
   log(G, actor, "indiaMarkerRejected", {space, marker});
   return true;
 };
@@ -1466,7 +1483,7 @@ export const placeControlMarker = (
 ): void => {
   const state = G.spaces[space];
   if (!state) return;
-  if (rejectIndependentIndiaMarker(G, isPower(control) ? control : undefined, space, "control")) return;
+  if (rejectIndiaMarker(G, isPower(control) ? control : actor, space, "control", control)) return;
   setSpaceControl(G, space, control, {clearInfluence: true, clearDiplomacy: true});
   // A player's own marker is logged under that player (the winner of an auction
   // need not be the card's player); a non-player marker under whoever placed it.
@@ -3901,8 +3918,10 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
         return true;
       }
       for (const id of named) {
-        setSpaceControl(G, id, actor);
-        log(G, actor, "looseGrip", {space: id});
+        if (!rejectIndiaMarker(G, actor, id, "control", actor)) {
+          setSpaceControl(G, id, actor);
+          log(G, actor, "looseGrip", {space: id});
+        }
       }
       return true;
     }
@@ -5260,12 +5279,12 @@ export const performEffect = (
       switch (effect.type) {
         case "placeInfluence": {
           const id = target ?? legalSpaces(G, actor, effect.filter)[0];
-          if (id && !rejectIndependentIndiaMarker(G, actor, id, "influence")) G.spaces[id].influence = actor;
+          if (id && !rejectIndiaMarker(G, actor, id, "influence")) G.spaces[id].influence = actor;
           break;
         }
         case "placeDiplomacy": {
           const id = target ?? legalSpaces(G, actor, effect.filter)[0];
-          if (id && !rejectIndependentIndiaMarker(G, actor, id, "diplomacy")
+          if (id && !rejectIndiaMarker(G, actor, id, "diplomacy")
             && diplomacyHolders(G.spaces[id]).length === 0) addDiplomacyMarker(G.spaces[id], actor);
           break;
         }
@@ -5281,7 +5300,7 @@ export const performEffect = (
         }
         case "minorAlliance": {
           const id = target;
-          if (id && diplomacyHolders(G.spaces[id]).includes(actor) && !rejectIndependentIndiaMarker(G, actor, id, "ally")) {
+          if (id && diplomacyHolders(G.spaces[id]).includes(actor) && !rejectIndiaMarker(G, actor, id, "ally")) {
             clearDiplomacyMarkers(G.spaces[id]);
             G.spaces[id].ally = actor;
           }
@@ -5296,7 +5315,7 @@ export const performEffect = (
         }
         case "controlSpace": {
           const id = target;
-          if (id && !rejectIndependentIndiaMarker(G, actor, id, "control")) {
+          if (id && !rejectIndiaMarker(G, actor, id, "control", actor)) {
             setSpaceControl(G, id, actor, {clearInfluence: true, clearDiplomacy: true});
             log(G, actor, "controlMarkerPlaced", {space: id, control: actor});
           }
@@ -5347,8 +5366,10 @@ export const performEffect = (
           const id = target;
           if (id) {
             const control = G.spaces[id].rebellion?.minor ?? "Independent";
-            setSpaceControl(G, id, control);
-            log(G, actor, "controlMarkerPlaced", {space: id, control});
+            if (!rejectIndiaMarker(G, actor, id, "control", control)) {
+              setSpaceControl(G, id, control);
+              log(G, actor, "controlMarkerPlaced", {space: id, control});
+            }
             G.spaces[id].rebellion = null;
           }
           break;
@@ -6103,12 +6124,12 @@ export const resolveCardDecision = (
       if (pacifier !== null) G.powers[pacifier].cardMarkers -= 1;
       log(G, actor, "quagmire", {space, pacifier});
     } else if (special === "looseGrip") {
-      if (!rejectIndependentIndiaMarker(G, actor, space, "control")) {
+      if (!rejectIndiaMarker(G, actor, space, "control", actor)) {
         setSpaceControl(G, space, actor);
         log(G, actor, "looseGrip", {space});
       }
     } else if (special === "berlinConference") {
-      if (!rejectIndependentIndiaMarker(G, actor, space, "influence")) G.spaces[space].influence = actor;
+      if (!rejectIndiaMarker(G, actor, space, "influence")) G.spaces[space].influence = actor;
     } else if (special === "impregnable") {
       const ownedForts = Object.values(G.spaces).filter((s) => s.fort?.power === actor).length;
       if (!G.spaces[space].fort && ownedForts < 3) {
@@ -6150,7 +6171,7 @@ export const resolveCardDecision = (
     } else if (special === "russoTurkishWarsAlliance") {
       gainMinorAlliance(G, actor, space);
     } else if (special === "greatGame") {
-      if (!rejectIndependentIndiaMarker(G, actor, space, "influence")) {
+      if (!rejectIndiaMarker(G, actor, space, "influence")) {
         if (G.spaces[space].influence !== actor) G.spaces[space].influence = actor;
         G.spaces[space].pacification = G.spaces[space].pacification ?? 0;
         placeUnit(G, actor, "expeditionary", space, 1);
@@ -6170,7 +6191,7 @@ export const resolveCardDecision = (
       }
       G.persistent.dreadnoughts = true;
     } else if (special === "frenchIntervention") {
-      if (!rejectIndependentIndiaMarker(G, "FR", space, "influence")) {
+      if (!rejectIndiaMarker(G, "FR", space, "influence")) {
         G.spaces[space].influence = "FR";
         // "France places an influence marker and an EF (or moves an EF) to an
         // eligible uncontrolled space, then immediately pacifies it."
@@ -6219,7 +6240,7 @@ export const resolveCardDecision = (
         G.flags[`qingIntervention_${space}`] = G.turn;
       }
     } else if (special === "declineOfQing") {
-      if (!rejectIndependentIndiaMarker(G, actor, space, "control")) {
+      if (!rejectIndiaMarker(G, actor, space, "control", actor)) {
         setSpaceControl(G, space, actor);
         log(G, actor, "controlMarkerPlaced", {space, control: actor});
       }

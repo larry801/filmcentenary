@@ -43,7 +43,6 @@ import {
 } from "./limitedWar";
 import {POWER_ORDER, controlledBy, isPower, powerLabel} from "./rules";
 import {isItalyUnified} from "./italyEntry";
-import {isIndependentIndia} from "./characteristics";
 import {liberationNationalities, nationalityLabel} from "./nationality";
 
 // ---------------------------------------------------------------------------
@@ -255,7 +254,7 @@ const entryForTerritorialCession = (
   // keeps the printed war objectives.
   const objectives = (meta.target === "Italy" && meta.pick !== "primary"
     ? italyKnockoutCessionSpaces(G, war, meta.imposingSide)
-    : [...new Set(war.objectives)]).filter((space) => !isIndependentIndia(G, space));
+    : [...new Set(war.objectives)]).filter((space) => space !== "india");
   for (const spaces of nonEmptySubsets(objectives)) {
     const validation = canOfferTreaty(G, war, victory, {
       option: "territorialCession",
@@ -370,8 +369,10 @@ const entryForSpaceOption = (
   meta: EntryMeta,
   option: "righteousDefense" | "colonialCession",
 ): TreatyOptionEntry | null => {
+  // 33.2.2: only the UK may control India, so no treaty cession may name it
+  // (before or after independence). Bengal is a separate space and stays eligible.
   const candidates = (option === "colonialCession" ? colonialSpaceIds(G) : righteousSpaceIds(G)).filter(
-    (space) => !isIndependentIndia(G, space),
+    (space) => space !== "india",
   );
   const spaces: SpaceId[] = [];
   let choice: TreatyChoice | null = null;
@@ -415,7 +416,7 @@ const entriesForLiberation = (
   if (meta.target === null || !isPower(meta.target)) return [];
   const entries: TreatyOptionEntry[] = [];
   for (const space of righteousSpaceIds(G)) {
-    if (isIndependentIndia(G, space)) continue;
+    if (space === "india") continue;
     for (const nationality of liberationNationalities(G, space, meta.target)) {
       const choice: TreatyChoice = {
         option: "righteousDefense", righteousMode: "liberate", nationality, space,
@@ -987,14 +988,16 @@ const choiceFor = (
 };
 
 /**
- * 33.2.2: an independent India is never a treaty target.  Territorial cession
- * writes control into the ceded space, so it is rejected before `applyTreaty`
- * even when a stale pending still names India.  Bengal is a separate space and
- * is unaffected.
+ * 33.2.2: only the UK may control India, and after independence nobody may.  A
+ * treaty that names India would write a control marker there, so it is rejected
+ * before `applyTreaty` even when a stale pending still names it.  Bengal is a
+ * separate space and is unaffected.
  */
-const treatyTouchesIndependentIndia = (G: ImperialElegyState, choice: TreatyChoice): boolean => {
-  if (choice.space !== undefined && isIndependentIndia(G, choice.space)) return true;
-  return (choice.spaces ?? []).some((space) => isIndependentIndia(G, space));
+const treatyTouchesIndia = (war: WarState, choice: TreatyChoice): boolean => {
+  const spaces = choice.option === "territorialCession"
+    ? choice.spaces ?? war.objectives
+    : choice.space === undefined ? [] : [choice.space];
+  return spaces.includes("india");
 };
 
 /**
@@ -1036,8 +1039,9 @@ export const applyTreatyChoice = (
   if (choice === null) {
     return {ok: false, error: "unknown-option", issues: [`unknown-option:${choiceId}`]};
   }
-  if (treatyTouchesIndependentIndia(G, choice)) {
-    return {ok: false, error: "invalid-treaty", issues: ["independent-india"]};
+  if (treatyTouchesIndia(war, choice)) {
+    const issue = G.powers.UK.indiaIndependent === true ? "independent-india" : "india-uk-only";
+    return {ok: false, error: "invalid-treaty", issues: [issue]};
   }
 
   const result = applyTreaty(G, war, victory, choice, ctx.consent);
@@ -1108,9 +1112,9 @@ export const treatySpaceOptions = (
 
   const spaces: SpaceId[] = [];
   for (const space of candidates) {
-    // 33.2.2: after independence India cannot be controlled by any player, so
-    // no treaty cession/realignment/liberation may name it.
-    if (isIndependentIndia(G, space)) continue;
+    // 33.2.2: only the UK may control India (and after independence nobody may),
+    // so no treaty cession/realignment/liberation may name it.
+    if (space === "india") continue;
     if (resolution !== undefined) {
       const choice: TreatyChoice =
         kind === "territorialCession"

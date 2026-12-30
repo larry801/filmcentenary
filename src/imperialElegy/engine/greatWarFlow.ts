@@ -141,7 +141,14 @@ import {
 } from "./combatCards";
 import {applyGwKeyCapture, checkGwVictory, endGreatWar, keyHolder, rebuildGwOrder} from "./greatWar";
 import {deployableReserveIds, deployAttachedEliteCorps, fireReservedResponses, grantRapidDeployment, placeEliteColonialEf, placeNonPlayerCounter, placeUnit, removeUnit} from "./effects";
-import {EXHAUSTION_CARD, eliteCorpsCap, markSuperiorStaffWorkGwImpulse, ottomanArmyTypeFor} from "./characteristics";
+import {
+  EXHAUSTION_CARD,
+  INDIAN_ARMY_INDEPENDENCE_CAP,
+  eliteCorpsCap,
+  indianArmies,
+  markSuperiorStaffWorkGwImpulse,
+  ottomanArmyTypeFor,
+} from "./characteristics";
 import {gwExhaustionTurnZero} from "./playability";
 import {
   enemyOccupiedItalianKeys,
@@ -829,7 +836,10 @@ const gwDraftSpaceAllowed = (
   if (!draftHomeKey(G, power, space, first)) return false;
   const track = draftManpowerTrack(power, space);
   const ukColonial = power === "UK" && track === "secondaryManpower";
-  if (power === "UK" && isIndianArmySpace(space) && G.powers.UK.indiaIndependent) return false;
+  // 33.2.2: after independence the UK keeps at most one Indian army, so a draft
+  // may rebuild that one (Bengal only, since India is no longer controllable).
+  if (power === "UK" && isIndianArmySpace(space) && G.powers.UK.indiaIndependent &&
+      indianArmies(G).length >= INDIAN_ARMY_INDEPENDENCE_CAP) return false;
   if (!ukColonial && !isTerritorialKeyForPower(G, space, power)) return false;
   if (power === "OT" && track === "manpower" &&
       SPACES[space].nationalities?.some((n) => !["Turkish", "Turks"].includes(n))) return false;
@@ -2440,6 +2450,9 @@ export const colonialTransferOptions = (
 ): SpaceId[] => {
   const out: SpaceId[] = [];
   for (const def of colonialRegionSpaces(region)) {
+    // 33.2.2: only the UK may control India, so a 29.2 colonial transfer can never
+    // take it. Bengal is a separate space and stays available.
+    if (def.id === "india") continue;
     const state = G.spaces[def.id];
     if (!state || state.units.length > 0) continue;
     const control = state.control;
@@ -2467,6 +2480,11 @@ export const applyColonialTransferTo = (
 ): void => {
   const state = G.spaces[space];
   if (!state) return;
+  // Last line of defence for a forged/stale choice: India may only be UK-controlled.
+  if (space === "india") {
+    log(G, by, "indiaMarkerRejected", {space, marker: "control"});
+    return;
+  }
   const control = state.control;
   // 30.0: the loss must see the new board, but only the previous controller can lose stability.
   const previous = keyHolder(G, space);
