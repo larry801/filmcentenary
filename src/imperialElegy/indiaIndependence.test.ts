@@ -10,7 +10,7 @@ import {INVALID_MOVE} from "boardgame.io/core";
 import type {GreatWarState, ImperialElegyState, Power} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
-import {applyIndiaIndependence, placeIndianFort, placeUnit, resolveEffects} from "./engine/effects";
+import {applyIndiaIndependence, placeIndianFort, placeUnit, removeUnit, resolveEffects} from "./engine/effects";
 import {applyWarEndCharacteristics, discardForIndianStability, minorAlliance, pacify, placeInfluence, recruit, resolvePending} from "./moves";
 import {
   canRecruitIn,
@@ -300,7 +300,7 @@ describe("independent India is uncontrolled (33.2.2)", () => {
     expect(G.spaces.india.ally).toBeNull();
   });
 
-  test("no recruitment, no new Indian army and the cap is one", () => {
+  test("the cap is one, and a lost army may be rebuilt in Bengal", () => {
     const G = independent();
     G.phase = "action";
     G.activePower = "UK";
@@ -312,6 +312,12 @@ describe("independent India is uncontrolled (33.2.2)", () => {
     expect(recruit(G, makeCtx([], seat("UK")), "bengal", "army", 1, {indian: true})).toBe(INVALID_MOVE);
     expect(indianArmiesOf(G)).toHaveLength(1);
     expect(G.log.some((entry) => entry.key === "recruitRejected")).toBe(true);
+
+    // 33.2.2 does not forbid rebuilding the one army: with none left, Bengal accepts it.
+    for (const unit of indianArmiesOf(G)) removeUnit(G, unit.id);
+    expect(canRecruitIn(G, "UK", "bengal", "army", {indian: true}).allowed).toBe(true);
+    expect(recruit(G, makeCtx([], seat("UK")), "bengal", "army", 1, {indian: true})).toBeUndefined();
+    expect(indianArmiesOf(G)).toHaveLength(1);
   });
 
   test("India is not a key even if a legacy path writes a control marker", () => {

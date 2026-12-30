@@ -8,10 +8,10 @@
  */
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
-import type {ImperialElegyState, Power, WarState} from "./types";
+import type {GreatWarState, ImperialElegyState, Power, WarState} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
-import {placeUnit, removeUnit} from "./engine/effects";
+import {applyIndiaIndependence, placeUnit, removeUnit} from "./engine/effects";
 import {applyWarEndCharacteristics, recruit, resolveEnd} from "./moves";
 import {
   canRecruitIn,
@@ -20,6 +20,7 @@ import {
   recruitmentLimits,
 } from "./engine/characteristics";
 import {createWarState} from "./engine/limitedWar";
+import {gwDraftSpaces} from "./engine/greatWarFlow";
 import {recomputeTracks} from "./engine/rules";
 
 const makeCtx = (dice: number[] = [], playerID: string | null = "0"): Ctx => {
@@ -47,6 +48,33 @@ const makeIndianArmy = (G: ImperialElegyState, space: string) =>
 
 const indianArmiesOf = (G: ImperialElegyState) =>
   Object.values(G.units).filter((unit) => unit.owner === "UK" && Boolean(unit.flags?.indian));
+
+const activateGw = (G: ImperialElegyState): void => {
+  const gw: GreatWarState = {
+    active: true,
+    turn: 1,
+    order: ["UK", "GE"],
+    belligerents: ["UK", "GE"],
+    neutrals: [],
+    te: ["UK"],
+    ta: ["GE"],
+    usIn: false,
+    italyIn: false,
+    usStability: 3,
+    usManpower: 3,
+    usBudget: 4,
+    italyStability: 3,
+    italyManpower: 2,
+    italyBudget: 2,
+    trenches: {},
+    lastColonialWar: null,
+    victor: null,
+    outbreakDone: true,
+    nationalWillDone: true,
+    bonusImpulses: [],
+  };
+  G.gw = gw;
+};
 
 const setActive = (G: ImperialElegyState, power: Power, cp = 6): void => {
   G.phase = "action";
@@ -172,16 +200,53 @@ describe("Indian army build limit (33.2)", () => {
     expect(indianArmiesOf(G).every((unit) => unit.steps === 2)).toBe(true);
   });
 
-  test("after independence the cap is one and replacements stay refused", () => {
+  test("after independence the cap is one, but a lost army may be rebuilt in Bengal", () => {
     const G = fresh();
-    G.powers.UK.indiaIndependent = true;
-    G.powers.UK.indiaStable = false;
+    applyIndiaIndependence(G);
+    for (const unit of indianArmiesOf(G)) removeUnit(G, unit.id);
     G.powers.UK.secondaryManpower = 4;
     setActive(G, "UK");
 
     expect(indianArmyCap(G)).toBe(1);
     expect(recruitmentLimits(G, "UK").british?.indianArmyLimit).toBe(1);
+    // 33.2.2: with no Indian army the UK may rebuild that one in Bengal.
+    expect(canRecruitIn(G, "UK", "bengal", "army", {indian: true}).allowed).toBe(true);
+    // Build at full strength so the next recruit is a new counter, not a refit.
+    expect(recruit(G, makeCtx([], seat("UK")), "bengal", "army", 2, {indian: true})).toBeUndefined();
+    expect(indianArmiesOf(G)).toHaveLength(1);
+
+    // India itself is no longer a legal home key, and the one army fills the cap.
+    setActive(G, "UK");
+    expect(canRecruitIn(G, "UK", "india", "army", {indian: true}).allowed).toBe(false);
+    expect(recruit(G, makeCtx([], seat("UK")), "india", "army", 1, {indian: true})).toBe(INVALID_MOVE);
+    setActive(G, "UK");
     expect(recruit(G, makeCtx([], seat("UK")), "bengal", "army", 1, {indian: true})).toBe(INVALID_MOVE);
+    expect(indianArmiesOf(G)).toHaveLength(1);
     expect(G.log.some((entry) => entry.key === "recruitRejected")).toBe(true);
+
+    // Refitting the one existing counter is not a new build, so the cap allows it.
+    indianArmiesOf(G)[0].steps = 1;
+    setActive(G, "UK");
+    expect(recruit(G, makeCtx([], seat("UK")), "bengal", "army", 1, {indian: true})).toBeUndefined();
+    expect(indianArmiesOf(G)).toHaveLength(1);
+    expect(indianArmiesOf(G)[0].steps).toBe(2);
+  });
+
+  test("the GW draft follows the same one-army cap in Bengal", () => {
+    const G = fresh();
+    applyIndiaIndependence(G);
+    for (const space of ["india", "bengal"] as const) {
+      for (const id of [...G.spaces[space].units]) removeUnit(G, id);
+    }
+    for (const unit of indianArmiesOf(G)) removeUnit(G, unit.id);
+    activateGw(G);
+    G.powers.UK.secondaryManpower = 4;
+
+    // With no Indian army the UK may draft the replacement in Bengal, never in India.
+    expect(gwDraftSpaces(G, "UK")).toContain("bengal");
+    expect(gwDraftSpaces(G, "UK")).not.toContain("india");
+
+    makeIndianArmy(G, "bengal");
+    expect(gwDraftSpaces(G, "UK")).not.toContain("bengal");
   });
 });

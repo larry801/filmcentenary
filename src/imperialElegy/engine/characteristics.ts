@@ -1011,18 +1011,21 @@ export const canRecruitIn = (
           return reject(["Indian armies must be built in India or Bengal"]);
         }
         if (!upgrade) {
-          if (G.powers.UK.indiaIndependent) {
-            return reject(["India is independent: no new Indian armies may be built"]);
+          const independent = G.powers.UK.indiaIndependent === true;
+          // 33.2.2: after independence the UK keeps at most one Indian army;
+          // if it has none, it may rebuild that one (Bengal is the only legal
+          // home key, since India itself can no longer be controlled).
+          if (independent && indianArmies(G).length >= INDIAN_ARMY_INDEPENDENCE_CAP) {
+            return reject(["India is independent: the UK is limited to one Indian army"]);
           }
           const colonial = G.powers.UK.secondaryManpower ?? 0;
           if (colonial <= 0) {
             return reject(["No colonial manpower available"]);
           }
-          const cap = indianArmyCap(G);
           // 27.6 / 33.2.1: manpower is the GW draft budget; it caps standing
           // Indian/CW armies only during peacetime.
-          if (!G.gw?.active && currentColonialArmies(G) >= cap) {
-            return reject([`Colonial manpower limit ${cap} reached for Indian and CW armies`]);
+          if (!independent && !G.gw?.active && currentColonialArmies(G) >= indianArmyCap(G)) {
+            return reject([`Colonial manpower limit ${indianArmyCap(G)} reached for Indian and CW armies`]);
           }
           if (!hasUkArmyCounterFor(G, "indian")) {
             return reject(["No Indian army counter remains"]);

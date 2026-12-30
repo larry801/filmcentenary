@@ -95,6 +95,7 @@ const EXACT_ZH: Readonly<Record<string, string>> = {
   "Incorporate targets an allied minor power, not a player-controlled space":
     "吞并目标须为盟国小国，而非玩家控制的空间",
   "India is independent: no new Indian armies may be built": "印度已独立：不能新建印度军团",
+  "India is independent: the UK is limited to one Indian army": "印度已独立：英国限于 1 个印度军团",
   "Indian army within colonial manpower": "印度军团在殖民地人力之内",
   "Jihad markers only modify land battles": "圣战标记只影响陆战",
   "Jihad was already used in this battle": "本场战斗已使用过圣战",

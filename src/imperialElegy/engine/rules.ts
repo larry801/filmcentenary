@@ -2206,10 +2206,12 @@ export const recomputeTracks = (
   let otArab = 0;
   for (const def of Object.values(SPACES)) {
     if (def.type === "navalBox") continue;
-    // 33.2.2: an independent India is never a key, whoever placed a control marker there.
-    if (def.id === "india" && G.powers.UK.indiaIndependent === true) continue;
     const state = G.spaces[def.id];
     if (!state) continue;
+    // 33.2.2: only the UK may control India, and an independent India is never a
+    // key — whoever placed (or a legacy save carries) a different control marker.
+    if (def.id === "india" &&
+        (state.control !== "UK" || G.powers?.UK?.indiaIndependent === true)) continue;
     // 21.1: "While a space contains rebel units it cannot be controlled." Read the actual
     // units, so a stale rebellion id cannot keep a freed key suppressed.
     if (hasLiveRebelArmy(G, def.id)) continue;
@@ -2883,6 +2885,18 @@ export const changeWtt = (G: ImperialElegyState, delta: number, ctx?: Ctx, incit
 };
 
 /**
+ * 33.2.2: "Only the UK player can control India."  Exactly two legal values exist —
+ * the UK's marker, or no marker at all (a rebellion makes the space uncontrollable,
+ * and independence removes control for the rest of the game).  Every control write
+ * funnels through `setSpaceControl`, so this helper is the single rule source for
+ * the effect, treaty and Great War layers.
+ */
+export const mayControlIndia = (
+  G: Pick<ImperialElegyState, "powers">,
+  control: PowerOrMinor | null,
+): boolean => control === null || (control === "UK" && G.powers?.UK?.indiaIndependent !== true);
+
+/**
  * 15.3 / 16.2: write control and retire a stale occupation marker, which every direct control
  * write supersedes; `null` leaves a live marker alone (the space may stay enemy-occupied).
  */
@@ -2894,6 +2908,10 @@ export const setSpaceControl = (
 ): boolean => {
   const state = G.spaces[space];
   if (!state) return false;
+  // 33.2.2: only the UK may control India, and never after independence.  The
+  // explicit marker/treaty/29.2 guards reject and log the attempt; this is the
+  // last line of defence against a path that forgot them.
+  if (space === "india" && !mayControlIndia(G, control)) return false;
   const changed = state.control !== control;
   state.control = control;
   if (changed && isPower(control)) G.flags.controlChanged = true;

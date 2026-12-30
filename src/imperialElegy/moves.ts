@@ -245,7 +245,6 @@ import {
   napoleonsLegacyDecision,
   ottomanArmyTypeFor,
   canUseRapidDeployment,
-  indianArmyCap,
   isIndependentIndia,
   pacificationCost,
   applyGermanConfederationHomeOverrides,
@@ -1471,31 +1470,6 @@ export const recruit = (
     if (steps !== 1 || kind !== "army") return INVALID_MOVE;
     return gwDraft(G, ctx, space);
   }
-  // 33.2.2: after independence the UK may keep only one Indian army and add none.
-  if (power === "UK" && indian === true) {
-    const cap = indianArmyCap(G);
-    const current = Object.values(G.units).filter(
-      (unit) => unit.owner === "UK" && Boolean(unit.flags?.indian),
-    ).length;
-    // A refit flips an existing Indian counter; the cap only gates a new counter.
-    const indianRefit = landUnitsIn(G, space).some(
-      (unit) => unit.owner === "UK" && unit.kind === "army" && unit.steps < 2 && unit.flags?.indian === true,
-    );
-    // 27.6 / 33.2.1: during the GW manpower is the draft budget, so the standing
-    // Indian-army cap applies only in peacetime.
-    if (!indianRefit && (G.powers.UK.indiaIndependent === true || (!G.gw?.active && current >= cap))) {
-      log(G, power, "recruitRejected", {
-        kind,
-        space,
-        reasons:
-          G.powers.UK.indiaIndependent === true
-            ? "India is independent: no new Indian armies may be built"
-            : `Indian army cap ${cap} reached`,
-      });
-      return INVALID_MOVE;
-    }
-  }
-
   if (kind === "eliteCorps") {
     const armies = landUnitsIn(G, space).filter((u) => isArmyKind(u.kind) && (u.owner === power || G.spaces[space].ally === power));
     if (armies.length === 0) return INVALID_MOVE;
