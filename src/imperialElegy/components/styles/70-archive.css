@@ -28,7 +28,15 @@ body.ie-chrome-merged .ie-board {
   font-family: var(--ie-font-display);
   font-weight: 700;
 }
-.ie-masthead { font-size: 22px; letter-spacing: .05em; white-space: nowrap; }
+.ie-masthead { font-size: 20px; letter-spacing: .05em; white-space: nowrap; }
+.ie-menu-masthead {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px 9px;
+  border-bottom: 1px solid var(--ie-rule);
+}
+.ie-menu-masthead strong { font: 700 18px var(--ie-font-display); color: var(--ie-ink); }
+.ie-menu-masthead span { font-size: var(--ie-font-xs); color: var(--ie-on-dark-muted); }
 .ie-track-decade {
   gap: 8px;
   padding: 4px 9px;
@@ -36,7 +44,7 @@ body.ie-chrome-merged .ie-board {
   border-radius: var(--ie-radius-sm);
   background: var(--ie-felt);
 }
-.ie-track-decade b { font: 600 16px var(--ie-font-display); }
+.ie-track-decade b { font: 600 15px var(--ie-font-display); }
 .ie-track-strip .ie-track-decade-turn {
   padding: 0 6px;
   border-radius: var(--ie-radius-sm);
@@ -66,7 +74,7 @@ body.ie-chrome-merged .ie-board {
   border-radius: var(--ie-radius-sm);
   padding: 0 8px;
   height: 44px;
-  font: inherit;
+  font: 400 12px/16px var(--ie-font-ui);
   white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--ie-motion-press) ease, color var(--ie-motion-press) ease;
@@ -79,6 +87,7 @@ body.ie-chrome-merged .ie-board {
   color: var(--ie-panel);
   background: var(--ie-felt-2);
   box-shadow: inset 0 -3px var(--ie-gilt);
+  font-size: 14px;
   font-weight: 700;
 }
 .ie-track-step-power {
@@ -115,17 +124,40 @@ body.ie-chrome-merged .ie-board {
 .ie-track-strip .ie-track-cp b { color: var(--ie-lamp); font-size: 18px; line-height: 20px; }
 .ie-track-strip .ie-track-wtt {
   min-height: 28px;
-  padding: 2px 8px;
+  gap: 6px;
+  padding: 3px 8px;
   border: 1px solid var(--ie-paper-rule);
   border-radius: var(--ie-radius-sm);
-  background: var(--ie-paper);
-  color: var(--ie-ink);
+  background: var(--ie-felt);
+  color: var(--ie-paper-2);
 }
-.ie-track-strip .ie-track-wtt.warn { border-color: var(--ie-overprint); background: var(--ie-paper-2); color: var(--ie-overprint-text-dark); }
-.ie-track-strip .ie-track-wtt.warn :is(.ie-track-wtt-label, b) { color: var(--ie-overprint-text-dark); }
+/* The five boxes are the whole reading: the label and the constant "3: no war"
+   note are gone, and the rule appears as a short tag only at 3+. */
+.ie-track-strip .ie-track-wtt-label, .ie-track-strip .ie-track-wtt-note { display: none; }
+.ie-track-strip .ie-track-wtt-pips { gap: 2px; }
+.ie-track-strip .ie-track-wtt-pips i {
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--ie-paper-rule);
+  border-radius: 0;
+  background: transparent;
+}
+.ie-track-strip .ie-track-wtt-pips i.on { background: var(--ie-gilt); border-color: var(--ie-gilt); }
+.ie-track-strip .ie-track-wtt-pips i.on.at3 { background: var(--ie-overprint); border-color: var(--ie-overprint); }
+.ie-track-strip .ie-track-wtt b { color: var(--ie-paper); font-size: 13px; }
+.ie-track-strip .ie-track-wtt-tag {
+  padding: 0 4px;
+  border-radius: 2px;
+  background: var(--ie-overprint);
+  color: var(--ie-panel);
+  font-size: var(--ie-font-xs);
+  line-height: 15px;
+  font-weight: 700;
+}
+.ie-track-strip .ie-track-wtt.warn { border-color: var(--ie-overprint); }
 .ie-track-round .ie-round-btn {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   background: transparent;
   color: var(--ie-paper);
   border-color: var(--ie-paper-rule);
@@ -172,6 +204,11 @@ body.ie-chrome-merged .ie-board {
   background-image: repeating-linear-gradient(112deg, transparent 0 4px, color-mix(in srgb, var(--ie-paper-rule) 3%, transparent) 4px 5px);
 }
 .ie-turn-slot { min-height: 0; min-width: 0; }
+/* On a phone the slot is `display: contents` inside the dock's scroll body, so
+   the archive wrapper must be transparent too: the panel has to remain the
+   dock body's own flex child for its scroller to keep the height.  The desktop
+   media query below gives it the column layout. */
+.ie-archive-body { display: contents; }
 .ie-archive-heading {
   position: relative;
   padding: 12px 12px 10px 14px;
@@ -382,9 +419,15 @@ body.ie-chrome-merged .ie-board {
     --ie-hand-strip-h: clamp(220px, 34dvh, 360px);
   }
   .ie-board .ie-table[data-orders-open] {
-    --ie-nav-width: 72px;
+    --ie-nav-width: 64px;
+    /* Closed, the archive is a book spine, not an absent column: the map keeps
+       the width but the seat's figures stay in reach. */
+    --ie-archive-w: 44px;
     display: grid;
-    grid-template: minmax(0, 1fr) / var(--ie-nav-width) minmax(0, 1fr) clamp(320px, 27vw, 420px);
+    grid-template: minmax(0, 1fr) / var(--ie-nav-width) minmax(0, 1fr) var(--ie-archive-w);
+  }
+  .ie-board .ie-table[data-orders-open="true"] {
+    --ie-archive-w: clamp(320px, 27vw, 420px);
   }
   .ie-desktop-nav {
     grid-area: 1 / 1 / -1;
@@ -404,9 +447,9 @@ body.ie-chrome-merged .ie-board {
     justify-content: center;
     gap: 3px;
     width: 100%;
-    min-height: clamp(44px, 7dvh, 60px);
+    min-height: clamp(44px, 6dvh, 52px);
     padding: 3px 0;
-    font: 500 13px/16px var(--ie-font-ui);
+    font: 500 12px/15px var(--ie-font-ui);
     cursor: pointer;
     color: var(--ie-paper);
     background: transparent;
@@ -446,13 +489,82 @@ body.ie-chrome-merged .ie-board {
   @container (max-width: 660px) {
     .ie-atlas-shortcuts { display: none; }
   }
-  .ie-turn-slot { grid-area: 1 / 3; display: flex; flex-direction: column; border-left: 1px solid var(--ie-gilt); }
-  .ie-board .ie-table[data-orders-open="false"] { grid-template-columns: var(--ie-nav-width) minmax(0, 1fr); }
-  .ie-turn-slot[data-open="false"] { display: none; }
+  .ie-turn-slot { grid-area: 1 / 3; display: flex; flex-direction: column; border-left: 1px solid var(--ie-gilt); min-width: 0; }
+  .ie-archive-body { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  .ie-turn-slot[data-open="false"] .ie-archive-body { display: none; }
+  /* Closed, the archive is still a 44 px spine: page icon, seat code and the
+     four figures read vertically; the chevron restores the last page. */
+  .ie-archive-spine {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    height: 100%;
+    padding: 12px 0;
+    border: 0;
+    background: var(--ie-paper-2);
+    background-image: none;
+    color: var(--ie-ink);
+    font: inherit;
+    cursor: pointer;
+  }
+  .ie-archive-spine:hover { background: var(--ie-panel); }
+  .ie-archive-spine:focus-visible { outline: 2px solid var(--ie-brass); outline-offset: -3px; }
+  .ie-turn-slot[data-open="true"] .ie-archive-spine { display: none; }
+  .ie-archive-spine-page { display: grid; place-items: center; color: var(--ie-brass-ink); }
+  .ie-archive-spine-code {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font: 700 12px/14px var(--ie-font-ui);
+    letter-spacing: .06em;
+  }
+  .ie-archive-spine-code .ie-power-pip {
+    width: 10px;
+    height: 10px;
+    flex: none;
+    box-shadow: 0 0 0 1px var(--ie-paper);
+  }
+  .ie-archive-spine-stats { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .ie-archive-spine-stat em {
+    display: block;
+    font: 500 12px/14px var(--ie-font-ui);
+    font-style: normal;
+    letter-spacing: .03em;
+    color: var(--ie-ink-muted);
+    text-align: center;
+    /* English's Manpower/Industry are longer than the 44 px column; wrap them
+       rather than letting a word spill across the map. */
+    overflow-wrap: anywhere;
+  }
+  .ie-archive-spine-stat b { display: block; font: 700 13px/16px var(--ie-font-display); text-align: center; }
+  .ie-archive-spine-title {
+    margin-top: auto;
+    writing-mode: vertical-rl;
+    font: 500 12px/14px var(--ie-font-ui);
+    letter-spacing: .2em;
+    color: var(--ie-ink-muted);
+  }
+  .ie-archive-spine-open {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--ie-rule);
+    border-radius: 2px;
+    background: var(--ie-panel);
+    color: var(--ie-brass-ink);
+  }
+  /* Orders' four pages are a tab row at the page's own head now, not four rail
+     buttons.  Desktop keeps the printed-chip look and a full 44 px row. */
+  .ie-turn-slot .ie-orders-nav { flex-wrap: wrap; margin: 10px 12px; top: 0; }
+  .ie-turn-slot .ie-orders-nav .ie-orders-tab { min-height: 44px; font-size: 13px; }
   /* The player panel and the archive share the right column: opening the panel
      folds the archive away and gives the panel the map's third column. */
   .ie-board .ie-table[data-player-panel="true"] {
-    grid-template-columns: var(--ie-nav-width, 72px) minmax(0, 1fr) clamp(300px, 28vw, 380px);
+    grid-template-columns: var(--ie-nav-width, 64px) minmax(0, 1fr) clamp(300px, 28vw, 380px);
   }
   .ie-board .ie-table[data-player-panel="true"] .ie-turn-slot { display: none; }
   .ie-board .ie-table[data-player-panel="true"] .ie-player-panel {
@@ -503,8 +615,10 @@ body.ie-chrome-merged .ie-board {
   .ie-table:has(.ie-hand-overlay[data-open="true"] .ie-hand[data-pinned="true"]) > .ie-next-bar {
     display: none;
   }
-  body.ie-map-fullscreen .ie-table[data-orders-open="false"] { --ie-nav-width: 0px; }
-  body.ie-map-fullscreen .ie-table[data-orders-open="false"] .ie-desktop-nav { display: none; }
+  /* Full screen is the map alone: the rail and the folded archive's spine both
+     step aside.  The HUD's Orders button opens the archive again. */
+  body.ie-map-fullscreen .ie-table[data-orders-open="false"] { --ie-nav-width: 0px; --ie-archive-w: 0px; }
+  body.ie-map-fullscreen .ie-table[data-orders-open="false"] :is(.ie-desktop-nav, .ie-turn-slot) { display: none; }
   .ie-table .ie-map-hud { top: 62px; bottom: auto; }
   /* The seat's own hand floats over the map's bottom edge. It draws no tray
      header: open, it is the fan strip rising from the map's bottom edge with a
@@ -694,8 +808,12 @@ body.ie-chrome-merged .ie-board {
 @media (max-width: 1240px) {
   .ie-track-menu .ie-seat-tab { padding: 2px 4px; }
 }
+@media (max-width: 1279px) {
+  /* The masthead moves into the ☰ menu; the strip keeps the map's width. */
+  .ie-masthead { display: none; }
+}
 @media (max-width: 1020px) {
-  .ie-track-strip .ie-track-wtt-pips, .ie-track-strip .ie-track-war, .ie-masthead { display: none; }
+  .ie-track-strip .ie-track-war { display: none; }
 }
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
   .ie-track-strip .ie-track-status { display: none; }

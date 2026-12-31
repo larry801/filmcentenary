@@ -346,7 +346,9 @@ test.describe("map space search", () => {
         const bounds = (await panel.boundingBox())!;
         expect(bounds.y).toBeLessThan(bar.y);
         await expect(panel).toBeVisible();
-        await page.getByTestId("ie-orders-tab-actions").click();
+        // A press on the rail is outside the picker, so it dismisses it (and
+        // opens the page it names).
+        await page.getByTestId("ie-turn-tab-action").click();
         await expect(panel).toBeHidden();
     });
 });
@@ -546,38 +548,56 @@ test.describe("the map's framing menu", () => {
         await expect(page.locator("body")).not.toHaveClass(/ie-map-fullscreen/);
     });
 
-    test("the rail switches pages in one press and gives the archive width back to the map", async ({page}) => {
+    test("the rail opens one page and the spine gives the archive width back to the map", async ({page}) => {
         await page.goto("/localIE");
         const rail = page.getByTestId("ie-desktop-nav");
         const map = page.locator(".ie-map-region");
+        const table = page.locator(".ie-table");
+        const spine = page.getByTestId("ie-archive-spine");
         const dock = page.getByTestId("ie-dock");
-        const space = rail.getByTestId("ie-orders-tab-space");
-        await expect(dock).toBeVisible();
+        // The archive rests closed: the map keeps the third column's width and
+        // the spine still carries the seat's code and figures.
+        await expect(spine).toBeVisible();
+        await expect(dock).toBeHidden();
         await expect(rail.getByRole("tablist")).toHaveAttribute("aria-orientation", "vertical");
         await expect(dock.getByRole("tablist")).toHaveCount(0);
-        const before = await map.boundingBox();
+        const closedWidth = (await table.boundingBox())!.width - 64 - 44;
+        expect((await map.boundingBox())!.width).toBeCloseTo(closedWidth, 0);
+
+        // One press opens a page; the spine steps aside and the map gives up width.
         await rail.getByTestId("ie-turn-tab-log").click();
         await expect(page.getByTestId("ie-turn-panel-log")).toBeVisible();
+        await expect(spine).toBeHidden();
+        const open = await map.boundingBox();
+
+        // Orders' own pages are a row at the page's head; switching page moves nothing.
+        await rail.getByTestId("ie-turn-tab-action").click();
+        await expect(page.getByTestId("ie-turn-panel-action")).toBeVisible();
+        const space = page.getByTestId("ie-orders-tab-space");
+        await expect(space).toBeVisible();
         await space.click();
         await expect(page.getByTestId("ie-orders-panel-space")).toBeVisible();
         await expect(page.getByTestId("ie-orders-panel-actions")).toBeHidden();
-        expect(await map.boundingBox()).toEqual(before);
-        await space.click();
-        await expect(dock).toBeHidden();
-        await expect(space).toHaveAttribute("aria-expanded", "false");
-        await expect(page.getByTestId("ie-map-hud")).toHaveCount(0);
-        expect((await map.boundingBox())!.width).toBeCloseTo((await page.locator(".ie-table").boundingBox())!.width - 72, 0);
-        await space.press("Enter");
-        await expect(page.getByTestId("ie-orders-panel-space")).toBeVisible();
-        // The rail's roving tabs stop at space → deals inside the Orders group; the
-        // MPIT matrix is its own page (轨道), further down the rail, not here.
-        await space.press("ArrowDown");
-        await expect(page.getByTestId("ie-orders-panel-space")).toBeHidden();
+        expect(await map.boundingBox()).toEqual(open);
+
+        // The × folds to the spine rather than removing the column.
         await page.getByTestId("ie-panel-close").click();
+        await expect(spine).toBeVisible();
         await expect(dock).toBeHidden();
-        await rail.getByTestId("ie-orders-tab-actions").click();
-        await expect(page.getByTestId("ie-orders-panel-actions")).toBeVisible();
-        expect(await map.boundingBox()).toEqual(before);
+        expect((await map.boundingBox())!.width).toBeCloseTo(closedWidth, 0);
+
+        // Clicking the spine restores the page it left: the page head and the
+        // chosen Orders page are both still there.
+        await spine.click();
+        await expect(page.getByTestId("ie-orders-panel-space")).toBeVisible();
+        await expect(space).toHaveAttribute("aria-selected", "true");
+
+        // Roving stops at the Orders row: the MPIT matrix is the rail's Tracks
+        // page, not an Orders page.
+        await page.getByTestId("ie-orders-tab-actions").focus();
+        await page.getByTestId("ie-orders-tab-actions").press("ArrowRight");
+        await expect(space).toHaveAttribute("aria-selected", "true");
+        await expect(page.getByTestId("ie-orders-panel-space")).toBeVisible();
     });
 
     test("switching pages keeps the bottom bar, and folding it preserves the opened card", async ({page}) => {
@@ -587,7 +607,10 @@ test.describe("the map's framing menu", () => {
         await page.locator(".ie-hand .ie-card-open").first().click();
         const card = page.locator(".ie-card.expanded .ie-card-face-holder .ie-card-face").first();
         await expect(card).toBeVisible();
-        // The bar is not an archive page: switching Orders never closes it.
+        // The bar is not an archive page: opening Orders and switching its page
+        // never closes it.
+        await page.getByTestId("ie-turn-tab-action").click();
+        await expect(page.getByTestId("ie-turn-panel-action")).toBeVisible();
         await page.getByTestId("ie-orders-tab-space").click();
         await expect(card).toBeVisible();
         await toggle.click();
@@ -644,10 +667,10 @@ test.describe("the map's framing menu", () => {
         // while the card is open and returns the moment it closes. Only the guide
         // that floats over the map (a child of `.ie-table`) is in the way; the
         // archive column's own copy is a grid column away and stays. So this half
-        // runs with the archive folded, where the floating guide is drawn — and
-        // the card is closed first, because the strip keeps its pin under a fold.
+        // runs with the archive folded (its load state), where the floating guide
+        // is drawn — and the card is closed first, because the strip keeps its
+        // pin under a fold.
         await page.locator(".ie-card.expanded .ie-card-open").first().click();
-        await page.getByTestId("ie-panel-close").click();
         await expect(page.locator(".ie-table > .ie-next-bar")).toBeVisible();
         await page.locator(".ie-hand .ie-card-open").first().click();
         await expect(page.locator(".ie-table > .ie-next-bar")).toBeHidden();

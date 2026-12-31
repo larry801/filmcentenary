@@ -769,7 +769,10 @@ describe("Imperial Elegy board controls", () => {
     expect(markup).not.toContain('class="ie-tray-head"');
     expect(markup).not.toContain('data-testid="ie-turn-tab-hand"');
     expect(markup).not.toContain("ie-turn-panel-hand");
-    expect(markup).toContain('data-orders-open="true"');
+    // The archive rests as a book spine so the map opens at full width; the
+    // spine carries the seat's figures and reopens the last page.
+    expect(markup).toContain('data-orders-open="false"');
+    expect(markup).toContain('data-testid="ie-archive-spine"');
   });
 
   test("a spectator has the seats in the menu and no hand bar", () => {
@@ -783,6 +786,21 @@ describe("Imperial Elegy board controls", () => {
     expect(spectator).not.toContain('data-testid="ie-nav-mat"');
     expect(spectator).toContain('data-testid="ie-orders-tab-actions"');
     expect(spectator).toContain('data-testid="ie-private-info"');
+  });
+
+  test("the rail is five pages and Orders keeps one tab row at its own head", () => {
+    const markup = html(freshGame(), "0");
+    const rail = markup.match(/<nav class="ie-desktop-nav"[^]*?<\/nav>/)?.[0] ?? "";
+    for (const id of ["action", "war", "tracks", "powers", "log"]) {
+      expect(rail).toContain(`data-testid="ie-turn-tab-${id}"`);
+    }
+    // The rail no longer carries Orders' pages; the page head carries them once.
+    expect(rail).not.toContain("ie-orders-tab-");
+    expect((markup.match(/data-testid="ie-orders-nav"/g) ?? []).length).toBe(1);
+    expect((markup.match(/data-testid="ie-orders-tab-actions"/g) ?? []).length).toBe(1);
+    // The closed archive is the spine, with the seat's figures still readable.
+    expect(markup).toContain('data-testid="ie-archive-spine"');
+    expect(markup).toContain('data-testid="ie-archive-spine-stats"');
   });
 
   test("a seat gets the floating hand, never an archive Hand page", () => {
@@ -956,8 +974,10 @@ describe("Imperial Elegy board controls", () => {
     const decision = buttonTag(markup, "ie-turn-tab-action");
     expect(decision).toContain('aria-controls="ie-turn-panel-action"');
     expect(decision).toContain('class="ie-nav-alert"');
-    expect(decision).toContain('aria-selected="true"');
-    expect(markup).not.toContain('data-testid="ie-orders-tab-actions"');
+    expect(decision).toContain('data-group="decision"');
+    // Orders' pages live at the page head now, so the actions tab exists even
+    // while the rail is closed and a decision owns the body.
+    expect(markup).toContain('data-testid="ie-orders-tab-actions"');
     const waiting = buttonTag(html(G, "1"), "ie-turn-tab-action");
     expect(waiting).toContain('data-group="decision"');
     expect(waiting).not.toContain('class="ie-nav-alert"');

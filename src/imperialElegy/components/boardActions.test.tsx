@@ -441,6 +441,8 @@ describe("next step", () => {
     const model = modelFor(game);
     expect(stepFor(model)).toMatchObject({actor: "GE", text: "2 war CP left", shortcut: {to: "war"}});
     model.core.mobileTab = "war";
+    // The page must actually be in front: the archive rests closed on load.
+    model.core.panelOpen = true;
     expect(byTestId(<BoardLayout model={model}/>, "ie-next-shortcut")).toBeUndefined();
     expect(stepFor(modelFor(game, "FR"))).toMatchObject({status: "waiting", actor: "GE"});
   });

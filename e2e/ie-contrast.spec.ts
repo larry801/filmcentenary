@@ -36,6 +36,9 @@ test("the solo phase button stays visible and clickable in panorama", async ({pa
     await page.addInitScript(() => localStorage.setItem("ie_map_view", "sheet"));
     await page.goto("/localIE/solo");
     await page.getByTestId("ie-solo-start").click();
+    // The archive rests as a spine on load; open its Orders page for the
+    // phase-actions button this test measures.
+    await page.getByTestId("ie-turn-tab-action").click();
     const ready = page.getByTestId("ie-phase-actions").getByTestId("ie-finish-prep");
     await expect(ready).toBeInViewport({ratio: 1});
     await expectReadable(ready);
@@ -69,7 +72,10 @@ test("hotseat changes clear the private card and fold the hand bar", async ({pag
         // The strip stays mounted (hidden) after the menu closes, so the selected
         // tab still reads back through its test id.
         await expect(page.getByTestId(`ie-seat-status-${power}`)).toHaveAttribute("aria-selected", "true");
-        await expect(page.getByTestId("ie-turn-panel-action")).toBeVisible();
+        // The archive rests as a spine until a page is asked for.
+        const actionPanel = page.getByTestId("ie-turn-panel-action");
+        if (!(await actionPanel.isVisible())) await page.getByTestId("ie-turn-tab-action").click();
+        await expect(actionPanel).toBeVisible();
         // The next seat's hand starts folded, so the last reader's cards are gone.
         await expect(page.getByTestId("ie-hand-bar")).toHaveAttribute("data-open", "false");
         await expect(page.locator(".ie-card.expanded")).toHaveCount(0);
@@ -144,8 +150,12 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 64
                 }))).toBe(true);
             } else {
                 const rail = page.getByTestId("ie-desktop-nav");
-                const actions = rail.getByTestId("ie-orders-tab-actions");
-                if (await actions.getAttribute("aria-selected") !== "true") await actions.click();
+                const actionPanel = page.getByTestId("ie-turn-panel-action");
+                if (!(await actionPanel.isVisible())) await rail.getByTestId("ie-turn-tab-action").click();
+                await expect(actionPanel).toBeVisible();
+                // Orders' pages are a tab row at the page's own head now.
+                const actions = page.getByTestId("ie-orders-tab-actions");
+                await expect(actions).toBeVisible();
                 await expect(page.getByTestId("ie-track-wtt")).toBeInViewport({ratio: 1});
                 await expect(page.getByTestId("ie-command-cp")).toBeInViewport({ratio: 1});
                 await expectReadable(actions);
@@ -158,7 +168,7 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 64
                 const navigation = (await rail.boundingBox())!;
                 const center = (await map.boundingBox())!;
                 const archive = (await page.locator(".ie-turn-slot").boundingBox())!;
-                expect(navigation.width).toBe(72);
+                expect(navigation.width).toBe(64);
                 expect(center.x).toBe(navigation.x + navigation.width);
                 expect(center.width).toBeCloseTo(width - navigation.width - archive.width, 0);
                 // The hand no longer owns a board row: the map takes the whole

@@ -43,6 +43,10 @@ test("the diplomatic archive keeps the 3D camera and its layers", async ({page},
     await Promise.all(counterFaces);
     const label = stage.locator(".ie-table-name").first();
     await expect(label).toBeVisible();
+    // The archive rests as a spine on load; open Orders before reading the
+    // camera geometry, so the hand checks compare the same column widths.
+    await page.getByTestId("ie-turn-tab-action").click();
+    await expect(page.getByTestId("ie-turn-panel-action")).toBeVisible();
     await page.screenshot({path: testInfo.outputPath("archive-table.png")});
     await page.getByTestId("ie-map-layers").click();
     await expect(label).toBeHidden();
@@ -54,6 +58,7 @@ test("the diplomatic archive keeps the 3D camera and its layers", async ({page},
     const canvas = await stage.locator("canvas").elementHandle();
     await page.getByTestId("ie-tray-toggle").click();
     await expect(page.getByTestId("ie-hand-tray")).toBeVisible();
+    // Orders' own tab row is at the page head; switching it keeps the canvas.
     await page.getByTestId("ie-orders-tab-actions").click();
     expect(await canvas.evaluate((node) => node.isConnected)).toBe(true);
     // The hand floats over the table instead of taking a row from it, so the
