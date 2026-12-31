@@ -174,7 +174,11 @@ export const TrackStrip = ({
                 ))}
               </span>
               <b>{G.wtt}</b>
-              <span className="ie-track-wtt-note">{bi(locale, "3: no war", "3：禁战")}</span>
+              {/* The rule is a short tag only when it applies; the full sentence
+                  stays in the title, and the old constant "3: no war" note is gone. */}
+              {G.wtt >= 3 && (
+                <span className="ie-track-wtt-tag">{bi(locale, "No war", "禁战")}</span>
+              )}
             </span>
 
           </>

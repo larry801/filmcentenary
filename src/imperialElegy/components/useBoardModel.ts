@@ -399,7 +399,9 @@ export const useBoardModel = ({
       }
     }
   }, [isPhone, mapPickActive, mobileTab, trayOpen, trayExpanded]);
-  const [panelOpen, setPanelOpen] = React.useState(true);
+  // The map opens at full width; the archive rests as a book spine and opens
+  // when a page is chosen or a space is selected.  Session-only, like before.
+  const [panelOpen, setPanelOpen] = React.useState(false);
   // The full-screen map is a layout mode, not the Fullscreen API; session-only like
   // `panelOpen`, so a view preference never enters a save.
   const [mapFullscreen, setMapFullscreen] = React.useState(false);

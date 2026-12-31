@@ -7,7 +7,7 @@
  * unmounts a panel the bots' effects depend on.
  */
 import React from "react";
-import {Icon} from "./Icon";
+import {Icon, type IconName} from "./Icon";
 import {ImperialElegyState, LogEntry, Power, POWERS, SpaceId} from "../types";
 import {fetchIELog} from "../../api/match";
 import {SPACES} from "../constant/spaces";
@@ -24,7 +24,7 @@ import {SpaceActionPopover} from "./SpaceActionPopover";
 import {SpaceActionsPanel, SpaceDetailPanel, SpaceUnitPicker} from "./SpacePanel";
 import {SpacelessActions} from "./SpacelessActions";
 import {useSpaceActions, useSpacelessActions} from "./spaceActionModel";
-import {OrdersPanel, ordersLabels} from "./OrdersPanel";
+import {OrdersPanel, ordersLabels, resolveOrdersTab} from "./OrdersPanel";
 import {DesktopNav} from "./DesktopNav";
 import {DiplomacyPanel} from "./DiplomacyPanel";
 import {PendingPanel} from "./PendingPanel";
@@ -1070,12 +1070,20 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     return () => document.body.classList.remove("ie-map-fullscreen");
   }, [mapFullscreen]);
 
+  // Entering the mode folds the archive; exiting restores the archive state the
+  // reader had, rather than opening it unconditionally (the archive now rests
+  // closed, so a fixed `true` would hand them back a different shell).
+  const panelBeforeFullscreen = React.useRef(panelOpen);
   const toggleMapFullscreen = React.useCallback(() => {
-    setPanelOpen(mapFullscreen);
+    if (mapFullscreen) setPanelOpen(panelBeforeFullscreen.current);
+    else {
+      panelBeforeFullscreen.current = panelOpen;
+      setPanelOpen(false);
+    }
     setTrayOpen(false);
     setTrayExpanded(false);
     setMapFullscreen(!mapFullscreen);
-  }, [mapFullscreen, setMapFullscreen, setTrayExpanded, setTrayOpen, setPanelOpen]);
+  }, [mapFullscreen, panelOpen, setMapFullscreen, setTrayExpanded, setTrayOpen, setPanelOpen]);
 
   // `Esc` leaves the full screen only when nothing else owns the key (drawer,
   // reference, targeting, chooser, modals); `f` toggles it unless typing or blocked.
@@ -1223,6 +1231,42 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       ))}
     </span>
   );
+  // The closed archive leaves a book spine: the last page's icon, the seat's
+  // code and its four figures, and the chevron that reopens that page.  The
+  // spine repeats no prose, so the map keeps the width instead.
+  const spineOrdersTab = resolveOrdersTab(orders.ordersTab, orders.navalVisible, orders.dealsVisible);
+  const archiveIcon: IconName = activeMobileTab === "war" ? "crossed-sabres"
+    : activeMobileTab === "tracks" ? "chart"
+      : activeMobileTab === "log" ? "log"
+        : activeMobileTab === "orders"
+          ? spineOrdersTab === "space" ? "crosshair"
+            : spineOrdersTab === "deals" ? "deals"
+              : spineOrdersTab === "naval" ? "anchor" : "arrow-right"
+          : "arrow-right";
+  const archivePageLabel = activeMobileTab === "war" ? bi(locale, "War", "战局")
+    : activeMobileTab === "tracks" ? bi(locale, "Tracks", "轨道")
+      : activeMobileTab === "log" ? bi(locale, "Log", "记录")
+        : activeMobileTab === "orders"
+          ? spineOrdersTab === "space" ? bi(locale, "Space", "地区")
+            : spineOrdersTab === "deals" ? bi(locale, "Deals", "谈判")
+              : spineOrdersTab === "naval" ? bi(locale, "Naval", "海军")
+                : bi(locale, "Orders", "行动")
+          : bi(locale, "Orders", "行动");
+  const archiveSpineStats = (
+    <span className="ie-archive-spine-stats" data-testid="ie-archive-spine-stats">
+      {([
+        [bi(locale, "VP", "VP"), figures.vp],
+        [bi(locale, "Stability", "稳定"), figures.stability],
+        [bi(locale, "Manpower", "人力"), figures.manpower],
+        [bi(locale, "Industry", "工业"), figures.industry],
+      ] as const).map(([label, value]) => (
+        <span key={label} className="ie-archive-spine-stat">
+          <em>{label}</em>
+          <b>{value}</b>
+        </span>
+      ))}
+    </span>
+  );
 
   /**
    * The seat tabs already name their power, so no extra "you are France" badge;
@@ -1279,6 +1323,12 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
    */
   const commandMenu = (close: () => void) => (
     <>
+      {/* Below 1280 px the strip drops the masthead; this is where the title
+          goes instead, so the board never loses its name. */}
+      <div className="ie-menu-masthead" data-testid="ie-menu-title">
+        <strong>{t.title}</strong>
+        <span>{t.subtitle}</span>
+      </div>
       {/* The site chrome the app bar used to carry: the same navigation drawer,
           the way home and the language switch, one row at the top of the menu
           (the menu scrolls, and these are the controls that used to be always
@@ -1710,32 +1760,52 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
             setTrayExpanded(position === "full");
           }}
         >
-          <div className="ie-turn-slot" data-open={panelOpen || isPhone} inert={!isPhone && !panelOpen}>
-            {!isPhone && <>
-              <div
-                className="ie-archive-heading"
-                style={{"--ie-country-color": `var(--ie-power-${country.toLowerCase()})`} as React.CSSProperties}
-              >
-                <button type="button" className="ie-country-summary" data-testid="ie-country-summary"
-                  title={bi(locale, "Open my display and the six-power overview", "打开我的面板与六国总览")}
-                  onClick={() => privateSeat ? setPlayerPanelOpen(true) : setPublicPower(country)}>
-                  <strong>
-                    <i className={`ie-power-pip ie-power-pip-${country.toLowerCase()}`}/>
-                    <span>{seatPowerName(t, country, locale, auFormedForState(G))}</span>
-                    <span className="ie-country-summary-open" aria-hidden="true">
-                      {bi(locale, "Overview", "总览")}
-                    </span>
-                  </strong>
-                  {commandStats}
-                </button>
-                <button type="button" className="ie-panel-close" data-testid="ie-panel-close"
-                  aria-label={bi(locale, "Collapse archive", "收起档案栏")} onClick={() => setPanelOpen(false)}>
-                  <Icon name="close" size={16}/>
-                </button>
-              </div>
-              {panelOpen && nextBar}
-            </>}
-          <TurnPanel
+          <div className="ie-turn-slot" data-open={panelOpen || isPhone}>
+            {!isPhone && !panelOpen && (
+              <button type="button" className="ie-archive-spine" data-testid="ie-archive-spine"
+                aria-expanded="false" aria-controls="ie-archive-body"
+                aria-label={bi(locale, `Open the archive · ${archivePageLabel}`, `展开档案栏 · ${archivePageLabel}`)}
+                title={bi(locale, "Open the archive", "展开档案栏")}
+                onClick={() => setPanelOpen(true)}>
+                <span className="ie-archive-spine-page" aria-hidden="true"><Icon name={archiveIcon} size={20}/></span>
+                <span className="ie-archive-spine-code"
+                  style={{"--ie-country-color": `var(--ie-power-${country.toLowerCase()})`} as React.CSSProperties}
+                  aria-hidden="true">
+                  <i className={`ie-power-pip ie-power-pip-${country.toLowerCase()}`}/>{country}
+                </span>
+                {archiveSpineStats}
+                <span className="ie-archive-spine-title" aria-hidden="true">
+                  {bi(locale, "Archive", "档案")}
+                </span>
+                <span className="ie-archive-spine-open" aria-hidden="true"><Icon name="chevron-left" size={16}/></span>
+              </button>
+            )}
+            <div className="ie-archive-body" id="ie-archive-body" inert={!isPhone && !panelOpen}>
+              {!isPhone && <>
+                <div
+                  className="ie-archive-heading"
+                  style={{"--ie-country-color": `var(--ie-power-${country.toLowerCase()})`} as React.CSSProperties}
+                >
+                  <button type="button" className="ie-country-summary" data-testid="ie-country-summary"
+                    title={bi(locale, "Open my display and the six-power overview", "打开我的面板与六国总览")}
+                    onClick={() => privateSeat ? setPlayerPanelOpen(true) : setPublicPower(country)}>
+                    <strong>
+                      <i className={`ie-power-pip ie-power-pip-${country.toLowerCase()}`}/>
+                      <span>{seatPowerName(t, country, locale, auFormedForState(G))}</span>
+                      <span className="ie-country-summary-open" aria-hidden="true">
+                        {bi(locale, "Overview", "总览")}
+                      </span>
+                    </strong>
+                    {commandStats}
+                  </button>
+                  <button type="button" className="ie-panel-close" data-testid="ie-panel-close"
+                    aria-label={bi(locale, "Collapse archive", "收起档案栏")} onClick={() => setPanelOpen(false)}>
+                    <Icon name="close" size={16}/>
+                  </button>
+                </div>
+                {panelOpen && nextBar}
+              </>}
+            <TurnPanel
             externalNav={!isPhone}
             locale={locale}
             hasDecision={decisionOwed}
@@ -1797,7 +1867,9 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
                   {!showInlineDecision ? (
                     <OrdersRegion
                       {...orders}
-                      externalNav={!isPhone}
+                      // The Orders pages are a tab row at the page's own head on
+                      // both shells; the rail only chooses the top-level page.
+                      externalNav={false}
                       actionsTopSlot={actionsTopSlot}
                       showUnavailable={showUnavailableMenu}
                       setShowUnavailable={setUnavailablePreference}
@@ -1843,6 +1915,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
               ),
             }}
           />
+            </div>
           </div>
         </MobileDock>
         {!isPhone && !panelOpen && nextBar}
