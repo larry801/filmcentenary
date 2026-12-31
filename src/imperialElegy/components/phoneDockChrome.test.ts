@@ -73,6 +73,10 @@ const sheet = readFileSync(join(__dirname, "imperial-elegy.css"), "utf8");
 const inPhone = phone.filter((rule) =>
   rule.ancestors.some((ancestor) => ancestor.includes("max-width: 767px")));
 
+/** The extra rules that only a 320 px-class strip takes. */
+const narrow = phone.filter((rule) =>
+  rule.ancestors.some((ancestor) => ancestor.includes("max-width: 360px")));
+
 /** The declarations of the one rule whose selector is exactly `selector`. */
 const ruleFor = (selector: string, scope = inPhone): {property: string; value: string}[] => {
   const found = scope.filter((rule) => rule.selector === selector);
@@ -148,6 +152,23 @@ describe("the dock bar reads as a sheet, not a toolbar", () => {
     for (const rule of hover) {
       expect(rule.ancestors.join(" ")).toContain("(hover: hover) and (pointer: fine)");
     }
+  });
+});
+
+describe("the phone status row is one 44 px reading", () => {
+  test("the decade keeps its turn and the acting power its dot", () => {
+    // The turn chip used to be hidden on a phone; the year and turn are one
+    // reading now, compact enough to leave the step chip its 44 px.
+    expect(value(".ie-board .ie-track-strip .ie-track-decade-turn", "padding")).toBe("0 1px");
+    expect(value(".ie-track-step-power-pip", "display")).toBe("inline-block");
+    expect(value(".ie-track-step-power-pip", "width")).toBe("6px");
+    expect(value(".ie-board .ie-track-strip .ie-track-cp", "padding")).toBe("1px 3px");
+  });
+
+  test("the tension table stays compact and wraps its tag at 320 px", () => {
+    expect(value(".ie-track-strip .ie-track-wtt-pips i", "width")).toBe("5px");
+    expect(value(".ie-board .ie-track-strip .ie-track-wtt", "flex-wrap", narrow)).toBe("wrap");
+    expect(value(".ie-board .ie-track-strip .ie-track-wtt", "max-width", narrow)).toBe("47px");
   });
 });
 

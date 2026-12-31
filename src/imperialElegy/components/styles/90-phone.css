@@ -267,19 +267,24 @@
   /* The strip's round buttons are already 44 × 44 boxes; the legacy -4 px
      hit-extension on top of them reached 4 px past the strip's right edge. */
   .ie-board .ie-track-strip .ie-round-btn::before { inset: 0; }
-  .ie-track-decade b { font: 600 13px var(--ie-font-display); }
-  .ie-track-decade-turn { display: none; }
-  /* Keep the step chip's width: the desktop badge padding would eat 8 px from
-     the only step on the 320 px strip. */
+  .ie-track-decade b { font: 600 12px var(--ie-font-display); }
+  /* The decade and its turn are one reading on the phone: a compact paper chip
+     for "T1" beside the year, not a hidden token. */
+  .ie-board .ie-track-strip .ie-track-decade-turn {
+    padding: 0 1px;
+    line-height: 14px;
+    border-radius: 2px;
+  }
+  /* The acting power keeps its colour pip, shrunk to the phone's 6 px scale. */
   .ie-board .ie-track-step-power {
-    padding: 2px 3px;
-    gap: 0;
+    padding: 1px;
+    gap: 3px;
     border: 0;
     background: var(--ie-felt-2);
     color: var(--ie-paper);
   }
-  .ie-track-step-power-pip { display: none; }
-  .ie-board .ie-track-strip .ie-track-cp { font-size: 12px; gap: 2px; padding: 1px 4px; }
+  .ie-track-step-power-pip { display: inline-block; flex: none; width: 6px; height: 6px; }
+  .ie-board .ie-track-strip .ie-track-cp { font-size: 12px; gap: 1px; padding: 1px 3px; }
   .ie-board .ie-track-strip .ie-track-cp b { font-size: 14px; line-height: 16px; }
   /* The ☰ menu's seat grid is shared with the desktop (70-archive.css): one
      two-column block for both shells, so a seat reads as "FR 法国" rather than
@@ -301,14 +306,14 @@
   @container (max-height: 140px) {
     .ie-map-stage .ie-map-controls { visibility: hidden; }
   }
-  .ie-board .ie-track-decade { padding: 1px 2px; gap: 3px; border: 0; background: transparent; }
+  .ie-board .ie-track-decade { padding: 1px; gap: 1px; border: 0; background: transparent; }
   .ie-track-decade-label { display: none; }
   /* World Tension 3+ forbids new wars, so a phone keeps the pip strip and the
      number even though the wider rail drops the surrounding status block. */
   .ie-board .ie-track-strip .ie-track-status { display: inline-flex; align-items: center; }
-  .ie-board .ie-track-strip .ie-track-wtt { min-height: 0; padding: 1px 3px; gap: 2px; border-width: 0; }
+  .ie-board .ie-track-strip .ie-track-wtt { min-height: 0; padding: 1px 2px; gap: 2px; border-width: 0; }
   .ie-track-strip .ie-track-wtt-pips { display: inline-flex; gap: 1px; }
-  .ie-track-strip .ie-track-wtt-pips i { width: 7px; height: 7px; }
+  .ie-track-strip .ie-track-wtt-pips i { width: 5px; height: 5px; }
   .ie-track-wtt-label, .ie-track-wtt-note { display: none; }
   .ie-track-war { display: none; }
   .ie-track-stats { display: none; }
@@ -1350,6 +1355,19 @@
     padding: 8px 10px;
   }
   .ie-choice-foot > .ie-btn { flex: 1 1 auto; min-height: 44px; justify-content: center; }
+}
+
+/* At 320 px the red "no war" tag cannot sit beside the pips and the count; it
+   drops to a second line inside the 44 px strip instead of scrolling the row. */
+@media (max-width: 360px) {
+  .ie-board .ie-track-strip .ie-track-wtt {
+    flex-wrap: wrap;
+    max-width: 47px;
+    row-gap: 0;
+  }
+  /* "No war" is 51 px with the desktop tag padding; 1 px each side keeps it
+     inside the 47 px box, so neither language pushes the row wider. */
+  .ie-track-strip .ie-track-wtt-tag { padding: 0 1px; }
 }
 
 /* ---- phone reference drawer + chart lightbox ---- */
