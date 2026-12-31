@@ -150,7 +150,7 @@ body.ie-chrome-merged .ie-board {
   border-radius: 2px;
   background: var(--ie-overprint);
   color: var(--ie-panel);
-  font-size: 10px;
+  font-size: var(--ie-font-xs);
   line-height: 15px;
   font-weight: 700;
 }
@@ -204,6 +204,11 @@ body.ie-chrome-merged .ie-board {
   background-image: repeating-linear-gradient(112deg, transparent 0 4px, color-mix(in srgb, var(--ie-paper-rule) 3%, transparent) 4px 5px);
 }
 .ie-turn-slot { min-height: 0; min-width: 0; }
+/* On a phone the slot is `display: contents` inside the dock's scroll body, so
+   the archive wrapper must be transparent too: the panel has to remain the
+   dock body's own flex child for its scroller to keep the height.  The desktop
+   media query below gives it the column layout. */
+.ie-archive-body { display: contents; }
 .ie-archive-heading {
   position: relative;
   padding: 12px 12px 10px 14px;
@@ -512,7 +517,7 @@ body.ie-chrome-merged .ie-board {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font: 700 10px/12px var(--ie-font-ui);
+    font: 700 12px/14px var(--ie-font-ui);
     letter-spacing: .06em;
   }
   .ie-archive-spine-code .ie-power-pip {
@@ -524,18 +529,21 @@ body.ie-chrome-merged .ie-board {
   .ie-archive-spine-stats { display: flex; flex-direction: column; align-items: center; gap: 10px; }
   .ie-archive-spine-stat em {
     display: block;
-    font: 500 9px/11px var(--ie-font-ui);
+    font: 500 12px/14px var(--ie-font-ui);
     font-style: normal;
-    letter-spacing: .04em;
+    letter-spacing: .03em;
     color: var(--ie-ink-muted);
     text-align: center;
+    /* English's Manpower/Industry are longer than the 44 px column; wrap them
+       rather than letting a word spill across the map. */
+    overflow-wrap: anywhere;
   }
   .ie-archive-spine-stat b { display: block; font: 700 13px/16px var(--ie-font-display); text-align: center; }
   .ie-archive-spine-title {
     margin-top: auto;
     writing-mode: vertical-rl;
-    font: 500 10px var(--ie-font-ui);
-    letter-spacing: .28em;
+    font: 500 12px/14px var(--ie-font-ui);
+    letter-spacing: .2em;
     color: var(--ie-ink-muted);
   }
   .ie-archive-spine-open {

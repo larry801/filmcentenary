@@ -1255,12 +1255,14 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   const archiveSpineStats = (
     <span className="ie-archive-spine-stats" data-testid="ie-archive-spine-stats">
       {([
-        [bi(locale, "VP", "VP"), figures.vp],
-        [bi(locale, "Stability", "稳定"), figures.stability],
-        [bi(locale, "Manpower", "人力"), figures.manpower],
-        [bi(locale, "Industry", "工业"), figures.industry],
-      ] as const).map(([label, value]) => (
-        <span key={label} className="ie-archive-spine-stat">
+        // The 44 px column fits the Chinese labels; English uses the compact
+        // labels the game already prints and keeps the long word in `title`.
+        [bi(locale, "VP", "VP"), bi(locale, "Victory points", "胜利点"), figures.vp],
+        [bi(locale, "Stab.", "稳定"), bi(locale, "Stability", "稳定"), figures.stability],
+        [bi(locale, "MP", "人力"), bi(locale, "Manpower", "人力"), figures.manpower],
+        [bi(locale, "Ind.", "工业"), bi(locale, "Industry", "工业"), figures.industry],
+      ] as const).map(([label, full, value]) => (
+        <span key={label} className="ie-archive-spine-stat" title={full}>
           <em>{label}</em>
           <b>{value}</b>
         </span>
