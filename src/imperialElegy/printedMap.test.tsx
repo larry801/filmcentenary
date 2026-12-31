@@ -68,6 +68,10 @@ test("the live map uses printed nameplates instead of free-floating labels", () 
   const html = render("zh_CN", "malta");
   expect((html.match(/data-testid="ie-printed-nameplate"/g) ?? []).length).toBeGreaterThan(8);
   expect(html).toContain("马耳他");
+  // The nameplate is a quiet paper caption: tokens for paper and ink, no
+  // shadow plate, no 2.2 px printed outline.
+  expect(html).toContain('fill="var(--ie-panel)"');
+  expect(html).not.toContain("rgba(44,36,26,.22)");
 });
 
 test("naval boxes are plates, one per printed box", () => {
@@ -77,5 +81,7 @@ test("naval boxes are plates, one per printed box", () => {
 
 test("the printed map still renders in English", () => {
   const html = render("en", "malta");
-  expect(html).toContain("MALTA");
+  // The interactive map keeps proper case; only the printed sheet sets caps.
+  expect(html).toContain("Malta");
+  expect(html).not.toMatch(/Malta\s*·/);
 });

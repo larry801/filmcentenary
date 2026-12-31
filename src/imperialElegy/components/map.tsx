@@ -1516,7 +1516,8 @@ export const IEMap = React.memo(
                   <g key={id} className="ie-printed-nameplate" data-testid="ie-printed-nameplate"
                     transform={`translate(${space.x} ${space.y + radiusOf(id) + labelSize * 1.45})`}>
                     <PrintedNameplate name={label(id)} y={0} fontSize={labelSize}
-                      maxWidth={Math.max(labelSize * 9, 150)} selected={isSelected || isHighlighted}/>
+                      maxWidth={Math.max(labelSize * 9, 150)} selected={isSelected || isHighlighted}
+                      variant="map"/>
                   </g>
                 );
               })}

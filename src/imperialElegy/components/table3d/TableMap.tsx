@@ -13,6 +13,8 @@
 import React from "react";
 import background from "../../data/map-background.json";
 import {SPACES, SPACE_IDS, spaceLabel} from "../../constant/spaces";
+import {POWER_DEFS} from "../../constant/powers";
+import {tableLabelCandidates} from "./labelPolicy";
 import type {BoardRect} from "../map-geometry";
 import {LONG_PRESS_MS, THEATRES, theatreById, theatreOf} from "../map-geometry";
 import {StackPopover} from "../StackPopover";
@@ -61,6 +63,11 @@ import {
 } from "./influenceChart";
 import {ConfirmButton} from "../ConfirmButton";
 import {readConfirmActions} from "../preferences";
+
+/** The close-range label set includes every capital printed on the sheet. */
+const CAPITAL_IDS: SpaceId[] = SPACE_IDS.filter((id) => SPACES[id].type === "capital");
+/** The six major capitals are the overview's orientation anchors. */
+const FAR_ANCHOR_IDS: SpaceId[] = POWER_KEYS.map((power) => POWER_DEFS[power].capital as SpaceId);
 
 export interface TableMapProps {
   G: ImperialElegyState;
@@ -784,16 +791,26 @@ export const TableMap = ({
   }, [stacks, project, stackOpen, projectionVersion]);
 
   const names = React.useMemo(() => {
-    const close = cameraRef.current.distance < 3.4;
+    // The candidate policy lives in `labelPolicy.ts`: selection and legal
+    // targets first, then capitals and stacks at close range, and only the
+    // major capitals at the overview.  It never falls back to every space.
+    const candidateIds = tableLabelCandidates({
+      selected,
+      targets: targets.map((target) => target.id),
+      homeCapital,
+      farAnchors: FAR_ANCHOR_IDS,
+      capitals: CAPITAL_IDS,
+      stacks: [...stacks.keys()],
+      distance: cameraRef.current.distance,
+    });
     const visible: {id: SpaceId; at: Vec2; label: string; width: number}[] = [];
-    const priority = SPACE_IDS.filter((id) => SPACES[id].type === "capital" || id === selected);
-    const candidates = close ? [...new Set([...priority, ...stacks.keys(), ...SPACE_IDS])] : priority;
-    for (const id of candidates) {
+    for (const id of candidateIds) {
       const at = project(SPACES[id]);
       if (!at || at.y < 36 || at.y > viewportRef.current.height - 40) continue;
-      const count = stacks.get(id)?.reduce((total, entry) => total + entry.count, 0);
-      const owner = G.spaces[id]?.occupiedBy ?? G.spaces[id]?.control;
-      const label = [spaceLabel(id, locale), close ? owner : null, count].filter(Boolean).join(" · ");
+      // The plate is the place name alone.  The counter's flag and colour
+      // already carry the owner, and the stack badge carries the count;
+      // printing them here made every name a sentence across the sheet.
+      const label = spaceLabel(id, locale);
       const width = label.length * (locale === "en" ? 7 : 12) + 12;
       if (at.x < width / 2 || at.x > viewportRef.current.width - width / 2) continue;
       if (id !== selected && visible.some((other) => Math.abs(other.at.y - at.y) < 24 &&
@@ -801,7 +818,8 @@ export const TableMap = ({
       visible.push({id, at, label, width});
     }
     return visible;
-  }, [projectionVersion, G.spaces, stacks, selected, project, locale]);
+    // `projectionVersion` and the overlay tick re-place names after a camera move.
+  }, [projectionVersion, stacks, selected, targets, homeCapital, project, locale]);
 
   // The stack popover is the same card the SVG map opens, anchored to the space's projected point.
   const popoverProjected = stackOpen === null || !SPACES[stackOpen]

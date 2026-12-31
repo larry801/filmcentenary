@@ -262,25 +262,38 @@ const labelLines = (name: string): string[] => {
 };
 
 export const PrintedNameplate = ({
-  name, y, fontSize = 21, maxWidth = 252, selected = false,
-}: {name: string; y: number; fontSize?: number; maxWidth?: number; selected?: boolean}) => {
-  const lines = labelLines(name.toUpperCase());
-  const width = Math.min(maxWidth, Math.max(fontSize * 3.4, Math.max(...lines.map((line) => line.length)) * fontSize * 0.63 + 24));
-  const height = lines.length === 1 ? Math.max(28, fontSize * 1.8) : 12 + lines.length * fontSize * 1.15;
-  const lineStep = fontSize * 1.1;
+  name, y, fontSize = 21, maxWidth = 252, selected = false, variant = "print",
+}: {
+  name: string; y: number; fontSize?: number; maxWidth?: number; selected?: boolean;
+  /** `map` is the interactive board's quiet caption; `print` is the printed sheet. */
+  variant?: "print" | "map";
+}) => {
+  const quiet = variant === "map";
+  // The printed sheet prints names in caps; the interactive map keeps the
+  // proper case its search and cards use, so the two never disagree.
+  const lines = labelLines(quiet ? name : name.toUpperCase());
+  const width = Math.min(maxWidth, Math.max(
+    fontSize * (quiet ? 2.8 : 3.4),
+    Math.max(...lines.map((line) => line.length)) * fontSize * 0.63 + (quiet ? 12 : 24),
+  ));
+  const height = quiet
+    ? (lines.length === 1 ? Math.max(18, fontSize * 1.45) : 8 + lines.length * fontSize * 1.1)
+    : (lines.length === 1 ? Math.max(28, fontSize * 1.8) : 12 + lines.length * fontSize * 1.15);
+  const lineStep = fontSize * (quiet ? 1.05 : 1.1);
   return (
     <g transform={`translate(0 ${y})`}>
-      <rect x={-width / 2 + 3} y={3} width={width} height={height} rx={2} fill="rgba(44,36,26,.22)"/>
+      {!quiet && <rect x={-width / 2 + 3} y={3} width={width} height={height} rx={2} fill="rgba(44,36,26,.22)"/>}
       <rect x={-width / 2} y={0} width={width} height={height} rx={2}
-        fill={selected ? "#ffe9a8" : "#f6efdd"} stroke={selected ? "#7a2418" : "#3a3023"}
-        strokeWidth={selected ? 3 : 2.2}/>
+        fill={quiet ? "var(--ie-panel)" : selected ? "#ffe9a8" : "#f6efdd"}
+        stroke={quiet ? (selected ? "var(--ie-overprint)" : "var(--ie-rule)") : selected ? "#7a2418" : "#3a3023"}
+        strokeWidth={quiet ? (selected ? 2 : 1.1) : selected ? 3 : 2.2}/>
       {lines.map((line, index) => (
-        <text key={line} x={0} y={height / 2 + (index - (lines.length - 1) / 2) * lineStep + 8}
-          textAnchor="middle" fontFamily={BOARD_FONT} fontSize={fontSize} letterSpacing={0.6}
-          fill={selected ? "#7a2418" : PRINTED_INK}
-          fontWeight={selected ? 700 : 400}>{line}</text>
+        <text key={line} x={0} y={height / 2 + (index - (lines.length - 1) / 2) * lineStep + (quiet ? 6 : 8)}
+          textAnchor="middle" fontFamily={BOARD_FONT} fontSize={fontSize} letterSpacing={quiet ? 0.4 : 0.6}
+          fill={quiet ? (selected ? "var(--ie-overprint)" : "var(--ie-ink)") : selected ? "#7a2418" : PRINTED_INK}
+          fontWeight={selected ? 700 : quiet ? 500 : 400}>{line}</text>
       ))}
-      <circle cx={width / 2 - Math.max(4, fontSize * 0.38)} cy={height / 2} r={Math.max(1.6, fontSize * 0.15)} fill="#6d6252"/>
+      {!quiet && <circle cx={width / 2 - Math.max(4, fontSize * 0.38)} cy={height / 2} r={Math.max(1.6, fontSize * 0.15)} fill="#6d6252"/>}
     </g>
   );
 };
