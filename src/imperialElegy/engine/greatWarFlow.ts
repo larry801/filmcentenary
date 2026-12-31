@@ -58,6 +58,7 @@ import {
   gwAllyImpulseFor,
   gwEntryLocked,
   gwMajorSide,
+  gwSideOfPower,
   hasLoc,
   hostileOwner,
   isArmyKind,
@@ -293,6 +294,10 @@ export const gwLandMoveProblem = (
     if (!plan.ok) {
       if (plan.reason === "too-far") return fail("invalidTarget", "March is one space or two clear connections");
       if (plan.reason === "naval-base") return fail("invalidTarget", "An army cannot enter a naval base");
+      // 28.1.5: leaving a trench battle space must first enter a friendly or trench space.
+      if (plan.reason === "trench-first-hop") {
+        return fail("invalidTarget", "A unit leaving a trench battle space must first enter a friendly or trench space (28.1.5)");
+      }
       return fail("invalidTarget", "March destination must be free of enemy land units, forts and neutral territory");
     }
   } else if (!friendlyLandPath(G, power, unit.space, to)) {
@@ -784,13 +789,20 @@ const commandsRailMinorArmy = (G: ImperialElegyState, power: Power, unit: Unit |
   return GW_MINOR_RAIL_ARMY_KINDS.includes(unit.kind);
 };
 
-/** Friendly for a maneuver: a player-friendly space, or the moving major's own. */
+/** Friendly for a maneuver: a player-friendly space, the moving major's own, or (26.3/32.2) ground held by a non-player major fighting on this power's side. */
 const maneuverFriendly = (G: ImperialElegyState, space: SpaceId, power: Power): boolean => {
   if (friendlySpace(G, space, power)) return true;
   const major = gwAllyImpulseFor(G, power);
-  if (major === null) return false;
-  const state = G.spaces[space];
-  return Boolean(state) && (MAJOR_CONTROL[major].includes(String(state.control)) || state.occupiedBy === major);
+  if (major !== null) {
+    const state = G.spaces[space];
+    if (Boolean(state) && (MAJOR_CONTROL[major].includes(String(state.control)) || state.occupiedBy === major)) return true;
+  }
+  // 26.3/32.2: a unified Italy or the US fights for one alliance, so the ground it controls
+  // is friendly to that side — an allied army may march, rail and deploy there.
+  const holder = G.spaces[space]?.control;
+  if (holder !== "US" && holder !== "IT") return false;
+  const holderSide = gwMajorSide(G, holder);
+  return holderSide !== null && holderSide === gwSideOfPower(G, power);
 };
 
 const landSpace = (G: ImperialElegyState, space: SpaceId): boolean =>
@@ -1069,7 +1081,10 @@ const friendlyLandPath = (
 ): boolean => {
   if (from === to) return false;
   if (!landSpace(G, from) || !landSpace(G, to)) return false;
-  if (!railPassable(G, power, from) || !railPassable(G, power, to)) return false;
+  // 28.1.5: rail may also be "moved into" a trench battle space, which by definition may
+  // hold the opposing side's units; only the path to it must stay on friendly rail.
+  const markerDestination = Boolean(G.spaces[to]?.trench);
+  if (!railPassable(G, power, from) || (!railPassable(G, power, to) && !markerDestination)) return false;
   const seen = new Set<SpaceId>([from]);
   const queue: SpaceId[] = [from];
   while (queue.length > 0) {
@@ -1080,7 +1095,7 @@ const friendlyLandPath = (
       // 15.2.5: rail may not use a severe connection, in the Great War either.
       if (!connection || connection.type === "sea" || connection.type === "severe") continue;
       if (connection.type === "tsrr" && !tsrrConnectionUsable(G, power)) continue;
-      if (!railPassable(G, power, next)) continue;
+      if (!railPassable(G, power, next) && !(next === to && markerDestination)) continue;
       if (next === to) return true;
       seen.add(next);
       queue.push(next);
@@ -1806,9 +1821,18 @@ export const performGwManeuver = (
   const finish = (payload: Partial<GwManeuverSuccess> = {}): GwManeuverSuccess => {
     // 15.3: re-record occupation at the destination; the origin keeps its marker.
     if (request.kind === "march" || request.kind === "rail") {
-      if (payload.to !== undefined) recordOccupation(G, payload.to);
-      // GW-08/09: occupying an empty enemy key satisfies the attack condition.
-      if (payload.to !== undefined) notePoliticalPressureOccupation(G, power, payload.to);
+      if (payload.to !== undefined) {
+        // 30.0 / 32.2: a march or rail that takes (or clears) a key moves stability exactly
+        // as a battle advance does, so read the holder before the occupation marker moves.
+        const previousHolder = keyHolder(G, payload.to);
+        recordOccupation(G, payload.to);
+        applyGwKeyCapture(G, payload.to, previousHolder, power, ctx);
+        // 32.2 / 30.2: "Decrease Italian stability by 1 whenever an enemy power occupies an
+        // Italian home key" and "Surrender occurs immediately, not at the end of the turn".
+        syncItalianHomeKeys(G, ctx);
+        // GW-08/09: occupying an empty enemy key satisfies the attack condition.
+        notePoliticalPressureOccupation(G, power, payload.to);
+      }
     }
     recordGwAction(G, power, request.kind, allowance);
     if (allowance.funding === "staff") log(G, power, "superiorStaffWork", {space: payload.to, count: payload.unitIds?.length ?? 1, scope: "gw"});
@@ -3073,7 +3097,11 @@ export const gwSideCounts = (G: ImperialElegyState): {te: number; ta: number} =>
 });
 
 /** 29.3: sides a neutral may join, under the 8.4 living-member cap and not larger than the opposing alliance. */
-export const neutralEntrySides = (G: ImperialElegyState, power: Power): GwSide[] => {
+export const neutralEntrySides = (
+  G: ImperialElegyState,
+  power: Power,
+  options: {declaration?: boolean} = {},
+): GwSide[] => {
   if (!G.gw) return [];
   if (!G.gw.neutrals.includes(power)) return [];
   const counts = gwSideCounts(G);
@@ -3082,7 +3110,11 @@ export const neutralEntrySides = (G: ImperialElegyState, power: Power): GwSide[]
     const mine = side === "te" ? counts.te : counts.ta;
     if (mine >= ALLIANCE_MAX_PLAYERS) continue;
     const other = side === "te" ? counts.ta : counts.te;
-    if (mine > other) continue;
+    // 29.3's balance clause ("not … into an alliance that contains more players than the
+    // opposing alliance") is printed for the winter step's annual chit shift.  32.4's
+    // immediate join of a neutral player whose ground was attacked prints no size limit,
+    // so only 8.4's three-player cap applies there.
+    if (!options.declaration && mine > other) continue;
     out.push(side);
   }
   return out;
@@ -3147,10 +3179,11 @@ export const joinNeutralAlliance = (
   ctx: Ctx,
   power: Power,
   side: GwSide,
+  options: {declaration?: boolean} = {},
 ): boolean => {
   if (!G.gw) return false;
   if (!G.gw.neutrals.includes(power) || G.powers[power].eliminated) return false;
-  if (!neutralEntrySides(G, power).includes(side)) {
+  if (!neutralEntrySides(G, power, options).includes(side)) {
     log(G, power, "gwNeutralEntryBlocked", {side, reason: "illegalAlliance"});
     return false;
   }
