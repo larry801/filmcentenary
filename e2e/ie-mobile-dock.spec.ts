@@ -218,8 +218,17 @@ test("every dock tab prints an icon over its word", async ({page}) => {
     expect(await selected.evaluate((node) => getComputedStyle(node, "::after").width)).toBe("18px");
 });
 
-test("the phone strip still reports World Tension", async ({page}) => {
+test("the phone strip reports the turn, the acting power and World Tension", async ({page}) => {
     await page.goto("/localIE");
+    // The 44 px row carries the decade and its turn together: the turn chip was
+    // hidden before the phone redesign and the year read alone.
+    const turn = page.getByTestId("ie-track-turn");
+    await expect(turn).toBeVisible();
+    await expect(turn).toHaveText("T1");
+    // The acting power keeps its colour dot, not just the code, at phone size.
+    const pip = page.getByTestId("ie-track-step-power").locator(".ie-track-step-power-pip");
+    await expect(pip).toBeVisible();
+    expect(await pip.evaluate((node) => node.getBoundingClientRect().width)).toBeGreaterThanOrEqual(5);
     const wtt = page.getByTestId("ie-track-wtt");
     await expect(wtt).toBeVisible();
     await expect(wtt.locator(".ie-track-wtt-pips i")).toHaveCount(5);
