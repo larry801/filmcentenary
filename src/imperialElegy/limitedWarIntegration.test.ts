@@ -446,6 +446,15 @@ describe("end phase and wartime/action hooks", () => {
     G.spaces.vienna.occupiedBy = "GE";
     expect(resolveWar(G, ctx, [])).toBeUndefined();
     expect(G.wars[0].truceTurns).toBe(2);
+    // Settlement's live 33.4 and 17.0 free-action prompts are resolved before
+    // driving the one-shot end phase (`resolveEnd` never answers prompts).
+    let guard = 0;
+    while (G.pending !== null) {
+      expect(++guard).toBeLessThan(20);
+      const power = G.pending.power;
+      const opt = G.pending.kind === "demobilizationFreeAction" ? "done" : "marker";
+      expect(resolvePending(G, makeCtx(String(POWERS.indexOf(power))), opt)).toBeUndefined();
+    }
 
     resolveEnd(G, ctx);
     expect(G.wars[0].truceTurns).toBe(1);

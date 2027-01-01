@@ -5868,7 +5868,8 @@ const finishDemobilizationFreeActions = (
   ctx: Ctx,
   reason: "completed" | "declined" | "no-legal-action",
 ): string | void => {
-  G.pending = null;
+  clearOwnPending(G);
+  if (G.pending !== null) return undefined;
   log(G, undefined, "demobilizationFreeActionsFinished", {reason});
   // `demobilizeWar` already switched the phase; re-assert it for direct callers so the action phase is playable.
   if (G.phase !== "action") {
@@ -7995,9 +7996,9 @@ const runEndPhase = (
   }
   const steps = endPhaseOrder();
   while (progress.step < steps.length) {
-    // A side-effect prompt opened inside a step (20.8 AU Unstable Situation) must
-    // be answered before later end-phase steps run.
-    if (G.pending !== null) {
+    // A side-effect prompt opened inside a live step (20.8 AU Unstable Situation)
+    // must be answered before later end-phase steps run; resolveEnd never suspends.
+    if (interactive && G.pending !== null) {
       G.phase = "end";
       return;
     }

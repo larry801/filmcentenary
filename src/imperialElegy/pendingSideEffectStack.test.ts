@@ -234,3 +234,45 @@ describe("20.8 end-phase independence stability loss", () => {
     expect(G.pendingStack).toEqual([]);
   });
 });
+
+describe("17.0 demobilization vs 33.4 auUnstable", () => {
+  test("settling a war where AU loses Vienna keeps AU's prompt until answered, then opens 17.0 free actions", async () => {
+    const {resolveWar} = await import("./moves");
+    const {createWarState} = await import("./engine/limitedWar");
+    const G = setupImperialElegy(makeCtx("0", [1]));
+    G.phase = "action";
+    G.activePower = "GE";
+    G.cpRemaining = 0;
+    G.pending = null;
+    G.pendingStack = [];
+    G.powers.AU.stability = 3;
+    G.powers.AU.rights = [];
+    G.powers.AU.hand = ["IE-A018", "IE-A019"];
+    G.powers.AU.selectedHomeCard = null;
+    G.spaces.bohemia.occupiedBy = "GE";
+    G.spaces.vienna.occupiedBy = "GE";
+    const war = createWarState(G, "GE", "AU", "conquest", ["bohemia"], 2);
+    war.status = "victory";
+    G.war = war;
+
+    expect(resolveWar(G, makeCtx("0", [1]), [])).toBeUndefined();
+    // 33.4 opens during settlement; 17.0's demobilization prompt suspends beneath it, never overwrites it.
+    expect(G.pending?.kind).toBe("auUnstable");
+    expect(G.pendingStack.some((p) => p.kind === "demobilizationFreeAction")).toBe(true);
+
+    expect(resolvePending(G, seatCtx("AU", [1, 1]), "marker")).toBeUndefined();
+    expect(G.pending?.kind).toBe("demobilizationFreeAction");
+    expect(G.pending?.power).toBe("GE");
+    expect(G.pendingStack).toEqual([]);
+
+    // Finish the free-action chain cleanly.
+    let guard = 0;
+    while (G.pending !== null) {
+      expect(++guard).toBeLessThan(20);
+      const p = G.pending;
+      expect(p.kind).toBe("demobilizationFreeAction");
+      expect(resolvePending(G, seatCtx(p.power, [1]), "done")).toBeUndefined();
+    }
+    expect(G.phase).toBe("action");
+  });
+});
