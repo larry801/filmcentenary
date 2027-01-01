@@ -4726,6 +4726,28 @@ export const proposeWarPeace = (
       log(G, power, "warPeaceProposed", {kind, conceding, rejected: "knockout-options"});
       return INVALID_MOVE;
     }
+    // 16.1.4: the agreed option is binding, so refuse a proposal 16.2 cannot apply.
+    // Otherwise the accepted agreement would settle with the term silently dropped.
+    const rawStart: unknown = G.flags.limitedWarAttackerStart;
+    const attackerControlledAtStart = Array.isArray(rawStart)
+      ? rawStart.filter((space): space is string => typeof space === "string")
+      : typeof rawStart === "string" && rawStart.length > 0
+        ? rawStart.split(",").filter(Boolean)
+        : [];
+    const trueFlag = (value: unknown): boolean => value === true || value === "true" || value === 1;
+    const victoryAtProposal = classifyVictory(G, war, {
+      attackerControlledAtStart,
+      negotiatedPeace: conceding,
+      whitePeace: false,
+      defenderBlockading: trueFlag(G.flags.defenderBlockading) || blockadedAt(G, war.attacker, "17.1"),
+    });
+    const proposedChoice: TreatyChoice =
+      treatyOption === "territorialCession"
+        ? {option: treatyOption, ...(treatySpaces !== undefined ? {spaces: [...treatySpaces]} : {})}
+        : treatyOption === "righteousDefense" || treatyOption === "colonialCession"
+          ? {option: treatyOption, space: treatySpaces![0]}
+          : {option: treatyOption};
+    if (!canApplyTreaty(G, war, victoryAtProposal, proposedChoice).ok) return INVALID_MOVE;
   }
   openDecision(G, ctx, {
     kind: "warPeace",
@@ -5393,7 +5415,9 @@ const drawPostWarCards = (G: ImperialElegyState, ctx: Ctx, war: WarState): void 
 
 type PostWarDrawContinuation =
   | {mode: "interactive"; applied: readonly TreatyChoice[]}
-  | {mode: "immediate"; victory: VictoryClassification; choices: readonly TreatyChoice[]};
+  | {mode: "immediate"; stage: "afterTreaties"; victory: VictoryClassification}
+  /** Older saves opened the draw before the outcome and treaties were applied. */
+  | {mode: "immediate"; stage?: undefined; victory: VictoryClassification; choices: readonly TreatyChoice[]};
 
 /** Balance of Power: the UK chooses exactly one invited ally, after the war. */
 const preparePostWarDraws = (G: ImperialElegyState, ctx: Ctx, continuation: PostWarDrawContinuation): boolean => {
@@ -5429,9 +5453,10 @@ const resolvePostWarDrawChoice = (G: ImperialElegyState, ctx: Ctx, pending: Pend
   war.postWarDrawChoice = chosen;
   war.postWarDraws = ["UK", chosen];
   G.pending = null;
-  return continuation.mode === "interactive"
-    ? finishWarSettlement(G, ctx, continuation.applied)
-    : settleWarImmediately(G, ctx, continuation.victory, continuation.choices);
+  if (continuation.mode === "interactive") return finishWarSettlement(G, ctx, continuation.applied);
+  if (continuation.stage === "afterTreaties") return finishWarSettlementAfterDraw(G, ctx);
+  // Older saves still need the outcome and treaty choices applied before the remainder.
+  return settleWarImmediately(G, ctx, continuation.victory, continuation.choices);
 };
 
 /** 22.2: the winner of an Italian unification war gets 2 free CP to influence Italy's own MPIT column, spent by `placeItalyMpit` without touching the war budget. */
@@ -5506,8 +5531,15 @@ const postWarWinnerFor = (G: ImperialElegyState, war: WarState, victor: "attacke
 const finishWarSettlement = (G: ImperialElegyState, ctx: Ctx, applied: readonly TreatyChoice[] = []): string | void => {
   const war = G.war;
   if (!war) return INVALID_MOVE;
-  if (preparePostWarDraws(G, ctx, {mode: "interactive", applied})) return undefined;
   applyHarshTerms(G, war, applied, ctx);
+  if (preparePostWarDraws(G, ctx, {mode: "interactive", applied})) return undefined;
+  return finishWarSettlementAfterDraw(G, ctx);
+};
+
+/** Shared tail of both settlement paths: the treaties and harsh terms are applied, and the Balance of Power draw (if any) is resolved. */
+const finishWarSettlementAfterDraw = (G: ImperialElegyState, ctx: Ctx): string | void => {
+  const war = G.war;
+  if (!war) return INVALID_MOVE;
   // 33.3 / 33.6: resolves against the war being settled, before `demobilizeWar`.
   applyWarEndCharacteristics(G, ctx);
   // actionBegin runs after the move; seed the winner before the phase event.
@@ -5535,19 +5567,13 @@ const settleWarImmediately = (
     log(G, undefined, "warSettlementIssues", {issues: "mandatory-cession-missing"});
     return undefined;
   }
-  if (preparePostWarDraws(G, ctx, {mode: "immediate", victory, choices})) return undefined;
-  // 16.1/33.3: the classified victor is known here but `applyVictoryOutcome` only
-  // runs inside `settleLimitedWar`, below. `applyWarEndCharacteristics` reads
-  // `war.victor` (A44's lost-war stamp, the Second Empire→Third Republic switch,
-  // Second Rome), so it must see that victor or a French loss settled here would
-  // silently skip its trigger. Stamping early is harmless: the classification is
-  // final and the interactive path has already written the same value.
-  war.victor = victory.victor;
-  applyWarEndCharacteristics(G, ctx);
-  drawPostWarCards(G, ctx, war);
-  G.flags.postWarWinner = postWarWinnerFor(G, war, victory.victor);
-  const geWonUnification =
-    war.warAim === "unification" && war.attacker === "GE" && victory.victor === "attacker";
+  // 16.2: the pick count is a precondition like the mandatory cession; reject it
+  // before victory stability, war-end characteristics or post-war draws touch the state.
+  const totalOptions = victory.totalTreatyOptions + victory.loserTreatyOptions;
+  if (choices.length > totalOptions) {
+    log(G, undefined, "warSettlementIssues", {issues: `too-many-treaties:${choices.length}>${totalOptions}`});
+    return undefined;
+  }
   // 33.2.2: an explicit settlement must not cede independent India either; that choice is skipped with a log.
   const safeChoices = choices.filter((choice) => {
     const touchesIndia =
@@ -5558,42 +5584,25 @@ const settleWarImmediately = (
     }
     return true;
   });
-  const settlement = settleLimitedWar(G, victory, safeChoices, ctx);
-  // 33.1 German Confederation: a treaty/conquest gain of a German unification space is a permanent GE home.
-  applyGermanConfederationHomeOverrides(G);
-  if (settlement.demobilization) {
-    // 5.7 / 16.2.1: ceded or liberated spaces expel the new controller's enemies.
-    for (const treaty of settlement.treaties) {
-      if (treaty.applied) displaceAfterTreaty(G, treaty.affectedSpaces);
-    }
-    // 13.2.1: roll for Italian unification after the cession, then grant 22.2's free MPIT CP only if Italy unified.
-    const unified = resolveItalianWarVictory(G, ctx, war, victory.victor);
-    grantItalianUnificationMpitCp(G, war, victory.victor, unified);
-    G.flags.postWarWinner = settlement.demobilization.activePower;
-    if (
-      geWonUnification &&
-      openGermanConfederation(G, ctx, {
-        mode: "postSettlement",
-        freeActions: settlement.demobilization.freeActions,
-      })
-    ) {
-      if (!settlement.ok) {
-        log(G, undefined, "warSettlementIssues", {issues: settlement.issues.join(",")});
-      }
-      return undefined;
-    }
-    beginDemobilizationFreeActions(G, ctx, settlement.demobilization.freeActions);
-    clearWarSettlementFlags(G);
-    clearWarDurationFlags(G);
-    clearWarImpulseSpend(G);
-    clearActionImpulseSpend(G);
-  } else {
-    delete G.flags.postWarWinner;
+  // 16.1/16.2: apply the primary outcome, treaties and harsh terms first, then
+  // the 33.x war-end characteristics against the settled board, exactly as the
+  // interactive path does. Demobilization (17.0) waits until the shared tail.
+  const settlement = settleLimitedWar(G, victory, safeChoices, ctx, {demobilize: false});
+  if (!settlement.outcome) {
+    if (settlement.issues.length > 0) log(G, undefined, "warSettlementIssues", {issues: settlement.issues.join(",")});
+    return undefined;
   }
   if (!settlement.ok) {
     log(G, undefined, "warSettlementIssues", {issues: settlement.issues.join(",")});
   }
-  return undefined;
+  clearWarSettlementFlags(G);
+  // 5.7 / 16.2.1: ceded or liberated spaces expel the new controller's enemies.
+  for (const treaty of settlement.treaties) {
+    if (treaty.applied) displaceAfterTreaty(G, treaty.affectedSpaces);
+  }
+  G.flags.postWarWinner = postWarWinnerFor(G, war, victory.victor);
+  if (preparePostWarDraws(G, ctx, {mode: "immediate", stage: "afterTreaties", victory})) return undefined;
+  return finishWarSettlementAfterDraw(G, ctx);
 };
 
 /** 5.7 / 16.2.1: a ceded or liberated space displaces the new controller's enemies through the reusable 5.7 helper (nearest friendly space with a LoC, else elimination). */
@@ -8396,10 +8405,13 @@ export const resolveWar = (
     (victory.italyKnockout === undefined || victory.italyKnockout === null) &&
     isTreatyOptionId(agreedPeace.treaty.option)
   ) {
-    const agreedChoice: TreatyChoice = {
-      option: agreedPeace.treaty.option,
-      ...(agreedPeace.treaty.spaces !== undefined ? {spaces: [...agreedPeace.treaty.spaces]} : {}),
-    };
+    const agreedSpaces = agreedPeace.treaty.spaces;
+    const agreedChoice: TreatyChoice =
+      agreedPeace.treaty.option === "territorialCession"
+        ? {option: "territorialCession", ...(agreedSpaces !== undefined ? {spaces: [...agreedSpaces]} : {})}
+        : agreedPeace.treaty.option === "righteousDefense" || agreedPeace.treaty.option === "colonialCession"
+          ? {option: agreedPeace.treaty.option, ...(agreedSpaces !== undefined && agreedSpaces.length > 0 ? {space: agreedSpaces[0]} : {})}
+          : {option: agreedPeace.treaty.option};
     return settleWarImmediately(G, ctx, victory, [agreedChoice]);
   }
 
