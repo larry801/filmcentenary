@@ -3644,6 +3644,7 @@ const FORMATTERS: Record<string, Formatter> = {
       "enemy-fort": ["the destination holds an enemy fort", "目的地有敌方要塞"],
       "neutral": ["a march may not enter neutral territory", "行军不能进入中立领土"],
       "rebel-stop": ["the march must stop in the rebel-held space", "行军必须在叛军控制的空间停下"],
+      "trench-first-hop": ["leaving a trench battle space needs a friendly or trench first space", "离开堑壕战空间时首站须为友方或堑壕空间"],
       "naval-base": ["armies cannot enter naval bases", "陆军不能进入海军基地"],
       "no-rail-path": ["there is no friendly rail path", "没有友方铁路路径"],
       "rail-allowance": ["this power has already railed its allowance", "该势力本行动轮铁路额度已用完"],

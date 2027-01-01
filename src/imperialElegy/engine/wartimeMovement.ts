@@ -11,7 +11,7 @@ import type {ImperialElegyState, Power, SpaceId, Unit} from "../types";
 import {ITALY_WARTIME_INDUSTRY} from "./italyMilitary";
 import {SPACES, connectionBetween, isNavalBox, neighboursOf} from "../constant/spaces";
 import {tsrrConnectionUsable} from "./blockade";
-import {allied, armyBarredFromNavalBase, atWar, commandsAlliedMinor, formerlyControlledMarchAllowed, friendlySpace, hostileOwner, isPower, landUnitsIn, limitedWarSide, minorController} from "./rules";
+import {allied, armyBarredFromNavalBase, atWar, commandsAlliedMinor, formerlyControlledMarchAllowed, friendlySpace, gwMajorSide, gwSideOfPower, hostileOwner, isPower, landUnitsIn, limitedWarSide, minorController, spaceHostileTo} from "./rules";
 
 /** Which of the two printed wartime land actions a move is. */
 export type WartimeMoveKind = "march" | "rail";
@@ -31,6 +31,8 @@ export interface WartimeMovePlan {
     | "enemy-fort"
     | "neutral"
     | "rebel-stop"
+    /** 28.1.5: leaving a trench battle space through enemy-held ground. */
+    | "trench-first-hop"
     | "naval-base"
     | "no-rail-path"
     | "rail-allowance";
@@ -55,6 +57,13 @@ export const isNeutralLandSpace = (G: ImperialElegyState, power: Power, space: S
     (owner): owner is NonNullable<typeof owner> => owner !== null && owner !== undefined,
   );
   for (const owner of owners) {
+    // 26.3/32.2: a unified Italy or the US fights for one alliance, so the ground it holds
+    // is allied or enemy ground — never the "neutral territory" 15.2.4 refuses.
+    if (owner === "US" || owner === "IT") {
+      const side = gwMajorSide(G, owner);
+      if (side !== null && side === gwSideOfPower(G, power)) continue;
+      if (side !== null) return false;
+    }
     if (isPower(owner)) {
       if (owner === power || allied(G, power, owner)) continue;
       if (atWar(G, power, owner)) continue;
@@ -98,6 +107,11 @@ const marchEnterProblem = (
 ): EnterProblem | null => {
   const state = G.spaces[space];
   if (!state) return "enemy-units";
+  // 28.1.5: "when a space contains a trench battle marker it may be moved into and out of
+  // using March and/or Rail move actions."  The Attacker and the Defender share the space,
+  // so enemy land units (and the fort defending the trench line) no longer stop a
+  // belligerent from reinforcing it.  32.3 keeps a neutral player out of belligerent ground.
+  if (terminal && state.trench && G.gw?.active === true && G.gw.belligerents.includes(power)) return null;
   // 15.2.4: "players can march units into spaces containing enemy rebels, but units must
   // stop when they enter such a space." Rebel hostility uses the space-aware `hostileOwner`,
   // so liberation-war rebels friendly to this power impose no stop.
@@ -163,10 +177,18 @@ export const planMarch = (
   const baseBarred = (space: SpaceId): boolean => armyBarredFromNavalBase(space, unit.kind);
   const enterProblem = (space: SpaceId, terminal: boolean): EnterProblem | null =>
     marchEnterProblem(G, power, space, terminal, options.freeFormerlyControlled === true);
+  // 28.1.5: "when units leave a trench battle space the first space they enter cannot be
+  // an enemy controlled (or occupied) space (unless it also contains a trench battle
+  // marker)".  On a two-space march that first space is the middle hop, so the rule has to
+  // be tested here and not only on the destination the flow already vets.
+  const leavingTrench = G.gw?.active === true && Boolean(G.spaces[from].trench);
+  const firstHopBlocked = (space: SpaceId): boolean =>
+    leavingTrench && !G.spaces[space]?.trench && spaceHostileTo(G, power, space);
 
   // One-hop march.
   if (neighboursOf(from).includes(to) && connectionBetween(from, to)?.type !== "sea") {
     if (baseBarred(to)) return fail("naval-base", [from, to]);
+    if (firstHopBlocked(to)) return fail("trench-first-hop", [from, to]);
     const problem = enterProblem(to, true);
     if (problem !== null) return fail(problem, [from, to]);
     return {ok: true, kind: "march", path: [from, to]};
@@ -175,6 +197,7 @@ export const planMarch = (
   // Two-hop march: both connections clear, the middle only *passable* (enemy-held but empty).
   let best: SpaceId[] | null = null;
   let stoppedByRebels: SpaceId[] | null = null;
+  let stoppedByTrench: SpaceId[] | null = null;
   for (const middle of neighboursOf(from)) {
     if (isNavalBox(middle) || !G.spaces[middle]) continue;
     const first = connectionBetween(from, middle);
@@ -185,6 +208,10 @@ export const planMarch = (
     const second = connectionBetween(middle, to);
     if (!second || second.type === "sea" || isDifficult(middle, to)) continue;
     if (enterProblem(to, true) !== null) continue;
+    if (firstHopBlocked(middle)) {
+      if (stoppedByTrench === null) stoppedByTrench = [from, middle, to];
+      continue;
+    }
     const middleProblem = enterProblem(middle, false);
     if (middleProblem === "rebel-stop" && stoppedByRebels === null) stoppedByRebels = [from, middle, to];
     if (middleProblem !== null) continue;
@@ -195,6 +222,8 @@ export const planMarch = (
     // 15.2.4: the unit would have to stop in the rebel-held space, so the printed
     // refusal is the rebel stop, not a missing route.
     if (stoppedByRebels !== null) return fail("rebel-stop", stoppedByRebels);
+    // 28.1.5: the printed refusal when the only route leaves the trench through enemy ground.
+    if (stoppedByTrench !== null) return fail("trench-first-hop", stoppedByTrench);
     return fail("too-far");
   }
   return {ok: true, kind: "march", path: best};

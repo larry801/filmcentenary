@@ -307,12 +307,14 @@ import {
 } from "./engine/scenarioSetup";
 import {grantAuNewWayForward} from "./engine/nationality";
 import {
+  applyGwKeyCapture,
   applyInternalItalianWar,
   applyItalianPetition,
   crisisRoll,
   crisisResumeEffects,
   ITALIAN_INTERNAL_WAR_POWERS,
   italyTable,
+  keyHolder,
   outbreakGreatWar,
   endGreatWar,
   openCrisisDecision,
@@ -2150,7 +2152,11 @@ export const navalTransport = (
   }
   for (const unit of carried) moveUnitToSpace(G, unit, to);
   // 15.3: the carried land unit can occupy the destination port.
+  // 30.0: read the holder before the occupation marker moves, then settle the key's
+  // stability exactly as a battle advance does (inert outside the Great War).
+  const landingHolder = keyHolder(G, to);
   recordOccupation(G, to);
+  applyGwKeyCapture(G, to, landingHolder, power, ctx);
   log(G, power, "navalTransport", {
     from,
     to,
@@ -6960,7 +6966,9 @@ const resolvePendingDecision = (G: ImperialElegyState, ctx: Ctx, optionId: strin
       : [];
     G.pending = null;
     if (optionId === "join") {
-      const joined = joinNeutralAlliance(G, ctx, pending.power, side);
+      // 32.4's immediate join is not the 29.3 winter chit shift, so its alliance-size
+      // balance clause does not apply (8.4's three-player cap still does).
+      const joined = joinNeutralAlliance(G, ctx, pending.power, side, {declaration: true});
       if (joined) {
         log(G, pending.power, "gwNonPlayerJoin", {target, side});
       } else {

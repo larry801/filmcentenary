@@ -559,16 +559,19 @@ export const checkLandBattle = (
   const allyImpulse = gwAllyImpulseFor(G, actor);
   // Owner filter first, then 15.2.3, so the panel can tell "nothing to attack
   // with" from "everything deployed this impulse".
-  const candidates = landUnitsIn(G, from).filter(
-    (u) =>
-      u.owner === actor ||
-      // 15.4.1: Italian units attack during the Italian wartime impulse.
-      (u.owner === "IT" && G.flags.italyImpulse === true && actor === G.activePower) ||
-      // 26.3: the controller attacks with US/Italian units during their impulse,
-      // and those units may also join a player-launched battle on their side.
-      (allyImpulse !== null && u.owner === allyImpulse) ||
-      gwMajorOnPowerSide(G, actor, u.owner) ||
-      commandsAlliedMinor(G, actor, u.owner),
+  const candidates = landUnitsIn(G, from).filter((u) =>
+    // 26.3: "Players may not conduct actions with US or Italian units with CP from their
+    // personal war budget" is the other half of the same sentence — the US/Italian slot is
+    // that major's own impulse, so only its units fight on its budget (the seat's armies
+    // and its controlled minors wait).  During a player's own impulse the major's units
+    // may still join a player-launched battle.
+    allyImpulse !== null
+      ? u.owner === allyImpulse
+      : u.owner === actor ||
+        // 15.4.1: Italian units attack during the Italian wartime impulse.
+        (u.owner === "IT" && G.flags.italyImpulse === true && actor === G.activePower) ||
+        gwMajorOnPowerSide(G, actor, u.owner) ||
+        commandsAlliedMinor(G, actor, u.owner),
   );
   if (candidates.length === 0) return deny("no-attacker");
   // 15.2.3: a unit deployed this impulse cannot attack.
