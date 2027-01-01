@@ -209,6 +209,10 @@ describe("3.4.1 free demobilization naval move", () => {
     G.war.status = "victory";
     expect(resolveWar(G, ctx, [])).toBeUndefined();
     expect(G.war).toBeNull();
+    // 33.4: AU lost Vienna and resolves Unstable Situation before 17.0's prompt.
+    while (G.pending?.kind === "auUnstable") {
+      expect(resolvePending(G, makeCtx([1, 3], seat("AU")), "marker")).toBeUndefined();
+    }
     expect(G.pending?.kind).toBe("demobilizationFreeAction");
     const navalOption = G.pending!.options.find((option) => option.data?.unitId === ship);
     expect(navalOption).toBeDefined();

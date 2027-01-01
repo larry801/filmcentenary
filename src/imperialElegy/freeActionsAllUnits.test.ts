@@ -6,6 +6,7 @@
 import type {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
 import type {ImperialElegyState, WarState} from "./types";
+import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {createWarState} from "./engine/limitedWar";
 import {placeUnit} from "./engine/effects";
@@ -41,6 +42,12 @@ const settleMajorWar = (G: ImperialElegyState, ctx: Ctx): WarState => {
   G.war = war;
   expect(resolveWar(G, ctx, [])).toBeUndefined();
   expect(G.war).toBeNull();
+  // 33.4 Unstable Situation: losing Vienna costs AU 1 stability; its side-effect
+  // choice opens before 17.0's free actions (previously it was silently clobbered).
+  while (G.pending?.kind === "auUnstable") {
+    const auCtx = {...ctx, playerID: String(POWERS.indexOf("AU"))};
+    expect(resolvePending(G, auCtx, "marker")).toBeUndefined();
+  }
   return war;
 };
 

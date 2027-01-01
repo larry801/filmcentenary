@@ -566,7 +566,7 @@ export const registerPolishIndependence = (G: ImperialElegyState): boolean => {
  */
 export const applyWoiIndependence = (
   G: ImperialElegyState,
-  ctx: Ctx,
+  ctx: Ctx | undefined,
   space: SpaceId,
   minor: string,
   controller: Power | null,

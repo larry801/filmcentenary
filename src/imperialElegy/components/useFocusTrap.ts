@@ -27,6 +27,10 @@ export const tabbableIn = (root: HTMLElement | null): HTMLElement[] => {
   });
 };
 
+// Active traps in mount order: only the newest (topmost) handles Escape and Tab,
+// so an overlay left mounted under a modal never competes for the keyboard.
+const activeTrapTokens: symbol[] = [];
+
 export interface UseFocusTrapOptions {
   /** Trap only while true; a closed overlay passes everything through. */
   active: boolean;
@@ -45,6 +49,8 @@ export const useFocusTrap = <T extends HTMLElement>(
 
   React.useEffect(() => {
     if (!active) return;
+    const token = Symbol("focusTrap");
+    activeTrapTokens.push(token);
     const root = ref.current;
     restoreTo.current = (document.activeElement as HTMLElement | null) ?? null;
     // Move focus in on open, so the first Tab starts inside the overlay.
@@ -52,6 +58,7 @@ export const useFocusTrap = <T extends HTMLElement>(
     first?.focus({preventScroll: true});
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (activeTrapTokens[activeTrapTokens.length - 1] !== token) return;
       if (event.key === "Escape" || event.key === "Esc") {
         // Escape belongs to the modal alone: stopping it at document capture keeps it from the
         // board, drawer or toast; with no handler it is swallowed — answered, not escaped.
@@ -84,6 +91,8 @@ export const useFocusTrap = <T extends HTMLElement>(
     document.addEventListener("keydown", onKeyDown, true);
     return () => {
       document.removeEventListener("keydown", onKeyDown, true);
+      const index = activeTrapTokens.lastIndexOf(token);
+      if (index !== -1) activeTrapTokens.splice(index, 1);
       restoreTo.current?.focus({preventScroll: true});
     };
   }, [active, onEscape]);

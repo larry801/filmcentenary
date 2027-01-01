@@ -8,7 +8,7 @@
  */
 
 import {Ctx} from "boardgame.io";
-import {ImperialElegyState, Power, WarState} from "./types";
+import {ImperialElegyState, Power, POWERS, WarState} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {applyVictoryOutcome, classifyVictory, createWarState, demobilizeWar} from "./engine/limitedWar";
 import {placeUnit} from "./engine/effects";
@@ -43,6 +43,12 @@ const settleMajorWar = (G: ImperialElegyState, ctx: Ctx): WarState => {
   G.war = war;
   expect(resolveWar(G, ctx, [])).toBeUndefined();
   expect(G.war).toBeNull();
+  // 33.4 Unstable Situation: losing Vienna costs AU 1 stability; its side-effect
+  // choice opens before 17.0's free actions (previously it was silently clobbered).
+  while (G.pending?.kind === "auUnstable") {
+    const auCtx = {...ctx, playerID: String(POWERS.indexOf("AU"))};
+    expect(resolvePending(G, auCtx, "marker")).toBeUndefined();
+  }
   return war;
 };
 
@@ -262,12 +268,13 @@ describe("17.0 free demobilization actions", () => {
     const G = fresh();
     const ctx = makeCtx("0");
     // A French army sits in a GE-controlled space; the free redeploy must not start a battle.
+    // Placed after settlement and LoC repair so only the free-redeploy filter excludes it.
+    settleMajorWar(G, ctx);
     const mover = G.spaces.paris.units.find((id) => G.units[id]?.owner === "FR" && G.units[id]?.kind === "army");
     expect(mover).toBeDefined();
     G.spaces.paris.units = G.spaces.paris.units.filter((id) => id !== mover);
     G.spaces.berlin.units.push(mover!);
     G.units[mover!].space = "berlin";
-    settleMajorWar(G, ctx);
     const geUnit = Object.keys(G.units).find(
       (id) => G.units[id].owner === "GE" && G.units[id].space === "prussia",
     );
