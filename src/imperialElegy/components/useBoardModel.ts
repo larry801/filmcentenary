@@ -146,6 +146,8 @@ export const MANDATORY_PENDING_KINDS: ReadonlySet<string> = new Set([
   "crisis",
   "crisisIncident",
   "crisisAlliance",
+  // 25.2.2: the alliance with players must name the neutral it declares on.
+  "gwOutbreakTarget",
   // 25.5/25.6/25.6.1: the Outbreak Step's goal keep, track boost and UK EC host are mandatory.
   "outbreakGoal",
   "nationalWillBoost",

@@ -983,7 +983,23 @@ export const grantOutbreakStability = (G: ImperialElegyState, power: Power): voi
   }
 };
 
-const formAlliances = (G: ImperialElegyState, ctx: Ctx): void => {
+/** 25.2.2: the choice an interactive outbreak still owes the alliance that has players. */
+interface AllianceTargetPlan {
+  side: "te" | "ta";
+  candidates: Power[];
+}
+
+/** 25.2.2: "Shift the chosen player into the opposing alliance committed boxes". */
+const commitAllianceTarget = (G: ImperialElegyState, target: Power, side: "te" | "ta"): void => {
+  G.powers[target].alliance = side === "te" ? "teCommitted" : "taCommitted";
+  log(G, undefined, "gwAllianceTarget", {target, side});
+};
+
+const formAlliances = (
+  G: ImperialElegyState,
+  ctx: Ctx,
+  options: {interactive?: boolean} = {},
+): AllianceTargetPlan | null => {
   const te = POWERS.filter((p) => G.powers[p].alliance === "teAligned" || G.powers[p].alliance === "teCommitted");
   const ta = POWERS.filter((p) => G.powers[p].alliance === "taAligned" || G.powers[p].alliance === "taCommitted");
   if (te.length === 0 && ta.length === 0) {
@@ -1003,19 +1019,21 @@ const formAlliances = (G: ImperialElegyState, ctx: Ctx): void => {
     G.powers[b].mpit = {te: 1, ta: 0, neutral: 0};
     log(G, undefined, "gwAllianceRoll", {roll, first: a, second: b});
   } else if (te.length === 0 || ta.length === 0) {
-    // 25.2.2: "the alliance with players declares war on a player of their
-    // choice (roll a die to break a dispute)".  With no live player choice at
-    // the outbreak step the die picks the target, instead of the old
-    // seat-order-first pick.
+    // 25.2.2: "the alliance with players declares war on a player of their choice
+    // (roll a die to break a dispute)".  The choice belongs to that alliance's
+    // players, so an interactive table is asked (the run opens the decision and
+    // only rolls when nobody answers); bots and direct callers let the die decide.
     const neutrals = POWERS.filter((p) => G.powers[p].alliance === "neutral");
     if (neutrals.length > 0) {
+      const side: "te" | "ta" = te.length === 0 ? "te" : "ta";
+      if (options.interactive === true && neutrals.length > 1) return {side, candidates: neutrals};
       const start = snapshotBoard(G, neutrals, []);
       const target = neutrals[die(ctx, neutrals.length) - 1];
-      G.powers[target].alliance = te.length === 0 ? "teCommitted" : "taCommitted";
-      log(G, undefined, "gwAllianceTarget", {target, side: te.length === 0 ? "te" : "ta"});
+      commitAllianceTarget(G, target, side);
       if (neutrals.length > 1) reviewDefault(G, undefined, "25.2.2", "outbreak-target", target, start);
     }
   }
+  return null;
 };
 
 /**
@@ -1111,7 +1129,7 @@ export const outbreakGreatWar = (
     G.powers[p].selectedHomeCard = null;
     delete G.powers[p].flags.homeCardThisTurn;
   }
-  formAlliances(G, ctx);
+  const allianceTarget = formAlliances(G, ctx, {interactive: opts.interactive === true});
   const te = POWERS.filter((p) => sideOf(G, p) === "te");
   const ta = POWERS.filter((p) => sideOf(G, p) === "ta");
   const neutrals = POWERS.filter((p) => sideOf(G, p) === null);
@@ -1191,7 +1209,9 @@ export const outbreakGreatWar = (
     incident,
     crisis: crisis ?? null,
     interactive: opts.interactive === true,
-    stage: "topup",
+    // 25.2.2: the alliance with players still has to name its enemy.
+    stage: allianceTarget === null ? "topup" : "target",
+    ...(allianceTarget === null ? {} : {targetSide: allianceTarget.side, targetCandidates: allianceTarget.candidates}),
     topUpIndex: 0,
     ecDone: false,
     bandsLeft: 0,
@@ -1220,8 +1240,12 @@ export interface OutbreakRun {
   crisis: CrisisOutbreakInfo | null;
   /** A human seat may answer the printed choices; bots and direct calls may not. */
   interactive: boolean;
-  /** Which part of 25.5/25.6 the run is in. */
-  stage: "topup" | "score" | "will" | "ukArmies" | "done";
+  /** Which part of 25.2.2/25.5/25.6 the run is in. */
+  stage: "target" | "topup" | "score" | "will" | "ukArmies" | "done";
+  /** 25.2.2: the alliance with players names the neutral it declares on. */
+  targetSide?: "te" | "ta";
+  /** 25.2.2: the neutrals the open `gwOutbreakTarget` decision offers. */
+  targetCandidates?: Power[];
   /** 25.5: seat index into POWERS for the top-up loop. */
   topUpIndex: number;
   /** 25.5: round number within the current seat's top-up (1-based). */
@@ -1475,8 +1499,61 @@ const placeNationalWillEcAt = (
  * 25.5–25.6.1: advance the Outbreak run; "done" once the tail (25.6.2, 25.7, log,
  * gwPlanning) runs. Re-entry at the same stage never double-applies.
  */
+/** 25.2.2: after the target joins, the gw rosters (and the run's copies) follow. */
+const syncOutbreakAlliances = (G: ImperialElegyState, run: OutbreakRun): void => {
+  refreshOutbreakAlliances(G);
+  run.te = [...(G.gw?.te ?? [])];
+  run.ta = [...(G.gw?.ta ?? [])];
+  run.neutrals = [...(G.gw?.neutrals ?? [])];
+};
+
 const advanceOutbreak = (G: ImperialElegyState, ctx: Ctx, run: OutbreakRun): "pending" | "done" => {
   for (;;) {
+    if (run.stage === "target") {
+      // 25.2.2: "the alliance with players declares war on a player of their choice
+      // (roll a die to break a dispute)" — an interactive table chooses; the die
+      // is only the tie-breaker (and the bots/unattended fallback).
+      const side = run.targetSide;
+      const candidates = (run.targetCandidates ?? []).filter(
+        (power) => isPower(power) && G.powers[power].alliance === "neutral" && !G.powers[power].eliminated,
+      );
+      if ((side !== "te" && side !== "ta") || candidates.length === 0) {
+        delete run.targetSide;
+        delete run.targetCandidates;
+        run.stage = "topup";
+        continue;
+      }
+      // `side` is where the target JOINS (the empty alliance); the seat that answers
+      // belongs to the alliance that has players — the opposite one.
+      const choosers = side === "te" ? G.gw?.ta ?? [] : G.gw?.te ?? [];
+      const owner = seatOrderOf(choosers)[0];
+      if (run.interactive && owner !== undefined && !isBotPower(G, owner)) {
+        openDecision(
+          G,
+          ctx,
+          decision(
+            "gwOutbreakTarget",
+            owner,
+            "25.2.2: your alliance declares war on a player of your choice — choose the target.",
+            candidates.map((power) =>
+              option(power, POWER_DEFS[power].name, undefined, false, POWER_NAMES_ZH[power]),
+            ),
+            {outbreak: run},
+            undefined,
+            "25.2.2：你所在同盟向一名自行选择的玩家宣战——请选择目标。",
+          ),
+        );
+        return "pending";
+      }
+      const target = candidates[die(ctx, candidates.length) - 1];
+      commitAllianceTarget(G, target, side);
+      reviewDefault(G, owner, "25.2.2", "outbreak-target", target, snapshotBoard(G, candidates, []));
+      delete run.targetSide;
+      delete run.targetCandidates;
+      syncOutbreakAlliances(G, run);
+      run.stage = "topup";
+      continue;
+    }
     if (run.stage === "topup") {
       if (run.topUpIndex >= POWERS.length) {
         run.stage = "score";
@@ -1721,6 +1798,18 @@ export const resolveOutbreakPending = (
   if (run === null) return "invalid";
   const power = pending.power;
   G.pending = null;
+  if (pending.kind === "gwOutbreakTarget") {
+    // 25.2.2: the alliance's choice stands; then the run continues into 25.5.
+    const side = run.targetSide;
+    const candidates = run.targetCandidates ?? [];
+    if ((side !== "te" && side !== "ta") || !candidates.includes(optionId as Power)) return "invalid";
+    commitAllianceTarget(G, optionId as Power, side);
+    delete run.targetSide;
+    delete run.targetCandidates;
+    syncOutbreakAlliances(G, run);
+    run.stage = "topup";
+    return advanceOutbreak(G, ctx, run);
+  }
   if (pending.kind === "outbreakGoal") {
     const drawn = run.pendingDrawn ?? [];
     if (!drawn.includes(optionId)) return "invalid";

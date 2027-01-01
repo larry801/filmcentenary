@@ -1145,6 +1145,8 @@ export const PENDING_KINDS = [
   /** 23.5: a single neutral player chooses the alliance it joins. */
   "crisisAlliance",
   "gwDraft",
+  /** 25.2.2: the alliance with players names the neutral it declares war on. */
+  "gwOutbreakTarget",
   /** 25.5: the outbreak draws three NGs and the player keeps one. */
   "outbreakGoal",
   /** 25.6: the player picks which display track a National Will boost raises. */

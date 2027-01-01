@@ -45,6 +45,7 @@
 - **9.1 谈判段收口**：`negotiationConcluded`（全桌每个存活席位 `finishNegotiation` 后）即关闭谈判桌——`dealsVisible` 转假，Orders 的 `deals` 页与导航项一起消失；此时 `proposeDeal`/`counterDeal` 返回 `INVALID_MOVE`，已确认的交易仍在阶段末由 `settleDeals` 结算，未确认的提议由 `expireOffers` 按 11.1 失效。11.0 的展示（`showCard`/`hideCard`）不受影响，入口在手牌行。本国牌由 `ie-open-home-card` 打开的必答对话框完成。
 - **18.7/19.7 撤退**：仅唯一合法分配时自动结算，多个目的地打开 `combatRetreat` 选择，组合超 512 逐单位待决；无路可退的部队消灭并按 19.7 记入公开 `battleReport`（满编制步数、不计 CRT 步损）；19.1 在部分 19.8 移动后仅决定性胜利才保留中断移动。
 - **13.4.2 求援与 15.6 退出**：奥斯曼对埃及宣战触发求援（13.4.3 表，埃及行第一选择 UK/FR 掷骰），机器人按 PAC「Bots will aid minor powers」必然接受、达 4.2.1 上限的玩家不再作候选，宣战面板提示「第一个接受援助的玩家立即获得该小国结盟，并作为防守主方」；15.6 盟友退出时境内参战友军撤离，退出玩家陆军集中至首个合法未占本土空间（优先空地），无合法本土空间时由占领首都的玩家选定陆地空间。
+- **25.2.2 目标选择**：只有「一方有玩家、另一方没有」这一支是选择——由**有玩家同盟的首席位**作答（待决 `gwOutbreakTarget`，选项为全部中立玩家），未作答或该席位是机器人时按印刷「roll a die to break a dispute」掷骰兜底并记 review default；「两个同盟都没有玩家」仍是印刷 1–6 表掷骰，不问。
 - **25.7 掷骰定序**：未提交顺序的同盟在 `startGwManeuver` 时按 25.7「If players cannot decide, use a die roll」逐人掷 d6（最高者先行、并列组重掷，固定骰面回落 4.3 席位顺序），结果写入 `G.gw.orderChoice` 并以 `gwOrderChosen rolled:true` 公开；此后 `rebuildGwOrder`（各计划阶段、30.1）沿用同一顺序。此前用 4.3 席位顺序作确定性默认并只记录一条 `engineDefault`。
 - **26.2 的 LoC**：按「到受赠方**首都**」判定（`transferGwBudget` 等 `hasLoc(G, from, capitalOf(G, to))`）。5.6 的更一般读法是「到该势力的任一补给源」，首都只是代理；受赠方首都以外家乡关键区相连、首都却断绝的极端情形会被拒绝，反之首都易手而受赠方仍有家乡关键区时仍可转移。此处保留首都判读，不改变现有平衡。
 - **27.2 的陆战禁令**按宽读：牌用于**奖励行动**时，整个行动轮不得再有陆战（双向成立：先打预算陆战则牌不能付奖励行动，先付奖励行动则预算不能用于陆战），依据印「conduct a land battle action during their impulse」。27.3 的 Exhaustion 在预算已为 0 时仍可打出（印 play note 只作建议，避免死锁），且持牌时 25.7.1 的奖励行动轮免费 pass 不适用。

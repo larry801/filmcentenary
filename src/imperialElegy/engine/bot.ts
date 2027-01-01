@@ -1281,6 +1281,7 @@ export const botPendingMove = (
     case "crisisIncident":
     case "crisisAlliance":
     case "crisis":
+    case "gwOutbreakTarget":
     case "outbreakGoal":
     case "nationalWillBoost":
     case "nationalWillEcHost":

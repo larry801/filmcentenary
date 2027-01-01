@@ -6926,11 +6926,12 @@ const resolvePendingDecision = (G: ImperialElegyState, ctx: Ctx, optionId: strin
     return undefined;
   }
   if (
+    pending.kind === "gwOutbreakTarget" ||
     pending.kind === "outbreakGoal" ||
     pending.kind === "nationalWillBoost" ||
     pending.kind === "nationalWillEcHost"
   ) {
-    // 25.5–25.6.1: the Outbreak Step's printed choices run through a serializable run on the pending; the suspended inciting card is finalized at the run's tail (25.1 already discarded every action card).
+    // 25.2.2–25.6.1: the Outbreak Step's printed choices run through a serializable run on the pending; the suspended inciting card is finalized at the run's tail (25.1 already discarded every action card).
     const outcome = resolveOutbreakPending(G, ctx, pending, optionId);
     if (outcome === "invalid") return INVALID_MOVE;
     if (outcome === "done") finalizePendingCard(G, ctx);
@@ -7017,6 +7018,7 @@ const declinePendingDecision = (G: ImperialElegyState, ctx: Ctx): string | void 
   if (pending.kind === "warPeace") return resolveWarPeaceAnswer(G, ctx, pending, false);
   // 25.5–25.6.1: the Outbreak Step's choices are mandatory (the panel hides decline), so an unattended decline takes the first legal option.
   if (
+    pending.kind === "gwOutbreakTarget" ||
     pending.kind === "outbreakGoal" ||
     pending.kind === "nationalWillBoost" ||
     pending.kind === "nationalWillEcHost"
