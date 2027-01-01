@@ -200,6 +200,37 @@ test("a drag pans the sheet, ends where the hand left it, and selects nothing", 
     await expect(page.locator('[data-testid="ie-space-card"] .ie-space-card-title')).toHaveCount(0);
 });
 
+test("the top-bar seat bar switches hotseat seats in one click and via 1-6", async ({page}) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    await page.goto("/localIE");
+    await expect(page.getByTestId("ie-seat-strip-top")).toBeVisible();
+    await page.getByTestId("ie-seat-top-UK").click();
+    await expect(page.locator('.ie-seat[data-active="true"]')).toHaveAttribute("data-testid", "ie-seat-UK");
+    await expect(page.getByTestId("ie-seat-top-UK")).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("3");
+    await expect(page.locator('.ie-seat[data-active="true"]')).toHaveAttribute("data-testid", "ie-seat-FR");
+
+    // Narrow desktop folds the six chips into the next-seat cycle control.
+    await page.setViewportSize({width: 1024, height: 640});
+    await expect(page.getByTestId("ie-seat-cycle-top")).toBeVisible();
+    await page.getByTestId("ie-seat-cycle-top").click();
+    await expect(page.locator('.ie-seat[data-active="true"]')).toHaveAttribute("data-testid", "ie-seat-AU");
+});
+
+test("desktop map overlays leave the hand stack and each other clear", async ({page}) => {
+    await page.addInitScript(() => localStorage.setItem("ie_map_view", "sheet"));
+    await page.setViewportSize({width: 1024, height: 640});
+    await page.goto("/localIE");
+    await selectBerlin(page);
+    await expect(page.getByTestId("ie-open-actions")).toBeVisible();
+    await page.getByTestId("ie-open-actions").click();
+    const popoverBox = await popover(page).boundingBox();
+    const stackBox = await page.getByTestId("ie-tray-toggle").boundingBox();
+    expect(popoverBox!.y + popoverBox!.height).toBeLessThanOrEqual(stackBox!.y);
+    const cardBox = (await page.getByTestId("ie-space-card").boundingBox())!;
+    expect(popoverBox!.y).toBeGreaterThanOrEqual(cardBox.y + cardBox.height);
+});
+
 test.describe("on a phone", () => {
     test.use({isMobile: true, hasTouch: true, viewport: {width: 390, height: 844}});
 
@@ -663,19 +694,28 @@ test.describe("the map's framing menu", () => {
         // Distorted? The drawn card keeps its printed proportions exactly.
         expect(Math.abs(pin.aspect - pin.printedAspect)).toBeLessThan(0.01);
 
-        // The guide would sit on top of the card's operations, so it steps aside
-        // while the card is open and returns the moment it closes. Only the guide
-        // that floats over the map (a child of `.ie-table`) is in the way; the
-        // archive column's own copy is a grid column away and stays. So this half
-        // runs with the archive folded (its load state), where the floating guide
-        // is drawn — and the card is closed first, because the strip keeps its
-        // pin under a fold.
+        // The guide stays reachable while a card is pinned (phase actions such as
+        // ending an impulse must not vanish mid-read), docked on the left edge
+        // clear of the card's right-hand operations column and the close chip.
+        // Only the guide floating over the map (a child of `.ie-table`) is
+        // measured: the archive's own copy stays inside its grid column.
         await page.locator(".ie-card.expanded .ie-card-open").first().click();
-        await expect(page.locator(".ie-table > .ie-next-bar")).toBeVisible();
+        const floatingGuide = page.locator(".ie-table > .ie-next-bar");
+        await expect(floatingGuide).toBeVisible();
         await page.locator(".ie-hand .ie-card-open").first().click();
-        await expect(page.locator(".ie-table > .ie-next-bar")).toBeHidden();
+        await expect(floatingGuide).toBeVisible();
+        const clearance = await page.evaluate(() => {
+            const guide = document.querySelector(".ie-table > .ie-next-bar")!.getBoundingClientRect();
+            const side = document.querySelector(".ie-card.expanded .ie-card-body-actions")!.getBoundingClientRect();
+            const chip = document.querySelector('[data-testid="ie-tray-toggle"]')!.getBoundingClientRect();
+            const svg = document.querySelector(".ie-card.expanded .ie-card-face-holder svg.ie-card-face")!;
+            const paper = svg.querySelector("rect")!.getBoundingClientRect();
+            const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+            return {side: overlaps(guide, side), chip: overlaps(guide, chip), paper: overlaps(guide, paper)};
+        });
+        expect(clearance).toEqual({side: false, chip: false, paper: false});
         await page.locator(".ie-card.expanded .ie-card-open").first().click();
-        await expect(page.locator(".ie-table > .ie-next-bar")).toBeVisible();
+        await expect(floatingGuide).toBeVisible();
 
         // The close chip moved inside the strip's corner, and it answers.
         const chip = page.getByTestId("ie-tray-toggle");

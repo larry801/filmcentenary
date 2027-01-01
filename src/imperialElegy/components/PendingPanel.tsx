@@ -254,7 +254,8 @@ export const DecisionBody = ({
                 // The dialog's backdrop covers the map: a highlighted space is
                 // not clickable through it, so the hint names the buttons.
                 ? bi(locale, "Choose one of the options above to answer.", "请在上方选项中选择以完成决策。")
-                : bi(locale, "The matching spaces are highlighted on the map.", "对应空间已在地图上高亮。")}
+                : bi(locale, "Click a highlighted space on the map to answer (click again to confirm if asked).",
+                  "点击地图上的高亮空间作答（需要确认时再点一次）。")}
             </div>
           )}
         </div>

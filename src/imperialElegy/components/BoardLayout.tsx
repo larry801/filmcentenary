@@ -788,14 +788,32 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   };
 
   /**
-   * A decision this seat owes is a dialog: it is a blocker, and inline it took the
-   * Orders body hostage. The inline `PendingPanel` stays for other seats' decisions
-   * and the battle/result reports. Only the visible seat raises it; 收起 folds it
-   * per decision id (the engine still refuses every other move) and 展开 restores it.
+   * A decision this seat owes is a dialog — except a desktop pick whose options
+   * are all map spaces: a centered backdrop covers the very spaces `onSelect`
+   * already answers on click (`useBoardModel`'s pending branch). Those go
+   * inline in the Orders body with the map left clickable; mixed choices and
+   * phones keep the modal. 收起 folds the modal per decision id.
    */
+  const pendingMapOnly = pending !== null && pendingSpaceTargets.length > 0 &&
+    pending.options.every(option => SPACES[option.id] !== undefined);
+  const desktopSpaceDecision = !isPhone && pendingMapOnly && canDecide && isCurrentSeat;
   const [collapsedDecisionId, setCollapsedDecisionId] = React.useState<string | null>(null);
   const decisionModalOpen = decisionOwed && canDecide && isCurrentSeat &&
+    !desktopSpaceDecision &&
     !(pending !== null && pending.id === collapsedDecisionId);
+  // The inline form replaces the modal, so bring the archive's Orders page up
+  // once per pending id (a reader who folds it back to study the map keeps it folded).
+  const inlineSpaceDecisionId = desktopSpaceDecision && pending !== null ? pending.id : null;
+  const autoOpenedInlineId = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (inlineSpaceDecisionId === null) {
+      autoOpenedInlineId.current = null;
+      return;
+    }
+    if (autoOpenedInlineId.current === inlineSpaceDecisionId) return;
+    autoOpenedInlineId.current = inlineSpaceDecisionId;
+    openOrders();
+  }, [inlineSpaceDecisionId, openOrders]);
   // The inline panel is a report (another seat's decision, a battle, the final
   // score) whenever this seat is not being asked — or folded its own dialog away.
   const showInlineDecision = !review && decisionOwed && !decisionModalOpen;
@@ -814,7 +832,10 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   const step = nextStep(core, interaction, war);
   const navigate = (to: Destination) => {
     if (typeof to === "object" && "seat" in to) return seatUi.onSwitchSeat?.(to.seat);
-    if (to === "decision") return expandDecision?.();
+    if (to === "decision") {
+      if (desktopSpaceDecision) return openOrders();
+      return expandDecision?.();
+    }
     if (to === "goal") return setDismissedGoals(null);
     const tab = to === "hand" ? "hand" : to === "war" ? "war" : "orders";
     openPage(tab);
@@ -843,6 +864,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
     isCurrentSeat &&
     G.battle === null &&
     !decisionModalOpen &&
+    !desktopSpaceDecision &&
     !choiceModalOpen &&
     !core.readingHistory;
 
@@ -853,7 +875,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   const cityOfLightReport = G.cityOfLightReport ?? null;
   const [dismissedCityOfLightReport, setDismissedCityOfLightReport] = React.useState<string | null>(null);
   const canShowRollReport = !review && isCurrentSeat && G.battle === null && G.result === null &&
-    !decisionModalOpen && !choiceModalOpen && !battleReportOpen && !core.readingHistory;
+    !decisionModalOpen && !desktopSpaceDecision && !choiceModalOpen && !battleReportOpen && !core.readingHistory;
   const cityOfLightReportOpen = canShowRollReport && cityOfLightReport !== null &&
     cityOfLightReport.id !== dismissedCityOfLightReport;
 
@@ -1527,6 +1549,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
   // desktop's own bottom bar is open (which never needs the archive column).
   const handVisible = isPhone ? trayOpen && activeMobileTab === "hand" : trayOpen;
   const targetOpen = choiceModalOpen || decisionModalOpen ||
+    (desktopSpaceDecision && pageVisible && activeMobileTab === "orders") ||
     (destination === "hand" && handVisible) ||
     (pageVisible && (
       destination === "war" && activeMobileTab === "war" ||
@@ -1550,6 +1573,51 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       action.testId === "ie-gw-start-dock" || action.testId === "ie-gw-pass-dock" || action.testId === "ie-gw-end-dock"));
   const nextBar = <TurnGuide key={`${viewer}-${G.turn}-${phase}-${step.status}-${pending?.id}-${step.actor}`}
     core={core} step={step} navigate={navigate} targetOpen={targetOpen}/>;
+  // Desktop hotseat's always-on seat switcher: six compact buttons beside the
+  // acting-power chip so a hotseat hand-off is one click, not ☰ → grid → click.
+  // Its own test ids keep `local.tsx`'s focus lookup and `getByRole("tab")`
+  // locators pointed at the menu strip alone.
+  const switchSeat = seatUi.onSwitchSeat;
+  const seatBar = !isPhone && switchSeat !== undefined ? (
+    <div className="ie-seat-top" data-testid="ie-seat-strip-top" role="group" aria-label={bi(locale, "Switch seat", "切换席位")}>
+      <div className="ie-seat-top-grid">
+        {seats.map((seat) => {
+          const name = seatPowerName(t, seat.power, locale, auFormedForState(G));
+          const hint = `${seat.label}${seat.current ? "" : bi(locale, " · shortcut", " · 快捷键")} ${seat.index + 1}`;
+          return (
+            <button
+              key={seat.power}
+              type="button"
+              className={`ie-seat-top-btn ie-seat-top-${seat.state}`}
+              data-testid={`ie-seat-top-${seat.power}`}
+              data-state={seat.state}
+              aria-pressed={seat.current}
+              aria-label={`P${seat.index + 1} · ${name} · ${hint}`}
+              title={`P${seat.index + 1} · ${name} — ${hint}`}
+              onClick={() => switchSeat(seat.power)}
+            >
+              <i className="ie-seat-top-swatch" style={{"--seat-color": `var(--ie-power-${seat.power.toLowerCase()})`} as React.CSSProperties} aria-hidden="true"/>
+              {seat.power}
+              <span className="ie-seat-top-dot" aria-hidden="true">{seat.state === "decide" ? "!" : seat.state === "bot" ? "•" : seat.state === "eliminated" ? "×" : "·"}</span>
+            </button>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        className="ie-seat-top-cycle"
+        data-testid="ie-seat-cycle-top"
+        title={bi(locale, "Switch to the next seat (] / [)", "切换到下一席（] / [）")}
+        onClick={() => {
+          const current = seats.findIndex(seat => seat.current);
+          const next = seats[(current + 1) % seats.length];
+          if (next !== undefined) switchSeat(next.power);
+        }}
+      >
+        {seats[(Math.max(0, seats.findIndex(seat => seat.current)) + 1) % seats.length]?.power ?? ""} ›
+      </button>
+    </div>
+  ) : undefined;
   return (
     <>
       <TrackStrip
@@ -1564,6 +1632,7 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
         cp={viewer ? cpBudget() : G.cpRemaining}
         cpBudget={cpBudget}
         menu={commandMenu}
+        seatBar={seatBar}
         onOpenReference={(anchor) => setRefAnchor(anchor)}
         fullscreen={{on: mapFullscreen, onToggle: toggleMapFullscreen}}
       />

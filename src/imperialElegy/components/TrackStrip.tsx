@@ -38,6 +38,8 @@ export interface TrackStripProps {
   fullscreen?: {on: boolean; onToggle: () => void};
   /** Opens the reference drawer at an anchor. */
   onOpenReference?: (anchor: string) => void;
+  /** Desktop hotseat's compact seat bar (rendered after the status chips). */
+  seatBar?: React.ReactNode;
 }
 
 const DECADE_LABEL: Record<string, {en: string; zh: string}> = {
@@ -52,7 +54,7 @@ const DECADE_LABEL: Record<string, {en: string; zh: string}> = {
 
 export const TrackStrip = ({
   G, viewer, active, phase, war, gw, cp, cpBudget, locale, t,
-  menu, status, fullscreen, onOpenReference,
+  menu, status, fullscreen, onOpenReference, seatBar,
 }: TrackStripProps) => {
   const [menuOpen, setMenuOpen] = React.useState(false);
   const menuRef = React.useRef<HTMLDivElement | null>(null);
@@ -191,6 +193,8 @@ export const TrackStrip = ({
         )}
       </div>
 
+
+      {seatBar}
 
       <div className="ie-track-cp" data-testid="ie-command-cp" title={bi(locale, "CP left this impulse", "本行动轮剩余 CP")}>
         <span>{war || gwActive ? bi(locale, "Budget", "预算") : "CP"}</span>

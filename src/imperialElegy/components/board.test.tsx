@@ -27,6 +27,7 @@ jest.mock("./map", () => {
 });
 
 import {useBoardModel} from "./useBoardModel";
+import {SeatUiContext} from "./seatUiContext";
 import {BoardLayout} from "./BoardLayout";
 import {ieStringsOf, setPanelLocale} from "./panelLocale";
 import {GOD_SAVE_TSRR_KEY} from "./rollNotice";
@@ -689,18 +690,37 @@ describe("Imperial Elegy board controls", () => {
     expect(buttonTag(defender, "ie-surrender")).toBe("");
   });
 
-  test("the pending decision is docked above the layout so it cannot scroll out of view", () => {
+  test("a desktop map-space decision answers inline with the map clickable, not under a modal backdrop", () => {
+    const G = freshGame();
+    G.pending = {
+      id: "d-space-inline",
+      kind: "eventTargetSpace",
+      power: "GE",
+      prompt: "Choose a space",
+      options: [{id: "berlin", label: "Berlin"}, {id: "paris", label: "Paris"}],
+      createdAt: 1,
+    };
+    const markup = html(G, "0");
+    // Every option is a map space: the backdrop would cover the highlighted spaces.
+    expect(markup).not.toContain("data-testid=\"ie-decision-modal\"");
+    expect(markup).not.toContain("data-testid=\"ie-decision-modal-backdrop\"");
+    expect(markup).toContain("data-testid=\"ie-pending-option-berlin\"");
+    expect(markup).toContain("点击地图上的高亮空间作答");
+    // Still owed (the inline Orders body holds it and the rail's tab is the decision tab).
+    expect(markup).toContain("data-testid=\"ie-turn-panel-action\"");
+  });
+
+  test("a non-space (or mixed) decision still raises the non-dismissible decision modal", () => {
     const G = freshGame();
     G.pending = {
       id: "d-dock",
       kind: "eventTargetSpace",
       power: "GE",
-      prompt: "Choose a space",
-      options: [{id: "berlin", label: "Berlin"}],
+      prompt: "Choose a space or option",
+      options: [{id: "berlin", label: "Berlin"}, {id: "skip", label: "Skip"}],
       createdAt: 1,
     };
     const markup = html(G, "0");
-    // The owed decision is a dialog over the board: inline it pushed actions below the fold.
     const modal = markup.indexOf("data-testid=\"ie-decision-modal\"");
     expect(modal).toBeGreaterThan(-1);
     expect(markup).toContain("data-testid=\"ie-decision-modal-backdrop\"");
@@ -710,6 +730,47 @@ describe("Imperial Elegy board controls", () => {
     expect(markup).not.toContain("data-testid=\"ie-choice-close\"");
     expect(markup).not.toContain("data-testid=\"ie-dock-toggle\"");
     expect(markup).toContain("data-testid=\"ie-turn-panel-action\"");
+  });
+
+  test("a phone map-space decision still raises the bottom-sheet modal", () => {
+    const prevWindow = (globalThis as {window?: unknown}).window;
+    (globalThis as {window?: unknown}).window = {
+      matchMedia: () => ({matches: true, addEventListener: () => {}, removeEventListener: () => {}}),
+    };
+    try {
+      const G = freshGame();
+      G.pending = {
+        id: "d-phone-space",
+        kind: "eventTargetSpace",
+        power: "GE",
+        prompt: "Choose a space",
+        options: [{id: "berlin", label: "Berlin"}],
+        createdAt: 1,
+      };
+      const markup = html(G, "0");
+      expect(markup).toContain("data-testid=\"ie-decision-modal\"");
+    } finally {
+      if (prevWindow === undefined) delete (globalThis as {window?: unknown}).window;
+      else (globalThis as {window?: unknown}).window = prevWindow;
+    }
+  });
+
+  test("the desktop hotseat track strip renders a compact seat bar with its own test ids", () => {
+    const onSwitchSeat = jest.fn();
+    const G = freshGame();
+    const markup = renderToStaticMarkup(
+      React.createElement(SeatUiContext.Provider, {value: {currentSeat: "GE", onSwitchSeat}},
+        React.createElement(Board, {G, ctx: testCtx, moves: {}, playerID: "0", hotseat: true})),
+    );
+    expect(markup).toContain('data-testid="ie-seat-strip-top"');
+    expect(markup).toContain('data-testid="ie-seat-top-GE"');
+    expect(markup).toContain('aria-pressed="true"');
+    expect(markup).toContain('data-testid="ie-seat-top-UK"');
+    expect(markup).toContain('data-testid="ie-seat-cycle-top"');
+  });
+
+  test("an online or solo board (no seat switcher) renders no top-bar seat bar", () => {
+    expect(html(freshGame(), "0")).not.toContain('data-testid="ie-seat-strip-top"');
   });
 
   test("another seat's decision stays a read-only panel, not a dialog", () => {
@@ -975,9 +1036,10 @@ describe("Imperial Elegy board controls", () => {
     expect(decision).toContain('aria-controls="ie-turn-panel-action"');
     expect(decision).toContain('class="ie-nav-alert"');
     expect(decision).toContain('data-group="decision"');
-    // Orders' pages live at the page head now, so the actions tab exists even
-    // while the rail is closed and a decision owns the body.
-    expect(markup).toContain('data-testid="ie-orders-tab-actions"');
+    // A desktop map-space pick answers inline in Orders (no modal over the map),
+    // so its options sit in the Orders body rather than a dialog.
+    expect(markup).not.toContain('data-testid="ie-decision-modal"');
+    expect(markup.indexOf('data-testid="ie-pending-option-berlin"')).toBeGreaterThan(markup.indexOf('data-testid="ie-turn-panel-action"'));
     const waiting = buttonTag(html(G, "1"), "ie-turn-tab-action");
     expect(waiting).toContain('data-group="decision"');
     expect(waiting).not.toContain('class="ie-nav-alert"');

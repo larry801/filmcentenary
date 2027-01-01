@@ -605,15 +605,59 @@ body.ie-chrome-merged .ie-board {
   .ie-table:has(.ie-map-stage[data-legend="true"]):has(.ie-hand-overlay[data-open="true"]) > .ie-next-bar {
     bottom: calc(148px + var(--ie-hand-strip-h));
   }
-  /* A pinned card takes the map instead of sharing it: the strip now reaches
-     the framing bar, so the guide cannot sit above it and would be covered by
-     the card's own operations. It steps aside while the card is open and is back
-     on the same frame the moment the card closes (the `:has()` stops matching).
-     This is also why the pin rule below moves by edges rather than by a height:
-     the strip's height is whatever the map leaves it, and the guide never reads
-     a number it has to keep in step with. */
+  /* A pinned card still leaves the phase guide reachable: instead of hiding it
+     (losing "结束行动轮" / "准备完毕" mid-read), keep the card's operations aligned
+     to the top of the card body and dock the compact guide in the bottom-right
+     corner below them — beside (never over) the card face and above the map's
+     own bottom furniture. */
+  .ie-map-stage .ie-hand[data-pinned="true"] .ie-card.expanded .ie-card-body {
+    align-items: flex-start;
+  }
   .ie-table:has(.ie-hand-overlay[data-open="true"] .ie-hand[data-pinned="true"]) > .ie-next-bar {
-    display: none;
+    right: calc(var(--ie-archive-w, 44px) + 8px);
+    left: auto;
+    bottom: 104px;
+    width: clamp(200px, 28%, 340px);
+    max-height: 34%;
+    padding: 8px 10px;
+    z-index: 14;
+  }
+  .ie-table:has(.ie-map-stage[data-legend="true"]):has(.ie-hand-overlay[data-open="true"] .ie-hand[data-pinned="true"]) > .ie-next-bar {
+    bottom: 148px;
+  }
+  .ie-table:has(.ie-hand-overlay[data-open="true"] .ie-hand[data-pinned="true"]) > .ie-next-bar .ie-next-controls .ie-btn {
+    min-height: 36px;
+    font-size: 14px;
+  }
+  /* A desktop targeting / pending pick: keep the mode pill below the framing bar
+     on the left and drop the space card under it so neither covers the other. */
+  .ie-map-stage[data-mode="true"] .ie-mode-pill {
+    top: 48px;
+    left: 8px;
+    transform: none;
+    max-width: calc(100% - 16px);
+  }
+  /* `.ie-map-footer` is `.ie-map-stage`'s sibling under `.ie-map-panel`, so it
+     keys off `:has()` on the panel rather than a descendant selector. */
+  .ie-table .ie-map-panel:has(.ie-map-stage[data-mode="true"]) > .ie-map-footer {
+    top: 108px;
+  }
+  @container (max-width: 860px) {
+    .ie-map-stage[data-mode="true"] .ie-mode-pill { max-width: calc(100% - 16px); }
+    .ie-table .ie-map-panel:has(.ie-map-stage[data-mode="true"]) > .ie-map-footer {
+      right: 8px;
+    }
+  }
+  .ie-map-stage .ie-space-actions-popover-docked {
+    bottom: auto;
+    top: 216px;
+    left: auto;
+    right: 12px;
+    width: min(340px, calc(100% - 24px));
+    max-height: calc(100% - 308px);
+  }
+  .ie-map-stage[data-mode="true"] .ie-space-actions-popover-docked {
+    top: 280px;
   }
   /* Full screen is the map alone: the rail and the folded archive's spine both
      step aside.  The HUD's Orders button opens the archive again. */
@@ -811,6 +855,67 @@ body.ie-chrome-merged .ie-board {
 @media (max-width: 1279px) {
   /* The masthead moves into the ☰ menu; the strip keeps the map's width. */
   .ie-masthead { display: none; }
+}
+/* Compact hotseat seat bar in the track strip (desktop; `BoardLayout` only
+   passes it when a seat-switch callback exists and the shell is not a phone).
+   Sits after `.ie-track-status` so the 767 px `.ie-track-status` fold never
+   touches it; the 1100 px rule turns the six chips into a one-click cycle. */
+.ie-seat-top { flex: 0 0 auto; display: flex; align-items: center; }
+.ie-seat-top-grid { display: flex; align-items: center; gap: 3px; }
+.ie-seat-top-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 32px;
+  padding: 2px 6px;
+  border: 1px solid var(--ie-paper-rule);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-felt);
+  color: var(--ie-paper);
+  font: 600 12px/16px var(--ie-font-ui);
+  letter-spacing: .02em;
+  cursor: pointer;
+}
+.ie-seat-top-btn:hover { background: var(--ie-felt-2); border-color: var(--ie-gilt); }
+.ie-seat-top-btn[aria-pressed="true"] {
+  background: var(--ie-paper);
+  border-color: var(--ie-paper);
+  color: var(--ie-felt);
+  font-weight: 700;
+}
+.ie-seat-top-swatch {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border: 1px solid var(--ie-paper);
+  background: var(--seat-color, var(--ie-gilt));
+}
+.ie-seat-top-btn[aria-pressed="true"] .ie-seat-top-swatch { border-color: var(--ie-felt); }
+.ie-seat-top-dot { color: var(--ie-gilt); font-weight: 700; }
+.ie-seat-top-btn.ie-seat-top-decide {
+  border-color: var(--ie-overprint);
+  background: var(--ie-overprint);
+  color: var(--ie-panel);
+}
+.ie-seat-top-btn.ie-seat-top-decide .ie-seat-top-dot { color: var(--ie-panel); }
+.ie-seat-top-btn.ie-seat-top-eliminated { text-decoration: line-through; opacity: .75; }
+.ie-seat-top-cycle {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 2px 9px;
+  border: 1px solid var(--ie-paper-rule);
+  border-radius: var(--ie-radius-sm);
+  background: var(--ie-felt);
+  color: var(--ie-paper);
+  font: 700 12px/16px var(--ie-font-ui);
+  cursor: pointer;
+}
+@media (max-width: 1180px) {
+  .ie-track-strip { gap: 8px; padding: 0 10px; }
+  .ie-seat-top-grid { display: none; }
+  .ie-seat-top-cycle { display: inline-flex; }
 }
 @media (max-width: 1020px) {
   .ie-track-strip .ie-track-war { display: none; }
