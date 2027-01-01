@@ -175,7 +175,7 @@ import {planWartimeLandMove, railAllowance, wartimeRailed} from "./engine/wartim
 // Re-export the start-of-impulse penalties (rules.ts avoids an import cycle).
 export {beginImpulseUpkeep, resolveImpulseLoss} from "./engine/rules";
 import {closeDecision, decision, openDecision, option, powerOfSeat, seatOf} from "./engine/pending";
-import {applyWoiIndependence, finishCard, fireReservedResponses, settleResponseCard, deployableReserveIds, deployAttachedEliteCorps, placeNonPlayerCounter, placeUnit, removeUnit, resolveCard, resolveCardDecision, resolveEffects, spendReserveSteps, addReserve, damageUnit, resolveAllianceStep, resolveItalyAllianceStep, displaceIndianArmies, grantRapidDeployment, placeEliteColonialEf, displaceUnitsNotFriendlyTo, LOOSE_GRIP_CARD, looseGripRemovalDue, resolveAmericanCivilWarEndPhase} from "./engine/effects";
+import {applyWoiIndependence, finishCard, fireReservedResponses, settleResponseCard, deployableReserveIds, deployAttachedEliteCorps, placeNonPlayerCounter, placeUnit, removeUnit, resolveCard, resolveCardDecision, resolveEffects, spendReserveSteps, addReserve, damageUnit, resolveAllianceStep, resolveItalyAllianceStep, displaceIndianArmies, grantRapidDeployment, placeEliteColonialEf, displaceUnitsNotFriendlyTo, LOOSE_GRIP_CARD, looseGripRemovalDue, resolveAmericanCivilWarEndPhase, sweepBoxerDisplacement} from "./engine/effects";
 import {POLAND, polishDeploySpace, polishRecruitDecision, polishReserveDeployer, polishReserveIds} from "./engine/poland";
 import {
   allianceResolutionOrder,
@@ -2511,6 +2511,9 @@ export const industrialize = (G: ImperialElegyState, ctx: Ctx, cardId: CardId): 
   if (G.pending !== null || p.industryCard !== null) return INVALID_MOVE;
   // 12.0 / 12.13: the industrialization card is the impulse's own card play, so it cannot follow another card (which would also throw an open Bismarck declaration to `finishImpulse`).
   if (impulseAlreadyUsed(G, power)) return INVALID_MOVE;
+  // H-GE-2: a card taken from the discard this impulse cannot be played into
+  // the industrialization slot this impulse either.
+  if (lockedThisImpulse(G, power, cardId)) return INVALID_MOVE;
   // 12.14: CP-chained cards cannot industrialize.
   if (p.cpChain.includes(cardId)) return INVALID_MOVE;
   if (!p.hand.includes(cardId)) return INVALID_MOVE;
@@ -2768,6 +2771,8 @@ export const cpChain = (G: ImperialElegyState, ctx: Ctx, cardId: CardId): string
   const p = G.powers[power];
   // 12.0 / 12.14: a chained card is the impulse's own card play, so it cannot follow another card (which would also throw an open Bismarck declaration to `finishImpulse`).
   if (impulseAlreadyUsed(G, power)) return INVALID_MOVE;
+  // H-GE-2: playing a card into the CP chain is its play for this impulse too.
+  if (lockedThisImpulse(G, power, cardId)) return INVALID_MOVE;
   if (p.cpChain.length >= CP_CHAIN_MAX_CARDS) return INVALID_MOVE;
   if (p.cpChain.includes(cardId)) return INVALID_MOVE;
   if (!p.hand.includes(cardId)) return INVALID_MOVE;
@@ -3054,6 +3059,8 @@ export const landBattle = (G: ImperialElegyState, ctx: Ctx, from: SpaceId, to: S
   if (!battle) return INVALID_MOVE;
   // 33.3 Cultural Symbol: a battle resolved in place can occupy Paris.
   settleCulturalSymbolLoss(G);
+  // A094: a one-sided/early-finished land battle may already have closed.
+  if (G.battle === null && G.pending === null) sweepBoxerDisplacement(G);
   return undefined;
 };
 
@@ -6632,6 +6639,8 @@ export const resolvePending = (G: ImperialElegyState, ctx: Ctx, optionId: string
   const result = resolvePendingDecision(G, ctx, optionId);
   if (result === undefined) {
     settleBattleCharacteristics(G);
+    // A094: Boxer eliminations inside a battle displace once no battle or pending choice is open.
+    if (G.pending === null && G.battle === null) sweepBoxerDisplacement(G);
     // 30.2: a decision may be the tail of a battle that eliminated a declared non-player's last troops.
     if (G.gw?.active) resolveGwNonPlayerEliminations(G, ctx);
     repairPeacetimeSupply(G);
@@ -7855,11 +7864,14 @@ const resolveQingInterventionDeadline = (
     if (qingArmy.length === 0) continue;
     for (const unit of qingArmy) removeUnit(G, unit.id);
     const owner = isPower(G.spaces[space].control) ? G.spaces[space].control as Power : null;
-    if (owner === null) continue;
+    // Japan is a legal A026 target too ("a player or Japanese controlled space"):
+    // its control marker is removed with the Qing army, though only a player
+    // suffers the printed stability / -1 card marker penalty.
     G.spaces[space].control = null;
     // The freed space loses its controller's keys after 20.5's recompute, so read the post-removal board before the penalty or 20.12's advance.
     recomputeTracks(G);
-    log(G, owner, "qingInterventionExpired", {space});
+    log(G, owner ?? undefined, "qingInterventionExpired", {space});
+    if (owner === null) continue;
     if (!interactive || G.pending !== null) {
       changeStability(G, owner, -1, ctx);
       continue;

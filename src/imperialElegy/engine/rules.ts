@@ -1377,6 +1377,10 @@ export const movementEndProblem = (
   return null;
 };
 
+/** A094: a space currently containing a Boxer rebel army on the board. */
+export const containsBoxerArmy = (G: ImperialElegyState, space: SpaceId): boolean =>
+  (G.spaces[space]?.units ?? []).some((id) => G.units[id]?.owner === "REBEL:Boxer" && G.units[id]?.kind === "rebelArmy");
+
 /**
  * 12.15: "this movement must end in spaces that the player controls (or
  * uncontrolled spaces with influence). Remember that going into or through allied
@@ -1390,6 +1394,8 @@ export const redeploySpaceHeld = (
   const state = G.spaces[space];
   if (!state || isNavalBox(space)) return false;
   if (state.control === power || (state.control === null && state.influence === power)) return true;
+  // A94 The Boxer Rebellion: "all player units can enter spaces containing Boxer armies."
+  if (containsBoxerArmy(G, space)) return true;
   // Errata 4.9.1: an own home space with a pacification marker or rebel armies
   // still counts as controlled for peacetime movement even without a control marker.
   return isHomeSpace(G, space, power) && (hasPacificationMarker(G, space) || hasLiveRebelArmy(G, space));
