@@ -176,7 +176,7 @@ export const limitedWarGates = (
   const resolveWar = gate(
     "resolveWar",
     settle,
-    viewer !== null && (war.status === "victory" || belligerentsOf(war).includes(viewer)),
+    viewer !== null && belligerentsOf(war).includes(viewer),
     "notHolder",
   );
 

@@ -236,6 +236,16 @@ describe("15.0 the war is over only when every belligerent has passed", () => {
     expect(passWarMove(G, makeCtx(seat("FR")))).toBeUndefined();
     expect(G.war === null || G.war.status === "victory").toBe(true);
   });
+
+  test("an outsider or spectator cannot resolve an all-passed war", () => {
+    const G = maneuvering();
+    G.war!.passed = ["GE", "FR"];
+    const before = JSON.stringify(G.war);
+    expect(resolveWar(G, makeCtx(seat("UK")))).toBe(INVALID_MOVE);
+    expect(resolveWar(G, makeCtx(null))).toBe(INVALID_MOVE);
+    expect(JSON.stringify(G.war)).toBe(before);
+    expect(G.pending).toBeNull();
+  });
 });
 
 // 15.5 — a recorded result settles through the victory step
@@ -263,6 +273,17 @@ describe("15.5 a war recorded as won settles through its victory step", () => {
     G.war!.victor = "defender";
     expect(passWarMove(G, makeCtx(seat("GE")))).toBeUndefined();
     expect(G.war === null || G.pending?.kind === "treatyOption").toBe(true);
+  });
+
+  test("an outsider or spectator cannot resolve a surrendered war", () => {
+    const G = declaredWar("maneuver");
+    G.war!.status = "victory";
+    G.war!.victor = "defender";
+    const before = JSON.stringify(G.war);
+    expect(resolveWar(G, makeCtx(seat("UK")))).toBe(INVALID_MOVE);
+    expect(resolveWar(G, makeCtx(null))).toBe(INVALID_MOVE);
+    expect(JSON.stringify(G.war)).toBe(before);
+    expect(G.pending).toBeNull();
   });
 });
 
