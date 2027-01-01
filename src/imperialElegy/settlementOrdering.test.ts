@@ -210,6 +210,82 @@ describe("war settlement ordering", () => {
     expect(republicLog).toBeGreaterThan(victoryLog);
   });
 
+  test("an invalid explicit treaty choice is rejected as a whole before any side effect", () => {
+    const build = (): ImperialElegyState => {
+      const G = fresh();
+      G.phase = "wartime";
+      G.activePower = "GE";
+      G.pending = null;
+      G.powers.FR.government = "secondEmpire";
+      G.powers.FR.stability = 5;
+      // GE holds the objective by control, not by occupying a French home.
+      G.spaces["alsace-lorraine"].control = "GE";
+      G.spaces["alsace-lorraine"].occupiedBy = null;
+      const war = createWarState(G, "GE", "FR", "conquest", ["alsace-lorraine"], 2);
+      war.status = "maneuver";
+      war.passed = ["GE", "FR"];
+      war.postWarDraws = ["UK"];
+      G.war = war;
+      return G;
+    };
+    const invalidChoices: TreatyChoice[] = [
+      {option: "territorialCession", spaces: ["paris"]},
+      {option: "realignment", minor: "Bavaria", target: "FR"},
+      {option: "warReparations", target: "FR"},
+      {option: "righteousDefense", space: "paris"},
+    ];
+    for (const choice of invalidChoices) {
+      const G = build();
+      const war = G.war!;
+      const ukHandBefore = G.powers.UK.hand.length;
+      const frMarkersBefore = G.powers.FR.cardMarkers;
+      expect(resolveWar(G, makeCtx(seat("GE")), [choice])).toBe(INVALID_MOVE);
+      expect(G.war).toBe(war);
+      expect(war.status).toBe("maneuver");
+      expect(war.victor).toBeNull();
+      expect(war.treaties).toEqual([]);
+      expect(G.wars).toHaveLength(0);
+      expect(G.powers.FR.government).toBe("secondEmpire");
+      expect(G.powers.FR.cardMarkers).toBe(frMarkersBefore);
+      expect(G.flags.frLostWarTurn).toBeUndefined();
+      expect(G.powers.UK.hand.length).toBe(ukHandBefore);
+    }
+  });
+
+  test("a duplicate explicit option in a multi-pick settlement rejects the whole move", () => {
+    const G = fresh();
+    G.phase = "wartime";
+    G.activePower = "GE";
+    G.pending = null;
+    G.powers.FR.government = "secondEmpire";
+    G.powers.FR.stability = 5;
+    placeUnit(G, "GE", "army", "paris", 2);
+    G.spaces.paris.occupiedBy = "GE";
+    const war = createWarState(G, "GE", "FR", "conquest", ["alsace-lorraine"], 2);
+    war.status = "maneuver";
+    war.passed = ["GE", "FR"];
+    war.postWarDraws = ["UK"];
+    G.war = war;
+    const ukHandBefore = G.powers.UK.hand.length;
+    const frMarkersBefore = G.powers.FR.cardMarkers;
+    const geMarkersBefore = G.powers.GE.cardMarkers;
+
+    const duplicate: TreatyChoice[] = [
+      {option: "warReparations", target: "FR"},
+      {option: "warReparations", target: "FR"},
+    ];
+    expect(resolveWar(G, makeCtx(seat("GE")), duplicate)).toBe(INVALID_MOVE);
+    expect(G.war).toBe(war);
+    expect(war.victor).toBeNull();
+    expect(war.treaties).toEqual([]);
+    expect(G.spaces.paris.control).toBe("FR");
+    expect(G.powers.GE.cardMarkers).toBe(geMarkersBefore);
+    expect(G.powers.FR.cardMarkers).toBe(frMarkersBefore);
+    expect(G.powers.FR.government).toBe("secondEmpire");
+    expect(G.flags.frLostWarTurn).toBeUndefined();
+    expect(G.powers.UK.hand.length).toBe(ukHandBefore);
+  });
+
   test("33.1 German Confederation keeps the war open until answered in explicit settlement too", () => {
     const G = fresh();
     G.phase = "wartime";

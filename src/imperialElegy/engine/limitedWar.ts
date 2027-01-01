@@ -3226,6 +3226,32 @@ export interface SettleLimitedWarOptions {
   demobilize?: boolean;
 }
 
+/** Order explicit treaty choices: the first side's picks come first, each side keeping its submitted order. */
+export const orderTreatyChoices = (
+  victory: VictoryClassification,
+  choices: readonly TreatyChoice[],
+): TreatyChoice[] => {
+  const firstSide: WarSideName = victory.victor ?? "attacker";
+  const imposingSideOf = (choice: TreatyChoice): WarSideName | null => {
+    const target = choice.target ?? null;
+    if (target !== null) {
+      const knockout = victory.allyKnockouts.find((entry) => entry.power === target);
+      if (knockout !== undefined) return knockout.by;
+      if (target === "Italy" && victory.italyKnockout !== undefined && victory.italyKnockout !== null) {
+        return victory.italyKnockout.by;
+      }
+    }
+    return victory.victor;
+  };
+  return choices
+    .map((choice, index) => ({choice, index, side: imposingSideOf(choice)}))
+    .sort((a, b) => {
+      const rankFor = (side: WarSideName | null): number => (side !== null && side === firstSide ? 0 : 1);
+      return rankFor(a.side) - rankFor(b.side) || a.index - b.index;
+    })
+    .map((entry) => entry.choice);
+};
+
 /**
  * Apply an already-classified victory, its treaty choices and demobilization in rule
  * order.  Invalid treaty choices are reported, not thrown, so the UI can re-prompt.
@@ -3269,25 +3295,7 @@ export const settleLimitedWar = (
   // Rule 16.1.6: the first side's options come first, then the second side's knockout
   // options — order matters because each option can be chosen only once per war.  A
   // white peace has no victor; the attacker is the deterministic first side.
-  const firstSide: WarSideName = victory.victor ?? "attacker";
-  const imposingSideOf = (choice: TreatyChoice): WarSideName | null => {
-    const target = choice.target ?? null;
-    if (target !== null) {
-      const knockout = victory.allyKnockouts.find((entry) => entry.power === target);
-      if (knockout !== undefined) return knockout.by;
-      if (target === "Italy" && victory.italyKnockout !== undefined && victory.italyKnockout !== null) {
-        return victory.italyKnockout.by;
-      }
-    }
-    return victory.victor;
-  };
-  const orderedChoices = choices
-    .map((choice, index) => ({choice, index, side: imposingSideOf(choice)}))
-    .sort((a, b) => {
-      const rankFor = (side: WarSideName | null): number => (side !== null && side === firstSide ? 0 : 1);
-      return rankFor(a.side) - rankFor(b.side) || a.index - b.index;
-    })
-    .map((entry) => entry.choice);
+  const orderedChoices = orderTreatyChoices(victory, choices);
   const treaties = orderedChoices.map((choice) => applyTreaty(G, war, victory, choice));
   const invalid = treaties.filter((treaty) => !treaty.applied).map((treaty) => treaty.option);
   outcome.harshTerms = applyHarshTerms(G, war, orderedChoices.filter((_, index) => treaties[index].applied), ctx);

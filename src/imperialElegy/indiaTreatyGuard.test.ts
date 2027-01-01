@@ -6,6 +6,7 @@
  * `indiaMarkerRejected`; Bengal stays writable.
  */
 import type {Ctx} from "boardgame.io";
+import {INVALID_MOVE} from "boardgame.io/core";
 import type {ImperialElegyState} from "./types";
 import {setupImperialElegy} from "./engine/setup";
 import {applyIndiaIndependence, resolveEffects} from "./engine/effects";
@@ -65,15 +66,16 @@ describe("33.2.2 independent India is never a treaty target", () => {
     expect(treatySpaceOptions(G, "colonialCession").map((option) => option.id)).not.toContain("india");
   });
 
-  test("a direct resolveWar settlement skips an India cession and logs it", () => {
-    const {G} = independentIndiaWar();
+  test("a direct resolveWar settlement rejects an India cession without touching the war or control markers", () => {
+    const {G, war} = independentIndiaWar();
     const ctx = makeCtx([3], "0");
-    expect(resolveWar(G, ctx, [{option: "territorialCession", spaces: ["india"], beneficiary: "GE"}])).toBeUndefined();
+    expect(resolveWar(G, ctx, [{option: "territorialCession", spaces: ["india"], beneficiary: "GE"}])).toBe(INVALID_MOVE);
 
+    expect(G.war).toBe(war);
+    expect(war.treaties).toEqual([]);
     expect(G.spaces.india.control).toBe("UK");
-    expect(logArgs(G, "indiaMarkerRejected")).toEqual(
-      expect.arrayContaining([expect.objectContaining({space: "india", marker: "control"})]),
-    );
+    expect(G.spaces.india.occupiedBy).toBe("GE");
+    expect(logArgs(G, "indiaMarkerRejected")).toEqual([]);
   });
 
   test("a stale/forged treaty cession into India is rejected without writing control", () => {

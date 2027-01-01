@@ -370,6 +370,7 @@ import {
   allyRefusalPenalty,
   applyAllyRefusal,
   applyHarshTerms,
+  applyTreaty,
   applyItalyAidShift,
   applyMinorAidAlliance,
   applyMinorDeclarationShift,
@@ -410,6 +411,7 @@ import {
   mandatoryCessionPending,
   needsWhitePeaceOrderChoice,
   neutralJoinEligibility,
+  orderTreatyChoices,
   postWarActionPower,
   rollOffAidOrder,
   seekingAidSlots,
@@ -5574,20 +5576,19 @@ const settleWarImmediately = (
     log(G, undefined, "warSettlementIssues", {issues: `too-many-treaties:${choices.length}>${totalOptions}`});
     return undefined;
   }
-  // 33.2.2: an explicit settlement must not cede independent India either; that choice is skipped with a log.
-  const safeChoices = choices.filter((choice) => {
-    const touchesIndia =
-      choice.space === "india" || (choice.spaces ?? []).includes("india");
-    if (touchesIndia && isIndependentIndia(G, "india")) {
-      log(G, undefined, "indiaMarkerRejected", {space: "india", marker: "control"});
-      return false;
-    }
-    return true;
-  });
+  // 16.2: validate every explicit choice before any side effect. Dry-running the
+  // same ordered applications on a copy catches once-per-war, target caps and
+  // space-control interactions exactly as the real settlement would see them.
+  const probe: ImperialElegyState = JSON.parse(JSON.stringify(G));
+  const probeWar = probe.war;
+  if (!probeWar) return INVALID_MOVE;
+  for (const choice of orderTreatyChoices(victory, choices)) {
+    if (!applyTreaty(probe, probeWar, victory, choice).applied) return INVALID_MOVE;
+  }
   // 16.1/16.2: apply the primary outcome, treaties and harsh terms first, then
   // the 33.x war-end characteristics against the settled board, exactly as the
   // interactive path does. Demobilization (17.0) waits until the shared tail.
-  const settlement = settleLimitedWar(G, victory, safeChoices, ctx, {demobilize: false});
+  const settlement = settleLimitedWar(G, victory, choices, ctx, {demobilize: false});
   if (!settlement.outcome) {
     if (settlement.issues.length > 0) log(G, undefined, "warSettlementIssues", {issues: settlement.issues.join(",")});
     return undefined;
