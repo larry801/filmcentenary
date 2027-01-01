@@ -3221,6 +3221,11 @@ export interface SettlementResult {
   issues: string[];
 }
 
+export interface SettleLimitedWarOptions {
+  /** When false the caller runs the 17.0 demobilization after interleaving 33.x war-end characteristics and post-war draws. */
+  demobilize?: boolean;
+}
+
 /**
  * Apply an already-classified victory, its treaty choices and demobilization in rule
  * order.  Invalid treaty choices are reported, not thrown, so the UI can re-prompt.
@@ -3230,6 +3235,7 @@ export const settleLimitedWar = (
   victory: VictoryClassification,
   choices: readonly TreatyChoice[] = [],
   ctx?: Ctx,
+  options: SettleLimitedWarOptions = {},
 ): SettlementResult => {
   const war = G.war;
   if (!war) {
@@ -3287,7 +3293,7 @@ export const settleLimitedWar = (
   outcome.harshTerms = applyHarshTerms(G, war, orderedChoices.filter((_, index) => treaties[index].applied), ctx);
   // 15.6 / 16.1.6: a knocked-out Italy is a treaty target like a player ally; with no
   // pick against Italy (or no legal option) Rome simply stays occupied.
-  const demobilization = demobilizeWar(G, war, ctx);
+  const demobilization = options.demobilize === false ? null : demobilizeWar(G, war, ctx);
   return {
     ok: invalid.length === 0,
     victory,
