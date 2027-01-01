@@ -40,6 +40,15 @@ export const openDecision = (
   return pending;
 };
 
+/**
+ * Clear a prompt its own chain has answered before opening the next stage, without
+ * discarding AU's side-effect `auUnstable` decision: that prompt is answered first
+ * and `openDecision` then suspends the next stage on `pendingStack` beneath it.
+ */
+export const clearOwnPending = (G: ImperialElegyState): void => {
+  if (G.pending?.kind !== "auUnstable") G.pending = null;
+};
+
 /** Pop the next suspended decision, or return control to the active power. */
 export const closeDecision = (G: ImperialElegyState, ctx?: Ctx): PendingDecision | null => {
   // A caller unwinding its own interrupted chain must not discard an auUnstable

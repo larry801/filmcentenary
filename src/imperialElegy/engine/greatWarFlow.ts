@@ -163,7 +163,7 @@ import {
   usSouthForceRefusal,
   italyEntryAvailable,
 } from "./gwMajors";
-import {openDecision, option} from "./pending";
+import {clearOwnPending, openDecision, option} from "./pending";
 import {minorLabel} from "./minorLabel";
 import {unitKindLabel} from "./unitKind";
 import {
@@ -2828,7 +2828,7 @@ const openColonialLossDecision = (
     choice.done = true;
     return false;
   }
-  G.pending = null;
+  clearOwnPending(G);
   const index = (winter.colonialLosses ?? []).indexOf(choice);
   openDecision(G, ctx, {
     kind: "gwColonialLoss",
@@ -2880,7 +2880,7 @@ const openColonialTransferDecision = (
     choice.done = true;
     return false;
   }
-  G.pending = null;
+  clearOwnPending(G);
   const index = (winter.colonialTransfers ?? []).indexOf(choice);
   openDecision(G, ctx, {
     kind: "gwColonialTransfer",
@@ -2935,7 +2935,7 @@ const openColonialBonusDecision = (
     });
     return false;
   }
-  G.pending = null;
+  clearOwnPending(G);
   const index = (winter.colonialBonus ?? []).indexOf(choice);
   openDecision(G, ctx, {
     kind: "gwColonialBonusCp",
@@ -3086,7 +3086,7 @@ export const resolveGwColonialChoice = (
     return false;
   }
 
-  G.pending = null;
+  clearOwnPending(G);
   if (!advanceWinterColonialChoices(G, ctx, winter)) {
     continueWinterAfterColonial(G, ctx, winter);
   }
@@ -3384,7 +3384,7 @@ const openGwNeutralEntryDecision = (
   power: Power,
   sides: GwSide[],
 ): void => {
-  G.pending = null;
+  clearOwnPending(G);
   const options = sides.map((side) =>
     option(
       `join:${side}`,
@@ -3414,7 +3414,7 @@ const openGwNeutralActionDecision = (
   joined: boolean,
   entry: GwNeutralEntryState,
 ): void => {
-  G.pending = null;
+  clearOwnPending(G);
   const options: {
     id: string;
     label: string;
@@ -3493,7 +3493,8 @@ const finishCurrentNeutral = (G: ImperialElegyState, ctx: Ctx): void => {
   entry.usedDeploy = false;
   entry.unitId = null;
   entry.redeployedUnits = [];
-  G.pending = null;
+  clearOwnPending(G);
+  if (G.pending !== null) return;
   if (entry.queue.length === 0) {
     if (gw.winter) finishGwWinter(G, ctx, gw.winter);
     return;
@@ -3928,6 +3929,8 @@ const runNeutralEntry = (
   winter: GwWinterState,
 ): GwWinterResult => {
   const gw = G.gw!;
+  // AU's 33.4 side effect from winter's start must settle before 29.3 or winter close.
+  if (G.pending?.kind === "auUnstable") return winterAwaitingResult(G, winter, "colonial");
   if (!gw.neutralEntry) {
     const neutrals = livingNeutrals(G);
     if (neutrals.length === 0) return finishGwWinter(G, ctx, winter);

@@ -174,12 +174,13 @@ export const HandTray = (props: HandTrayProps) => {
     if (inspector === null || !("card" in inspector.face)) return;
     if (!hand.includes(inspector.key) && !isGwSlotCard(inspector.key)) setInspector(null);
   }, [G.gw?.active, hand, inspector, me, phase]);
-  // A shown card, a phase change or a seat handover invalidates an open picker.
+  // A shown card, a phase change, a seat handover or a decision/battle taking over
+  // the screen invalidates an open picker (it must not stack another modal).
   React.useEffect(() => {
-    if (showPickerFor !== null && (phase !== "diplomacy" || !hand.includes(showPickerFor))) {
+    if (showPickerFor !== null && (phase !== "diplomacy" || pending !== null || decisionPeek || G.battle || G.result || !hand.includes(showPickerFor))) {
       setShowPickerFor(null);
     }
-  }, [hand, phase, showPickerFor]);
+  }, [G.battle, G.result, decisionPeek, hand, pending, phase, showPickerFor]);
 
   // The hand as the fan draws it (home cards first): arrow keys and the
   // horizontal swipe walk this same order, so the next card is the one the fan
@@ -967,7 +968,7 @@ export const HandTray = (props: HandTrayProps) => {
 
       {/* 11.0: the table or exactly one power; a target already holding this
           show is disabled, so the reader sees whom they have told. */}
-      {showPickerFor !== null && hand.includes(showPickerFor) && (
+      {showPickerFor !== null && !pending && !decisionPeek && !G.battle && !G.result && hand.includes(showPickerFor) && (
         <Modal
           open
           dismissible

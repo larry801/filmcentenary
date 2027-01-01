@@ -966,6 +966,11 @@ const ShellRegion = ({core, interaction, orders, war, hand, reference}: ShellPro
       setPlayerRestoreToken((token) => token + 1);
     }
   };
+  // A decision or required-choice modal outranks the chart lightbox; close the
+  // lightbox rather than leave a second overlay mounted beneath it.
+  React.useEffect(() => {
+    if (decisionModalOpen || choiceModalOpen) setPlayerLightbox(null);
+  }, [choiceModalOpen, decisionModalOpen]);
   const closePlayerPanel = () => playerPanelOpenView(false);
   const togglePlayerPanel = () => {
     if (playerPanelOpen) closePlayerPanel();

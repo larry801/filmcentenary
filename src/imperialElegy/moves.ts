@@ -174,7 +174,7 @@ import {planWartimeLandMove, railAllowance, wartimeRailed} from "./engine/wartim
 
 // Re-export the start-of-impulse penalties (rules.ts avoids an import cycle).
 export {beginImpulseUpkeep, resolveImpulseLoss} from "./engine/rules";
-import {closeDecision, decision, openDecision, option, powerOfSeat, seatOf} from "./engine/pending";
+import {clearOwnPending, closeDecision, decision, openDecision, option, powerOfSeat, seatOf} from "./engine/pending";
 import {applyWoiIndependence, finishCard, fireReservedResponses, settleResponseCard, deployableReserveIds, deployAttachedEliteCorps, placeNonPlayerCounter, placeUnit, removeUnit, resolveCard, resolveCardDecision, resolveEffects, spendReserveSteps, addReserve, damageUnit, resolveAllianceStep, resolveItalyAllianceStep, displaceIndianArmies, grantRapidDeployment, placeEliteColonialEf, displaceUnitsNotFriendlyTo, LOOSE_GRIP_CARD, looseGripRemovalDue, resolveAmericanCivilWarEndPhase, sweepBoxerDisplacement} from "./engine/effects";
 import {POLAND, polishDeploySpace, polishRecruitDecision, polishReserveDeployer, polishReserveIds} from "./engine/poland";
 import {
@@ -5910,7 +5910,7 @@ const openDemobilizationSelect = (
     moved,
     warIndex,
   };
-  G.pending = null;
+  clearOwnPending(G);
   openDecision(G, ctx, {
     kind: "demobilizationFreeAction",
     power: current.power,
@@ -6635,6 +6635,16 @@ const settleBattleCharacteristics = (G: ImperialElegyState): void => {
   settleCulturalSymbolLoss(G);
 };
 
+/** 33.4 during 29.0 winter: once AU's side-effect choice closes (with no suspended stage beneath it), finish the winter's colonial/neutral sequence or close winter. */
+const continueGwWinterAfterAuUnstable = (G: ImperialElegyState, ctx: Ctx): void => {
+  if (G.pending !== null || G.phase !== "gwWinter" || !G.gw?.active || !G.gw.winter) return;
+  const res = resolveGwWinter(G, ctx);
+  const phaseAfter = G.phase as GamePhase;
+  if (res.ok && !res.ended && phaseAfter === "gwPlanning") {
+    eventsOf(ctx).setPhase("gwPlanning");
+  }
+};
+
 export const resolvePending = (G: ImperialElegyState, ctx: Ctx, optionId: string): string | void => {
   const result = resolvePendingDecision(G, ctx, optionId);
   if (result === undefined) {
@@ -6840,6 +6850,9 @@ const resolvePendingDecision = (G: ImperialElegyState, ctx: Ctx, optionId: strin
   if (pending.kind === "auUnstable") {
     // 33.4: AU chooses between discarding a random card and the -1 marker.
     if (!resolveAuUnstableChoice(G, ctx, pending, optionId)) return INVALID_MOVE;
+    continueGwWinterAfterAuUnstable(G, ctx);
+    // A 20.8 independence stability loss suspends the rest of the end phase.
+    continueEndPhase(G, ctx);
     finalizePendingCard(G, ctx);
     return undefined;
   }
@@ -7268,6 +7281,8 @@ const declinePendingDecision = (G: ImperialElegyState, ctx: Ctx): string | void 
     const pick = discard ?? marker;
     if (!pick) return INVALID_MOVE;
     if (!resolveAuUnstableChoice(G, ctx, pending, pick.id)) return INVALID_MOVE;
+    continueGwWinterAfterAuUnstable(G, ctx);
+    continueEndPhase(G, ctx);
     finalizePendingCard(G, ctx);
     return undefined;
   }
@@ -7695,10 +7710,10 @@ const endPhaseProgressTruces = (G: ImperialElegyState): void => {
 };
 
 /** 20.8 Progress Wars of Independence: a marker that began the step on its +1 side gains independence — enemies are displaced (5.7), the losing player loses 1 stability, the new minor controls the space; 0 markers then flip to +1. */
-const endPhaseProgressWarsOfIndependence = (G: ImperialElegyState, ctx: Ctx): void => {
+const endPhaseProgressWarsOfIndependence = (G: ImperialElegyState, ctx: Ctx, interactive: boolean): void => {
   const plan = woiProgressPlan(G);
   for (const independence of plan.independence) {
-    applyWoiIndependence(G, ctx, independence.space, independence.minor, independence.controller);
+    applyWoiIndependence(G, interactive ? ctx : undefined, independence.space, independence.minor, independence.controller);
   }
   for (const space of plan.advance) {
     const rebellion = G.spaces[space]?.rebellion;
@@ -7949,7 +7964,7 @@ const applyEndPhaseStep = (
       endPhaseProgressTruces(G);
       return false;
     case "progressWarsOfIndependence":
-      endPhaseProgressWarsOfIndependence(G, ctx);
+      endPhaseProgressWarsOfIndependence(G, ctx, interactive);
       return false;
     case "allianceResolution":
       return endPhaseAllianceResolution(G, ctx, progress, interactive);
@@ -7980,6 +7995,12 @@ const runEndPhase = (
   }
   const steps = endPhaseOrder();
   while (progress.step < steps.length) {
+    // A side-effect prompt opened inside a step (20.8 AU Unstable Situation) must
+    // be answered before later end-phase steps run.
+    if (G.pending !== null) {
+      G.phase = "end";
+      return;
+    }
     const step = steps[progress.step];
     trace?.push(step.key);
     if (applyEndPhaseStep(G, ctx, step.key, progress, interactive)) {
@@ -8012,7 +8033,7 @@ export const beginEndPhase = (G: ImperialElegyState, ctx: Ctx): void => {
 
 /** Resume the live end phase after a pending decision (no-op when complete). */
 export const continueEndPhase = (G: ImperialElegyState, ctx: Ctx): void => {
-  if (G.endPhase === undefined) return;
+  if (G.endPhase === undefined || G.pending !== null) return;
   runEndPhase(G, ctx, undefined, true);
 };
 
