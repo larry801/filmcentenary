@@ -259,6 +259,10 @@ export const resolveItalianNationalistWaveChoice = (
       return true;
     }
     if (keys.length > 2) {
+      // Close the answered minor stage before opening the key stage, or
+      // `openDecision` suspends this answered prompt on `pendingStack` where
+      // it can resurface later (or outlive the match).
+      G.pending = null;
       openDecision(
         G,
         ctx,
