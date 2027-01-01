@@ -6,7 +6,6 @@
  */
 
 import {Ctx} from "boardgame.io";
-import {reviewDefault} from "./settlement";
 import {eventsOf} from "../../pluginApi";
 import {
   AllianceBox,
@@ -140,7 +139,7 @@ import {
   placeGwCombatCardFaceDown,
   removeGwCombatCardInFront,
 } from "./combatCards";
-import {applyGwKeyCapture, checkGwVictory, endGreatWar, keyHolder, rebuildGwOrder} from "./greatWar";
+import {applyGwKeyCapture, checkGwVictory, endGreatWar, keyHolder, rebuildGwOrder, rollGwAllianceOrder} from "./greatWar";
 import {deployableReserveIds, deployAttachedEliteCorps, fireReservedResponses, grantRapidDeployment, placeEliteColonialEf, placeNonPlayerCounter, placeUnit, removeUnit} from "./effects";
 import {
   EXHAUSTION_CARD,
@@ -1380,18 +1379,23 @@ export const startGwManeuver = (G: ImperialElegyState, ctx: Ctx): GwManeuverBegi
   if (G.phase !== "gwPlanning") return fail("wrongPhase", "Not in the GW planning step");
   if (G.pending !== null) return fail("pending", "A pending decision blocks the maneuver step");
   // 25.7: the GW turn 0 alliance orders are revealed when the maneuver begins; an
-  // alliance that did not submit keeps 4.3 seat order, and later years never rebuild (30.1 owns the order then).
+  // alliance that did not submit rolls its order off, and later years never rebuild (30.1 owns the order then).
   if (G.gw.turn === 0 && G.gw.orderChoice) {
-    if (G.gw.orderChoice.te !== null || G.gw.orderChoice.ta !== null) {
-      rebuildGwOrder(G);
-      for (const side of ["te", "ta"] as const) {
-        const order = G.gw.orderChoice[side];
-        if (order === null) continue;
-        const power = (side === "te" ? G.gw.te : G.gw.ta)[0];
-        log(G, power, "gwOrderChosen", {side, order: order.join(",")});
-      }
-    } else {
-      reviewDefault(G, undefined, "25.7", "outbreak-alliance", G.gw.order.join(" → "));
+    // 25.7: "The alliances set their turn order secretly and then reveal them
+    // simultaneously. … If players cannot decide, use a die roll to determine the order."
+    // An alliance that submitted no order rolls it off here; the stored roll replaces the
+    // old 4.3 seat-order default so later years and 30.1 keep the same sequence.
+    const rolled = new Set<"te" | "ta">();
+    for (const side of ["te", "ta"] as const) {
+      if (G.gw.orderChoice[side] !== null) continue;
+      if (rollGwAllianceOrder(G, ctx, side) !== null) rolled.add(side);
+    }
+    rebuildGwOrder(G);
+    for (const side of ["te", "ta"] as const) {
+      const order = G.gw.orderChoice[side];
+      if (order === null) continue;
+      const power = (side === "te" ? G.gw.te : G.gw.ta)[0];
+      log(G, power, "gwOrderChosen", {side, order: order.join(","), rolled: rolled.has(side)});
     }
   }
   const index = firstLivingOrderIndex(G);

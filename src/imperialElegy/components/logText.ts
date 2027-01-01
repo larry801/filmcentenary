@@ -1771,6 +1771,15 @@ const FORMATTERS: Record<string, Formatter> = {
   gwOrderChosen: (entry, locale) => {
     const side = str(entry.args?.side) === "te" ? "Triple Entente" : "Triple Alliance";
     const order = powerList(entry.args?.order, locale);
+    // 25.7: an alliance that could not decide rolls its order, so say so plainly.
+    if (str(entry.args?.rolled) === "true" || entry.args?.rolled === true) {
+      return withActor(
+        entry,
+        locale,
+        `rolled the ${side} GW impulse order: ${order}.`,
+        `掷骰决定了${side === "Triple Entente" ? "协约国" : "同盟国"}的大战行动顺序：${order}。`,
+      );
+    }
     return withActor(
       entry,
       locale,

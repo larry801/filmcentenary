@@ -1768,6 +1768,68 @@ const geSideOf = (G: ImperialElegyState): "te" | "ta" => {
  * 25.7: rebuild the alternating order from the chosen alliance orders — GE's
  * alliance first, unchosen alliances in 4.3 seat order, US/Italy last (26.3).
  */
+/**
+ * 25.7: "If players cannot decide, use a die roll to determine the order."  One die per
+ * member, highest first, a tied group re-rolling among itself; constant dice (a fixed
+ * test random) keep the printed seat order instead of looping.
+ */
+export const orderGwAllianceByDie = (ctx: Ctx, members: readonly Power[]): Power[] => {
+  const orderGroup = (group: Power[]): Power[] => {
+    if (group.length <= 1) return [...group];
+    const out: Power[] = [];
+    let remaining = [...group];
+    let guard = 0;
+    while (remaining.length > 0 && guard < 64) {
+      guard += 1;
+      if (remaining.length === 1) {
+        out.push(remaining[0]);
+        break;
+      }
+      const faces = new Map<Power, number>();
+      for (const power of remaining) faces.set(power, die(ctx, 6));
+      const best = Math.max(...[...faces.values()]);
+      const winners = remaining.filter((power) => faces.get(power) === best);
+      if (winners.length === remaining.length) {
+        // Constant/again-equal dice: keep the seat order and stop.
+        out.push(...remaining);
+        break;
+      }
+      if (winners.length === 1) {
+        out.push(winners[0]);
+        remaining = remaining.filter((power) => power !== winners[0]);
+        continue;
+      }
+      // The winners still tie for the top: they rank above the rest.
+      out.push(...orderGroup(winners));
+      remaining = remaining.filter((power) => !winners.includes(power));
+    }
+    for (const power of remaining) if (!out.includes(power)) out.push(power);
+    return out;
+  };
+  // Start from the printed 4.3 seat order, so the constant-dice fallback inside
+  // `orderGroup` still yields the seat order rather than the raw roster order.
+  return orderGroup(seatOrderOf([...members]));
+};
+
+/**
+ * 25.7: an alliance that was asked for its order and submitted none rolls it off; the
+ * roll decides, so the result is stored as that alliance's choice and every later
+ * `rebuildGwOrder` (planning steps, 30.1 eliminations) keeps it.
+ */
+export const rollGwAllianceOrder = (
+  G: ImperialElegyState,
+  ctx: Ctx,
+  side: "te" | "ta",
+): Power[] | null => {
+  if (!G.gw) return null;
+  const members = side === "te" ? G.gw.te : G.gw.ta;
+  if (members.length < 2) return null;
+  const order = orderGwAllianceByDie(ctx, members);
+  G.gw.orderChoice ??= {te: null, ta: null};
+  G.gw.orderChoice[side] = [...order];
+  return order;
+};
+
 export const rebuildGwOrder = (G: ImperialElegyState): void => {
   if (!G.gw) return;
   const firstSide = geSideOf(G);

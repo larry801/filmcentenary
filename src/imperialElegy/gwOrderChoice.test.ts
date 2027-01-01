@@ -1,7 +1,7 @@
 /**
  * 25.7: each alliance secretly sets its GW turn order; GE's alliance always goes
  * first (GE need not take the first impulse). `chooseGwOrder` takes one permutation
- * per alliance in GW turn 0 planning; a silent alliance keeps its 4.3 seat order.
+ * per alliance in GW turn 0 planning; a silent alliance rolls its order off (25.7).
  */
 import {Ctx} from "boardgame.io";
 import {INVALID_MOVE} from "boardgame.io/core";
@@ -49,11 +49,16 @@ describe("25.7 the alliance sets its Great War impulse order", () => {
     expect(G.gw!.bonusImpulseSide).toBe("te");
     // GE's alliance leads, but nothing forces GE to take the first impulse.
     expect(G.gw!.orderChoice).toEqual({te: null, ta: null});
-    // No alliance submitted, so the maneuver keeps the engine's seat order and
-    // says so in the log.
+    // No alliance submitted, so 25.7's die roll decides: this ctx rolls a constant 3,
+    // which keeps the seat order, and the roll is stored as the alliance's order.
     quietManeuverStart(G);
     expect(startGwManeuver(G, ctxFor("GE")).ok).toBe(true);
-    expect(G.log.some((entry) => entry.key === "engineDefault" && entry.args?.kind === "outbreak-alliance")).toBe(true);
+    // 4.3 seat order is GE, UK, FR, AU, RU, OT, so the constant roll keeps UK before FR.
+    expect(G.gw!.orderChoice).toEqual({te: ["UK", "FR"], ta: ["GE", "AU", "RU"]});
+    expect(G.gw!.order).toEqual(["GE", "UK", "AU", "FR", "RU", "bonus"]);
+    for (const side of ["te", "ta"] as const) {
+      expect(G.log.some((entry) => entry.key === "gwOrderChosen" && entry.args?.side === side && entry.args?.rolled === true)).toBe(true);
+    }
   });
 
   test("one alliance may choose any member first while the other keeps seat order", () => {
