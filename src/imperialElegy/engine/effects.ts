@@ -1370,6 +1370,10 @@ export const discardRandomHandCardTriggering = (
 export const settleResponseCard = (G: ImperialElegyState, ctx: Ctx, power: Power, cardId: CardId): void => {
   const card = cardById(cardId);
   const p = G.powers[power];
+  // Playing a reserved card by hand consumes the reservation too; otherwise a
+  // stale id stays in `flags.reservedResponses` and can fire a later window if
+  // the same card re-enters this hand.
+  clearReservedResponse(p.flags, cardId);
   if (cardId === "IE-A067") {
     // Crisis window: the printed response use is the +2 DRM; never the OR chooser.
     p.hand = p.hand.filter((id) => id !== cardId);
@@ -5023,6 +5027,13 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
         const mode = options[0].id;
         const candidates = mode === "rights" ? rightsCandidates : citizenshipCandidates;
         if (candidates.length === 1) {
+          if (mode === "rights") {
+            resolveKaiserreich(G, ctx, mode, candidates[0], resume, handler);
+            return true;
+          }
+          // The forgo-stability prompt belongs to the citizenship attempt even
+          // when only one nationality (and no rights choice) qualifies.
+          if (openKaiserreichSacrificeChoice(G, ctx, candidates[0], resume, handler)) return false;
           resolveKaiserreich(G, ctx, mode, candidates[0], resume, handler);
           return true;
         }
@@ -5741,6 +5752,40 @@ const resolveKaiserreich = (
   log(G, "AU", "auRightsGranted", {nationality});
 };
 
+/**
+ * H-AU-8's pre-roll choice.  Skipped only when the +2 DRM could never turn a
+ * failure into a success (difficulty − 2 > 6), never merely because the unmodified
+ * difficulty exceeds 6.  Returns true when the prompt was opened.
+ */
+const openKaiserreichSacrificeChoice = (
+  G: ImperialElegyState,
+  ctx: Ctx,
+  nationality: string,
+  resume: Effect[],
+  special: string,
+): boolean => {
+  const citizenshipDecision = canGrantCitizenship(G, "AU", nationality, {
+    sacrificeStability: true,
+    forgoStability: true,
+  });
+  if (!citizenshipDecision.allowed || !citizenshipDecision.stabilitySacrificeAvailable || citizenshipDecision.impossible) {
+    return false;
+  }
+  openDecision(G, ctx, decision(
+    "eventChoice",
+    "AU",
+    "Kaiserreich: forgo the stability increase for a +2 DRM?",
+    [
+      option("keep", "Keep the stability increase", undefined, false, "保留稳定 +1"),
+      option("sacrifice", "Forgo it for a +2 DRM", undefined, false, "放弃稳定 +1 换取 +2 DRM"),
+    ],
+    {resume, special, stage: "sacrifice", mode: "citizenship", nationality, required: true},
+    undefined,
+    "帝国：是否放弃稳定 +1 换取 +2 DRM？",
+  ));
+  return true;
+};
+
 /** Resolve a decision produced by a card effect. */
 export const resolveCardDecision = (
   G: ImperialElegyState,
@@ -6029,26 +6074,12 @@ export const resolveCardDecision = (
         return;
       }
       // "Before rolling, you may forgo the stability increase to apply a +2
-      // DRM to the citizenship roll."
-      const citizenshipDecision = canGrantCitizenship(G, "AU", optionId, {forgoStability: true});
-      if (!citizenshipDecision.stabilitySacrificeAvailable || citizenshipDecision.existingCitizenships + citizenshipDecision.baseDifficulty > 6) {
-        resolveKaiserreich(G, ctx, mode, optionId, context.resume as Effect[], special);
-        closeDecision(G, ctx);
-        resumeEffects(G, ctx, pending, data);
-        return;
-      }
-      openDecision(G, ctx, decision(
-        "eventChoice",
-        "AU",
-        "Kaiserreich: forgo the stability increase for a +2 DRM?",
-        [
-          option("keep", "Keep the stability increase", undefined, false, "保留稳定 +1"),
-          option("sacrifice", "Forgo it for a +2 DRM", undefined, false, "放弃稳定 +1 换取 +2 DRM"),
-        ],
-        {resume: context.resume, special, stage: "sacrifice", mode, nationality: optionId, required: true},
-        undefined,
-        "帝国：是否放弃稳定 +1 换取 +2 DRM？",
-      ));
+      // DRM to the citizenship roll."  Difficulty 7 or 8 can still be met on a
+      // 5+ or 6 once the +2 DRM is bought, so only skip when even that cannot pass.
+      if (openKaiserreichSacrificeChoice(G, ctx, optionId, context.resume as Effect[], special)) return;
+      resolveKaiserreich(G, ctx, mode, optionId, context.resume as Effect[], special);
+      closeDecision(G, ctx);
+      resumeEffects(G, ctx, pending, data);
       return;
     }
     if (stage === "sacrifice") {

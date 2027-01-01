@@ -1685,6 +1685,11 @@ export const advanceGwImpulse = (G: ImperialElegyState, ctx: Ctx): GwImpulseResu
   if (!G.gw?.active) return fail("noGreatWar", "The Great War is not active");
   if (G.phase !== "gwManeuver") return fail("wrongPhase", "Not in the GW maneuver step");
   if (G.pending !== null) return fail("pending", "A pending decision blocks the next impulse");
+  // GW-10: the queued mode takes effect at the end of this impulse.  Not every
+  // impulse boundary goes through `gwPass` (the bonus-slot skip, or a caller that
+  // advances the cursor directly after finishing actions), so activate here too —
+  // `activateGwExhaustion` is idempotent and clears the queue on first run.
+  activateGwExhaustion(G);
   if (G.gw.neutralImpulses) {
     G.gw.neutralImpulses.index += 1;
     return nextGwNeutralImpulse(G, ctx);
@@ -3814,6 +3819,10 @@ export const notePoliticalPressureOccupation = (
     })(),
   );
   if (!enemy) return false;
+  // Printed "Occupying an empty key": a space still holding an enemy land unit
+  // (for example after marching into a shared trench-battle space) is not empty.
+  const hostileLand = landUnitsIn(G, space).some((unit) => hostileOwner(G, power, unit.owner, space));
+  if (hostileLand) return false;
   G.powers[power].flags[LAND_ATTACK_TURN_FLAG] = turn;
   log(G, power, "gwPoliticalPressureSatisfied", {space});
   return true;
