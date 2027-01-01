@@ -175,7 +175,7 @@ import {planWartimeLandMove, railAllowance, wartimeRailed} from "./engine/wartim
 // Re-export the start-of-impulse penalties (rules.ts avoids an import cycle).
 export {beginImpulseUpkeep, resolveImpulseLoss} from "./engine/rules";
 import {closeDecision, decision, openDecision, option, powerOfSeat, seatOf} from "./engine/pending";
-import {applyWoiIndependence, finishCard, fireReservedResponses, settleResponseCard, deployableReserveIds, deployAttachedEliteCorps, placeNonPlayerCounter, placeUnit, removeUnit, resolveCard, resolveCardDecision, resolveEffects, spendReserveSteps, addReserve, damageUnit, resolveAllianceStep, resolveItalyAllianceStep, displaceIndianArmies, grantRapidDeployment, placeEliteColonialEf, displaceUnitsNotFriendlyTo, LOOSE_GRIP_CARD, looseGripRemovalDue, resolveAmericanCivilWarEndPhase} from "./engine/effects";
+import {applyWoiIndependence, finishCard, fireReservedResponses, settleResponseCard, deployableReserveIds, deployAttachedEliteCorps, placeNonPlayerCounter, placeUnit, removeUnit, resolveCard, resolveCardDecision, resolveEffects, spendReserveSteps, addReserve, damageUnit, resolveAllianceStep, resolveItalyAllianceStep, displaceIndianArmies, grantRapidDeployment, placeEliteColonialEf, displaceUnitsNotFriendlyTo, LOOSE_GRIP_CARD, looseGripRemovalDue, resolveAmericanCivilWarEndPhase, sweepBoxerDisplacement} from "./engine/effects";
 import {POLAND, polishDeploySpace, polishRecruitDecision, polishReserveDeployer, polishReserveIds} from "./engine/poland";
 import {
   allianceResolutionOrder,
@@ -3054,6 +3054,8 @@ export const landBattle = (G: ImperialElegyState, ctx: Ctx, from: SpaceId, to: S
   if (!battle) return INVALID_MOVE;
   // 33.3 Cultural Symbol: a battle resolved in place can occupy Paris.
   settleCulturalSymbolLoss(G);
+  // A094: a one-sided/early-finished land battle may already have closed.
+  if (G.battle === null && G.pending === null) sweepBoxerDisplacement(G);
   return undefined;
 };
 
@@ -6632,6 +6634,8 @@ export const resolvePending = (G: ImperialElegyState, ctx: Ctx, optionId: string
   const result = resolvePendingDecision(G, ctx, optionId);
   if (result === undefined) {
     settleBattleCharacteristics(G);
+    // A094: Boxer eliminations inside a battle displace once no battle or pending choice is open.
+    if (G.pending === null && G.battle === null) sweepBoxerDisplacement(G);
     // 30.2: a decision may be the tail of a battle that eliminated a declared non-player's last troops.
     if (G.gw?.active) resolveGwNonPlayerEliminations(G, ctx);
     repairPeacetimeSupply(G);

@@ -55,7 +55,7 @@ import {
   planNavalMove,
 } from "./navalMovement";
 import {CARD_BY_ID, cardById, discardCard, drawCards} from "./deck";
-import {damageUnit, navalDisplacementTarget, removeUnit, settleIndiaOccupation} from "./effects";
+import {damageUnit, navalDisplacementTarget, removeUnit, settleIndiaOccupation, sweepBoxerDisplacement} from "./effects";
 import {removesAfterEvent} from "./playability";
 import {
   ELITE_COMBAT_BONUS,
@@ -3984,6 +3984,8 @@ export const finishBattle = (G: ImperialElegyState, ctx: Ctx): void => {
   // not the active player's private notification.
   G.battleReport = buildBattleReport(G, battle, winner);
   G.battle = null;
+  // A094: Boxer eliminations deferred mid-battle displace non-controllers now.
+  sweepBoxerDisplacement(G);
   G.flags.combatDrm = 0;
   G.flags.enemyLandDrm = 0;
   G.flags.gwCombatDrm = 0;

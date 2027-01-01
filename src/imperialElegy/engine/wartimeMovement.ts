@@ -11,7 +11,7 @@ import type {ImperialElegyState, Power, SpaceId, Unit} from "../types";
 import {ITALY_WARTIME_INDUSTRY} from "./italyMilitary";
 import {SPACES, connectionBetween, isNavalBox, neighboursOf} from "../constant/spaces";
 import {tsrrConnectionUsable} from "./blockade";
-import {allied, armyBarredFromNavalBase, atWar, commandsAlliedMinor, formerlyControlledMarchAllowed, friendlySpace, gwMajorSide, gwSideOfPower, hostileOwner, isPower, landUnitsIn, limitedWarSide, minorController, spaceHostileTo} from "./rules";
+import {allied, armyBarredFromNavalBase, atWar, commandsAlliedMinor, containsBoxerArmy, formerlyControlledMarchAllowed, friendlySpace, gwMajorSide, gwSideOfPower, hostileOwner, isPower, landUnitsIn, limitedWarSide, minorController, spaceHostileTo} from "./rules";
 
 /** Which of the two printed wartime land actions a move is. */
 export type WartimeMoveKind = "march" | "rail";
@@ -131,6 +131,8 @@ const marchEnterProblem = (
   // 30.1 is a Great War rule: territory of an eliminated power is open to
   // march (but not rail) once no hostile unit or occupation marker remains.
   if (freeFormerlyControlled && formerlyControlledMarchAllowed(G, power, space)) return null;
+  // A94: "all player units can enter spaces containing Boxer armies."
+  if (containsBoxerArmy(G, space) && !enemyLand) return null;
   if (isNeutralLandSpace(G, power, space)) return "neutral";
   if (enemyRebels && !terminal) return "rebel-stop";
   return null;

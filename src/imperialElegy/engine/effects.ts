@@ -359,9 +359,11 @@ export const removeUnit = (G: ImperialElegyState, unitId: string): void => {
   }
   // 10.3 / A094: the Boxers' -1 card marker lasts "until all the rebels are
   // destroyed"; the last Boxer elimination removes it from every marked power.
+  // Only armies in play count — a reduced Boxer left in `p.reserves` (an
+  // unplaced counter) is not on the board.
   if (unit.owner === "REBEL:Boxer" && unit.kind === "rebelArmy") {
     const boxersLeft = Object.values(G.units).some(
-      (other) => other.owner === "REBEL:Boxer" && other.kind === "rebelArmy",
+      (other) => other.owner === "REBEL:Boxer" && other.kind === "rebelArmy" && other.space !== null,
     );
     if (!boxersLeft) {
       for (const power of POWERS) {
@@ -371,20 +373,45 @@ export const removeUnit = (G: ImperialElegyState, unitId: string): void => {
       }
     }
     // "When a Boxer army is eliminated, displace any units belonging to players
-    // that do not control the space."  Do this only outside an unresolved
-    // battle: during combat the CRT/retreat step owns the space and the
-    // attacker's units must not be pulled out before the battle settles.
-    if (space && G.battle === null) {
-      const controller = G.spaces[space].control;
-      for (const otherId of [...G.spaces[space].units]) {
-        const other = G.units[otherId];
-        if (!other || !isPower(other.owner) || other.owner === controller) continue;
-        displaceUnitToFriendlyLoc(G, otherId);
+    // that do not control the space."  Outside a battle it applies at once;
+    // inside a battle the space is recorded and `sweepBoxerDisplacement` runs
+    // once combat and its retreats/advances settle (`resolvePending` and the
+    // battle-end hooks), so Boxer kills in battle also displace without pulling
+    // a living attacker's stack out mid-combat.
+    if (space) {
+      if (G.battle === null) {
+        displaceNonControllerUnitsInSpace(G, space);
+      } else {
+        const pendingSpaces = String(G.flags.boxerDisplaceSpaces ?? "")
+          .split(",")
+          .filter(Boolean);
+        if (!pendingSpaces.includes(space)) pendingSpaces.push(space);
+        G.flags.boxerDisplaceSpaces = pendingSpaces.join(",");
       }
     }
   }
   // 21.1: eliminating the last rebel army returns the space's keys and manpower.
   if (wasRebel && space && G.spaces[space]) recomputeTracks(G);
+};
+
+/** A094: displace every player unit in `space` whose owner does not hold its control marker. */
+const displaceNonControllerUnitsInSpace = (G: ImperialElegyState, space: SpaceId): void => {
+  const state = G.spaces[space];
+  if (!state) return;
+  const controller = state.control;
+  for (const otherId of [...state.units]) {
+    const other = G.units[otherId];
+    if (!other || !isPower(other.owner) || other.owner === controller) continue;
+    displaceUnitToFriendlyLoc(G, otherId);
+  }
+};
+
+/** A094: apply Boxer-elimination displacement deferred until a battle and its retreats settled. */
+export const sweepBoxerDisplacement = (G: ImperialElegyState): void => {
+  if (G.battle !== null || G.flags.boxerDisplaceSpaces === undefined) return;
+  const spaces = String(G.flags.boxerDisplaceSpaces).split(",").filter(Boolean);
+  delete G.flags.boxerDisplaceSpaces;
+  for (const space of spaces) displaceNonControllerUnitsInSpace(G, space as SpaceId);
 };
 
 /** Rule 33.2.3 — place/upgrade the Indian Fort (UK home card, max 2; `indian` skips 20.2). */
@@ -873,6 +900,8 @@ export const resumeEffects = (G: ImperialElegyState, ctx: Ctx, pending: PendingD
     return;
   }
   G.resolvingCard = null;
+  // A094: Boxer eliminations deferred mid-battle displace once battle and chain settle.
+  if (G.battle === null) sweepBoxerDisplacement(G);
   // 9.1.4: a mandatory event discarded while this chain ran now fires.
   drainMandatoryDiscardQueue(G, ctx);
 };
@@ -2493,10 +2522,15 @@ const resolveUrabiAuction = (G: ImperialElegyState, ctx: Ctx): void => {
     state.influence = null;
     clearDiplomacyMarkers(state);
     // "If the UK or France wins, all Egyptian spaces become colonial home
-    // spaces"; the Egypt key also becomes a colonial key for them.
+    // spaces"; the Egypt key also becomes a colonial key for them. Clear a
+    // previous UK/FR winner's override when another power (e.g. OT on a replay)
+    // takes Egypt, so the old winner never keeps a stale colonial home.
     if (winner === "UK" || winner === "FR") {
       state.homeOverride = winner;
       if (SPACES[id]?.keyType !== undefined) state.keyTypeOverride = "colonial";
+    } else if (state.homeOverride === "UK" || state.homeOverride === "FR") {
+      state.homeOverride = undefined;
+      state.keyTypeOverride = undefined;
     }
   }
   if (played >= 2) changeWtt(G, 1, ctx, G.resolvingCard ?? undefined);
@@ -2540,9 +2574,23 @@ const openMoroccanBid = (
   }
   // The UK may join one side if it is not already involved.
   if (owner !== "UK" && controller !== "UK" && !G.powers.UK.eliminated && auctionCards(G, "UK").length > 0) {
+    // Name each side in the label: the same card appears twice, once aiding
+    // each contestant, and identical titles gave no way to tell which was which.
     const options = [
-      ...auctionCards(G, "UK").map((id) => option(`card:${id}:a`, cardById(id).title, {card: id, side: "a"}, true, cardById(id).titleZh)),
-      ...auctionCards(G, "UK").map((id) => option(`card:${id}:b`, cardById(id).title, {card: id, side: "b"}, true, cardById(id).titleZh)),
+      ...auctionCards(G, "UK").map((id) => option(
+        `card:${id}:a`,
+        `Help ${POWER_DEFS[owner].name}: ${cardById(id).title}`,
+        {card: id, side: "a"},
+        true,
+        `协助${POWER_DEFS[owner].nameZh}：${cardById(id).titleZh}`,
+      )),
+      ...auctionCards(G, "UK").map((id) => option(
+        `card:${id}:b`,
+        `Help ${POWER_DEFS[controller].name}: ${cardById(id).title}`,
+        {card: id, side: "b"},
+        true,
+        `协助${POWER_DEFS[controller].nameZh}：${cardById(id).titleZh}`,
+      )),
       option("pass", "Stay out of the crisis"),
     ];
     openDecision(G, ctx, decision(
@@ -2664,13 +2712,19 @@ const resolveEmpireOfTheSun = (
     crownJapanAlliance();
     return;
   }
-  // Defending naval units in or adjacent to the Pacific Ocean: the box itself
-  // plus every port space that touches it.
+  // Defending naval units in or adjacent to the Pacific Ocean box: the box
+  // itself plus every naval box connected to it (Indian Ocean, South & Central
+  // Pacific). Fleets sit in naval boxes, never inside a land port's box list.
   const pacificBox: SpaceId = "pacific-ocean";
+  const adjacentPacificBoxes = new Set<SpaceId>(
+    neighboursOf(pacificBox).filter((id) => isNavalBox(id)),
+  );
   const defendingNavy = Object.values(G.units).filter((unit) => {
     if (unit.owner !== defender || unit.naval !== true) return false;
     if (unit.space === pacificBox) return true;
-    return Boolean(unit.space) && (SPACES[unit.space as SpaceId]?.ports ?? []).includes(pacificBox);
+    if (!unit.space) return false;
+    const space = unit.space as SpaceId;
+    return adjacentPacificBoxes.has(space) || (SPACES[space]?.ports ?? []).includes(pacificBox);
   });
   if (discard && randomDiscardCandidates(G, defender).length > 0) {
     discardRandomHandCardTriggering(G, defender, "empireOfTheSun", ctx);
@@ -3891,7 +3945,14 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
           const rebel = placeNonPlayerCounter(G, "REBEL:Boxer", "rebelArmy", id, 1);
           if (rebel) {
             boxersPlaced += 1;
-            G.spaces[id].rebellion = {minor: "Boxer", step: 0, rebels: [rebel.id], noWoi: true};
+            // Merge into an existing rebellion record rather than overwriting
+            // it: a WoI/earlier Boxer record's other armies must stay listed.
+            const state = G.spaces[id];
+            if (state.rebellion) {
+              state.rebellion.rebels.push(rebel.id);
+            } else {
+              state.rebellion = {minor: "Boxer", step: 0, rebels: [rebel.id], noWoi: true};
+            }
           }
         }
       }
@@ -4484,7 +4545,13 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       G.spaces["central-asia"].homeOverride = "RU";
       setSpaceControl(G, "central-asia", "RU");
       log(G, actor, "controlMarkerPlaced", {space: "central-asia", control: "RU"});
-      placeUnit(G, "RU", "reserveArmy", "central-asia", 2);
+      // 4.2: placing a counter still consumes one of Russia's printed reserve
+      // counters; an exhausted pool logs and skips the placement.
+      if (hasCounterFor(G, "RU", "reserveArmy")) {
+        placeUnit(G, "RU", "reserveArmy", "central-asia", 2);
+      } else {
+        log(G, "RU", "reserveArmyLimited", {});
+      }
       G.persistent.russianAsiaReserve = true;
       return true;
     }
@@ -4568,6 +4635,10 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       );
     }
     case "dreadnought": {
+      // "All players may now build dreadnoughts." This unlock is unconditional
+      // and separate from the actor's placement: even if the actor has no
+      // counter left or no friendly European port, the build gate still opens.
+      G.persistent.dreadnoughts = true;
       // "Gain a dreadnought and place it in a friendly port space in Europe." The
       // port is chosen; no friendly port means nothing rather than a foreign dock.
       if (!hasCounterFor(G, actor, "dreadnought")) {
@@ -6280,9 +6351,16 @@ export const resolveCardDecision = (
       const minorities = minorityNationalitiesFor(G, space, controller);
       const nationality = minorities[0] ?? SPACES[space]?.nationalities?.[0] ?? "Rebels";
       const minor = liberatedPowerFor(space, nationality);
-      G.spaces[space].rebellion = {minor, step: 0, rebels: []};
+      const state = G.spaces[space];
       const rebel = placeNonPlayerCounter(G, `REBEL:${minor}`, "rebelArmy", space, 2);
-      if (rebel) G.spaces[space].rebellion!.rebels.push(rebel.id);
+      if (rebel) {
+        // Merge into an existing rebellion record so its other rebel armies
+        // are not orphaned off the record (and recompute tracks even on
+        // an already-rebel space).
+        if (state.rebellion) state.rebellion.rebels.push(rebel.id);
+        else state.rebellion = {minor, step: 0, rebels: [rebel.id]};
+        recomputeTracks(G);
+      }
       // "The controlling player must either decrease stability by 1 or discard a
       // random card." With no discardable card the stability loss is forced.
       if (isPower(controller)) {
