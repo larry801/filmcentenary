@@ -2511,6 +2511,9 @@ export const industrialize = (G: ImperialElegyState, ctx: Ctx, cardId: CardId): 
   if (G.pending !== null || p.industryCard !== null) return INVALID_MOVE;
   // 12.0 / 12.13: the industrialization card is the impulse's own card play, so it cannot follow another card (which would also throw an open Bismarck declaration to `finishImpulse`).
   if (impulseAlreadyUsed(G, power)) return INVALID_MOVE;
+  // H-GE-2: a card taken from the discard this impulse cannot be played into
+  // the industrialization slot this impulse either.
+  if (lockedThisImpulse(G, power, cardId)) return INVALID_MOVE;
   // 12.14: CP-chained cards cannot industrialize.
   if (p.cpChain.includes(cardId)) return INVALID_MOVE;
   if (!p.hand.includes(cardId)) return INVALID_MOVE;
@@ -2768,6 +2771,8 @@ export const cpChain = (G: ImperialElegyState, ctx: Ctx, cardId: CardId): string
   const p = G.powers[power];
   // 12.0 / 12.14: a chained card is the impulse's own card play, so it cannot follow another card (which would also throw an open Bismarck declaration to `finishImpulse`).
   if (impulseAlreadyUsed(G, power)) return INVALID_MOVE;
+  // H-GE-2: playing a card into the CP chain is its play for this impulse too.
+  if (lockedThisImpulse(G, power, cardId)) return INVALID_MOVE;
   if (p.cpChain.length >= CP_CHAIN_MAX_CARDS) return INVALID_MOVE;
   if (p.cpChain.includes(cardId)) return INVALID_MOVE;
   if (!p.hand.includes(cardId)) return INVALID_MOVE;
