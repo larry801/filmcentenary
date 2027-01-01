@@ -754,7 +754,7 @@ export const ACTION_CARDS: CardDef[] = [
         effects: [{type: "special", handler: "flipReducedRebelToFull"}],
       },
     ]}),
-  A(66, 2, "combat", "Damn the Torpedoes", "去他的鱼雷",
+  A(66, 2, "response", "Damn the Torpedoes", "去他的鱼雷",
     "The defender does not roll for mines in this battle. Draw an additional card at the end of the battle. OR give one side a +1 naval battle modifier; draw an additional card at the end of the battle. Play at the start of a naval battle.",
     "本场海战防守方不掷水雷，战斗结束时额外抽 1 张牌；或给一方 +1 海战修正并额外抽 1 张牌。",
     [{type: "flag", flag: "noMines", value: true, duration: "turn"}]),
