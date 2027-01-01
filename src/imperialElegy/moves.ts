@@ -175,7 +175,7 @@ import {planWartimeLandMove, railAllowance, wartimeRailed} from "./engine/wartim
 // Re-export the start-of-impulse penalties (rules.ts avoids an import cycle).
 export {beginImpulseUpkeep, resolveImpulseLoss} from "./engine/rules";
 import {clearOwnPending, closeDecision, decision, openDecision, option, powerOfSeat, seatOf} from "./engine/pending";
-import {applyWoiIndependence, finishCard, fireReservedResponses, settleResponseCard, deployableReserveIds, deployAttachedEliteCorps, placeNonPlayerCounter, placeUnit, removeUnit, resolveCard, resolveCardDecision, resolveEffects, spendReserveSteps, addReserve, damageUnit, resolveAllianceStep, resolveItalyAllianceStep, displaceIndianArmies, grantRapidDeployment, placeEliteColonialEf, displaceUnitsNotFriendlyTo, LOOSE_GRIP_CARD, looseGripRemovalDue, resolveAmericanCivilWarEndPhase, sweepBoxerDisplacement} from "./engine/effects";
+import {applyWoiIndependence, drainMandatoryDiscardQueue, finishCard, fireReservedResponses, settleResponseCard, deployableReserveIds, deployAttachedEliteCorps, placeNonPlayerCounter, placeUnit, removeUnit, resolveCard, resolveCardDecision, resolveEffects, spendReserveSteps, addReserve, damageUnit, resolveAllianceStep, resolveItalyAllianceStep, displaceIndianArmies, grantRapidDeployment, placeEliteColonialEf, displaceUnitsNotFriendlyTo, LOOSE_GRIP_CARD, looseGripRemovalDue, resolveAmericanCivilWarEndPhase, sweepBoxerDisplacement} from "./engine/effects";
 import {POLAND, polishDeploySpace, polishRecruitDecision, polishReserveDeployer, polishReserveIds} from "./engine/poland";
 import {
   allianceResolutionOrder,
@@ -5565,17 +5565,11 @@ const settleWarImmediately = (
     canApplyTreaty(G, war, victory, choice).issues.some((issue) => issue.code === "consent-required"),
   )) return INVALID_MOVE;
   // 16.2.1: an explicit settlement cannot decline the mandatory cession; reject before any side effect so it can be settled again.
-  if (mandatoryCessionPending(war, victory, choices)) {
-    log(G, undefined, "warSettlementIssues", {issues: "mandatory-cession-missing"});
-    return undefined;
-  }
+  if (mandatoryCessionPending(war, victory, choices)) return INVALID_MOVE;
   // 16.2: the pick count is a precondition like the mandatory cession; reject it
   // before victory stability, war-end characteristics or post-war draws touch the state.
   const totalOptions = victory.totalTreatyOptions + victory.loserTreatyOptions;
-  if (choices.length > totalOptions) {
-    log(G, undefined, "warSettlementIssues", {issues: `too-many-treaties:${choices.length}>${totalOptions}`});
-    return undefined;
-  }
+  if (choices.length > totalOptions) return INVALID_MOVE;
   // 16.2: validate every explicit choice before any side effect. Dry-running the
   // same ordered applications on a copy catches once-per-war, target caps and
   // space-control interactions exactly as the real settlement would see them.
@@ -5589,12 +5583,10 @@ const settleWarImmediately = (
   // the 33.x war-end characteristics against the settled board, exactly as the
   // interactive path does. Demobilization (17.0) waits until the shared tail.
   const settlement = settleLimitedWar(G, victory, choices, ctx, {demobilize: false});
-  if (!settlement.outcome) {
-    if (settlement.issues.length > 0) log(G, undefined, "warSettlementIssues", {issues: settlement.issues.join(",")});
-    return undefined;
-  }
-  if (!settlement.ok) {
-    log(G, undefined, "warSettlementIssues", {issues: settlement.issues.join(",")});
+  if (!settlement.outcome || !settlement.ok) {
+    // Defensive fallback: the dry run above already validated the same choices.
+    log(G, undefined, "warSettlementIssues", {issues: settlement.issues.join(",") || "settlement-failed"});
+    return INVALID_MOVE;
   }
   clearWarSettlementFlags(G);
   // 5.7 / 16.2.1: ceded or liberated spaces expel the new controller's enemies.
@@ -6667,6 +6659,9 @@ export const resolvePending = (G: ImperialElegyState, ctx: Ctx, optionId: string
     repairPeacetimeSupply(G);
     // 15.1: a start-of-maneuver battle parked behind an upkeep decision resumes now; 19.11's deferred displacement battles drain first.
     if (G.pending === null && G.battle === null) resolveDeferredNavalWork(G, ctx);
+    // 9.1.4: a mandatory event discarded during a suspended side effect (e.g. AU's
+    // 33.4 prompt over a settlement decision) triggers once the stack closes.
+    if (G.pending === null && G.battle === null) drainMandatoryDiscardQueue(G, ctx);
     // 9.1.3 (reserved responses): a reservation held back by the decision now fires.
     if (G.pending === null && G.battle === null) fireReservedResponses(G, ctx);
   }
@@ -7026,6 +7021,8 @@ export const declinePending = (G: ImperialElegyState, ctx: Ctx): string | void =
     settleBattleCharacteristics(G);
     // 15.1: an upkeep decision declined at the start of the maneuver step also lets queued start-of-maneuver battles continue (19.11's drain first).
     if (G.pending === null && G.battle === null) resolveDeferredNavalWork(G, ctx);
+    // 9.1.4: see `resolvePending`; declining AU's prompt with discard has the same queue.
+    if (G.pending === null && G.battle === null) drainMandatoryDiscardQueue(G, ctx);
     // 9.1.3 (reserved responses): a reservation held back by the declined decision now fires.
     if (G.pending === null && G.battle === null) fireReservedResponses(G, ctx);
   }
@@ -8354,8 +8351,12 @@ export const resolveWar = (
   treatyChoices?: readonly TreatyChoice[],
 ): string | void => {
   const war = G.war;
-  if (!war || G.pending !== null) return INVALID_MOVE;
+  if (!war || G.pending !== null || G.battle !== null) return INVALID_MOVE;
   if (war.status !== "maneuver" && war.status !== "victory") return INVALID_MOVE;
+  // 4.4 / 15.0 / 15.5: only a belligerent may resolve the war; widened dispatch
+  // lets every seat send the move, so the seat check lives here.
+  const actorPower = actor(G, ctx.playerID ?? null);
+  if (actorPower === null || !belligerentsOf(war).includes(actorPower)) return INVALID_MOVE;
   // Rule 15.0: during maneuver the settlement belongs to the all-passed boundary (`passWarMove` calls this), so an earlier shortcut would end a war its owner is still fighting and is refused. Rule 15.5 makes a fallen primary capital end the maneuver immediately.
   const capitalFallen = warCapitalFallen(G, war);
   if (
@@ -8364,8 +8365,7 @@ export const resolveWar = (
     war.peace === undefined &&
     !warAllPassed(war)
   ) {
-    const actorPower = actor(G, ctx.playerID ?? null);
-    log(G, actorPower ?? undefined, "warResolveRefused", {reason: "not-all-passed"});
+    log(G, actorPower, "warResolveRefused", {reason: "not-all-passed"});
     return INVALID_MOVE;
   }
 

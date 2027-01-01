@@ -148,7 +148,7 @@ describe("war settlement ordering", () => {
     expect(interactive.log.some((entry) => entry.key === "secondRome")).toBe(true);
   });
 
-  test("an over-count explicit settlement is refused before victory effects, war-end characteristics or post-war draws", () => {
+  test("an over-count explicit settlement rejects the move before victory effects, war-end characteristics or post-war draws", () => {
     const G = fresh();
     G.phase = "wartime";
     G.activePower = "GE";
@@ -168,14 +168,14 @@ describe("war settlement ordering", () => {
       {option: "territorialCession", spaces: ["alsace-lorraine"]},
       {option: "warReparations", target: "FR"},
     ];
-    expect(resolveWar(G, makeCtx(seat("GE")), tooMany)).toBeUndefined();
+    expect(resolveWar(G, makeCtx(seat("GE")), tooMany)).toBe(INVALID_MOVE);
     expect(G.war).toBe(war);
     expect(war.victor).toBeNull();
     expect(war.status).toBe("maneuver");
     expect(G.powers.FR.government).toBe("secondEmpire");
     expect(G.flags.frLostWarTurn).toBeUndefined();
     expect(G.powers.UK.hand.length).toBe(ukHandBefore);
-    expect(G.log.some((entry) => entry.key === "warSettlementIssues" && entry.args?.issues === "too-many-treaties:2>1")).toBe(true);
+    expect(G.log.some((entry) => entry.key === "warSettlementIssues")).toBe(false);
 
     // A valid retry settles once and draws the post-war card only once.
     expect(resolveWar(G, makeCtx(seat("GE")), [{option: "territorialCession", spaces: ["alsace-lorraine"]}])).toBeUndefined();
@@ -395,5 +395,38 @@ describe("war settlement ordering", () => {
     expect(G.pending).toBeNull();
     expect(G.war).toBe(war);
     expect(war.peace).toBeUndefined();
+  });
+
+  test("resolveWar refuses to settle while a battle is still open", () => {
+    const G = fresh();
+    G.phase = "wartime";
+    G.activePower = "GE";
+    G.pending = null;
+    G.powers.FR.government = "secondEmpire";
+    G.powers.FR.stability = 5;
+    G.spaces["alsace-lorraine"].occupiedBy = "GE";
+    const war = createWarState(G, "GE", "FR", "conquest", ["alsace-lorraine"], 2);
+    war.status = "maneuver";
+    war.passed = ["GE", "FR"];
+    war.postWarDraws = ["UK"];
+    G.war = war;
+    G.battle = {id: "open-battle"} as never;
+    const ukHandBefore = G.powers.UK.hand.length;
+
+    expect(resolveWar(G, makeCtx(seat("GE")), [])).toBe(INVALID_MOVE);
+    expect(resolveWar(G, makeCtx(seat("GE")))).toBe(INVALID_MOVE);
+    expect(G.war).toBe(war);
+    expect(war.victor).toBeNull();
+    expect(war.status).toBe("maneuver");
+    expect(G.powers.FR.government).toBe("secondEmpire");
+    expect(G.flags.frLostWarTurn).toBeUndefined();
+    expect(G.powers.UK.hand.length).toBe(ukHandBefore);
+
+    // Once the battle closes, the same all-passed boundary settles normally.
+    G.battle = null;
+    expect(resolveWar(G, makeCtx(seat("GE")), [])).toBeUndefined();
+    finishPrompts(G);
+    expect(G.war).toBeNull();
+    expect(G.powers.FR.government).toBe("thirdRepublic");
   });
 });

@@ -170,6 +170,8 @@ describe("limited war operation model", () => {
     const state = warOperationState(G, "GE");
     expect(warGate(state, "resolveWar")).toMatchObject({visible: true, enabled: true});
     expect(state.primary).toBe("resolveWar");
+    // Widened dispatch does not make a non-belligerent seat a settler.
+    expect(warGate(warOperationState(G, "AU"), "resolveWar")).toMatchObject({visible: true, enabled: false});
   });
 
   test("a non-belligerent gets no gate and a spectator sees only the public state", () => {

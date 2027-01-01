@@ -275,4 +275,45 @@ describe("17.0 demobilization vs 33.4 auUnstable", () => {
     }
     expect(G.phase).toBe("action");
   });
+
+  test("a mandatory event discarded for 33.4 over a settlement prompt triggers when the stack closes", async () => {
+    const {resolveWar} = await import("./moves");
+    const {createWarState} = await import("./engine/limitedWar");
+    const G = setupImperialElegy(makeCtx("0", [1]));
+    G.phase = "wartime";
+    G.activePower = "GE";
+    G.pending = null;
+    G.pendingStack = [];
+    G.powers.AU.stability = 3;
+    G.powers.AU.rights = [];
+    // Mandatory A016 "Liberal Reforms": discarding it must still trigger 9.1.4.
+    G.powers.AU.hand = ["IE-A016"];
+    G.powers.AU.selectedHomeCard = null;
+    G.spaces.bohemia.occupiedBy = "GE";
+    G.spaces.vienna.occupiedBy = "GE";
+    const war = createWarState(G, "GE", "AU", "conquest", ["bohemia"], 2);
+    war.status = "victory";
+    G.war = war;
+
+    expect(resolveWar(G, makeCtx("0", [1]))).toBeUndefined();
+    expect(G.pending?.kind).toBe("auUnstable");
+    expect(G.pendingStack.some((p) => p.kind === "treatyOption")).toBe(true);
+    expect(G.powers.AU.flags.noBuildArmiesThisImpulse).toBeUndefined();
+
+    // 33.4 random discard hits the only hand card while the treaty chooser is suspended beneath.
+    expect(resolvePending(G, seatCtx("AU", [1]), "discard")).toBeUndefined();
+    expect(G.pending?.kind).toBe("treatyOption");
+    expect(G.flags.mandatoryDiscardQueue).toBe("AU:IE-A016");
+
+    let guard = 0;
+    while (G.pending !== null) {
+      expect(++guard).toBeLessThan(30);
+      const p = G.pending;
+      const preferred = p.options.find((entry) => entry.id === "done")?.id ?? p.options[p.options.length - 1].id;
+      expect(resolvePending(G, seatCtx(p.power, [1]), preferred)).toBeUndefined();
+    }
+    // 9.1.4: the queued mandatory event resolves once no decision remains, instead of being stranded.
+    expect(G.flags.mandatoryDiscardQueue).toBeUndefined();
+    expect(G.powers.AU.flags.noBuildArmiesThisImpulse).toBe(true);
+  });
 });

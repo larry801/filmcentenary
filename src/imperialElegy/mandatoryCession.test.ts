@@ -5,6 +5,7 @@
  * keeps the ordinary optional list.
  */
 import type {Ctx} from "boardgame.io";
+import {INVALID_MOVE} from "boardgame.io/core";
 import type {ImperialElegyState, Power, WarState} from "./types";
 import {POWERS} from "./types";
 import {setupImperialElegy} from "./engine/setup";
@@ -103,15 +104,15 @@ describe("16.2.1 mandatory territorial cession", () => {
     expect(G.spaces.berlin.control).toBe("AU");
   });
 
-  test("resolveWar with an explicit empty list refuses to settle", () => {
+  test("resolveWar with an explicit empty list rejects the move without settling", () => {
     const G = fresh();
     liberationWar(G);
     const ctx = makeCtx(seat("GE"));
 
-    expect(resolveWar(G, ctx, [])).toBeUndefined();
+    expect(resolveWar(G, ctx, [])).toBe(INVALID_MOVE);
     expect(G.war).not.toBeNull();
     expect(G.spaces.berlin.control).toBe("AU");
-    expect(G.log.some((entry) => entry.key === "warSettlementIssues" && entry.args?.issues === "mandatory-cession-missing")).toBe(true);
+    expect(G.log.some((entry) => entry.key === "warSettlementIssues")).toBe(false);
   });
 
   test("the explicit settlement path accepts a cession choice", () => {

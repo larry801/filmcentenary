@@ -2,7 +2,7 @@ import {Ctx, Game, PlayerID} from "boardgame.io";
 import {INVALID_MOVE, TurnOrder} from "boardgame.io/core";
 import {adjustSettlement, confirmSettlement, resetSettlementAdjustment} from "./engine/settlement";
 import {resumeBattle} from "./engine/combat";
-import {warCapitalFallen} from "./engine/limitedWar";
+import {belligerentsOf, warCapitalFallen} from "./engine/limitedWar";
 import {refreshOutbreakAlliances} from "./engine/greatWar";
 import {eventsOf} from "../pluginApi";
 import {GamePhase, ImperialElegyState, POWERS} from "./types";
@@ -464,7 +464,12 @@ const standardTurn = () => ({
   onBegin: (G: ImperialElegyState, ctx: Ctx) => { eventsOf(ctx).setActivePlayers({all: "play"}); },
   onMove: (G: ImperialElegyState, ctx: Ctx) => {
     if (G.phase === "wartime" && G.war?.status === "maneuver" && !G.pending && !G.battle && !G.settlementReviews?.length) {
-      if (warCapitalFallen(G, G.war)) resolveWar(G, ctx);
+      if (warCapitalFallen(G, G.war)) {
+        // An automatic settlement may run after another seat's side-effect move;
+        // resolve as a belligerent so the war-seat guard still accepts it.
+        const belligerent = belligerentsOf(G.war)[0];
+        resolveWar(G, belligerent === undefined ? ctx : {...ctx, playerID: String(POWERS.indexOf(belligerent))});
+      }
       else openKnockoutDisplacement(G, ctx);
     }
     // 33.1.1: unification is immediate, not a hand-over or end-phase check.
