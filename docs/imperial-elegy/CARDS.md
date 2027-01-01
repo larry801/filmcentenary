@@ -23,7 +23,7 @@
 - **3.6 A039 爱尔兰起义**：英国可立即弃一张 3/4 CP 牌抵消事件；无合法弃牌则立即结算。
 - **3.7 A072 明治维新**：同时放置 `minorArmy` 与 `squadron`。
 - **3.8 A099/A096**：A099 通过 `G.flags.firstCardThisTurn` 在本回合首张牌时多建一艘无畏舰；A096 写 `japanAlliancePending`，战争结束时由 `demobilizeWar` 让日本成为行动方盟友。
-- **3.9 A032 American Civil War**：每个结束阶段掷 1d6（UK/FR 在南方的外交标记与中队 +1 DRM），≥6 使 CSA 独立；南方计数片最多者（并列按卡面掷骰）成为永久盟友并 +1 殖民关键区，每个支持者 −1 `cardMarkers`。
+- **3.9 A032 American Civil War**：每个结束阶段掷 1d6（UK/FR 在南方的外交标记与中队 +1 DRM），≥6 使 CSA 独立；南方计数片最多者（并列按卡面掷骰）成为永久盟友并 +1 殖民关键区，仅当 CSA 成功独立时，每个支持者 −1 `cardMarkers`（牌面「Then, if the CSA gained independence…」）。
 - **3.10 印刷 OR 分支**：A053 的小国 OR 分支按 2026-03-20 勘误废除、卡面不画；A100 的灰条保留（见 §5.10）。
 - **精锐战斗加值**（A078/A080/A091，`engine/eliteBonus.ts`）：战斗牌窗口之后、掷骰之前由玩家选择是否 +1 BDRM；对非叛军陆战，使用加值后该单位战后销毁；大战中不询问。
 - **宣战本国牌**（H-GE-1、H-FR-6、H-RU-9、H-OT-12）：只有结算**事件**时才授予「用本牌 CP 宣战」（`grantWarDeclarationEntitlement`）；当普通 CP 牌打出（含经 CP 链供 CP）不授权，也不带印刷限制——Bismarck 的统一限定/双目标/禁止参战、俄土与圣战的目标清单、征服免罚与胜利 +1 稳定都不适用，宣战只按 13.0 的一般规则发起。12.17 的「本牌 CP 全部用于宣战」由 `declareWar` 以 `impulseCardCp` 校验；`useCpChain` 会把该值改成「本牌 + 链牌」的 4 CP 封顶合计。已持授权时本行动轮的出牌机会已被事件用掉，授权与链不能叠加。

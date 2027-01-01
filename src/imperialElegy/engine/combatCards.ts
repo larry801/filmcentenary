@@ -538,7 +538,7 @@ export interface AvailableCombatCardMode {
   mode: CombatCardMode;
 }
 
-/** Hand cards IE-A043 may discard to play from the discard pile: not mandatory events or home cards. */
+/** Hand cards IE-A043 may discard to play from the discard pile: not mandatory events or home cards (A105 is a mandatory response, not an event). */
 export const a043DiscardCostCards = (
   G: ImperialElegyState,
   power: Power,
@@ -547,7 +547,7 @@ export const a043DiscardCostCards = (
   if (!player) return [];
   return player.hand.filter((id) => {
     const card = cardById(id);
-    return card.kind !== "home" && card.type !== "mandatory" && card.type !== "mandatoryResponse";
+    return card.kind !== "home" && card.type !== "mandatory";
   });
 };
 

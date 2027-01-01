@@ -2075,10 +2075,9 @@ export const resolveAmericanCivilWarEndPhase = (
   const total = raw + drm;
   const independent = total >= 6;
   log(G, undefined, "acwRoll", {roll: raw, drm, total, independent});
-  // "All powers that supported the CSA gain a -1 card marker." The sentence is
-  // unconditional: support costs the marker whether or not the CSA wins out.
-  for (const power of supporters) G.powers[power].cardMarkers -= 1;
   if (!independent) return {roll: raw, drm, independent: false};
+  // "Then, if the CSA gained independence, give all powers that supported the CSA a -1 card marker for supporting a slave state."
+  for (const power of supporters) G.powers[power].cardMarkers -= 1;
   G.persistent.csaIndependent = true;
   // "the player with the most counters in The South (roll to break a tie) gains
   // a permanent alliance with the CSA and +1 colonial key."  The project's

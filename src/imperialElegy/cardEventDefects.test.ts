@@ -588,15 +588,15 @@ describe("A032 American Civil War end-phase roll", () => {
     expect(result?.winner).toBe("UK");
   });
 
-  test("supporters still pay the -1 card marker when the CSA fails to win out", () => {
+  test("supporters pay no -1 card marker when the CSA fails to win out (printed 'if the CSA gained independence')", () => {
     const G = withAcw();
     G.spaces["the-south"].diplomacy = "UK";
     placeUnit(G, "FR", "squadron", "the-south", 2);
     const result = resolveAmericanCivilWarEndPhase(G, makeCtx([1]));
     expect(result?.independent).toBe(false);
     expect(G.persistent.csaIndependent).toBeUndefined();
-    expect(G.powers.UK.cardMarkers).toBe(-1);
-    expect(G.powers.FR.cardMarkers).toBe(-1);
+    expect(G.powers.UK.cardMarkers).toBe(0);
+    expect(G.powers.FR.cardMarkers).toBe(0);
   });
 
   test("is inert without the American Civil War", () => {

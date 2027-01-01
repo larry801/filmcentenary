@@ -6,7 +6,7 @@
 import type {ImperialElegyState, Power} from "../types";
 import {cardById} from "../engine/deck";
 import {cpChainResolution, cpChainSpent} from "../engine/economy";
-import {RESPONSE_CARDS_WITH_NORMAL_EVENT, cpPlayability, eventPlayability} from "../engine/playability";
+import {RESPONSE_CARDS_WITH_NORMAL_EVENT, cpPlayability, eventPlayability, responseOnlySlotBlock} from "../engine/playability";
 import {RESERVABLE_RESPONSE_CARDS} from "../engine/responseWindows";
 import {impulseAlreadyUsed, printedResponsePower, responseCardEligibility} from "../moves";
 
@@ -175,8 +175,14 @@ export const cardAvailability = (input: CardAvailabilityInput): CardAvailability
   // 12.0 / 12.13 / 12.14: the industry slot and the CP chain are each "1 Card",
   // so neither is offered once the impulse's card is on the table; the Aux
   // Armes exception covers only the discarded card, never these two.
-  const industOk = canActionCard && industryCard === null && homeIndustryOk && !otIndustryBlocked && !impulseSpent;
-  const chainOk = canActionCard && cpChainLength < 2 && !impulseSpent;
+  // H-GE-2's retrieved-card lock and A105's WTT-rise MUST clause bind the move
+  // layer (`industrialize`/`cpChain`); mirror them so the buttons do not light up
+  // only to be refused on click.
+  const lockList = String(G.powers[power]?.flags.cannotPlayThisImpulse ?? "").split(",").filter(Boolean);
+  const lockedThisImpulse = lockList.includes(cardId);
+  const responseOnlyBlocked = responseOnlySlotBlock(G, card.id) !== null;
+  const industOk = canActionCard && industryCard === null && homeIndustryOk && !otIndustryBlocked && !impulseSpent && !lockedThisImpulse && !responseOnlyBlocked;
+  const chainOk = canActionCard && cpChainLength < 2 && !impulseSpent && !lockedThisImpulse && !responseOnlyBlocked;
   // 12.14: the chain is spent by playing one card for CP (its own printed CP is
   // part of the same action, capped with the chain's share at 4 CP). `useCpChain`
   // refuses mandatory events (their CP always comes with the event, 9.0/9.1.4),
@@ -184,7 +190,7 @@ export const cardAvailability = (input: CardAvailabilityInput): CardAvailability
   // clause keeps from CP play.  A home card is an ordinary CP card (9.1.1).
   const showChainFund = !isMandatory;
   const chainFundOk = showChainFund && canActionCard && cpChainLength > 0 &&
-    G.cpRemaining === 0 && !impulseSpent && !cpChainSpent(G, power) &&
+    G.cpRemaining === 0 && !impulseSpent && !lockedThisImpulse && !cpChainSpent(G, power) &&
     cpChainResolution(G, power).cpSpendable > 0 && cpGate.ok;
   const saveOk = (phase === "action" || phase === "end") && card.kind !== "home" && !isMandatory;
   // 9.1.3: reserving a response for its printed window is committed inside the
@@ -255,12 +261,21 @@ export const cardAvailability = (input: CardAvailabilityInput): CardAvailability
           ? bi("A card is already industrializing", "已有牌在工业化")
           : impulseSpent
             ? oneCardReason
-            : bi("Industrialize only during your Action impulse", "工业化仅限你的行动阶段行动轮"));
+            : lockedThisImpulse
+              ? bi("A card retrieved from the discard cannot be played this impulse", "本行动轮刚从弃牌堆取回的牌不能打出")
+              : responseOnlyBlocked
+                ? bi("Impulsive Ruler must be played as a response when the WTT increases", "世界紧张上升时“冲动的统治者”必须作为响应打出")
+                : bi("Industrialize only during your Action impulse", "工业化仅限你的行动阶段行动轮"));
   }
   // A full chain draws no add control at all, so it needs no reason here; a spent
   // impulse still keeps its disabled button and names 12.0's one-card rule (and
   // the same line already serves the CP and industry buttons).
   if (!chainOk && impulseSpent) reasons.push(oneCardReason);
+  else if (!chainOk && lockedThisImpulse) {
+    reasons.push(bi("A card retrieved from the discard cannot be played this impulse", "本行动轮刚从弃牌堆取回的牌不能打出"));
+  } else if (!chainOk && responseOnlyBlocked) {
+    reasons.push(bi("Impulsive Ruler must be played as a response when the WTT increases", "世界紧张上升时“冲动的统治者”必须作为响应打出"));
+  }
   // No "Use CP chain" reason: that control is drawn only while `chainFundOk`
   // holds, so a reason for its shut state would be text without a control. The
   // chain-wide refusals (phase used, finish the impulse, chained cards have no
