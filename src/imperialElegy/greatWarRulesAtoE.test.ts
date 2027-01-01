@@ -175,6 +175,22 @@ describe("B. 22.1.4 waves are not once-per-game", () => {
     expect(G.pending!.id).not.toBe(first);
     expect(G.flags.italianNationalistWaveApplied).toBeUndefined();
   });
+  test("the minor -> keys wave stages never leave answered prompts on pendingStack", () => {
+    const G = setupImperialElegy(makeCtx());
+    const keys = ["piedmont", "lombardy", "tyrol", "tuscany", "rome", "naples"];
+    for (const id of keys) G.spaces[id as "piedmont"].control = null;
+    G.spaces.rome.control = "GE";
+    G.spaces.tuscany.control = "Tuscany";
+    const ctx = makeCtx([6, 1], seat("GE"));
+    expect(italyTable(G, ctx, "GE", {interactive: true})).toBe(false);
+    expect(G.pending?.context?.stage).toBe("minor");
+    expect(resolvePending(G, ctx, ITALIAN_INTERNAL_WAR_POWERS[0])).toBeUndefined();
+    expect(G.pending?.context?.stage).toBe("keys");
+    expect(G.pendingStack).toEqual([]);
+    expect(resolvePending(G, ctx, G.pending!.options[0].id)).toBeUndefined();
+    expect(G.pending).toBeNull();
+    expect(G.pendingStack).toEqual([]);
+  });
 });
 
 describe("C. A048/A056 exclusive printed options", () => {

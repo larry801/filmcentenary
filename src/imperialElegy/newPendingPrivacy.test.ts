@@ -314,7 +314,7 @@ test("A062 support-deny pending hides the space options and support-deny context
     supportDeny: true,
     promptKind: "miscommunication",
   });
-  expect(pending.options.map((option) => option.id)).toContain("bavaria");
+  expect(pending.options.map((option) => option.id)).toContain("prussia");
   expect(battle.pendingSupportDeny).toBe(true);
   // The denied-space list is still empty while the choice is open.
   expect(battle.supportDenied ?? []).toEqual([]);
@@ -326,7 +326,7 @@ test("A062 support-deny pending hides the space options and support-deny context
   const ownerView = asView(G, "0");
   expectOwnerKeepsDecision(G, ownerView);
   expect(ownerView.pending!.context?.supportDeny).toBe(true);
-  expect(ownerView.pending!.options.map((option) => option.id)).toContain("bavaria");
+  expect(ownerView.pending!.options.map((option) => option.id)).toContain("prussia");
   expect(ownerView.resolvingCard).toBe("IE-A062");
   expect(ownerView.impulseCard).toBe("IE-A062");
   expect(ownerView.flags.pendingCard).toBe("IE-A062");
@@ -356,7 +356,7 @@ test("A062 support-deny pending hides the space options and support-deny context
   expect(viaPlayerView(G, "1")).toEqual(asView(G, "1"));
   expect(viaPlayerView(G, null)).toEqual(spectatorView);
 
-  expect(G.pending!.options.map((option) => option.id)).toContain("bavaria");
+  expect(G.pending!.options.map((option) => option.id)).toContain("prussia");
   expect(G.battle!.supportDenied ?? []).toEqual([]);
   expect(JSON.parse(JSON.stringify(G))).toEqual(before);
 });

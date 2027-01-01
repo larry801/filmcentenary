@@ -14,10 +14,10 @@ import type {
   Power,
   SpaceId,
 } from "../types";
-import {isNavalBox, neighboursOf} from "../constant/spaces";
 import {allied, isArmyKind, isPower, landUnitsIn} from "./rules";
 import {cardById} from "./deck";
 import {recordBattleDrm} from "./battleDrm";
+import {supportCandidates} from "./support";
 
 // --- Definitions ---
 
@@ -426,17 +426,23 @@ export const combatSideOfPower = (
   return null;
 };
 
-/** Land spaces A062 may deny: a neighbour of either battle space holding an army; shared with `combat.ts`. */
+/**
+ * Land spaces IE-A062 Miscommunication can deny: those that can actually
+ * provide support to either side under 18.3 / 18.3.1 (land-connected, not
+ * red/sea-only, LoC intact, eligible army for that side) and are not already
+ * denied this battle.  Picking a space whose stacks could never support would
+ * waste the card with no effect.
+ */
 export const supportDenySpaces = (
   G: ImperialElegyState,
   battle: BattleState,
 ): SpaceId[] => {
   const out = new Set<SpaceId>();
-  for (const adjacent of [...neighboursOf(battle.from), ...neighboursOf(battle.to)]) {
-    if (adjacent === battle.from || adjacent === battle.to) continue;
-    if (isNavalBox(adjacent) || !G.spaces[adjacent]) continue;
-    if (!landUnitsIn(G, adjacent).some((unit) => isArmyKind(unit.kind))) continue;
-    out.add(adjacent);
+  for (const entry of supportCandidates(G, battle.attacker, battle, "attacker")) {
+    out.add(entry.space);
+  }
+  for (const entry of supportCandidates(G, battle.defender, battle, "defender")) {
+    out.add(entry.space);
   }
   return [...out];
 };

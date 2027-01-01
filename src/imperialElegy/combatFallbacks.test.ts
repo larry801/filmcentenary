@@ -420,20 +420,22 @@ describe("A062 Miscommunication", () => {
     const battle = G.battle!;
     expect(G.pending?.kind).toBe("combatSupport");
     expect(G.pending?.context?.supportDeny).toBe(true);
-    expect(G.pending?.options.map((entry) => entry.id)).toContain("bavaria");
+    // Only spaces whose armies can actually support either side are offered:
+    // Prussia holds a GE army adjacent to Berlin; neutral Bavaria/Hanover/Bohemia do not.
+    expect(G.pending?.options.map((entry) => entry.id)).toEqual(["prussia"]);
     expect(battle.pendingSupportDeny).toBe(true);
-    // A pre-committed Bavarian support must disappear when denied.
-    battle.supportAttack.push({space: "bavaria", units: [], fp: 2});
+    // A pre-committed support from that space must disappear when denied.
+    battle.supportAttack.push({space: "prussia", units: [], fp: 2});
     const handAfterPlay = G.powers.GE.hand.length;
 
-    chooseSupportDeny(G, ctx, "bavaria");
+    chooseSupportDeny(G, ctx, "prussia");
 
-    expect(battle.supportDenied).toEqual(["bavaria"]);
-    expect(battle.supportAttack.map((entry) => entry.space)).not.toContain("bavaria");
+    expect(battle.supportDenied).toEqual(["prussia"]);
+    expect(battle.supportAttack.map((entry) => entry.space)).not.toContain("prussia");
     expect(battle.pendingSupportDeny).toBe(false);
     for (const side of ["attacker", "defender"] as const) {
       const candidates = supportCandidates(G, side === "attacker" ? "GE" : "FR", battle, side);
-      expect(candidates.map((entry) => entry.space)).not.toContain("bavaria");
+      expect(candidates.map((entry) => entry.space)).not.toContain("prussia");
     }
     expect(battle.extraDraws).toEqual(["GE"]);
     expect(G.pending?.kind).toBe("combatCard");
