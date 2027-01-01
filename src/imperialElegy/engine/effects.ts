@@ -1143,6 +1143,8 @@ const applyPacification = (G: ImperialElegyState, space: SpaceId, value: number)
   state.pacification = Math.max(0, (state.pacification ?? 0) + value);
   // A 0-value marker is still a marker: record its presence separately.
   state.pacificationMarker = true;
+  // 12.11: a marker in a controlled space reduces the controller's keys by 1.
+  recomputeTracks(G);
 };
 
 /** One player's resolved alliance step, for logs and tests. */
@@ -1485,6 +1487,7 @@ export const placeControlMarker = (
   if (!state) return;
   if (rejectIndiaMarker(G, isPower(control) ? control : actor, space, "control", control)) return;
   setSpaceControl(G, space, control, {clearInfluence: true, clearDiplomacy: true});
+  recomputeTracks(G);
   // A player's own marker is logged under that player (the winner of an auction
   // need not be the card's player); a non-player marker under whoever placed it.
   log(G, isPower(control) ? control : actor, "controlMarkerPlaced", {space, control});
@@ -3593,10 +3596,15 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       return true;
     }
     case "colonialConflict": {
-      const candidates = legalSpaces(G, actor, {region: "africa"})
-        .concat(legalSpaces(G, actor, {region: "asia"}))
-        .concat(legalSpaces(G, actor, {region: "northAmerica"}))
+      const candidates = legalSpaces(G, actor)
         .filter((id) => {
+          const def = SPACES[id];
+          // 3.1.3 / 3.1.4: every space on the Asia or North America submap is in
+          // that continent, even when its region label is e.g. "pacific"
+          // (Caroline Islands, New Guinea).
+          const inContinent = def.region === "africa" || def.region === "asia" ||
+            def.region === "northAmerica" || def.submap === "asia" || def.submap === "northAmerica";
+          if (!inContinent) return false;
           const s = G.spaces[id];
           // "controlled by a player": a minor-controlled space is not a
           // colonial conflict target.
@@ -3740,7 +3748,9 @@ const doSpecial = (G: ImperialElegyState, ctx: Ctx, actor: Power, handler: strin
       for (const id of Object.keys(G.spaces).sort() as SpaceId[]) {
         const state = G.spaces[id];
         if (!state) continue;
-        if (state.influence !== actor && !controlledBy(G, id, actor)) continue;
+        // 4.7.3: an allied minor controls its own spaces; "a space you control
+        // or influence" means your control marker or your influence marker.
+        if (state.influence !== actor && state.control !== actor) continue;
         if (!landUnitsIn(G, id).some((unit) => unit.kind === "rebelArmy")) continue;
         options.push(option(
           `rebel:${id}`,
@@ -6242,6 +6252,7 @@ export const resolveCardDecision = (
     } else if (special === "declineOfQing") {
       if (!rejectIndiaMarker(G, actor, space, "control", actor)) {
         setSpaceControl(G, space, actor);
+        recomputeTracks(G);
         log(G, actor, "controlMarkerPlaced", {space, control: actor});
       }
     } else if (special === "nationalistUprising") {

@@ -168,6 +168,9 @@ export const attemptPacification = (
   } else {
     state.pacification = value + 1;
     state.pacificationMarker = true;
+    // 12.11: a failed roll can place or raise a marker in a controlled space,
+    // which reduces the controller's keys by 1 immediately.
+    recomputeTracks(G);
     log(G, power, "pacificationFailed", {space, roll, cost, target});
   }
   G.pacificationReport = {
