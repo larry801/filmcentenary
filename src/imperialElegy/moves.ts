@@ -7855,11 +7855,14 @@ const resolveQingInterventionDeadline = (
     if (qingArmy.length === 0) continue;
     for (const unit of qingArmy) removeUnit(G, unit.id);
     const owner = isPower(G.spaces[space].control) ? G.spaces[space].control as Power : null;
-    if (owner === null) continue;
+    // Japan is a legal A026 target too ("a player or Japanese controlled space"):
+    // its control marker is removed with the Qing army, though only a player
+    // suffers the printed stability / -1 card marker penalty.
     G.spaces[space].control = null;
     // The freed space loses its controller's keys after 20.5's recompute, so read the post-removal board before the penalty or 20.12's advance.
     recomputeTracks(G);
-    log(G, owner, "qingInterventionExpired", {space});
+    log(G, owner ?? undefined, "qingInterventionExpired", {space});
+    if (owner === null) continue;
     if (!interactive || G.pending !== null) {
       changeStability(G, owner, -1, ctx);
       continue;
