@@ -1,0 +1,268 @@
+/*
+ * Flip 7 counter — a dark card-table surface tuned for one thumb.
+ *
+ * Every colour here is checked against the panel it sits on: --f7-ink on
+ * --f7-panel is ~15:1, --f7-muted ~7:1, --f7-accent ~8:1 and --f7-danger ~5.5:1,
+ * so the small "left / total" notes stay legible in daylight on a phone.
+ */
+
+.flip7-surface {
+    --f7-bg: #101a1f;
+    --f7-panel: #17262d;
+    --f7-panel-strong: #1f323b;
+    --f7-ink: #eaf3f6;
+    --f7-muted: #9fb4bd;
+    --f7-line: #2b424c;
+    --f7-accent: #f5b642;
+    --f7-safe: #4fbf8b;
+    --f7-warn: #e8a33d;
+    --f7-danger: #ef6a5c;
+
+    background: var(--f7-bg);
+    color: var(--f7-ink);
+    min-height: 100vh;
+    /* No double-tap zoom and no 300 ms click delay while playing at a table. */
+    touch-action: manipulation;
+}
+
+.flip7-surface button {
+    font: inherit;
+    color: inherit;
+}
+
+.flip7-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 60px;
+    padding: 6px 4px;
+    border: 1px solid var(--f7-line);
+    border-radius: 10px;
+    background: var(--f7-panel-strong);
+    color: var(--f7-ink);
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 80ms ease, background 120ms ease, opacity 120ms ease;
+}
+
+.flip7-tile:active {
+    transform: scale(0.96);
+}
+
+.flip7-tile[data-empty="true"] {
+    opacity: 0.38;
+}
+
+.flip7-tile[data-empty="true"] .flip7-tile-glyph {
+    text-decoration: line-through;
+}
+
+.flip7-tile-glyph {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.flip7-tile-note {
+    font-size: 11px;
+    line-height: 1.2;
+    color: var(--f7-muted);
+    white-space: nowrap;
+}
+
+.flip7-number-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+    gap: 8px;
+}
+
+.flip7-small-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 8px;
+}
+
+.flip7-small-grid .flip7-tile {
+    min-height: 52px;
+}
+
+.flip7-hand-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+    gap: 6px;
+}
+
+.flip7-hand-key {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    min-height: 46px;
+    padding: 4px 2px;
+    border: 1px solid var(--f7-line);
+    border-radius: 9px;
+    background: var(--f7-panel);
+    color: var(--f7-ink);
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 120ms ease, border-color 120ms ease;
+}
+
+.flip7-hand-key[data-held="true"] {
+    background: var(--f7-accent);
+    border-color: var(--f7-accent);
+    color: #1a1206;
+}
+
+.flip7-hand-key[data-held="true"] .flip7-tile-note {
+    color: #3d2c08;
+}
+
+.flip7-hand-value {
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+/* Toggles and tools are plain buttons so every colour comes from the palette
+ * above instead of MUI's light-theme defaults, which sit too pale on this dark
+ * surface. */
+.flip7-toggle {
+    min-height: 40px;
+    padding: 0 14px;
+    border: 1px solid var(--f7-line);
+    border-radius: 999px;
+    background: var(--f7-panel);
+    color: var(--f7-ink);
+    font-size: 13px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.flip7-toggle[data-on="true"] {
+    background: var(--f7-accent);
+    border-color: var(--f7-accent);
+    color: #1a1206;
+    font-weight: 600;
+}
+
+.flip7-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.flip7-tool {
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--f7-line);
+    border-radius: 10px;
+    background: var(--f7-panel);
+    color: var(--f7-ink);
+    font-size: 14px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.flip7-tool[data-variant="quiet"] {
+    border-color: transparent;
+    background: transparent;
+    color: var(--f7-muted);
+}
+
+.flip7-tool:disabled,
+.flip7-toggle:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.flip7-summary {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--f7-line);
+    background: rgba(16, 26, 31, 0.96);
+    backdrop-filter: blur(6px);
+}
+
+.flip7-summary-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+}
+
+.flip7-extra {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    font-size: 12px;
+    line-height: 1.3;
+    color: var(--f7-muted);
+}
+
+.flip7-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.flip7-metric-label {
+    font-size: 11px;
+    line-height: 1.2;
+    color: var(--f7-muted);
+    white-space: nowrap;
+}
+
+.flip7-metric-value {
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.flip7-metric-value[data-tone="safe"] {
+    color: var(--f7-safe);
+}
+
+.flip7-metric-value[data-tone="warn"] {
+    color: var(--f7-warn);
+}
+
+.flip7-metric-value[data-tone="danger"] {
+    color: var(--f7-danger);
+}
+
+.flip7-bar {
+    height: 5px;
+    width: 100%;
+    border-radius: 3px;
+    background: var(--f7-line);
+    overflow: hidden;
+}
+
+.flip7-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    transition: width 160ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .flip7-tile,
+    .flip7-hand-key,
+    .flip7-bar > span {
+        transition: none;
+    }
+}
