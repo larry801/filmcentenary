@@ -1,12 +1,13 @@
 /**
- * Flip 7 — what the next card is worth.
+ * Flip 7 — what the next card is worth, for one seat.
  *
- * The one question a card counter answers mid-round: if I flip again, how
- * likely am I to hit a number I already hold? Two facts shape the arithmetic:
+ * The one question a card counter answers mid-round: if this player flips
+ * again, how likely are they to hit a number they already hold? Two facts shape
+ * the arithmetic:
  *
  *   - the denominator is every card still in the deck — numbers, modifiers and
  *     actions alike — because any of them can be the next flip;
- *   - the numerator is only the copies left of the numbers in the player's hand.
+ *   - the numerator is only the copies left of the numbers in that seat's hand.
  *     A held number has `copies - 1` dangerous copies left once its own card is
  *     recorded as seen, and the unique 0 has none at all.
  *
@@ -14,10 +15,11 @@
  */
 
 import {
-    CounterState,
     deckRemaining,
     NUMBER_VALUES,
     numberRemainingByValue,
+    SeatState,
+    TableState,
 } from "./deck";
 
 export interface DangerEntry {
@@ -26,15 +28,15 @@ export interface DangerEntry {
     remaining: number;
 }
 
-export interface CounterOdds {
+export interface SeatOdds {
     /** Every card still in the deck: the denominator of every probability here. */
     deckRemaining: number;
     numberCardsRemaining: number;
     /** Modifiers and actions left — they raise the denominator but never bust. */
     paddingRemaining: number;
-    /** Copies left of the numbers in the player's hand, summed. */
+    /** Copies left of the numbers in this seat's hand, summed. */
     dangerCopies: number;
-    /** Probability the very next draw busts. */
+    /** Probability the very next draw busts this seat. */
     bustNow: number;
     /** Probability of busting through a held Second Chance: two duplicates in a row. */
     bustAfterSecondChance: number;
@@ -115,15 +117,15 @@ export const noBustWithin = (
     return walk(held, draws, size);
 };
 
-export const counterOdds = (state: CounterState): CounterOdds => {
-    const remaining = numberRemainingByValue(state);
+export const seatOdds = (seat: SeatState, table: TableState): SeatOdds => {
+    const remaining = numberRemainingByValue(table);
     const numberCardsRemaining = remaining.reduce((total, copies) => total + copies, 0);
-    const deckSize = deckRemaining(state);
+    const deckSize = deckRemaining(table);
     const paddingRemaining = deckSize - numberCardsRemaining;
 
     // A hand never repeats a number — a duplicate would already have busted — so
     // de-duplicating here is only a guard against a hand-edited save.
-    const heldNumbers = [...new Set(state.hand)].sort((a, b) => a - b);
+    const heldNumbers = [...new Set(seat.numbers)].sort((a, b) => a - b);
 
     let dangerCopies = 0;
     const dangerCards: DangerEntry[] = [];
