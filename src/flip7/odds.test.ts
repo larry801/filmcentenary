@@ -1,33 +1,35 @@
 /**
  * The counter's arithmetic, checked against the physical deck and against
- * brute-force enumeration. A wrong deck count or a wrong denominator would
- * quietly mislead a player at the table, so both are pinned here.
+ * brute-force enumeration. A wrong deck count, a wrong denominator or a wrong
+ * scoring order would quietly mislead a player at the table, so all three are
+ * pinned here.
  */
 
 import {
-    CounterState,
-    COUNTER_STORAGE_KEY,
     copiesOf,
+    COUNTER_STORAGE_KEY,
+    createSeat,
     decodeCounter,
     DECK,
-    emptyCounterState,
+    emptyTable,
     encodeCounter,
+    MAX_SEATS,
+    modifierValue,
     numberId,
     numberRemaining,
     remainingCopies,
+    SeatState,
+    TableState,
     TOTAL_CARDS,
 } from "./deck";
-import {counterOdds, noBustWithin} from "./odds";
+import {noBustWithin, seatOdds} from "./odds";
+import {seatScore} from "./score";
 
-/** A state with `values` recorded once each as seen, and the given hand. */
-const stateWith = (
-    seen: number[],
-    hand: number[] = [],
-    flags: Partial<CounterState> = {},
-): CounterState => {
+/** A table whose single seat is recorded with the given seen values and hand. */
+const tableWith = (seen: number[], seat: Partial<SeatState> = {}): TableState => {
     const record: Record<string, number> = {};
     for (const value of seen) record[numberId(value)] = (record[numberId(value)] ?? 0) + 1;
-    return {...emptyCounterState(), seen: record, hand, ...flags};
+    return {seen: record, seats: [{...createSeat([]), ...seat}]};
 };
 
 /**
@@ -87,26 +89,34 @@ describe("deck", () => {
         }
     });
 
+    it("starts a two-seat table with a full deck and fresh hands", () => {
+        const table = emptyTable();
+        expect(table.seats).toHaveLength(2);
+        expect(table.seats[0].id).not.toBe(table.seats[1].id);
+        expect(seatOdds(table.seats[0], table).deckRemaining).toBe(94);
+        expect(table.seats.every((seat) => seat.numbers.length === 0 && seat.total === 0)).toBe(true);
+    });
+
     it("keeps 15 padding cards that can never bust", () => {
-        const state = emptyCounterState();
+        const table = emptyTable();
         const numbers = DECK.filter((card) => card.kind === "number")
-            .reduce((total, card) => total + numberRemaining(state, card.number!), 0);
+            .reduce((total, card) => total + numberRemaining(table, card.number!), 0);
         expect(numbers).toBe(79);
-        expect(counterOdds(state).paddingRemaining).toBe(15);
+        expect(seatOdds(table.seats[0], table).paddingRemaining).toBe(15);
     });
 
     it("clamps a recorded count into [0, copies]", () => {
-        const state = {...emptyCounterState(), seen: {[numberId(4)]: 99, n12: -3}};
-        expect(remainingCopies(state, numberId(4))).toBe(0);
-        expect(remainingCopies(state, "n12")).toBe(12);
-        expect(remainingCopies(state, "not-a-card")).toBe(0);
+        const table: TableState = {...emptyTable(), seen: {[numberId(4)]: 99, n12: -3}};
+        expect(remainingCopies(table, numberId(4))).toBe(0);
+        expect(remainingCopies(table, "n12")).toBe(12);
+        expect(remainingCopies(table, "not-a-card")).toBe(0);
     });
 });
 
 describe("bust odds", () => {
     it("cannot bust the next card with an empty hand, but a Flip Three still can", () => {
-        const odds = counterOdds(emptyCounterState());
-        expect(odds.deckRemaining).toBe(94);
+        const table = emptyTable();
+        const odds = seatOdds(table.seats[0], table);
         expect(odds.dangerCopies).toBe(0);
         expect(odds.bustNow).toBe(0);
         // The numbers picked up along the way can be duplicated by the next draw.
@@ -115,41 +125,55 @@ describe("bust odds", () => {
     });
 
     it("counts the copies of a held number against every unseen card", () => {
-        const fresh = counterOdds(stateWith([], [3]));
+        const freshTable = tableWith([], {numbers: [3]});
+        const fresh = seatOdds(freshTable.seats[0], freshTable);
         expect(fresh.dangerCopies).toBe(3);
         expect(fresh.bustNow).toBeCloseTo(3 / 94, 12);
 
         // Once the player's own 3 is recorded, only two copies of 3 remain.
-        const recorded = counterOdds(stateWith([3], [3]));
+        const recordedTable = tableWith([3], {numbers: [3]});
+        const recorded = seatOdds(recordedTable.seats[0], recordedTable);
         expect(recorded.deckRemaining).toBe(93);
         expect(recorded.dangerCopies).toBe(2);
         expect(recorded.bustNow).toBeCloseTo(2 / 93, 12);
     });
 
     it("stops treating the unique 0 as a threat once it is recorded", () => {
-        // Your 0 is not marked yet: the one 0 in the deck would still duplicate it.
-        expect(counterOdds(stateWith([], [0])).bustNow).toBeCloseTo(1 / 94, 12);
-        expect(counterOdds(stateWith([0], [0])).dangerCopies).toBe(0);
-        expect(counterOdds(stateWith([0], [0])).bustNow).toBe(0);
+        const unrecorded = tableWith([], {numbers: [0]});
+        const recorded = tableWith([0], {numbers: [0]});
+        expect(seatOdds(unrecorded.seats[0], unrecorded).bustNow).toBeCloseTo(1 / 94, 12);
+        expect(seatOdds(recorded.seats[0], recorded).dangerCopies).toBe(0);
+        expect(seatOdds(recorded.seats[0], recorded).bustNow).toBe(0);
     });
 
     it("reads a held Second Chance as two duplicates in a row", () => {
-        const odds = counterOdds(stateWith([5], [5], {secondChance: true}));
-        const firstDraw = 4 / 93;
-        const secondDraw = 3 / 92;
-        expect(odds.bustNow).toBeCloseTo(firstDraw, 12);
-        expect(odds.bustAfterSecondChance).toBeCloseTo(firstDraw * secondDraw, 12);
+        const table = tableWith([5], {numbers: [5], secondChance: true});
+        const odds = seatOdds(table.seats[0], table);
+        expect(odds.bustNow).toBeCloseTo(4 / 93, 12);
+        expect(odds.bustAfterSecondChance).toBeCloseTo((4 / 93) * (3 / 92), 12);
+    });
+
+    it("keeps seats apart: one seat's hand never raises another's risk", () => {
+        const seats: SeatState[] = [
+            {...createSeat([]), id: "a", numbers: [9]},
+            {...createSeat([]), id: "b", numbers: []},
+        ];
+        const table: TableState = {seen: {n9: 1}, seats};
+        expect(seatOdds(seats[0], table).bustNow).toBeCloseTo(8 / 93, 12);
+        expect(seatOdds(seats[1], table).bustNow).toBe(0);
     });
 
     it("makes a Flip Three riskier than a single flip, and never above a full bust", () => {
-        const odds = counterOdds(stateWith([6, 8], [6, 8], {flipThree: true}));
+        const table = tableWith([6, 8], {numbers: [6, 8], flipThree: true});
+        const odds = seatOdds(table.seats[0], table);
         expect(odds.bustNow).toBeGreaterThan(0);
         expect(odds.bustWithinFlipThree).toBeGreaterThan(odds.bustNow);
         expect(odds.bustWithinFlipThree).toBeLessThanOrEqual(1);
     });
 
     it("reports the numbers still able to bust, riskiest first", () => {
-        const odds = counterOdds(stateWith([2, 9], [2, 9]));
+        const table = tableWith([2, 9], {numbers: [2, 9]});
+        const odds = seatOdds(table.seats[0], table);
         expect(odds.dangerCards.map((entry) => entry.number)).toEqual([9, 2]);
         expect(odds.dangerCards.map((entry) => entry.remaining)).toEqual([8, 1]);
         expect(odds.missingForFlip7).toBe(5);
@@ -157,18 +181,51 @@ describe("bust odds", () => {
     });
 
     it("tracks the Flip 7 countdown", () => {
-        const odds = counterOdds(stateWith([], [0, 1, 4, 6, 8, 11]));
-        expect(odds.missingForFlip7).toBe(1);
-        expect(counterOdds(stateWith([], [0, 1, 4, 6, 8, 11, 12])).missingForFlip7).toBe(0);
+        const six = tableWith([], {numbers: [0, 1, 4, 6, 8, 11]});
+        expect(seatOdds(six.seats[0], six).missingForFlip7).toBe(1);
+        const seven = tableWith([], {numbers: [0, 1, 4, 6, 8, 11, 12]});
+        expect(seatOdds(seven.seats[0], seven).missingForFlip7).toBe(0);
     });
 
     it("survives an empty deck without dividing by zero", () => {
         const seen: Record<string, number> = {};
         for (const card of DECK) seen[card.id] = card.copies;
-        const odds = counterOdds({...emptyCounterState(), seen, hand: [6]});
+        const table: TableState = {...emptyTable(), seen};
+        const seat = {...table.seats[0], numbers: [6]};
+        const odds = seatOdds(seat, {...table, seats: [seat]});
         expect(odds.deckRemaining).toBe(0);
         expect(odds.bustNow).toBe(0);
         expect(Number.isFinite(odds.bustAfterSecondChance)).toBe(true);
+    });
+});
+
+describe("scoring", () => {
+    const seat = (patch: Partial<SeatState>): SeatState => ({...createSeat([]), ...patch});
+
+    it("adds the numbers, then doubles, then adds the modifiers", () => {
+        expect(seatScore(seat({numbers: [3, 4, 12]}))).toBe(19);
+        expect(seatScore(seat({numbers: [3, 4, 12], modifiers: ["m×2", "m+10"]}))).toBe(48);
+        expect(seatScore(seat({numbers: [3, 4, 12], modifiers: ["m+10", "m×2"]}))).toBe(48);
+    });
+
+    it("gives the Flip 7 bonus once seven distinct numbers are down", () => {
+        // Six numbers: 0+1+2+3+4+5 = 15, and no bonus yet.
+        expect(seatScore(seat({numbers: [0, 1, 2, 3, 4, 5]}))).toBe(15);
+        // Seven: 21 + the 15 bonus.
+        expect(seatScore(seat({numbers: [0, 1, 2, 3, 4, 5, 6]}))).toBe(36);
+    });
+
+    it("scores nothing for a busted seat, and keeps the card points when frozen", () => {
+        expect(seatScore(seat({numbers: [3, 7, 10], status: "bust"}))).toBe(0);
+        expect(seatScore(seat({numbers: [3, 7, 10], status: "bust", modifiers: ["m+6"]}))).toBe(0);
+        expect(seatScore(seat({numbers: [3, 7, 10], status: "freeze"}))).toBe(20);
+    });
+
+    it("reads the modifier faces", () => {
+        expect(modifierValue("m+2")).toBe(2);
+        expect(modifierValue("m+10")).toBe(10);
+        expect(modifierValue("m×2")).toBe(0);
+        expect(modifierValue("nope")).toBe(0);
     });
 });
 
@@ -200,32 +257,61 @@ describe("noBustWithin", () => {
 });
 
 describe("persistence", () => {
-    it("round-trips a played round", () => {
-        const state = stateWith([3, 3, 7], [3, 7], {secondChance: true});
-        expect(decodeCounter(encodeCounter(state))).toEqual(state);
+    it("round-trips a table mid-round", () => {
+        const table: TableState = {
+            seen: {[numberId(3)]: 2, "m+4": 1},
+            seats: [
+                {
+                    ...createSeat([]),
+                    id: "a",
+                    name: "Ada",
+                    numbers: [3],
+                    modifiers: ["m+4"],
+                    status: "freeze",
+                    total: 78,
+                },
+                {...createSeat([]), id: "b", numbers: [3, 7], secondChance: true, total: 61},
+            ],
+        };
+        expect(decodeCounter(encodeCounter(table))).toEqual(table);
+    });
+
+    it("migrates the single-hand version into one seat", () => {
+        const raw = JSON.stringify({version: 1, seen: {n7: 1}, hand: [7, 2], secondChance: true, flipThree: false});
+        const decoded = decodeCounter(raw);
+        expect(decoded?.seats).toHaveLength(1);
+        expect(decoded?.seats[0].numbers).toEqual([7, 2]);
+        expect(decoded?.seats[0].secondChance).toBe(true);
+        expect(decoded?.seats[0].numbers).toHaveLength(2);
     });
 
     it("drops unknown cards, over-counted copies and impossible hand values", () => {
         const raw = JSON.stringify({
-            version: 1,
+            version: 2,
             seen: {[numberId(4)]: 99, nope: 2, n7: "x"},
-            hand: [4, 4, 13, -1, 9],
-            secondChance: "yes",
-            flipThree: true,
+            seats: [{id: "a", numbers: [4, 4, 13, -1, 9], modifiers: ["m+2", "m+2", "junk"], status: "weird", total: -5}],
         });
         const decoded = decodeCounter(raw);
         expect(decoded?.seen).toEqual({[numberId(4)]: 4});
         expect(decoded?.seen.nope).toBeUndefined();
-        expect(decoded?.seen.n7).toBeUndefined();
-        expect(decoded?.hand).toEqual([4, 9]);
-        expect(decoded?.secondChance).toBe(false);
-        expect(decoded?.flipThree).toBe(true);
+        expect(decoded?.seats[0].numbers).toEqual([4, 9]);
+        expect(decoded?.seats[0].modifiers).toEqual(["m+2"]);
+        expect(decoded?.seats[0].status).toBe("active");
+        expect(decoded?.seats[0].total).toBe(0);
+    });
+
+    it("never decodes more than the seat limit", () => {
+        const seats = Array.from({length: 20}, (_, index) => ({id: `s${index}`, numbers: []}));
+        const decoded = decodeCounter(JSON.stringify({version: 2, seen: {}, seats}));
+        expect(decoded?.seats).toHaveLength(MAX_SEATS);
+        expect(new Set(decoded?.seats.map((seat) => seat.id)).size).toBe(MAX_SEATS);
     });
 
     it("refuses anything it cannot trust", () => {
         expect(decodeCounter(null)).toBeNull();
         expect(decodeCounter("not json")).toBeNull();
         expect(decodeCounter(JSON.stringify({version: 99, seen: {}}))).toBeNull();
+        expect(decodeCounter(JSON.stringify({version: 2, seen: {}, seats: []}))).toBeNull();
         expect(decodeCounter("null")).toBeNull();
     });
 

@@ -89,6 +89,159 @@
     min-height: 52px;
 }
 
+/* The seat strip: every player's cards are public in Flip 7, so the whole table
+ * sits above the editor and the selected seat is the one being edited. */
+.flip7-seats {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    margin-bottom: 8px;
+    scrollbar-width: thin;
+}
+
+.flip7-seat {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 104px;
+    max-width: 132px;
+    padding: 8px 10px;
+    border: 1px solid var(--f7-line);
+    border-radius: 12px;
+    background: var(--f7-panel);
+    color: var(--f7-ink);
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.flip7-seat[data-selected="true"] {
+    border-color: var(--f7-accent);
+    box-shadow: inset 0 0 0 1px var(--f7-accent);
+}
+
+.flip7-seat[data-status="freeze"] {
+    opacity: 0.72;
+}
+
+.flip7-seat[data-status="bust"] {
+    opacity: 0.55;
+}
+
+.flip7-seat-name {
+    font-size: 13px;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.flip7-seat-state {
+    font-size: 11px;
+    line-height: 1.2;
+    color: var(--f7-muted);
+}
+
+.flip7-seat-numbers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    min-height: 20px;
+    font-size: 12px;
+}
+
+.flip7-seat-numbers b {
+    display: inline-block;
+    min-width: 18px;
+    padding: 1px 3px;
+    border-radius: 4px;
+    background: var(--f7-panel-strong);
+    color: var(--f7-ink);
+    font-weight: 600;
+    text-align: center;
+}
+
+.flip7-seat-score {
+    display: flex;
+    flex-direction: column;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.flip7-seat-score em {
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 400;
+    color: var(--f7-muted);
+}
+
+.flip7-seat-add {
+    justify-content: center;
+    align-items: center;
+    border-style: dashed;
+    color: var(--f7-muted);
+    font-size: 13px;
+}
+
+.flip7-seat-editor {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.flip7-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 10px;
+    border: 1px solid var(--f7-line);
+    border-radius: 10px;
+    background: var(--f7-panel);
+    color: var(--f7-ink);
+    /* >= 16px: anything smaller makes iOS zoom the page on focus. */
+    font-size: 16px;
+}
+
+.flip7-name::placeholder {
+    color: var(--f7-muted);
+}
+
+.flip7-chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.flip7-chip {
+    min-width: 44px;
+    min-height: 40px;
+    padding: 0 10px;
+    border: 1px solid var(--f7-line);
+    border-radius: 9px;
+    background: var(--f7-panel);
+    color: var(--f7-ink);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.flip7-chip[data-held="true"] {
+    background: var(--f7-accent);
+    border-color: var(--f7-accent);
+    color: #1a1206;
+}
+
+/* Taken by another seat: still tappable (that steals it) but visibly spoken for. */
+.flip7-chip[data-owned="true"] {
+    border-style: dashed;
+    color: var(--f7-muted);
+}
+
 .flip7-hand-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
@@ -109,17 +262,15 @@
     cursor: pointer;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
-    transition: background 120ms ease, border-color 120ms ease;
+    /* `color` is in the list on purpose: it snaps while the fill eases otherwise,
+     * which leaves dark text on a dark tile for the length of the transition. */
+    transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
 .flip7-hand-key[data-held="true"] {
     background: var(--f7-accent);
     border-color: var(--f7-accent);
     color: #1a1206;
-}
-
-.flip7-hand-key[data-held="true"] .flip7-tile-note {
-    color: #3d2c08;
 }
 
 .flip7-hand-value {

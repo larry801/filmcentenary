@@ -15,6 +15,16 @@ export const flip7Locale = (): Flip7Locale => (i18n.getLocaleName() === "en" ? "
 export interface Flip7Strings {
     title: string;
     subtitle: string;
+    /** Seats. */
+    playerName: (index: number) => string;
+    addPlayer: string;
+    removePlayer: string;
+    seatLimit: string;
+    seatHint: string;
+    status: Record<"active" | "freeze" | "bust", string>;
+    roundScore: (score: number) => string;
+    totalScore: (total: number) => string;
+    reachedTwoHundred: string;
     /** Section headings. */
     hand: string;
     seen: string;
@@ -32,7 +42,6 @@ export interface Flip7Strings {
     flipThreeToggle: string;
     flipThreeRisk: (percent: string) => string;
     /** Hand helpers. */
-    handHint: string;
     handSum: (sum: number) => string;
     flipSevenProgress: (missing: number) => string;
     flipSevenReached: string;
@@ -43,15 +52,26 @@ export interface Flip7Strings {
     seenHint: string;
     /** Tools. */
     undo: string;
-    resetRound: string;
+    settleRound: string;
+    settleHint: string;
     resetAll: string;
+    /** Action cards, keyed by their deck id. */
     actionName: Record<string, string>;
 }
 
 const zh_CN: Flip7Strings = {
     title: "Flip 7 记牌器",
-    subtitle: "点牌面记录已出现的牌，点亮你面前的数字，随时看下一张会不会爆牌",
-    hand: "我的手牌",
+    subtitle: "牌组众人共用：记下已出现的牌，按座位记手牌，随时看谁会爆",
+    playerName: (index) => `玩家 ${index}`,
+    addPlayer: "＋ 玩家",
+    removePlayer: "移除这位",
+    seatLimit: "最多 8 位玩家",
+    seatHint: "数字改这位玩家的手牌；点下面的牌组才是记录已出",
+    status: {active: "在局", freeze: "停牌", bust: "爆牌"},
+    roundScore: (score) => `本轮 ${score} 分`,
+    totalScore: (total) => `累计 ${total}`,
+    reachedTwoHundred: "已达 200",
+    hand: "手牌",
     seen: "已出现的牌",
     modifiers: "修正卡",
     actions: "行动卡",
@@ -64,16 +84,16 @@ const zh_CN: Flip7Strings = {
     secondChanceNote: "第一张重复只抵消 Second Chance，不算爆牌",
     flipThreeToggle: "正在翻三张",
     flipThreeRisk: (percent) => `三张内爆牌 ${percent}`,
-    handHint: "这些开关只标记你面前的数字，不改动上面的剩余张数",
     handSum: (sum) => `点数 ${sum}`,
     flipSevenProgress: (missing) => `再凑 ${missing} 张不同数字就是 Flip 7（+15）`,
-    flipSevenReached: "已经 Flip 7",
+    flipSevenReached: "已经 Flip 7（+15）",
     noRisk: "手上的数字都没有副本留在牌库",
     riskEntry: (value, remaining) => `${value} 剩 ${remaining} 张`,
     remaining: (left, total) => `剩 ${left} / ${total}`,
     seenHint: "点一下记一张，点到底变灰",
     undo: "撤销",
-    resetRound: "重置本轮",
+    settleRound: "结算本轮",
+    settleHint: "把本轮得分记进累计，然后重新洗牌",
     resetAll: "重置全部",
     actionName: {
         aFreeze: "冻结",
@@ -84,8 +104,17 @@ const zh_CN: Flip7Strings = {
 
 const en: Flip7Strings = {
     title: "Flip 7 counter",
-    subtitle: "Tap the cards that have appeared, light up your numbers, and read the next flip",
-    hand: "My hand",
+    subtitle: "One shared deck: record what appeared, track each seat's hand, read who busts next",
+    playerName: (index) => `Player ${index}`,
+    addPlayer: "+ Seat",
+    removePlayer: "Remove this seat",
+    seatLimit: "Up to 8 seats",
+    seatHint: "The numbers edit this seat's hand; the grids below only record what has appeared",
+    status: {active: "In", freeze: "Frozen", bust: "Busted"},
+    roundScore: (score) => `Round ${score}`,
+    totalScore: (total) => `Total ${total}`,
+    reachedTwoHundred: "Reached 200",
+    hand: "Hand",
     seen: "Cards seen",
     modifiers: "Modifiers",
     actions: "Actions",
@@ -98,16 +127,16 @@ const en: Flip7Strings = {
     secondChanceNote: "The first duplicate only spends Second Chance",
     flipThreeToggle: "Mid Flip Three",
     flipThreeRisk: (percent) => `Busts within three ${percent}`,
-    handHint: "These toggles only mark your own numbers; the counts above stay as recorded",
     handSum: (sum) => `Sum ${sum}`,
     flipSevenProgress: (missing) => `${missing} more distinct for Flip 7 (+15)`,
-    flipSevenReached: "Flip 7 reached",
-    noRisk: "No copies of your numbers are left in the deck",
+    flipSevenReached: "Flip 7 reached (+15)",
+    noRisk: "No copies of this seat's numbers are left in the deck",
     riskEntry: (value, remaining) => `${value}: ${remaining} left`,
     remaining: (left, total) => `${left} / ${total} left`,
-    seenHint: "Tap to record one, greyed out when exhausted",
+    seenHint: "Tap to record one; tiles grey out when exhausted",
     undo: "Undo",
-    resetRound: "Reset round",
+    settleRound: "Bank the round",
+    settleHint: "Add round scores to the totals, then shuffle a fresh deck",
     resetAll: "Reset all",
     actionName: {
         aFreeze: "Freeze",
