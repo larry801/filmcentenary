@@ -33,6 +33,8 @@ const LocalImperialElegy = React.lazy(() => import("./imperialElegy/components/l
 const LocalImperialElegySolo = React.lazy(() => import("./imperialElegy/components/solo"));
 const LocalImperialElegySoloMatch = React.lazy(() => import("./imperialElegy/components/soloMatch"));
 const PrintedImperialElegy = React.lazy(() => import("./imperialElegy/components/PrintedBoardPage"));
+// A table tool rather than a game: no nav entry, reachable by URL only.
+const Flip7Counter = React.lazy(() => import("./flip7/components/counter"));
 
 const RouteFallback = () => (
     <Box sx={{display: 'flex', justifyContent: 'center', p: 4}}>
@@ -62,6 +64,7 @@ createRoot(rootElement).render(
                 <Route path="/cards/virginQueen" element={<VQCardTable/>}/>
                 <Route path="/about" element={<AboutPage/>}/>
                 <Route path="/manual" element={<ManualPage/>}/>
+                <Route path="/flip7" element={<Flip7Counter/>}/>
                 <Route path="/match-stats" element={<MatchStatsPage/>}/>
                 <Route path="/match-data/:matchID" element={<MatchDataPage/>}/>
                 <Route path="/join/film/:matchID/:player/:credential" element={<JoinPage gameName={"film"} serverURL={`${window.location.protocol}//${window.location.host}`}/>}/>
